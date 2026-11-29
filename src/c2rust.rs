@@ -120,6 +120,15 @@ fn builtins() {
     let f = || T::Raw(Box::new(T::File));
     let list: Vec<(&str, &str, Vec<T>, Option<T>)> = vec![
         ("strlen", "c_strlen", vec![c()], Some(T::I32)),
+        ("isalpha", "c_isalpha", vec![T::I32], Some(T::I32)),
+        ("isdigit", "c_isdigit", vec![T::I32], Some(T::I32)),
+        ("isalnum", "c_isalnum", vec![T::I32], Some(T::I32)),
+        ("isspace", "c_isspace", vec![T::I32], Some(T::I32)),
+        ("isupper", "c_isupper", vec![T::I32], Some(T::I32)),
+        ("islower", "c_islower", vec![T::I32], Some(T::I32)),
+        ("ispunct", "c_ispunct", vec![T::I32], Some(T::I32)),
+        ("toupper", "c_toupper", vec![T::I32], Some(T::I32)),
+        ("tolower", "c_tolower", vec![T::I32], Some(T::I32)),
         ("strcpy", "c_strcpy", vec![c(), c()], Some(c())),
         ("strcat", "c_strcat", vec![c(), c()], Some(c())),
         ("strcmp", "c_strcmp", vec![c(), c()], Some(T::I32)),
@@ -142,6 +151,15 @@ fn builtins() {
 const RUNTIME: &str = r#"
 // ---- pl2pl c2rust の実行時関数(C の標準ライブラリの代わり) ----
 fn c_strlen(p: *mut u8) -> i32 { let mut n = 0; unsafe { while *p.add(n) != 0 { n += 1; } } n as i32 }
+fn c_isalpha(c: i32) -> i32 { (c >= 0 && c < 128 && (c as u8).is_ascii_alphabetic()) as i32 }
+fn c_isdigit(c: i32) -> i32 { (c >= 0 && c < 128 && (c as u8).is_ascii_digit()) as i32 }
+fn c_isalnum(c: i32) -> i32 { (c >= 0 && c < 128 && (c as u8).is_ascii_alphanumeric()) as i32 }
+fn c_isspace(c: i32) -> i32 { (c == 32 || (9..=13).contains(&c)) as i32 }
+fn c_isupper(c: i32) -> i32 { (c >= 0 && c < 128 && (c as u8).is_ascii_uppercase()) as i32 }
+fn c_islower(c: i32) -> i32 { (c >= 0 && c < 128 && (c as u8).is_ascii_lowercase()) as i32 }
+fn c_ispunct(c: i32) -> i32 { (c >= 0 && c < 128 && (c as u8).is_ascii_punctuation()) as i32 }
+fn c_toupper(c: i32) -> i32 { if (97..=122).contains(&c) { c - 32 } else { c } }
+fn c_tolower(c: i32) -> i32 { if (65..=90).contains(&c) { c + 32 } else { c } }
 fn c_strcpy(d: *mut u8, s: *mut u8) -> *mut u8 { unsafe { let mut i = 0; loop { let c = *s.add(i); *d.add(i) = c; if c == 0 { break; } i += 1; } } d }
 fn c_strcat(d: *mut u8, s: *mut u8) -> *mut u8 { let n = c_strlen(d) as usize; c_strcpy(d.wrapping_add(n), s); d }
 fn c_strcmp(a: *mut u8, b: *mut u8) -> i32 { unsafe { let mut i = 0; loop { let (x, y) = (*a.add(i), *b.add(i)); if x != y || x == 0 { return x as i32 - y as i32; } i += 1; } } }
@@ -1821,7 +1839,7 @@ fn rewrite_ptr_params(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = rewrite_ptr_params(&rewrite_void_cmp(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src)))))))))));
+    let src_owned = split_index_incr(&rewrite_ptr_params(&rewrite_void_cmp(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))));
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
     let multi = Regex::new(&format!(r"^({TYPES})\s+(.+);$")).unwrap();
@@ -2309,7 +2327,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     let fixed: Vec<String> = e
                         .lines()
                         .map(|ln| match ln.trim_start().strip_prefix("let mut ") {
-                            Some(r) => format!("static mut G_{r}"),
+                            Some(r) => {
+                                // static の初期値は const でなければならないので、構造体の `::default()` は zeroed にする
+                                let re = Regex::new(r"\w+::default\(\)").unwrap();
+                                format!("static mut G_{}", re.replace_all(r, "unsafe { std::mem::zeroed() }"))
+                            }
                             None => ln.to_string(),
                         })
                         .collect();
@@ -2453,4 +2475,19 @@ mod tests {
         assert!(t.contains("fn c_fgets("), "{t}");
         assert!(r.is_empty(), "{r:?}");
     }
+}
+
+/// `a[i++] = e;` / `a[i--] = e;`(添字の後置増減)を `a[i] = e;` と `i++;` の2行に分ける。
+fn split_index_incr(src: &str) -> String {
+    let re = Regex::new(r"^(\s*)(\w+(?:\.\w+|->\w+)*)\[(\w+)(\+\+|--)\]\s*=\s*(.+);\s*$").unwrap();
+    let mut out: Vec<String> = vec![];
+    for l in src.lines() {
+        if let Some(c) = re.captures(l) {
+            out.push(format!("{}{}[{}] = {};", &c[1], &c[2], &c[3], &c[5]));
+            out.push(format!("{}{}{};", &c[1], &c[3], &c[4]));
+        } else {
+            out.push(l.to_string());
+        }
+    }
+    out.join("\n")
 }
