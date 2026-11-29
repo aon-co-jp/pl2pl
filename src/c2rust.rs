@@ -2537,7 +2537,10 @@ fn split_index_incr(src: &str) -> String {
 /// (unsigned は I64 で持つので、32ビットを超えない範囲では C と同じ値になる。折り返しは再現しない。)
 fn simplify_unsigned(src: &str) -> String {
     let td = Regex::new(r"^\s*typedef\s+((?:unsigned\s+|signed\s+)?(?:int|long\s+long|long|short|char|double|float))\s+(\w+)\s*;\s*$").unwrap();
-    let mut aliases: Vec<(Regex, String)> = vec![];
+    let mut aliases: Vec<(Regex, String)> = ["int8_t:int", "int16_t:int", "int32_t:int", "int64_t:long long", "uint8_t:unsigned char", "uint16_t:unsigned", "uint32_t:unsigned", "uint64_t:unsigned", "size_t:unsigned", "ssize_t:long long"]
+        .iter()
+        .map(|p| { let (n, t) = p.split_once(':').unwrap(); (Regex::new(&format!(r"\b{n}\b")).unwrap(), t.to_string()) })
+        .collect();
     let mut lines: Vec<String> = vec![];
     for l in src.lines() {
         if let Some(c) = td.captures(l) {
