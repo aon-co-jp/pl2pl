@@ -69,7 +69,8 @@ fn base_ty(t: &str) -> Option<T> {
         return STRUCTS.with(|m| m.borrow().contains_key(s.trim())).then(|| T::St(s.trim().to_string()));
     }
     match t.as_str() {
-        "int" | "short" | "unsigned" | "unsigned int" => Some(T::I32),
+        "int" | "short" => Some(T::I32),
+        "unsigned" | "unsigned int" | "unsigned long" | "unsigned long long" | "unsigned short" => Some(T::I64),
         "long" | "long long" => Some(T::I64),
         "double" => Some(T::F64),
         "float" => Some(T::F32),
@@ -1873,7 +1874,7 @@ fn rewrite_ptr_params(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = split_index_incr(&rewrite_ptr_params(&rewrite_void_cmp(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))));
+    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_void_cmp(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src)))))))))))));
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
     let multi = Regex::new(&format!(r"^({TYPES})\s+(.+);$")).unwrap();
@@ -2530,4 +2531,33 @@ fn split_index_incr(src: &str) -> String {
         }
     }
     out.join("\n")
+}
+
+/// 数値の `typedef unsigned int uint;` を取り除いて名前を元の型に置き換え、整数定数の `u`/`U` 接尾辞と printf の `%u` を符号つきの書き方に直す。
+/// (unsigned は I64 で持つので、32ビットを超えない範囲では C と同じ値になる。折り返しは再現しない。)
+fn simplify_unsigned(src: &str) -> String {
+    let td = Regex::new(r"^\s*typedef\s+((?:unsigned\s+|signed\s+)?(?:int|long\s+long|long|short|char|double|float))\s+(\w+)\s*;\s*$").unwrap();
+    let mut aliases: Vec<(Regex, String)> = vec![];
+    let mut lines: Vec<String> = vec![];
+    for l in src.lines() {
+        if let Some(c) = td.captures(l) {
+            aliases.push((Regex::new(&format!(r"\b{}\b", regex::escape(&c[2]))).unwrap(), c[1].to_string()));
+            lines.push(String::new());
+        } else {
+            lines.push(l.to_string());
+        }
+    }
+    let suffix = Regex::new(r"\b(\d+)[uU](?:[lL]{1,2})?\b").unwrap();
+    let pct = Regex::new(r"%(\d*)(l{0,2})u").unwrap();
+    lines
+        .into_iter()
+        .map(|mut l| {
+            for (re, to) in &aliases {
+                l = re.replace_all(&l, to.as_str()).into_owned();
+            }
+            l = suffix.replace_all(&l, "$1").into_owned();
+            pct.replace_all(&l, "%${1}${2}d").into_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
