@@ -18,3 +18,6 @@
 
 
 - 2026-11-29 c2rust: ctype 関数(isalpha/isdigit/isalnum/isspace/isupper/islower/ispunct/toupper/tolower)、`a[i++] = e;`(添字の後置増減)、構造体配列の大域 `static` を追加。単語数え(wordcount)の実用的な C が gcc と出力一致、全サンプル一致・テスト72件成功。/ c2rust: ctype functions, `a[i++] = e;` and file-level struct-array statics added; the word-count sample (a realistic C program) matches gcc, all samples match and 72 tests pass.
+
+
+- 2026-11-29 c2rust: `continue` を含む一般形の for(更新を `continue` の前に複製、入れ子のループが無いときのみ)、前置の添字増減 `a[--i]`、atof・atol に対応。逆ポーランド電卓(rpn、スタック・switch・三項演算子・文字列の分割)が gcc と出力一致、全サンプル一致・テスト72件成功。/ c2rust: general `for` loops containing `continue` (the step is duplicated before each `continue`; only when there is no nested loop), prefix index `a[--i]`, atof and atol; the RPN calculator sample (stack, switch, ternary, tokenising) matches gcc, all samples match and 72 tests pass.
