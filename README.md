@@ -27,3 +27,6 @@
 
 
 - 2026-11-29 c2rust: 数値の `typedef`(`typedef unsigned int uint;`)、整数定数の `u` 接尾辞、printf の `%u`、unsigned を64ビット整数で保持(32ビットを超えない範囲で C と同じ値。折り返しは再現しない)。サンプル misc2(再帰・malloc・do-while・`%5.1f`)が gcc と一致、全サンプル一致・テスト72件成功。/ c2rust: scalar `typedef`, the `u` literal suffix, printf `%u`, and unsigned held as a 64-bit integer (same values as C while within 32 bits; wrap-around is not modelled). Sample misc2 matches gcc, all samples match, 72 tests pass.
+
+
+- 2026-11-29 c2rust: stdint の型(int8_t〜int64_t・uint8_t〜uint64_t・size_t)を既存の整数型へ置き換え(uint32_t 以上は64ビット整数で保持、折り返しは再現しない)。サンプル stdint・matrix(構造体の2次元配列と行列積)が gcc と一致、全サンプル一致・テスト72件成功。/ c2rust: stdint types (int8_t to int64_t, uint8_t to uint64_t, size_t) map to the existing integer types (uint32_t and wider are held as 64-bit; wrap-around is not modelled). Samples stdint and matrix (a struct with a 2-D array, matrix product) match gcc, all samples match, 72 tests pass.
