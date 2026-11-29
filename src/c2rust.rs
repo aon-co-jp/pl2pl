@@ -133,6 +133,8 @@ fn builtins() {
         ("strcat", "c_strcat", vec![c(), c()], Some(c())),
         ("strcmp", "c_strcmp", vec![c(), c()], Some(T::I32)),
         ("atoi", "c_atoi", vec![c()], Some(T::I32)),
+        ("atof", "c_atof", vec![c()], Some(T::F64)),
+        ("atol", "c_atol", vec![c()], Some(T::I64)),
         ("malloc", "c_malloc", vec![T::I32], Some(c())),
         ("calloc", "c_calloc", vec![T::I32, T::I32], Some(c())),
         ("free", "c_free", vec![c()], None),
@@ -164,6 +166,8 @@ fn c_strcpy(d: *mut u8, s: *mut u8) -> *mut u8 { unsafe { let mut i = 0; loop { 
 fn c_strcat(d: *mut u8, s: *mut u8) -> *mut u8 { let n = c_strlen(d) as usize; c_strcpy(d.wrapping_add(n), s); d }
 fn c_strcmp(a: *mut u8, b: *mut u8) -> i32 { unsafe { let mut i = 0; loop { let (x, y) = (*a.add(i), *b.add(i)); if x != y || x == 0 { return x as i32 - y as i32; } i += 1; } } }
 fn c_atoi(p: *mut u8) -> i32 { let s = c_str(p).trim_start(); let mut n: i32 = 0; let mut neg = false; for (k, c) in s.chars().enumerate() { if k == 0 && (c == '-' || c == '+') { neg = c == '-'; continue; } match c.to_digit(10) { Some(d) => n = n * 10 + d as i32, None => break } } if neg { -n } else { n } }
+fn c_atof(p: *mut u8) -> f64 { let s = c_str(p).trim_start(); let mut end = 0; let b = s.as_bytes(); let mut seen_e = false; let mut seen_dot = false; while end < b.len() { let ch = b[end]; if ch.is_ascii_digit() || ((ch == b'-' || ch == b'+') && (end == 0 || b[end - 1] == b'e' || b[end - 1] == b'E')) { end += 1; } else if ch == b'.' && !seen_dot && !seen_e { seen_dot = true; end += 1; } else if (ch == b'e' || ch == b'E') && !seen_e && end > 0 { seen_e = true; end += 1; } else { break; } } let mut t = &s[..end]; while !t.is_empty() && t.parse::<f64>().is_err() { t = &t[..t.len() - 1]; } t.parse().unwrap_or(0.0) }
+fn c_atol(p: *mut u8) -> i64 { let s = c_str(p).trim_start(); let mut n: i64 = 0; let mut neg = false; for (k, c) in s.chars().enumerate() { if k == 0 && (c == '-' || c == '+') { neg = c == '-'; continue; } match c.to_digit(10) { Some(d) => n = n * 10 + d as i64, None => break } } if neg { -n } else { n } }
 fn c_altz(v: u32, k: char, w: usize) -> String { let s = c_alt(v, k); if v == 0 || s.len() >= w { return s; } let pl = if k == 'o' { 1 } else { 2 }; format!("{}{}{}", &s[..pl], "0".repeat(w - s.len()), &s[pl..]) }
 fn c_alt(v: u32, k: char) -> String { if v == 0 { return "0".to_string(); } match k { 'x' => format!("0x{:x}", v), 'X' => format!("0X{:X}", v), _ => format!("0{:o}", v) } }
 thread_local! { static C_SCAN_Q: std::cell::RefCell<std::collections::VecDeque<String>> = std::cell::RefCell::new(std::collections::VecDeque::new()); }
@@ -1606,7 +1610,9 @@ fn split_one_liners(src: &str) -> String {
             return false;
         }
         let parts = split_top(inner, ';');
-        if parts.len() != 3 || lines[bs..be].iter().any(|l| l.contains("continue")) {
+        let has_cont = lines[bs..be].iter().any(|l| l.contains("continue"));
+        let nested = lines[bs..be].iter().any(|l| { let t = l.trim(); ["for", "while", "do"].iter().any(|k| t.strip_prefix(k).map_or(false, |r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))) });
+        if parts.len() != 3 || (has_cont && nested) {
             return false;
         }
         if !parts[0].is_empty() {
@@ -1614,7 +1620,25 @@ fn split_one_liners(src: &str) -> String {
         }
         let cond = if parts[1].is_empty() { "1" } else { parts[1].as_str() };
         one(&format!("while ({cond}) {{"), out, 0);
-        proc_range(lines, bs, be, out, brace);
+        if has_cont {
+            // `continue;` は更新を飛ばすので、直前に更新を複製する
+            let mut v: Vec<String> = vec![];
+            for (idx, l) in lines[..be].iter().enumerate() {
+                if idx >= bs && l.trim() == "continue;" {
+                    for st in split_top(&parts[2], ',') {
+                        if !st.is_empty() {
+                            v.push(format!("{st};"));
+                        }
+                    }
+                }
+                v.push(l.clone());
+            }
+            // 本体の範囲(bs..)は、複製で行が増えた分だけ後ろへずれる
+            let added = v.len() - lines[..be].len();
+            proc_range(&v, bs, be + added, out, brace);
+        } else {
+            proc_range(lines, bs, be, out, brace);
+        }
         for st in split_top(&parts[2], ',') {
             if !st.is_empty() {
                 one(&format!("{st};"), out, 0);
@@ -2477,14 +2501,20 @@ mod tests {
     }
 }
 
-/// `a[i++] = e;` / `a[i--] = e;`(添字の後置増減)を `a[i] = e;` と `i++;` の2行に分ける。
+/// `a[i++] = e;` / `a[i--] = e;`(添字の後置増減)を `a[i] = e;` と `i++;` の2行に、
+/// `... a[--i] ...;`(前置)を `i--;` と `... a[i] ...;` の2行に分ける。
 fn split_index_incr(src: &str) -> String {
     let re = Regex::new(r"^(\s*)(\w+(?:\.\w+|->\w+)*)\[(\w+)(\+\+|--)\]\s*=\s*(.+);\s*$").unwrap();
+    let pre = Regex::new(r"^(\s*).*\[(--|\+\+)(\w+)\]").unwrap();
+    let pre_strip = Regex::new(r"\[(?:--|\+\+)(\w+)\]").unwrap();
     let mut out: Vec<String> = vec![];
     for l in src.lines() {
         if let Some(c) = re.captures(l) {
             out.push(format!("{}{}[{}] = {};", &c[1], &c[2], &c[3], &c[5]));
             out.push(format!("{}{}{};", &c[1], &c[3], &c[4]));
+        } else if let Some(c) = pre.captures(l).filter(|_| !l.contains('{') && l.trim_end().ends_with(';') && !l.trim_start().starts_with("for")) {
+            out.push(format!("{}{}{};", &c[1], &c[3], &c[2]));
+            out.push(pre_strip.replace(l, "[$1]").into_owned());
         } else {
             out.push(l.to_string());
         }
