@@ -28,3 +28,6 @@
 
 
 - 2026-11-29 c2rust: stdint の型(int8_t〜int64_t・uint8_t〜uint64_t・size_t)を既存の整数型へ置き換え(uint32_t 以上は64ビット整数で保持、折り返しは再現しない)。サンプル stdint・matrix(構造体の2次元配列と行列積)が gcc と一致、全サンプル一致・テスト72件成功。/ c2rust: stdint types (int8_t to int64_t, uint8_t to uint64_t, size_t) map to the existing integer types (uint32_t and wider are held as 64-bit; wrap-around is not modelled). Samples stdint and matrix (a struct with a 2-D array, matrix product) match gcc, all samples match, 72 tests pass.
+
+
+- 2026-11-30 c2rust: 1行に書いた `if (c) 文; else 文;` に対応(以前は TODO になり、二分探索がビルドは通るが無限ループになっていた)。サンプル bsearch(qsort+二分探索)が gcc と一致、全サンプル一致・テスト72件成功。/ c2rust: a one-line `if (c) stmt; else stmt;` is now converted (before, it became a TODO and a binary search built but looped forever). Sample bsearch (qsort plus binary search) matches gcc, all samples match, 72 tests pass.
