@@ -33,3 +33,6 @@
 
 
 - 2026-11-30 c2rust: 1行に書いた `if (c) 文; else 文;` に対応(以前は TODO になり、二分探索がビルドは通るが無限ループになっていた)。サンプル bsearch(qsort+二分探索)が gcc と一致、全サンプル一致・テスト72件成功。/ c2rust: a one-line `if (c) stmt; else stmt;` is now converted (before, it became a TODO and a binary search built but looped forever). Sample bsearch (qsort plus binary search) matches gcc, all samples match, 72 tests pass.
+
+
+- 2026-11-30 c2rust: ポインターの配列(`struct Node *buckets[NB];`・`char *names[4] = {"a", "b"};`)と strdup に対応。連鎖法のハッシュ表(hashtab: malloc・連結リスト・`int *` 出力引数・文字列配列)が gcc と一致、全サンプル一致・テスト72件成功。/ c2rust: arrays of pointers (`struct Node *buckets[NB];`, `char *names[4] = {...}`) and strdup are supported. A chained hash table (hashtab: malloc, linked lists, an `int *` out parameter, a string array) matches gcc, all samples match and 72 tests pass.
