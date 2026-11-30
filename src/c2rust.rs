@@ -134,6 +134,7 @@ fn builtins() {
         ("strcat", "c_strcat", vec![c(), c()], Some(c())),
         ("strcmp", "c_strcmp", vec![c(), c()], Some(T::I32)),
         ("atoi", "c_atoi", vec![c()], Some(T::I32)),
+        ("strdup", "c_strdup", vec![c()], Some(c())),
         ("strncpy", "c_strncpy", vec![c(), c(), T::I32], Some(c())),
         ("strncmp", "c_strncmp", vec![c(), c(), T::I32], Some(T::I32)),
         ("strchr", "c_strchr", vec![c(), T::I32], Some(c())),
@@ -172,6 +173,7 @@ fn c_strcpy(d: *mut u8, s: *mut u8) -> *mut u8 { unsafe { let mut i = 0; loop { 
 fn c_strcat(d: *mut u8, s: *mut u8) -> *mut u8 { let n = c_strlen(d) as usize; c_strcpy(d.wrapping_add(n), s); d }
 fn c_strcmp(a: *mut u8, b: *mut u8) -> i32 { unsafe { let mut i = 0; loop { let (x, y) = (*a.add(i), *b.add(i)); if x != y || x == 0 { return x as i32 - y as i32; } i += 1; } } }
 fn c_atoi(p: *mut u8) -> i32 { let s = c_str(p).trim_start(); let mut n: i32 = 0; let mut neg = false; for (k, c) in s.chars().enumerate() { if k == 0 && (c == '-' || c == '+') { neg = c == '-'; continue; } match c.to_digit(10) { Some(d) => n = n * 10 + d as i32, None => break } } if neg { -n } else { n } }
+fn c_strdup(s: *mut u8) -> *mut u8 { let n = c_strlen(s) as usize; let d = unsafe { malloc(n + 1) }; c_strcpy(d, s); d }
 fn c_strncpy(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { unsafe { let mut i = 0usize; let mut end = false; while i < n.max(0) as usize { let c = if end { 0 } else { *s.add(i) }; if c == 0 { end = true; } *d.add(i) = c; i += 1; } } d }
 fn c_strncmp(a: *mut u8, b: *mut u8, n: i32) -> i32 { unsafe { let mut i = 0usize; while i < n.max(0) as usize { let (x, y) = (*a.add(i), *b.add(i)); if x != y || x == 0 { return x as i32 - y as i32; } i += 1; } } 0 }
 fn c_strchr(s: *mut u8, ch: i32) -> *mut u8 { unsafe { let mut i = 0usize; loop { let c = *s.add(i); if c == ch as u8 { return s.add(i); } if c == 0 { return std::ptr::null_mut(); } i += 1; } } }
@@ -1063,9 +1065,7 @@ fn decl_one(l: &str) -> Option<String> {
     let mut ds = dims(&c[4])?;
     let ix = c.get(5).map(|m| m.as_str().trim().to_string());
     if c.get(2).is_some() {
-        if !ds.is_empty() {
-            return None;
-        }
+        // `T *a[N]` は生ポインターの配列
         b = T::Raw(Box::new(b));
     } else if b == T::File {
         return None;
