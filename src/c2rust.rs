@@ -1471,6 +1471,18 @@ fn split_one_liners(src: &str) -> String {
                     }
                     if let Some(e) = end {
                         let rest = r[e + 1..].trim();
+                        // `if (c) 文; else 文;` を1行に書いたもの
+                        if kw == "if" && !rest.starts_with('{') && rest.contains("else") && depth < 6 {
+                            let ss = stmts(rest);
+                            if ss.len() == 2 && ss[0].ends_with(';') && ss[1].starts_with("else ") && !ss[1].starts_with("else {") && !ss[0].contains('{') {
+                                out.push(format!("{kw} {} {{", &r[..=e]));
+                                one(&ss[0], out, depth + 1);
+                                out.push("} else {".to_string());
+                                one(ss[1].trim_start_matches("else").trim(), out, depth + 1);
+                                out.push("}".to_string());
+                                return;
+                            }
+                        }
                         if !rest.is_empty() && !rest.starts_with('{') && rest != ";" && !rest.contains(" else") && !rest.starts_with("//") && depth < 6 {
                             out.push(format!("{kw} {} {{", &r[..=e]));
                             one(rest, out, depth + 1);
