@@ -34,7 +34,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
 
   pl2pl cobol <dir|file> --out <dir> [--os linux|macos|unix|windows] [--dialect ibm|mf|default]
                                              COBOL(IBM)+JCL → 選んだ OS の GnuCOBOL(ソースは変えず、検出・ビルド手順・JCL→bash)
-  pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC(N88/MSX 共通部分: PRINT・LET・IF・GOTO・GOSUB・FOR)→ Rust
+  pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC → Rust [--dialect n88|fbasic|msx](N88=NEC PC-8801/9801、fbasic=富士通 FM-7/77/77AV/FMR、msx)
   pl2pl c2rust <dir|file> --out <dir>        (最初の一歩)単純な C(変数・if/while/for・関数・printf)→ Rust。わからない行は TODO で残す
   pl2pl f2c <dir|file> --out <dir>           (最初の一歩)単純な Fortran → C。わからない行は TODO で残す
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
@@ -234,7 +234,10 @@ fn main() {
         "cpp2c" => run(&input, &out, &["cpp", "cc", "cxx"], &mut rep, cxx::cpp2c),
         "rust2c" => run(&input, &out, &["rs"], &mut rep, mini::rust2c),
         "rust2f" => run(&input, &out, &["rs"], &mut rep, mini::rust2f),
-        "basic2rust" => run(&input, &out, &["bas", "BAS", "n88"], &mut rep, basic2rust::convert),
+        "basic2rust" => {
+            let d = arg(&a, "--dialect").unwrap_or_else(|| "n88".into());
+            run(&input, &out, &["bas", "BAS", "n88"], &mut rep, |s, n, r| basic2rust::convert_dialect(s, n, r, &d))
+        }
         "f2rust" => run(&input, &out, &["f90", "f95", "f03", "f08", "f", "for"], &mut rep, f2rust::convert),
         "cport" => run(&input, &out, &["c", "h"], &mut rep, cport::convert),
         "kokkos" => run(&input, &out, &["cc", "cpp", "cxx", "hpp"], &mut rep, kokkos::convert),
