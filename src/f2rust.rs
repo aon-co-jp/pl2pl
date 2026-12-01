@@ -96,7 +96,8 @@ pub(crate) fn split_commas(s: &str) -> Vec<String> {
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let prog = Regex::new(r"(?i)^program\s+\w+$").unwrap();
     let endprog = Regex::new(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
-    let decl = Regex::new(r"(?i)^(integer|real|double\s+precision)(\s*\(\s*\w+\s*\))?\s*(::)?\s*(.+)$").unwrap();
+    let decl = Regex::new(r"(?i)^(integer|real|double\s+precision)(\s*\(\s*\w+\s*\))?(\s*,\s*parameter)?\s*(::)?\s*(.+)$").unwrap();
+    let mut params: std::collections::HashMap<String, usize> = Default::default();
     let dol = Regex::new(r"(?i)^do\s+(\w+)\s*=\s*([^,]+),\s*([^,]+)(?:,\s*([^,]+))?$").unwrap();
     // Fortran の DO は終了後も変数が残る(例: do i=1,3 の後 i=4)ので while で書き、増分は end do で足す。
     let mut dos: Vec<(String, usize)> = vec![];
@@ -151,14 +152,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = decl.captures(l) {
             let lc = c[1].to_lowercase();
             let t = if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
-            for v in split_commas(&c[4]) {
+            let is_param = c.get(3).is_some();
+            for v in split_commas(&c[5]) {
                 let (n, init) = match v.split_once('=') {
                     Some((a, b)) => (a.trim().to_string(), ops(b.trim())),
                     None => (v.trim().to_string(), if t == "i32" { "0".into() } else { "0.0".into() }),
                 };
-                let dim = Regex::new(r"^(\w+)\s*\(\s*(\d+)\s*\)$").unwrap();
-                if let Some(d) = dim.captures(&n) {
-                    let (an, sz) = (d[1].to_string(), d[2].parse::<usize>().unwrap_or(0) + 1);
+                let dim = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*\)$").unwrap();
+                let dsz = dim.captures(&n).and_then(|d| d[2].parse::<usize>().ok().or_else(|| params.get(&d[2]).copied()).map(|z| (d[1].to_string(), z + 1)));
+                if let Some((an, sz)) = dsz {
                     ARRS.with(|a| a.borrow_mut().insert(an.clone()));
                     if t == "i32" {
                         INTS.with(|s| s.borrow_mut().insert(an.clone()));
@@ -182,6 +184,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
                 if t == "f32" {
                     REALS.with(|s| s.borrow_mut().insert(n.clone()));
+                }
+                if is_param {
+                    if let Ok(v) = init.trim().parse::<usize>() {
+                        params.insert(n.clone(), v);
+                    }
+                    out.push_str(&format!("{ind}let {n}: {t} = {init};\n"));
+                    continue;
                 }
                 out.push_str(&format!("{ind}let mut {n}: {t} = {init};\n"));
             }
