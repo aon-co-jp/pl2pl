@@ -138,8 +138,12 @@ pub fn extract_fat12(img: &[u8], out: &Path) -> Result<Vec<String>, String> {
         for e in entries.chunks(32) {
             if e.len() < 32 || e[0] == 0 { break; }
             if e[0] == 0xE5 || e[0] == b'.' || e[11] == 0x0F || e[11] & 0x08 != 0 { continue; }
-            // 名前は Shift_JIS の可能性があるので、ASCII 以外は16進で残す(元の名前は一覧に記録)
-            let part = |b: &[u8]| -> String { let n = b.iter().rposition(|&x| x != b' ').map_or(0, |i| i + 1); b[..n].iter().map(|&x| if x.is_ascii_graphic() { (x as char).to_string() } else { format!("%{x:02X}") }).collect::<String>().trim_end().to_string() };
+            // 名前は Shift_JIS として読めれば日本語に戻し、読めないときだけ %XX で残す
+            let part = |b: &[u8]| -> String { let n = b.iter().rposition(|&x| x != b' ').map_or(0, |i| i + 1);
+                // Shift_JIS として正しく読めて、ファイル名に使えない文字が無ければ日本語の名前に戻す
+                let (txt, _, bad) = encoding_rs::SHIFT_JIS.decode(&b[..n]);
+                if !bad && !txt.chars().any(|c| c.is_control() || "/\\:*?\"<>|".contains(c)) { return txt.into_owned(); }
+                b[..n].iter().map(|&x| if x.is_ascii_graphic() { (x as char).to_string() } else { format!("%{x:02X}") }).collect::<String>().trim_end().to_string() };
             let base = part(&e[0..8]).trim_end_matches(' ').to_string();
             let ext = part(&e[8..11]).trim_end_matches(' ').to_string();
             let name = if ext.is_empty() { base } else { format!("{base}.{ext}") };
