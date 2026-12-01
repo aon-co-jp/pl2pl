@@ -16,6 +16,18 @@ fn is_real_expr(e: &str) -> bool {
 }
 
 /// gfortran の list-directed 出力(G 形式)を再現する補助関数。生成する Rust に入れる。
+// Fortran の組み込み関数(mod・abs・max・min・sqrt)。整数と実数の両方で使えるよう総称関数にする。
+const INTR: &str = r#"
+fn __mod<T: std::ops::Rem<Output = T>>(a: T, b: T) -> T { a % b }
+fn __abs<T: PartialOrd + std::ops::Neg<Output = T> + Default + Copy>(x: T) -> T { if x < T::default() { -x } else { x } }
+fn __max<T: PartialOrd>(a: T, b: T) -> T { if a > b { a } else { b } }
+fn __min<T: PartialOrd>(a: T, b: T) -> T { if a < b { a } else { b } }
+trait __Sq { fn __sq(self) -> Self; }
+impl __Sq for f32 { fn __sq(self) -> f32 { self.sqrt() } }
+impl __Sq for f64 { fn __sq(self) -> f64 { self.sqrt() } }
+fn __sqrt<T: __Sq>(x: T) -> T { x.__sq() }
+"#;
+
 const FR: &str = r#"
 fn __fr(x: f64, d: i32) -> String {
     let (w, t, ed) = if d == 9 { (16usize, 4usize, 2usize) } else { (25, 5, 3) };
@@ -42,6 +54,7 @@ fn is_int_expr(e: &str) -> bool {
 
 pub(crate) fn ops(e: &str) -> String {
     let mut s = Regex::new(r"\b(\d+\.?\d*)[dD]([+-]?\d+)\b").unwrap().replace_all(e, "${1}e${2}").to_string();
+    s = Regex::new(r"(?i)\b(mod|abs|max|min|sqrt)\s*\(").unwrap().replace_all(&s, |c: &regex::Captures| format!("__{}(", c[1].to_lowercase())).to_string();
     // 実数と整数が混ざった式: Fortran は整数を実数へ自動で変換するので、整数の変数に `as f32/f64` を付ける。
     let idre = Regex::new(r"\b[A-Za-z_]\w*\b").unwrap();
     let ids: Vec<String> = idre.find_iter(&s).map(|m| m.as_str().to_string()).collect();
@@ -308,6 +321,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     }
     if todo > 0 {
         rep.push(format!("{name}: 未対応の行 {todo} 個(TODO(f2rust) として残しました)"));
+    }
+    if ["__mod(", "__abs(", "__max(", "__min(", "__sqrt("].iter().any(|f| out.contains(f)) {
+        out.push_str(INTR);
     }
     if use_fr {
         out.push_str(FR);
