@@ -198,3 +198,7 @@
 ## 2026-12-01 追記: c2rust の1行関数形式を確認 / One-line function form verified
 **日本語**: `Node *push(...) { ... }` のように本体が1行の関数も c2rust で正しく変換でき、gcc と rustc の出力が一致(7)。回帰用に `tests/samples/c2rust/oneline_fn.c` を追加。**未了**: 未対応構文の洗い出し、rust2c/c2f/rust2f の構造体・ポインター・void 関数。
 **English**: Functions whose body is on one line, such as `Node *push(...) { ... }`, convert correctly with c2rust; gcc and rustc outputs match (7). Added `tests/samples/c2rust/oneline_fn.c` as a regression sample. **Open**: a survey of unsupported syntax; structs, pointers and void functions in rust2c/c2f/rust2f.
+
+## 2026-12-01 追記: c2rust の未対応構文を2件修正 / Two unsupported syntaxes fixed in c2rust
+**日本語**: 洗い出しで見つけた2件を直した。(1) `return 0; }` のように文のあとに単独の `}` が同じ行にあると閉じ括弧が落ちて Rust が壊れた → 文と `}` に分けて出す。(2) printf の `%zu`・`%zd`・`%jd`・`%td`・`%hhd`(長さ修飾子 z・j・t・hh)が TODO になった → 対応。gcc と出力が一致(`abcdef 14 6`・`ok`)、回帰サンプル `switch_oneline_close.c`・`calloc_zu.c` を追加、`cargo test` 80件+統合4件成功。**未了**: 洗い出しの続き(ほかの構文)。
+**English**: Fixed two unsupported syntaxes found in the survey. (1) A line such as `return 0; }` (statement followed by a lone `}`) lost the closing brace and broke the Rust output; it is now split into the statement and `}`. (2) printf `%zu`, `%zd`, `%jd`, `%td` and `%hhd` (length modifiers z, j, t, hh) became TODO; now supported. Output matches gcc (`abcdef 14 6`, `ok`); regression samples `switch_oneline_close.c` and `calloc_zu.c` added; `cargo test` 80 unit + 4 integration pass. **Open**: continuing the survey for other syntax.
