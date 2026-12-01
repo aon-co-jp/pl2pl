@@ -166,3 +166,6 @@
 ## 2026-12-01 追記 / Update
 日本語: 対応OS拡大(s390x等)と相互変換の調査計画は PORTING.md 末尾。c2rust の main 終了コード修正済み。
 English: Platform expansion (s390x etc.) and the conversion survey plan are at the end of PORTING.md. c2rust now keeps main exit codes.
+
+日本語: メインフレーム(z/OS・IBM・日立・富士通)対応の計画は PORTING.md 末尾(未実装)。
+English: The mainframe (z/OS, IBM, Hitachi, Fujitsu) support plan is at the end of PORTING.md (not implemented yet).
