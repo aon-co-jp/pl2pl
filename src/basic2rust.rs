@@ -423,6 +423,9 @@ impl Ctx<'_> {
         if kw == "DIM" {
             return self.dim(&s[3..]).unwrap_or_else(|| self.todo(s));
         }
+        if kw == "INPUT" && !up.starts_with("INPUT$") {
+            return self.input(&s[5..]).unwrap_or_else(|| self.todo(s));
+        }
         if kw == "READ" {
             return self.read(&s[4..]).unwrap_or_else(|| self.todo(s));
         }
@@ -488,6 +491,26 @@ impl Ctx<'_> {
             }
             _ => None,
         }
+    }
+    /// INPUT ["文言";|,] 変数, ... : `;` なら文言の後に "? "、`,` なら付けない(N88 系)。1 行を `,` で分けて順に入れる。
+    fn input(&mut self, rest: &str) -> Option<String> {
+        let rest = rest.trim();
+        let (prompt, vars) = if rest.starts_with('"') {
+            let e = rest[1..].find('"')? + 1;
+            let p = &rest[1..e];
+            let after = rest[e + 1..].trim_start();
+            let q = if after.starts_with(';') { "? " } else { "" };
+            (format!("{p}{q}"), after.get(1..)?.to_string())
+        } else {
+            ("? ".to_string(), rest.to_string())
+        };
+        let mut o = format!("{{ out.push_str({prompt:?}); print!(\"{{}}\", out); out.clear(); let _ = std::io::Write::flush(&mut std::io::stdout()); let mut line = String::new(); let _ = std::io::stdin().read_line(&mut line); let mut it = line.trim_end().split(','); ");
+        for v in split_top(&vars) {
+            let (lhs, st) = self.lvalue(&v)?;
+            o += &if st { format!("{lhs} = it.next().unwrap_or(\"\").trim().trim_matches('\"').to_string(); ") } else { format!("{lhs} = it.next().unwrap_or(\"\").trim().parse().unwrap_or(0.0); ") };
+        }
+        o += "}";
+        Some(o)
     }
     fn dim(&mut self, rest: &str) -> Option<String> {
         let mut o = String::new();
