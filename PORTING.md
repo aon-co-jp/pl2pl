@@ -545,3 +545,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - **2026-12-02 f2rust: EXIT・CYCLE**: `exit` を break、`cycle` を(DO 変数つきなら増分を足してから)continue に変換。1行の `if (条件) exit` も対応。f1〜f15がgfortranと一致、試験88件成功。*`exit` becomes break and `cycle` becomes continue (after the step for counted DO), including one-line `if (cond) exit`; f1-f15 match gfortran; 88 tests pass.* 再開: 「F:\pl2pl\PORTING.md 末尾から未了を確認なしで続けて」。
 
 - **2026-12-02 f2rust: 論理型 / logical**: `logical` の宣言を `bool` に、`.true.`/`.false.` を true/false に、`print *` の論理値を gfortran と同じ T / F に変換。f1〜f16がgfortranと一致、試験88件成功。*`logical` maps to bool, `.true.`/`.false.` to true/false, and `print *` shows T/F like gfortran; f1-f16 match gfortran; 88 tests pass.* 再開: 「F:\pl2pl\PORTING.md 末尾から未了を確認なしで続けて」。
+
+- **2026-12-02 f2rust の s390x 再確認 / s390x recheck**: f1〜f16 を s390x 向けにクロスビルドし、QEMU の出力が x86 の gfortran と16本とも一致。*f1-f16 cross-built for s390x match x86 gfortran under QEMU (16/16).*
