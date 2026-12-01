@@ -307,3 +307,4 @@ English: The list of mainframe families in scope (excluding punched-card and vac
 
 日本語: ワークステーション対応の計画は PORTING.md 末尾(未実装)。
 English: The workstation support plan is at the end of PORTING.md (not implemented yet).
+- 2026-12-02 c2rust 1行関数は不具合ではなかった(試験ファイルの誤り)、サンプル addline.c 追加 / one-line function issue was a malformed test file; sample addline.c added.
