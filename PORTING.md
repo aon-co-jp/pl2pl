@@ -62,3 +62,7 @@
 ## 2026-12-01 c2rust: recsort サンプル追加 / recsort sample added
 **日本語**: 構造体配列・do-while・qsort・ハッシュ・`for(;;)`+`if (++k>4)` を含む `tests/samples/c2rust/recsort.c` が、TODO 0件で gcc と同じ出力になった(前の節の6点のうち、構造体配列・`sprintf`・int×double・`const void*` は単独でも通ることを確認)。通し試験 `c2rust_e2e` に組み込み済み。残り: TODO になった開き行の本体が無条件に出る問題。
 **English**: `tests/samples/c2rust/recsort.c` (struct array, do-while, qsort, hash, `for(;;)` with `if (++k>4)`) converts with 0 TODOs and matches gcc output; the struct-array, `sprintf`, int-times-double and `const void*` cases from the previous list also pass. It is part of `c2rust_e2e`. Open: a TODO'd block opener still emits its body unconditionally.
+
+## 2026-12-01 c2rust: 変換できなかった開き行の本体を実行しない / A TODO'd block opener no longer runs its body
+**日本語**: `while (未対応の式) {` のように開き行が TODO になると、本体だけが無条件に実行される誤変換になっていた。開きを `if false { // 本体は実行しない…` にし、閉じを本物の `}` にして、本体が動かないようにした(`else` と `}` 始まりの行は対象外)。単体テスト1件追加、76件+通し3件が WSL で成功。本体は未変換のままなので、TODO を手で直す必要はある。
+**English**: When a block opener such as `while (unsupported) {` became a TODO, its body was still emitted and ran unconditionally. The opener is now `if false { // body not run ...` with a real closing `}`, so the body cannot run (lines starting with `else` or `}` are excluded). One unit test added; 76 plus three end-to-end tests pass in WSL. The body stays unconverted, so the TODO still needs a manual fix.
