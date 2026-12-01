@@ -49,6 +49,19 @@ pub(crate) fn ops(e: &str) -> String {
     let has_d = ids.iter().any(|i| DBLS.with(|r| r.borrow().contains(i)));
     if has_r || has_d {
         let t = if has_d { "f64" } else { "f32" };
+        // 整数だけの括弧 `(i / 2)` は Fortran と同じく整数で計算してから実数にするので、先に退避する。
+        let grp = Regex::new(r"(^|[^\w\s]|\s)\(([^()]*)\)").unwrap();
+        let mut saved: Vec<String> = vec![];
+        s = grp
+            .replace_all(&s, |c: &regex::Captures| {
+                if c[2].contains('/') && is_int_expr(&c[2]) {
+                    saved.push(format!("(({}) as {t})", &c[2]));
+                    format!("{}__keep{}__", &c[1], saved.len() - 1)
+                } else {
+                    c[0].to_string()
+                }
+            })
+            .to_string();
         let v = Regex::new(r"\b([A-Za-z_]\w*)\b(\s*\()?").unwrap();
         s = v
             .replace_all(&s, |c: &regex::Captures| {
@@ -70,6 +83,9 @@ pub(crate) fn ops(e: &str) -> String {
                 }
             })
             .to_string();
+        for (k, v) in saved.iter().enumerate() {
+            s = s.replace(&format!("__keep{k}__"), v);
+        }
     }
     // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
     let ar = Regex::new(r"\b([A-Za-z_]\w*)\(([^()]*)\)").unwrap();
