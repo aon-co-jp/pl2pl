@@ -1,0 +1,86 @@
+//! 言語間変換(c2cpp・cpp2c・rust2c、gfortran があれば c2f・rust2f・f2c)の通し試験。
+//! シェル `tests/xlang-check.sh` の Rust 版。元と変換後を実際にビルド・実行し、標準出力を比べる。
+//! ツールが無いものは「未確認」と表示して飛ばす。
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+fn have(t: &str) -> bool {
+    Command::new(t).arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+}
+
+fn build(cc: &str, args: &[&str], src: &Path, exe: &Path) -> Result<(), String> {
+    let o = Command::new(cc).args(args).arg("-o").arg(exe).arg(src).output().map_err(|e| e.to_string())?;
+    if o.status.success() { Ok(()) } else { Err(format!("{cc} NG {}: {}", src.display(), String::from_utf8_lossy(&o.stderr))) }
+}
+
+fn run(exe: &Path) -> Vec<u8> {
+    Command::new(exe).output().expect("run").stdout
+}
+
+fn convert(sub: &str, input: &Path, out: &Path) -> PathBuf {
+    let s = Command::new(env!("CARGO_BIN_EXE_pl2pl")).arg(sub).arg(input).arg("--out").arg(out).output().unwrap();
+    assert!(s.status.success(), "pl2pl {sub} NG");
+    out.to_path_buf()
+}
+
+fn first_with(dir: &Path, ext: &str) -> PathBuf {
+    std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().map(|x| x == ext).unwrap_or(false)).min().expect("出力ファイル")
+}
+
+#[test]
+fn xlang_outputs_match() {
+    if !have("gcc") || !have("g++") || !have("rustc") {
+        eprintln!("未確認: gcc / g++ / rustc のどれかが無いので言語間変換の通し試験を飛ばす");
+        return;
+    }
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let s = root.join("tests/samples/xlang");
+    let t = std::env::temp_dir().join(format!("xlang-e2e-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&t);
+    let mut bad: Vec<String> = vec![];
+    let mut check = |name: &str, a: Result<Vec<u8>, String>, b: Result<Vec<u8>, String>| match (a, b) {
+        (Ok(a), Ok(b)) if a == b => {}
+        (Ok(_), Ok(_)) => bad.push(format!("不一致 {name}")),
+        (Err(e), _) | (_, Err(e)) => bad.push(e),
+    };
+    let ok = |r: Result<(), String>, exe: &Path| r.map(|_| run(exe));
+    // c1.c: gcc ↔ g++(c2cpp)
+    let c1 = t.join("c1");
+    let a = ok(build("gcc", &["-std=c11", "-Wall"], &s.join("c1.c"), &c1), &c1);
+    let d = convert("c2cpp", &s.join("c1.c"), &t.join("c2cpp"));
+    let c1pp = t.join("c1pp");
+    let b = ok(build("g++", &["-Wall"], &first_with(&d, "cpp"), &c1pp), &c1pp);
+    check("c2cpp", a.clone(), b);
+    // cpp1.cpp: g++ ↔ gcc(cpp2c)
+    let cp = t.join("cpp1");
+    let a2 = ok(build("g++", &["-Wall"], &s.join("cpp1.cpp"), &cp), &cp);
+    let d = convert("cpp2c", &s.join("cpp1.cpp"), &t.join("cpp2c"));
+    let cpc = t.join("cpp1c");
+    let b2 = ok(build("gcc", &["-std=c11", "-Wall"], &first_with(&d, "c"), &cpc), &cpc);
+    check("cpp2c", a2, b2);
+    // r1.rs: rustc ↔ gcc(rust2c)
+    let r1 = t.join("r1");
+    let a3 = ok(build("rustc", &["-O"], &s.join("r1.rs"), &r1), &r1);
+    let d = convert("rust2c", &s.join("r1.rs"), &t.join("rust2c"));
+    let r1c = t.join("r1c");
+    let b3 = ok(build("gcc", &["-std=c11", "-Wall"], &first_with(&d, "c"), &r1c), &r1c);
+    check("rust2c", a3.clone(), b3);
+    // gfortran があるときだけ
+    if have("gfortran") {
+        let d = convert("c2f", &s.join("c1.c"), &t.join("c2f"));
+        let e = t.join("c1f");
+        check("c2f", a.clone(), ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
+        let d = convert("rust2f", &s.join("r1.rs"), &t.join("rust2f"));
+        let e = t.join("r1f");
+        check("rust2f", a3, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
+        let f1 = t.join("f1");
+        let fa = ok(build("gfortran", &[], &s.join("f1.f90"), &f1), &f1);
+        let d = convert("f2c", &s.join("f1.f90"), &t.join("f2c"));
+        let e = t.join("f1c");
+        check("f2c", fa, ok(build("gcc", &["-std=c11", "-Wall"], &first_with(&d, "c"), &e), &e));
+    } else {
+        eprintln!("未確認: c2f / rust2f / f2c(gfortran がありません)");
+    }
+    let _ = std::fs::remove_dir_all(&t);
+    assert!(bad.is_empty(), "xlang 通し試験の失敗:\n{}", bad.join("\n"));
+}
