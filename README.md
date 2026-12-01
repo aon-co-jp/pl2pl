@@ -334,3 +334,8 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **日本語**: サンプル `dialect.bas`(VPOKE・SYMBOL・PEN を含む)を4方言で変換した。`msx` では VPOKE だけ、`fbasic`(富士通)では SYMBOL だけ、`hitachi`(日立)では PEN だけが「機種固有」と報告され、ほかは「未対応」になった。`n88`(NEC)では3つとも未対応。どの方言でも rustc で実行でき、出力は ` 1`。**未確認**: 命令一覧の各社マニュアルとの突き合わせ、機種固有命令の代替実装、N88 中間言語の復元。
 **English**: The sample `dialect.bas` (with VPOKE, SYMBOL and PEN) was converted in four dialects. `msx` reports only VPOKE as model-specific, `fbasic` (Fujitsu) only SYMBOL, and `hitachi` only PEN; the rest are reported as unsupported. With `n88` (NEC) all three are unsupported. Every dialect's output runs under rustc and prints ` 1`. **Unverified**: checking the statement lists against each maker's manual, replacements for model-specific statements, the N88 detokenizer.
 **再開用メッセージ / Resume**: 前の続きです。`F:\pl2pl\PORTING.md` 末尾を読み、確認なしで N88 中間言語の復元、方言別の命令一覧のマニュアル突き合わせ、COBOL 出力の s390x 実行を進める。4文書を日英で更新・push、VPS は ff。返答は日本語。 / Continue without asking: N88 detokenizer, manual cross-check of dialect lists, COBOL output on s390x.
+
+## 2026-12-02 01:10 c2rust 出力の s390x 実行 / c2rust output on s390x
+**日本語**: `c2rust` のサンプル出力 45 本をすべて s390x(ビッグエンディアン)向けにリンクし、`qemu-s390x` で実行した。同じ入力を与えた x86_64 版と出力が 45 本とも一致(不一致 0、リンク失敗 0)。**未確認**: 本物の IBM Z 機、z/OS、COBOL 出力の s390x 実行。
+**English**: All 45 `c2rust` sample outputs were linked for s390x (big-endian) and run under `qemu-s390x`; with the same input, all 45 match the x86_64 build (0 mismatches, 0 link failures). **Unverified**: real IBM Z, z/OS, COBOL output on s390x.
+**再開用メッセージ / Resume**: 前の続きです。`F:\pl2pl\PORTING.md` 末尾を読み、確認なしで COBOL 出力の s390x 実行、N88 中間言語の復元を進める。4文書を日英で更新・push、VPS は ff。返答は日本語。 / Continue without asking: COBOL output on s390x, N88 detokenizer.
