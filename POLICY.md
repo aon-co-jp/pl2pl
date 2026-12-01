@@ -259,3 +259,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 追記: --lang を先頭コメントの残りにも適用(Fortran は言語ごとに行を分ける) / --lang now covers the remaining headers
 **日本語**: c2rust・rust2c・rust2f・c2f・c2cpp系の先頭コメントも `--lang` 対応。Fortran は1行132桁の制限があるため、言語ごとに別の `!` 行へ分ける(`i18n::cm_f`)。テスト全件成功。未了: 関数内の難所コメント、COBOL・PHP など他の変換器の先頭コメント。
 **English**: The remaining headers of c2rust, rust2c, rust2f and c2f now follow `--lang`. Fortran has a 132-column limit, so each language goes on its own `!` line (`i18n::cm_f`). All tests pass. Open: tricky-spot comments inside functions and headers of other converters (COBOL, PHP, ...).
+
+## 2026-12-01 追記: 関数内の難所コメント(--lang 対応) / Tricky-spot comments inside functions
+**日本語**: c2rust の出力で、ヒープ確保(malloc/calloc)・ポインター演算(wrapping_offset)・グローバル変数(static mut)の行の末尾に、`--lang` で選んだ言語の注意書きを付けた(`annotate_hotspots`)。テスト全件成功。未了: goto・その他の難所、他の変換器への展開。
+**English**: In c2rust output, lines with heap allocation (malloc/calloc), pointer arithmetic (wrapping_offset) and globals (static mut) now end with a note in the `--lang` languages (`annotate_hotspots`). All tests pass. Open: goto and other hotspots, other converters.
