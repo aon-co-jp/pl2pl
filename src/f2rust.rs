@@ -102,7 +102,7 @@ pub(crate) fn ops(e: &str) -> String {
     // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
     let ar = Regex::new(r"\b([A-Za-z_]\w*)\(([^()]*)\)").unwrap();
     s = ar
-        .replace_all(&s, |c: &regex::Captures| if ARRS.with(|a| a.borrow().contains(&c[1])) { format!("{}[({}) as usize]", &c[1], &c[2]) } else { c[0].to_string() })
+        .replace_all(&s, |c: &regex::Captures| if ARRS.with(|a| a.borrow().contains(&c[1])) { format!("{}{}", &c[1], c[2].split(',').map(|x| format!("[({}) as usize]", x.trim())).collect::<String>()) } else { c[0].to_string() })
         .to_string();
     for (a, b) in [(".eq.", "=="), (".ne.", "!="), (".gt.", ">"), (".lt.", "<"), (".ge.", ">="), (".le.", "<="), (".and.", "&&"), (".or.", "||"), (".not.", "!"), ("/=", "!=")] {
         let re = Regex::new(&format!("(?i){}", regex::escape(a))).unwrap();
@@ -217,9 +217,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     Some((a, b)) => (a.trim().to_string(), ops(b.trim())),
                     None => (v.trim().to_string(), if t == "i32" { "0".into() } else { "0.0".into() }),
                 };
-                let dim = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*\)$").unwrap();
-                let dsz = dim.captures(&n).and_then(|d| d[2].parse::<usize>().ok().or_else(|| params.get(&d[2]).copied()).map(|z| (d[1].to_string(), z + 1)));
-                if let Some((an, sz)) = dsz {
+                let dim = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*(?:,\s*(\w+)\s*)?\)$").unwrap();
+                let size = |w: &str| w.parse::<usize>().ok().or_else(|| params.get(w).copied()).map(|z| z + 1);
+                let dsz = dim.captures(&n).and_then(|d| {
+                    let a = size(&d[2])?;
+                    match d.get(3) { Some(b) => Some((d[1].to_string(), a, Some(size(b.as_str())?))), None => Some((d[1].to_string(), a, None)) }
+                });
+                if let Some((an, sz, sz2)) = dsz {
                     ARRS.with(|a| a.borrow_mut().insert(an.clone()));
                     if t == "i32" {
                         INTS.with(|s| s.borrow_mut().insert(an.clone()));
@@ -228,6 +232,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         REALS.with(|s| s.borrow_mut().insert(an.clone()));
                     }
                     let z = if t == "i32" { "0" } else { "0.0" };
+                    if let Some(s2) = sz2 {
+                        out.push_str(&format!("{ind}let mut {an}: [[{t}; {s2}]; {sz}] = [[{z}; {s2}]; {sz}];
+"));
+                        continue;
+                    }
                     out.push_str(&format!("{ind}let mut {an}: [{t}; {sz}] = [{z}; {sz}];
 "));
                     continue;
