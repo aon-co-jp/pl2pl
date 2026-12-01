@@ -34,6 +34,7 @@ pub enum St {
     End,
     Print { parts: Vec<Part>, nl: bool },
     Todo(String),
+    Return(String),
 }
 
 fn todo(out: &mut Vec<St>, rep: &mut Vec<String>, tag: &str, name: &str, i: usize, l: &str) {
@@ -306,6 +307,11 @@ fn infer(e: &str, vars: &HashMap<String, Ty>) -> Ty {
 }
 
 pub fn parse_rust(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
+    parse_rust_with(src, name, rep, HashMap::new())
+}
+
+fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, preset: HashMap<String, Ty>) -> Vec<St> {
+    let retre = Regex::new(r"^return\s*(.*);$").unwrap();
     let mainre = Regex::new(r"^fn\s+main\s*\(\s*\)\s*\{$").unwrap();
     let letre = Regex::new(r"^let\s+(mut\s+)?([A-Za-z_]\w*)\s*(?::\s*(\w+))?\s*(?:=\s*(.+))?;$").unwrap();
     let forre = Regex::new(r"^for\s+(\w+)\s+in\s+(\(?)(.+?)\s*\.\.(=?)\s*(.+?)(\)?)(?:\.rev\(\))?\s*\{$").unwrap();
@@ -317,7 +323,7 @@ pub fn parse_rust(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
     let assign = Regex::new(r"^([A-Za-z_]\w*)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
     let hole = Regex::new(r"\{(\w*)(?::(\d+)?(?:\.(\d+))?)?\}").unwrap();
     let mut out = vec![];
-    let mut vars: HashMap<String, Ty> = HashMap::new();
+    let mut vars: HashMap<String, Ty> = preset;
     let mut in_main = false;
     let mut depth = 0usize;
     for (i, raw) in src.lines().enumerate() {
@@ -446,6 +452,8 @@ pub fn parse_rust(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
                 continue;
             }
             push_prints(&mut out, parts, nl);
+        } else if let Some(c) = retre.captures(&l) {
+            out.push(St::Return(rust_expr(&c[1])));
         } else if let Some(c) = assign.captures(&l) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: rust_expr(&c[3]) });
         } else {
@@ -542,6 +550,8 @@ pub fn emit_c(sts: &[St], tag: &str) -> String {
                 }
                 o.push_str(&format!("{ind}printf(\"{f}\"{});\n", a.iter().map(|x| format!(", {x}")).collect::<String>()));
             }
+            St::Return(e) => o.push_str(&format!("{ind}return {e};
+")),
             St::Todo(l) => o.push_str(&format!("{ind}/* TODO({tag}): {} */\n", l.replace("*/", "* /"))),
         }
     }
@@ -705,6 +715,8 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                     o.push_str(&format!("{line}\n"));
                 }
             }
+            St::Return(e) => o.push_str(&format!("{ind}! TODO({tag}): return {e}
+")),
             St::Todo(l) => o.push_str(&format!("{ind}! TODO({tag}): {l}\n")),
         }
     }
@@ -756,7 +768,99 @@ pub fn c2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)
     vec![(format!("{}.f90", base(name)), emit_f(&sts, "c2f", &prog_name(name), rep))]
 }
 
+
+/// `fn name(a: i32, b: f64) -> i32 { ... }` を含む Rust を C へ(関数ごとに分けて変換)。
+fn rust_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
+    let sig = Regex::new(r"^(?:pub\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*(\w+))?\s*\{\s*$").unwrap();
+    let mut units = vec![];
+    let mut cur: Option<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> = None;
+    let mut depth = 0i32;
+    let ty_of = |t: &str| match t {
+        "i64" | "u64" => Ty::Long,
+        "f64" | "f32" => Ty::Double,
+        "bool" => Ty::Bool,
+        _ => Ty::Int,
+    };
+    for raw in src.lines() {
+        let l = raw.split("//").next().unwrap_or("").trim();
+        if cur.is_none() {
+            if let Some(c) = sig.captures(l) {
+                let params = c[2]
+                    .split(',')
+                    .filter_map(|p| p.split_once(':').map(|(n, t)| (n.trim().trim_start_matches("mut ").to_string(), ty_of(t.trim()))))
+                    .collect();
+                cur = Some((c[1].to_string(), params, c.get(3).map(|m| ty_of(m.as_str())), vec![]));
+                depth = 1;
+            }
+            continue;
+        }
+        depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+        if depth <= 0 {
+            units.push(cur.take().unwrap());
+        } else if let Some(u) = cur.as_mut() {
+            u.3.push(l.to_string());
+        }
+    }
+    units
+}
+
+pub fn rust2c_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String> {
+    let units = rust_units(src);
+    if units.len() < 2 {
+        return None;
+    }
+    let mut preset: HashMap<String, Ty> = HashMap::new();
+    for (n, _, r, _) in &units {
+        if let Some(t) = r {
+            preset.insert(n.clone(), *t);
+        }
+    }
+    let mut protos = String::new();
+    let mut bodies = String::new();
+    let mut helper = false;
+    for (n, params, ret, mut lines) in units {
+        if let Some(last) = lines.iter().rposition(|x| !x.is_empty()) {
+            let t = lines[last].clone();
+            if ret.is_some() && !t.ends_with(';') && !t.ends_with('{') && !t.ends_with('}') {
+                lines[last] = format!("return {t};");
+            }
+        }
+        let mut vars = preset.clone();
+        for (p, t) in &params {
+            vars.insert(p.clone(), *t);
+        }
+        let text = format!("fn main() {{\n{}\n}}\n", lines.join("\n"));
+        let sts = parse_rust_with(&text, name, rep, vars);
+        summary(rep, name, &sts, "rust2c");
+        let c = emit_c(&sts, "rust2c");
+        let Some(a) = c.find("int main(void) {\n") else { continue };
+        let b = c.rfind("    return 0;\n}\n").unwrap_or(c.len());
+        helper |= c.contains("rs_f64(");
+        let body = &c[a + "int main(void) {\n".len()..b];
+        let ps = if params.is_empty() { "void".to_string() } else { params.iter().map(|(p, t)| format!("{} {p}", c_ty(*t))).collect::<Vec<_>>().join(", ") };
+        let sg = format!("{} {n}({ps})", ret.map(c_ty).unwrap_or("void"));
+        if n == "main" {
+            bodies.push_str(&format!("int main(void) {{\n{body}    return 0;\n}}\n\n"));
+        } else {
+            protos.push_str(&format!("{sg};\n"));
+            bodies.push_str(&format!("{sg} {{\n{body}}}\n\n"));
+        }
+    }
+    let mut o = String::from("/* pl2pl rust2c で変換(最初の一歩)。TODO(rust2c) の行は手で直してください。 */\n#include <stdio.h>\n#include <stdbool.h>\n");
+    if helper {
+        o.push_str(RS_F64_C.trim_end_matches("int main(void) {"));
+    }
+    o.push('\n');
+    o.push_str(&protos);
+    o.push('\n');
+    o.push_str(&bodies);
+    Some(o)
+}
+
 pub fn rust2c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    if let Some(c) = rust2c_units(src, name, rep) {
+        return vec![(format!("{}.c", base(name)), c)];
+    }
     let sts = parse_rust(src, name, rep);
     summary(rep, name, &sts, "rust2c");
     vec![(format!("{}.c", base(name)), emit_c(&sts, "rust2c"))]
@@ -838,5 +942,19 @@ mod long_write {
         let src = "fn main() {\n    let s: i64 = 1;\n    let x: f64 = 1.5;\n    let n: i32 = 3;\n    println!(\"s={} x={:.3} n={:4} ok={} half={} more={} and={} again={}\", s, x, n, true, x / 4.0, s + 1, n + 2, s * 3);\n}\n";
         let f = &super::rust2f(src, "s.rs", &mut vec![])[0].1;
         assert!(f.lines().all(|l| l.len() <= 132), "{f}");
+    }
+}
+
+#[cfg(test)]
+mod fn_tests {
+    use super::*;
+    #[test]
+    fn rust2c_functions() {
+        let src = "fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\nfn half(x: f64) -> f64 {\n    return x / 2.0;\n}\nfn main() {\n    let s = add(3, 4);\n    println!(\"{}\", s);\n}\n";
+        let mut r = vec![];
+        let c = &rust2c(src, "a.rs", &mut r)[0].1;
+        for w in ["int add(int a, int b)", "return a + b;", "double half(double x)", "return x / 2.0;", "int main(void)"] {
+            assert!(c.contains(w), "missing {w}\n{c}");
+        }
     }
 }
