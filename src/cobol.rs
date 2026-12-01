@@ -25,7 +25,10 @@ pub fn build_script(os: &str, dialect: &str) -> (String, String) {
         "unix" => "# UNIX (AIX / Solaris / BSD ...): install cobc from a package or GnuCOBOL source\n",
         _ => "# Linux: apt install gnucobol (or dnf install gnucobol)\n",
     };
-    let body = "set -e\nmkdir -p bin\nfor f in *.cbl *.cob; do\n  [ -e \"$f\" ] || continue\n  cobc -x__STD__ -I . -o \"bin/${f%.*}\" \"$f\"\ndone\n".replace("__STD__", std);
+    // CROSS=s390x-linux-gnu などを付けると、C を経由して別の CPU 向けに作る(cobc -C → クロス gcc)。
+    // x86 の cobc が作る C は既定で BINARY を x86 向けに組むので、-fbinary-byteorder=native が要る
+    // (付けないと s390x で COMP の値が化けることを QEMU で実測)。
+    let body = "set -e\nmkdir -p bin\nfor f in *.cbl *.cob; do\n  [ -e \"$f\" ] || continue\n  if [ -n \"$CROSS\" ]; then\n    cobc -C -x__STD__ -fbinary-byteorder=native -I . -o \"bin/${f%.*}.c\" \"$f\"\n    \"$CROSS-gcc\" -I/usr/include -I\"/usr/include/$CROSS\" -o \"bin/${f%.*}\" \"bin/${f%.*}.c\" -L\"/usr/lib/$CROSS\" -lcob -lm\n  else\n    cobc -x__STD__ -I . -o \"bin/${f%.*}\" \"$f\"\n  fi\ndone\n".replace("__STD__", std);
     ("build.sh".into(), format!("#!/bin/bash\n# pl2pl cobol: for {os}, dialect {dialect}\n{hint}{body}"))
 }
 
