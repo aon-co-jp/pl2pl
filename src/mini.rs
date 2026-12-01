@@ -119,8 +119,12 @@ fn block_line(l: &str, out: &mut Vec<St>) -> Option<String> {
 // ---------------- C → 中間表現 ----------------
 
 pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
+    parse_c_with(src, name, rep, false)
+}
+
+fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
     let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
-    let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(]+);$").unwrap();
+    let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
     let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*[^)]+|-=\s*[^)]+)\s*\)\s*\{$").unwrap();
     let whilere = Regex::new(r"^while\s*\((.*)\)\s*\{$").unwrap();
     let ifre = Regex::new(r"^(\}\s*else\s+)?if\s*\((.*)\)\s*\{$").unwrap();
@@ -156,6 +160,10 @@ pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
             continue;
         };
         if l.starts_with("return") {
+            if keep_return {
+                let e = l.trim_start_matches("return").trim().trim_end_matches(';').trim();
+                out.push(St::Return(e.to_string()));
+            }
             continue;
         }
         if let Some(c) = forre.captures(&l) {
@@ -764,6 +772,9 @@ fn summary(rep: &mut Vec<String>, name: &str, sts: &[St], tag: &str) {
 }
 
 pub fn c2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    if let Some(c) = c2f_units(src, name, rep) {
+        return vec![(format!("{}.f90", base(name)), c)];
+    }
     let sts = parse_c(src, name, rep);
     summary(rep, name, &sts, "c2f");
     vec![(format!("{}.f90", base(name)), emit_f(&sts, "c2f", &prog_name(name), rep))]
@@ -1030,6 +1041,107 @@ mod fn_tests_f {
         let mut r = vec![];
         let f = &rust2f(src, "a.rs", &mut r)[0].1;
         for w in ["function add(a, b) result(rs_ret)", "rs_ret = a + b", "contains", "end function add", "s = add(3, 4)"] {
+            assert!(f.contains(w), "missing {w}\n{f}");
+        }
+    }
+}
+
+/// C の関数(`int add(int a, int b) { ... }`)を含むソースの分割。
+fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
+    let sig = Regex::new(r"^(int|long long|double|bool)\s+(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
+    let ty_of = |t: &str| match t.trim() {
+        "long long" => Ty::Long,
+        "double" | "float" => Ty::Double,
+        "bool" => Ty::Bool,
+        _ => Ty::Int,
+    };
+    let mut units = vec![];
+    let mut cur: Option<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> = None;
+    let mut depth = 0i32;
+    for raw in src.lines() {
+        let l = raw.split("//").next().unwrap_or("").trim();
+        if cur.is_none() {
+            if let Some(c) = sig.captures(l) {
+                let ps = c[3].trim();
+                let params = if ps.is_empty() || ps == "void" {
+                    vec![]
+                } else {
+                    ps.split(',')
+                        .filter_map(|p| {
+                            let p = p.trim();
+                            p.rsplit_once(' ').map(|(t, n)| (n.trim().to_string(), ty_of(t)))
+                        })
+                        .collect()
+                };
+                cur = Some((c[2].to_string(), params, Some(ty_of(&c[1])), vec![]));
+                depth = 1;
+            }
+            continue;
+        }
+        depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+        if depth <= 0 {
+            units.push(cur.take().unwrap());
+        } else if let Some(u) = cur.as_mut() {
+            u.3.push(l.to_string());
+        }
+    }
+    units
+}
+
+pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String> {
+    let units = c_units(src);
+    if units.len() < 2 {
+        return None;
+    }
+    let decl = Regex::new(r"^  \S.* :: \w+$").unwrap();
+    let (mut main_o, mut funcs, mut helper) = (String::new(), String::new(), false);
+    for (n, params, ret, lines) in units {
+        let is_main = n == "main";
+        let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
+        let sts = parse_c_with(&text, name, rep, !is_main);
+        summary(rep, name, &sts, "c2f");
+        let f = emit_f(&sts, "c2f", "u", rep);
+        helper |= f.contains("rs_f64(");
+        let a = f.find("  implicit none\n").map(|i| i + "  implicit none\n".len()).unwrap_or(0);
+        let b = f.find("contains\n").or_else(|| f.rfind("end program")).unwrap_or(f.len());
+        let body = &f[a..b];
+        if is_main {
+            main_o = body.to_string();
+            continue;
+        }
+        let (mut decls, mut stmts) = (String::new(), String::new());
+        for l in body.lines() {
+            if decl.is_match(l) && !params.iter().any(|(p, _)| l.ends_with(&format!(":: {p}"))) {
+                decls.push_str(&format!("  {l}\n"));
+            } else {
+                stmts.push_str(&format!("  {l}\n"));
+            }
+        }
+        let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
+        funcs.push_str(&format!("  function {n}({pn}) result(rs_ret)\n"));
+        for (p, t) in &params {
+            funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
+        }
+        funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_ty(ret.unwrap_or(Ty::Int))));
+    }
+    let prog = prog_name(name);
+    let mut o = format!("! pl2pl c2f で変換(最初の一歩)。TODO(c2f) の行は手で直してください。\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}");
+    if helper {
+        o.push_str(RS_F64_F.trim_start_matches("contains\n"));
+    }
+    o.push_str(&format!("end program {prog}\n"));
+    Some(o)
+}
+
+#[cfg(test)]
+mod fn_tests_c2f {
+    use super::*;
+    #[test]
+    fn c2f_functions() {
+        let src = "int add(int a, int b) {\n    return a + b;\n}\nint main(void) {\n    int s = add(3, 4);\n    printf(\"%d\n\", s);\n    return 0;\n}\n";
+        let mut r = vec![];
+        let f = &c2f(src, "a.c", &mut r)[0].1;
+        for w in ["function add(a, b) result(rs_ret)", "rs_ret = a + b", "s = add(3, 4)", "contains"] {
             assert!(f.contains(w), "missing {w}\n{f}");
         }
     }
