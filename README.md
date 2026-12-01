@@ -347,3 +347,8 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **日本語**: WSL(Ubuntu-24.04)に gfortran を入れ、`xlang/f1.f90`(負の増分の DO を含む)を gfortran でコンパイル・実行した出力と、`f2rust` の Rust 版の出力がバイト単位で一致(` sum 22` / ` 22 -2`、ループ後の変数 -2 も同じ)。s390x 版(QEMU)とも一致。**未確認**: ほかの Fortran サンプルの網羅的な突き合わせ、ループ中に終値・増分を書き換える場合。
 **English**: Installed gfortran in WSL (Ubuntu-24.04). The output of `xlang/f1.f90` (with a negative-step DO) compiled by gfortran is byte-identical to the `f2rust` Rust output (` sum 22` / ` 22 -2`, including the -2 after the loop), and to the s390x build under QEMU. **Unverified**: a full comparison over other Fortran samples, loops that modify the end or step inside the body.
 **再開用メッセージ / Resume**: 前の続きです。`F:\pl2pl\PORTING.md` 末尾を読み、確認なしで COBOL 出力の s390x 実行、N88 中間言語の復元を進める。4文書を日英で更新・push、VPS は ff。返答は日本語。 / Continue without asking: COBOL on s390x, N88 detokenizer.
+
+## 2026-12-02 01:15 f2rust: 入れ子・0回ループも gfortran と一致 / f2rust: nested and zero-trip loops match gfortran
+**日本語**: サンプル `xlang/f2.f90` を追加(入れ子の DO、内側は負の増分、1回も回らない `do i = 5, 1`)。gfortran と `f2rust` の Rust 版の出力が一致(` 25 5 0`、0回ループ後の i=5、内側ループ後の j=0 も同じ)。f1・f2 の2本とも一致。**未確認**: 実数・配列・サブルーチンを含む Fortran。
+**English**: Added sample `xlang/f2.f90` (nested DO with a negative inner step and a zero-trip `do i = 5, 1`). gfortran and the `f2rust` Rust output match (` 25 5 0`, including i=5 after the zero-trip loop and j=0 after the inner loop). Both f1 and f2 match. **Unverified**: Fortran with reals, arrays and subroutines.
+**再開用メッセージ / Resume**: 前の続きです。`F:\pl2pl\PORTING.md` 末尾を読み、確認なしで f2rust の実数・配列、COBOL 出力の s390x 実行、N88 中間言語を進める。4文書を日英で更新・push、VPS は ff。返答は日本語。 / Continue without asking: f2rust reals/arrays, COBOL on s390x, N88 detokenizer.
