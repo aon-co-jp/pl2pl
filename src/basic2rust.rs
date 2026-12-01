@@ -6,6 +6,11 @@
 //! 数値の PRINT は N88 系に合わせる(正の数は前に空白 1 個、数の後ろにも空白 1 個、整数値は小数点なし)。
 use std::collections::BTreeSet;
 
+thread_local! {
+    /// DEF FN の定義: 名前 → (引数名, 本体のトークン)。使う所で引数をトークンごと差し込む。
+    static DEFS: std::cell::RefCell<std::collections::HashMap<String, (Vec<String>, Vec<Tok>)>> = Default::default();
+}
+
 #[derive(Debug, Clone, PartialEq)]
 enum Tok {
     Num(String),
@@ -211,6 +216,47 @@ impl<'a> P<'a> {
                     _ => (format!("({}.chars().next().map(|c| c as u32 as f64).unwrap_or(0.0))", a.0), false, false),
                 })
             }
+            Tok::Id(f) if f.starts_with("FN") && DEFS.with(|d| d.borrow().contains_key(&f)) => {
+                let (params, body) = DEFS.with(|d| d.borrow()[&f].clone());
+                let mut args: Vec<Vec<Tok>> = vec![];
+                if self.op("(") {
+                    self.i += 1;
+                    let (mut cur, mut d) = (vec![], 0);
+                    loop {
+                        let t = self.peek()?.clone();
+                        self.i += 1;
+                        match &t {
+                            Tok::Op(o) if o == "(" => d += 1,
+                            Tok::Op(o) if o == ")" && d == 0 => {
+                                args.push(std::mem::take(&mut cur));
+                                break;
+                            }
+                            Tok::Op(o) if o == ")" => d -= 1,
+                            Tok::Op(o) if o == "," && d == 0 => {
+                                args.push(std::mem::take(&mut cur));
+                                continue;
+                            }
+                            _ => {}
+                        }
+                        cur.push(t);
+                    }
+                }
+                let mut t2 = vec![Tok::Op("(".into())];
+                for tk in &body {
+                    match tk {
+                        Tok::Id(n) if params.contains(n) => {
+                            let k = params.iter().position(|x| x == n).unwrap();
+                            t2.push(Tok::Op("(".into()));
+                            t2.extend(args.get(k).cloned().unwrap_or_default());
+                            t2.push(Tok::Op(")".into()));
+                        }
+                        _ => t2.push(tk.clone()),
+                    }
+                }
+                t2.push(Tok::Op(")".into()));
+                let mut p = P { t: &t2, i: 0, vars: self.vars };
+                p.or()
+            }
             Tok::Id(v) if self.op("(") && !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"].contains(&v.as_str()) => {
                 self.i += 1;
                 let ix = self.or()?;
@@ -326,6 +372,21 @@ impl Ctx<'_> {
         }
         if kw == "RESTORE" {
             return "dp = 0;".into();
+        }
+        if kw == "DEF" {
+            // DEF FNA(X)=X*X
+            let up2 = up.replacen("DEF", "", 1);
+            let eq = up2.find('=');
+            if let Some(eq) = eq {
+                let head: Vec<Tok> = lex(&up2[..eq]);
+                if let Some(Tok::Id(n)) = head.first() {
+                    let params: Vec<String> = head.iter().skip(1).filter_map(|t| if let Tok::Id(x) = t { Some(x.clone()) } else { None }).collect();
+                    let body = lex(&s[3 + eq + 1..]);
+                    DEFS.with(|d| d.borrow_mut().insert(n.clone(), (params, body)));
+                    return format!("// {s}");
+                }
+            }
+            return self.todo(s);
         }
         if kw == "DIM" {
             return self.dim(&s[3..]).unwrap_or_else(|| self.todo(s));
@@ -501,6 +562,7 @@ impl Ctx<'_> {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    DEFS.with(|d| d.borrow_mut().clear());
     let mut lines: Vec<(u32, String)> = vec![];
     for l in src.lines() {
         let l = l.trim_end_matches('\r').trim();
