@@ -132,3 +132,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 xlang の通し試験をRust化 / xlang e2e moved to Rust
 **日本語**: `tests/xlang-check.sh` を `tests/xlang_e2e.rs` に置き換え(c2cpp・cpp2c・rust2c を gcc/g++/rustc で実行して元と一致を確認。gfortran がある時だけ c2f・rust2f・f2c も比較、無ければ「未確認」と表示)。WSL で成功(gfortran 有無は出力の「未確認」表示で区別)。残るシェルは、Python 出力と比べる run-php.sh・numba-check.sh と、外部ツール依存の run-cobol.sh・kokkos-check.sh など。
 **English**: `tests/xlang-check.sh` is replaced by `tests/xlang_e2e.rs` (c2cpp, cpp2c and rust2c are built with gcc/g++/rustc and compared; c2f, rust2f and f2c are compared only when gfortran exists, otherwise "unverified" is printed). It passes in WSL. The remaining shell scripts compare against Python output (run-php.sh, numba-check.sh) or depend on external tools (run-cobol.sh, kokkos-check.sh).
+
+## 2026-12-01 tests/ci.sh の整理 / tests/ci.sh tidy-up
+**日本語**: OpenMP と cport の確認は `cargo test`(`omp_e2e`・`cport_e2e`)が行うようになったので、`tests/ci.sh` から重複を外した。また `cargo test` が失敗しても `grep` が成功して見逃す不具合があったため、`set -eo pipefail` にした(失敗がCIに伝わる)。構文確認(`bash -n`)のみで、CI での実行はこれから。
+**English**: OpenMP and cport are now checked by `cargo test` (`omp_e2e`, `cport_e2e`), so the duplicates were removed from `tests/ci.sh`. Also, a failing `cargo test` was masked because the piped `grep` succeeded; the script now uses `set -eo pipefail` so failures reach CI. Only a syntax check (`bash -n`) was done; the CI run is still to come.
