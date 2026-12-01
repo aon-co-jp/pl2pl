@@ -1,0 +1,9 @@
+10 DIM A(5), N$(2)
+20 FOR I = 0 TO 4: READ A(I): NEXT I
+30 READ N$(0), N$(1)
+40 T = 0
+50 FOR I = 0 TO 4: T = T + A(I): NEXT
+60 PRINT N$(0); " "; N$(1); T
+70 RESTORE: READ X: PRINT X
+80 DATA 3, 1, 4, 1, 5
+90 DATA "PI", "SUM"
