@@ -715,8 +715,9 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                     o.push_str(&format!("{line}\n"));
                 }
             }
-            St::Return(e) => o.push_str(&format!("{ind}! TODO({tag}): return {e}
-")),
+            St::Return(e) => o.push_str(&format!("{ind}rs_ret = {}
+{ind}return
+", f_expr(e))),
             St::Todo(l) => o.push_str(&format!("{ind}! TODO({tag}): {l}\n")),
         }
     }
@@ -867,6 +868,9 @@ pub fn rust2c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Stri
 }
 
 pub fn rust2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    if let Some(c) = rust2f_units(src, name, rep) {
+        return vec![(format!("{}.f90", base(name)), c)];
+    }
     let sts = parse_rust(src, name, rep);
     summary(rep, name, &sts, "rust2f");
     vec![(format!("{}.f90", base(name)), emit_f(&sts, "rust2f", &prog_name(name), rep))]
@@ -955,6 +959,78 @@ mod fn_tests {
         let c = &rust2c(src, "a.rs", &mut r)[0].1;
         for w in ["int add(int a, int b)", "return a + b;", "double half(double x)", "return x / 2.0;", "int main(void)"] {
             assert!(c.contains(w), "missing {w}\n{c}");
+        }
+    }
+}
+
+/// 関数を含む Rust を Fortran へ(関数は program の `contains` の中の function にする)。
+pub fn rust2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String> {
+    let units = rust_units(src);
+    if units.len() < 2 {
+        return None;
+    }
+    let preset: HashMap<String, Ty> = units.iter().filter_map(|(n, _, r, _)| r.map(|t| (n.clone(), t))).collect();
+    let decl = Regex::new(r"^  \S.* :: \w+$").unwrap();
+    let mut main_o = String::new();
+    let mut funcs = String::new();
+    let mut helper = false;
+    for (n, params, ret, mut lines) in units {
+        if let Some(last) = lines.iter().rposition(|x| !x.is_empty()) {
+            let t = lines[last].clone();
+            if ret.is_some() && !t.ends_with(';') && !t.ends_with('{') && !t.ends_with('}') {
+                lines[last] = format!("return {t};");
+            }
+        }
+        let mut vars = preset.clone();
+        for (p, t) in &params {
+            vars.insert(p.clone(), *t);
+        }
+        let text = format!("fn main() {{\n{}\n}}\n", lines.join("\n"));
+        let sts = parse_rust_with(&text, name, rep, vars);
+        summary(rep, name, &sts, "rust2f");
+        let f = emit_f(&sts, "rust2f", "u", rep);
+        helper |= f.contains("rs_f64(");
+        let a = f.find("  implicit none\n").map(|i| i + "  implicit none\n".len()).unwrap_or(0);
+        let b = f.find("contains\n").or_else(|| f.rfind("end program")).unwrap_or(f.len());
+        let body = &f[a..b];
+        if n == "main" {
+            main_o = body.to_string();
+            continue;
+        }
+        let (mut decls, mut stmts) = (String::new(), String::new());
+        for l in body.lines() {
+            if decl.is_match(l) && !params.iter().any(|(p, _)| l.ends_with(&format!(":: {p}"))) {
+                decls.push_str(&format!("  {l}\n"));
+            } else {
+                stmts.push_str(&format!("  {l}\n"));
+            }
+        }
+        let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
+        funcs.push_str(&format!("  function {n}({pn}) result(rs_ret)\n"));
+        for (p, t) in &params {
+            funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
+        }
+        funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_ty(ret.unwrap_or(Ty::Int))));
+    }
+    let prog = prog_name(name);
+    let mut o = format!("! pl2pl rust2f で変換(最初の一歩)。TODO(rust2f) の行は手で直してください。\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}");
+    if helper {
+        o.push_str(RS_F64_F.trim_start_matches("contains\n"));
+    }
+    o.push_str(&format!("end program {prog}\n"));
+    Some(o)
+}
+
+#[cfg(test)]
+mod fn_tests_f {
+    use super::*;
+    #[test]
+    fn rust2f_functions() {
+        let src = "fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\nfn main() {\n    let s = add(3, 4);\n    println!(\"{}\", s);\n}\n";
+        let mut r = vec![];
+        let f = &rust2f(src, "a.rs", &mut r)[0].1;
+        for w in ["function add(a, b) result(rs_ret)", "rs_ret = a + b", "contains", "end function add", "s = add(3, 4)"] {
+            assert!(f.contains(w), "missing {w}\n{f}");
         }
     }
 }

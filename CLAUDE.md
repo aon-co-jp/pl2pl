@@ -183,3 +183,8 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 /demo ページ追加 / /demo page added
 **日本語**: `webpage/demo/index.html` を追加(説明・最新版への Windows .exe リンク・SHA-256 は Releases 参照・署名なしの注記)。公開先 https://easy-web.tokyo/pl2pl/demo/ 。
 **English**: Added `webpage/demo/index.html` (description, Windows .exe links to the latest release, SHA-256 on Releases, unsigned note), served at https://easy-web.tokyo/pl2pl/demo/.
+
+
+## 2026-12-01 rust2f: 関数対応 / rust2f function support
+**日本語**: `pl2pl rust2f` も型つき関数に対応(関数は `contains` 内の `function name(...) result(rs_ret)`、`return` は `rs_ret = ...; return`)。手元PCで gfortran の出力が rustc/gcc と一致(`s=7 h=2.50`)、単体テスト追加。未了: `c2f`(C入力)の関数対応、構造体・参照引数。
+**English**: `pl2pl rust2f` now handles typed functions (as `function name(...) result(rs_ret)` under `contains`; `return` becomes `rs_ret = ...; return`). On the local PC the gfortran output matches rustc/gcc (`s=7 h=2.50`) and a unit test was added. Open: function support for `c2f` (C input), structs and reference parameters.
