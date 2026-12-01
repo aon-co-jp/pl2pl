@@ -35,6 +35,7 @@ pub enum St {
     Print { parts: Vec<Part>, nl: bool },
     Todo(String),
     Return(String),
+    Call(String),
 }
 
 fn todo(out: &mut Vec<St>, rep: &mut Vec<String>, tag: &str, name: &str, i: usize, l: &str) {
@@ -259,6 +260,10 @@ fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool)
             out.push(St::Assign { lhs: v.into(), op: op[..1].into(), rhs: "1".into() });
         } else if let Some(c) = assign.captures(&l) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: c[3].trim().into() });
+        } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| !Regex::new(r#""|&|\[|->|\."#).unwrap().is_match(&c[2]) && !["if", "while", "for", "return", "switch", "printf", "puts", "sizeof"].contains(&&c[1])) {
+            // 値を使わない関数呼び出し文(`show(a);`)
+            let args: Vec<String> = split_args(&c[2]).iter().map(|a| a.trim().to_string()).collect();
+            out.push(St::Call(format!("{}({})", &c[1], args.join(", "))));
         } else {
             todo(&mut out, rep, "C", name, i, &l);
         }
@@ -464,6 +469,10 @@ fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, preset: HashMap
             out.push(St::Return(rust_expr(&c[1])));
         } else if let Some(c) = assign.captures(&l) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: rust_expr(&c[3]) });
+        } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| !Regex::new(r#"\.\w+\(|"|&|\[|::|\w!"#).unwrap().is_match(&c[2]) && !["if", "while", "for", "return", "match"].contains(&&c[1])) {
+            // 値を使わない関数呼び出し文(`show(a);`)。引数は式として変換する
+            let args: Vec<String> = split_args(&c[2]).iter().map(|a| rust_expr(a)).collect();
+            out.push(St::Call(format!("{}({})", &c[1], args.join(", "))));
         } else {
             todo(&mut out, rep, "Rust", name, i, &l);
         }
@@ -558,8 +567,8 @@ pub fn emit_c(sts: &[St], tag: &str) -> String {
                 }
                 o.push_str(&format!("{ind}printf(\"{f}\"{});\n", a.iter().map(|x| format!(", {x}")).collect::<String>()));
             }
-            St::Return(e) => o.push_str(&format!("{ind}return {e};
-")),
+            St::Return(e) => o.push_str(&format!("{ind}return {e};\n")),
+            St::Call(c) => o.push_str(&format!("{ind}{c};\n")),
             St::Todo(l) => o.push_str(&format!("{ind}/* TODO({tag}): {} */\n", l.replace("*/", "* /"))),
         }
     }
@@ -726,6 +735,7 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
             St::Return(e) => o.push_str(&format!("{ind}rs_ret = {}
 {ind}return
 ", f_expr(e))),
+            St::Call(c) => o.push_str(&format!("{ind}call {c}\n")),
             St::Todo(l) => o.push_str(&format!("{ind}! TODO({tag}): {l}\n")),
         }
     }
@@ -903,8 +913,8 @@ mod tests {
     #[test]
     fn c2f_todo_kept() {
         let mut r = vec![];
-        let t = &c2f("int main(void) {\n    int a[3];\n    foo(1);\n}\n", "b.c", &mut r)[0].1;
-        assert!(t.contains("! TODO(c2f): int a[3];") && t.contains("! TODO(c2f): foo(1);") && r.len() >= 3, "{t}\n{r:?}");
+        let t = &c2f("int main(void) {\n    int a[3];\n    foo(&a);\n}\n", "b.c", &mut r)[0].1;
+        assert!(t.contains("! TODO(c2f): int a[3];") && t.contains("! TODO(c2f): foo(&a);") && r.len() >= 3, "{t}\n{r:?}");
     }
     const R: &str = "fn main() {\n    let mut s: i64 = 0;\n    let n = 5;\n    let mut x = 0.5;\n    for i in 1..=n {\n        if i % 2 == 1 {\n            s += i as i64 * 3_000;\n        } else {\n            x *= 2.0;\n        }\n    }\n    let ok = s > 10;\n    println!(\"s={} x={:.3} n={:4} ok={}\", s, x, n, ok);\n    print!(\"{{done}}\");\n    println!();\n}\n";
     #[test]
@@ -1017,11 +1027,20 @@ pub fn rust2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
             }
         }
         let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
-        funcs.push_str(&format!("  ! 元の Rust の関数 `{n}`。pl2pl rust2f で変換\n  function {n}({pn}) result(rs_ret)\n"));
+        // 戻り値なし(void)は subroutine、ある場合は function(`call 名前(...)` と対応する)
+        if ret.is_none() {
+            funcs.push_str(&format!("  ! 元の Rust の関数 `{n}`(戻り値なし)。pl2pl rust2f で変換\n  subroutine {n}({pn})\n"));
+        } else {
+            funcs.push_str(&format!("  ! 元の Rust の関数 `{n}`。pl2pl rust2f で変換\n  function {n}({pn}) result(rs_ret)\n"));
+        }
         for (p, t) in &params {
             funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
         }
-        funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_ty(ret.unwrap_or(Ty::Int))));
+        if ret.is_none() {
+            funcs.push_str(&format!("{decls}{stmts}  end subroutine {n}\n\n"));
+        } else {
+            funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_ty(ret.unwrap_or(Ty::Int))));
+        }
     }
     let prog = prog_name(name);
     let mut o = format!("! pl2pl rust2f で変換(最初の一歩)。TODO(rust2f) の行は手で直してください。\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}");
@@ -1048,7 +1067,7 @@ mod fn_tests_f {
 
 /// C の関数(`int add(int a, int b) { ... }`)を含むソースの分割。
 fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
-    let sig = Regex::new(r"^(int|long long|double|bool)\s+(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
+    let sig = Regex::new(r"^(void|int|long long|double|bool)\s+(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
     let ty_of = |t: &str| match t.trim() {
         "long long" => Ty::Long,
         "double" | "float" => Ty::Double,
@@ -1073,7 +1092,7 @@ fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>
                         })
                         .collect()
                 };
-                cur = Some((c[2].to_string(), params, Some(ty_of(&c[1])), vec![]));
+                cur = Some((c[2].to_string(), params, if &c[1] == "void" { None } else { Some(ty_of(&c[1])) }, vec![]));
                 depth = 1;
             }
             continue;
@@ -1118,11 +1137,20 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
             }
         }
         let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
-        funcs.push_str(&format!("  ! 元の C の関数 `{n}`。pl2pl c2f で変換\n  function {n}({pn}) result(rs_ret)\n"));
+        // 戻り値なし(void)は subroutine、ある場合は function(`call 名前(...)` と対応する)
+        if ret.is_none() {
+            funcs.push_str(&format!("  ! 元の C の関数 `{n}`(戻り値なし)。pl2pl c2f で変換\n  subroutine {n}({pn})\n"));
+        } else {
+            funcs.push_str(&format!("  ! 元の C の関数 `{n}`。pl2pl c2f で変換\n  function {n}({pn}) result(rs_ret)\n"));
+        }
         for (p, t) in &params {
             funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
         }
-        funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_ty(ret.unwrap_or(Ty::Int))));
+        if ret.is_none() {
+            funcs.push_str(&format!("{decls}{stmts}  end subroutine {n}\n\n"));
+        } else {
+            funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_ty(ret.unwrap_or(Ty::Int))));
+        }
     }
     let prog = prog_name(name);
     let mut o = format!("! pl2pl c2f で変換(最初の一歩)。TODO(c2f) の行は手で直してください。\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}");
