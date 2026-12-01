@@ -446,6 +446,14 @@ pub fn extract_fbasic(img: &[u8], out: &std::path::Path) -> Result<Vec<String>, 
             std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
             std::fs::write(&p, &data).map_err(|e| e.to_string())?;
             rep.push(format!("{fname}\t種類 {ty}{}\t{} バイト", if asc == 0xff { " ASCII" } else { "" }, data.len()));
+            if ty == 0 && asc == 0 {
+                let tp = out.join(format!("{}.bas", nm.replace(['/', '\\', ':'], "_")));
+                match fbasic_detokenize(&data) {
+                    Some(t) if !tp.exists() => { std::fs::write(&tp, t).map_err(|e| e.to_string())?; rep.push(format!("{}\t中間コードを文字へ / detokenized", tp.display())); }
+                    Some(_) => {}
+                    None => rep.push(format!("{fname}\t保護つきなどで文字へ戻せず / not detokenized")),
+                }
+            }
         }
     }
     Ok(rep)
@@ -478,5 +486,90 @@ mod fbasic_tests {
         assert_eq!(got[9 * 256], b'Z');
         let _ = std::fs::remove_file(dir.join("HELLO.txt"));
         let _ = std::fs::remove_dir(&dir);
+    }
+}
+
+fn fb_float(d: &[u8]) -> f64 {
+    // [指数(上位ビット=仮数の符号)] + 仮数。yas-sim の decode_float/double と同じ解釈
+    let mut e = (d[0] & 0x7f) as i32;
+    if e & 0x40 != 0 { e = (e ^ 0x7f) - 1; }
+    let mut m = 0u64;
+    for (k, &b) in d[1..].iter().enumerate() { m = (m << 8) | if k == 0 { (b | 0x80) as u64 } else { b as u64 }; }
+    let _ = d[0] & 0x80; // 符号(元実装は MSB を仮数へ戻すだけで負号を付けない)
+    m as f64 / (1u64 << (8 * (d.len() - 1))) as f64 * 2f64.powi(e)
+}
+
+/// F-BASIC の中間コード(保護なし、先頭 0xFF)を文字の BASIC に戻す。
+pub fn fbasic_detokenize(d: &[u8]) -> Option<String> {
+    use crate::fbasic_ir::{IR, IR_FF};
+    if d.first() != Some(&0xff) || d.len() < 3 { return None; }
+    let kw = |t: &[(u8, &'static str)], c: u8| t.iter().find(|x| x.0 == c).map(|x| x.1);
+    let (mut out, mut i) = (String::new(), 3usize);
+    let mut bytes: Vec<u8> = Vec::new();
+    let flush = |b: &mut Vec<u8>, o: &mut String| { if !b.is_empty() { o.push_str(&sjis_to_utf8(b).0); b.clear(); } };
+    while i + 4 <= d.len() {
+        if d[i] == 0 && d[i + 1] == 0 { break; } // リンク 0 = 終わり
+        let ln = u16::from_be_bytes([d[i + 2], d[i + 3]]);
+        i += 4;
+        out.push_str(&ln.to_string());
+        let mut first = true;
+        let (mut in_str, mut rem) = (false, false);
+        while i < d.len() && d[i] != 0 {
+            let c = d[i];
+            if in_str || rem {
+                bytes.push(c);
+                if c == b'"' && in_str { in_str = false; }
+                i += 1; continue;
+            }
+            if c == b':' && first { i += 1; continue; }
+            if c == 0xfe && i + 1 < d.len() {
+                flush(&mut bytes, &mut out);
+                let ty = d[i + 1];
+                let n = match ty { 0x01 => 1, 0x02 | 0xf2 => 2, 0x04 => 4, 0x08 => 8, _ => 0 };
+                let v = d.get(i + 2..i + 2 + n)?;
+                let s = match ty {
+                    0x01 => (v[0] as i8).to_string(),
+                    0x02 => i16::from_be_bytes([v[0], v[1]]).to_string(),
+                    0xf2 => u16::from_be_bytes([v[0], v[1]]).to_string(),
+                    0x04 | 0x08 => { let f = fb_float(v); if f.fract() == 0.0 { format!("{}{}", f as i64, if ty == 4 { "!" } else { "#" }) } else { f.to_string() } }
+                    _ => String::new(),
+                };
+                if first { out.push(' '); }
+                out.push_str(&s);
+                i += 2 + n; first = false; continue;
+            }
+            let k = if c == 0xff && i + 1 < d.len() { i += 1; kw(IR_FF, d[i]) } else if c >= 0x80 { kw(IR, c) } else { None };
+            if first { out.push(' '); first = false; }
+            match k {
+                Some(w) => {
+                    flush(&mut bytes, &mut out);
+                    if (w == "'" || w == "ELSE") && out.ends_with(':') { out.pop(); }
+                    out.push_str(w);
+                    if w == "REM" || w == "'" { rem = true; }
+                }
+                None => { bytes.push(c); if c == b'"' { in_str = true; } }
+            }
+            i += 1;
+        }
+        flush(&mut bytes, &mut out);
+        out.push('\n');
+        i += 1;
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod detok_tests {
+    #[test]
+    fn detok_basic() {
+        let ff = |w: &str| crate::fbasic_ir::IR.iter().find(|x| x.1 == w).unwrap().0;
+        let mut p = vec![0xff, 0, 0];
+        // 10 PRINT "A";12
+        p.extend([0x12, 0x34, 0, 10, ff("PRINT"), b'"', b'A', b'"', b';', 0xfe, 0x01, 12, 0]);
+        // 20 ' x
+        p.extend([0x12, 0x40, 0, 20, b':', ff("'"), b' ', b'x', 0]);
+        p.extend([0, 0]);
+        assert_eq!(super::fbasic_detokenize(&p).unwrap(), "10 PRINT\"A\";12\n20 ' x\n");
+        assert!(super::fb_float(&[0x81, 0x00, 0x00, 0x00]) == 1.0);
     }
 }
