@@ -1509,7 +1509,7 @@ fn split_one_liners(src: &str) -> String {
                 }
             }
         }
-        if depth < 6 && !t.starts_with('#') && !t.contains("//") && !t.starts_with("struct") && !t.starts_with("enum") && !t.starts_with("typedef") {
+        if depth < 6 && !t.starts_with('#') && !t.contains("//") && !t.starts_with("typedef") {
             let (pre, t2) = if let Some(r) = t.strip_prefix('}') { ("} ", r.trim_start()) } else { ("", t) };
             if let Some((a, b)) = open_close(t2) {
                 let core = t2[..a].trim_end();

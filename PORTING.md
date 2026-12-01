@@ -98,3 +98,7 @@
 ## 2026-12-01 c2rust 連結リスト(複数行の関数)
 **日本語**: 複数行で書いた `Node *push(Node *h,int v)`・malloc・`->`・free の連結リストは TODO 0件で変換でき、出力 55 が gcc と一致(`linkedlist.c` をサンプルに追加)。未対応は「関数を1行に書いた形」(`Node *push(...) { ... }`)だけ。
 **English**: A linked list written with multi-line functions (`Node *push(Node *h,int v)`, malloc, `->`, free) converts with 0 TODOs and prints 55 like gcc (`linkedlist.c` added as a sample). Only the one-line function form (`Node *push(...) { ... }`) remains unsupported.
+
+## 2026-12-01 c2rust 1行形式の関数(構造体ポインタ)に対応
+**日本語**: `static Node *push(Node *h,int v) { ... }` のように関数を1行に書いた形が、構造体の定義と同じ扱いで除外されていたのを直した(`split_one_liners`、`)` で終わる見出しだけを対象)。連結リストは TODO 0件で gcc と一致(55)、`linkedlist1.c` をサンプル追加、cargo test 全成功(77件+通し4本)。未確認: 関数ポインタ引数 `int (*f)(int)`。
+**English**: One-line functions such as `static Node *push(Node *h,int v) { ... }` were skipped because they were treated like struct definitions; fixed in `split_one_liners` (only headers ending in `)` are split). The linked list now has 0 TODOs and matches gcc (55); `linkedlist1.c` added as a sample; cargo test passes (77 plus 4 end-to-end). Unverified: function-pointer parameters `int (*f)(int)`.
