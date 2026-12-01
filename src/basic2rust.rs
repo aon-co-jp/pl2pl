@@ -388,7 +388,8 @@ impl Ctx<'_> {
     fn todo(&mut self, s: &str) -> String {
         let kw = s.to_ascii_uppercase().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_string();
         let d = DIALECT.with(|d| d.borrow().clone());
-        if model_specific(&d, &kw) {
+        let kw2: String = s.to_ascii_uppercase().split_whitespace().take(2).collect::<Vec<_>>().join(" ");
+        if model_specific(&d, &kw) || model_specific(&d, &kw2) {
             self.rep.push(format!("{}: {} 行: 機種固有({d}) / model-specific ({d}): `{}`", self.name, self.ln, s));
             return format!("// TODO(basic2rust, {d}): {s}");
         }
@@ -431,7 +432,7 @@ impl Ctx<'_> {
         if kw == "DIM" {
             return self.dim(&s[3..]).unwrap_or_else(|| self.todo(s));
         }
-        if kw == "INPUT" && !up.starts_with("INPUT$") {
+        if kw == "INPUT" && !up.starts_with("INPUT$") && !up.starts_with("INPUT WAIT") {
             return self.input(&s[5..]).unwrap_or_else(|| self.todo(s));
         }
         if kw == "READ" {
@@ -654,8 +655,9 @@ fn model_specific(d: &str, kw: &str) -> bool {
     let common = ["SCREEN", "COLOR", "LINE", "PSET", "PRESET", "CIRCLE", "PAINT", "WIDTH", "CONSOLE", "PEEK", "POKE", "EXEC", "CALL", "OUT", "INP", "PLAY", "SOUND", "OPEN", "CLOSE", "LOAD", "SAVE", "DEFUSR", "USR", "KEY", "GET", "PUT"];
     let own: &[&str] = match d {
         "fbasic" => &["SYMBOL", "CONNECT", "TERM", "MON", "INTERVAL", "MERGE"],
-        // 日立(ベーシックマスター レベル3・MB-S1 など)は独自命令の資料を未確認。共通の機種固有命令だけで判定する。
-        "hitachi" => &[],
+        // 日立 ベーシックマスター レベル3(MB-6890)の解説書(archive.org、一部のみ読了)で見た機種寄りの命令。
+        // INPUT WAIT(時間制限つき入力)・TERM(端末モード)・PEN(ライトペン)・DSKINI(ディスク初期化)など。
+        "hitachi" => &["TERM", "MON", "EXEC", "PEN", "DSKINI", "FILES", "FIELD", "LSET", "RSET", "NAME", "DRAW", "INPUT WAIT"],
         "msx" => &["VPOKE", "VPEEK", "SPRITE", "BASE", "VDP", "STRIG", "STICK", "BSAVE", "BLOAD"],
         _ => &["DEF SEG", "MOUSE", "ROLL", "VIEW", "WINDOW", "BSAVE", "BLOAD"],
     };
