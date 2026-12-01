@@ -281,7 +281,8 @@ fn run<F: FnMut(&str, &str, &mut Vec<String>) -> Vec<(String, String)>>(input: &
 /// 変換後の Rust に添える、セキュリティ・速度の雛形(仕様: README「変換後のコードは高セキュリティ・高速」)。
 fn write_hardening(out: &Path) {
     let files: [(&str, &str); 4] = [
-        ("hardening/Cargo-release-profile.toml", "# Cargo.toml の末尾へ貼り付ける(高速・小さく・パニックで止まる)\n[profile.release]\nopt-level = 3\nlto = true\ncodegen-units = 1\npanic = \"abort\"\noverflow-checks = true\n\n# 安全のため lib.rs / main.rs の先頭にも:\n# #![forbid(unsafe_code)]\n"),
+        ("hardening/Cargo-release-profile.toml", "# Cargo.toml の末尾へ貼り付ける(高速・小さく・パニックで止まる)\n[profile.release]\nopt-level = 3\nlto = true\ncodegen-units = 1\npanic = \"abort\"\noverflow-checks = true\n\n# unsafe を含まない出力なら lib.rs / main.rs の先頭に #![forbid(unsafe_code)] を付ける\n# (生ポインターを使う出力は付けられない: PL2PL-REPORT.md の unsafe 件数を減らしてから)\n"),
+        ("hardening/MAINTAINING.md", "# 保守しやすさの約束 / Maintainability\n\n- 変換前の関数・変数の名前を保つ(対応表は PL2PL-REPORT.md)。\n- 各関数に「何をするか・元のどこか」のコメントを付ける。複雑な所には理由のコメントを付ける。\n- 1 関数 1 役割、長い関数は分ける。TODO(<変換器>) は理由つきで残す。\n- cargo fmt と cargo clippy -- -D warnings を通す。元の出力と一致するテストを付ける。\n- 元のソースの行番号をコメントで残し、再開発のとき差分を追える。\n"),
         ("hardening/deny.toml", "# cargo deny check で脆弱性・ライセンス・重複版を検査\n[advisories]\nyanked = \"deny\"\n\n[bans]\nmultiple-versions = \"warn\"\n\n[sources]\nunknown-registry = \"deny\"\nunknown-git = \"deny\"\n"),
         ("hardening/audit.yml", "# .github/workflows/audit.yml へ置く: 毎週と依存変更時に脆弱性を検査\nname: audit\non:\n  schedule:\n    - cron: '0 3 * * 1'\n  push:\n    paths: ['Cargo.lock', 'Cargo.toml']\njobs:\n  audit:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: cargo install cargo-audit --locked && cargo audit\n"),
     ];
