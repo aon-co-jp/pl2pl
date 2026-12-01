@@ -71,6 +71,34 @@ fn var(name: &str, vars: &mut BTreeSet<String>) -> String {
     r
 }
 
+/// 添字: 1 次元は i、2 次元は i * (2 次元目の大きさ) + j。3 次元以上は未対応。
+fn index(a: &str, ixs: &[(String, bool, bool)]) -> Option<String> {
+    match ixs {
+        [i] => Some(format!("({}) as usize", tn(i))),
+        [i, j] => Some(format!("({}) as usize * d_{a} + ({}) as usize", tn(i), tn(j))),
+        _ => None,
+    }
+}
+
+/// トークン列を括弧の外の `,` で分ける。
+fn split_toks(t: &[Tok]) -> Vec<Vec<Tok>> {
+    let (mut v, mut cur, mut d) = (vec![], vec![], 0);
+    for tk in t {
+        match tk {
+            Tok::Op(o) if o == "(" => d += 1,
+            Tok::Op(o) if o == ")" => d -= 1,
+            Tok::Op(o) if o == "," && d == 0 => {
+                v.push(std::mem::take(&mut cur));
+                continue;
+            }
+            _ => {}
+        }
+        cur.push(tk.clone());
+    }
+    v.push(cur);
+    v
+}
+
 fn arr(name: &str, vars: &mut BTreeSet<String>) -> String {
     let base = name.trim_end_matches(['%', '!', '#']);
     let r = if let Some(b) = base.strip_suffix('$') { format!("as_{}", b.to_ascii_lowercase()) } else { format!("a_{}", base.to_ascii_lowercase()) };
@@ -259,14 +287,18 @@ impl<'a> P<'a> {
             }
             Tok::Id(v) if self.op("(") && !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"].contains(&v.as_str()) => {
                 self.i += 1;
-                let ix = self.or()?;
+                let mut ixs = vec![self.or()?];
+                while self.op(",") {
+                    self.i += 1;
+                    ixs.push(self.or()?);
+                }
                 if !self.op(")") {
                     return None;
                 }
                 self.i += 1;
                 let st = v.contains('$');
                 let a = arr(&v, self.vars);
-                Some((format!("{a}[({}) as usize]{}", tn(&ix), if st { ".clone()" } else { "" }), st, false))
+                Some((format!("{a}[{}]{}", index(&a, &ixs)?, if st { ".clone()" } else { "" }), st, false))
             }
             Tok::Id(v) if !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"].contains(&v.as_str()) => {
                 let s = v.contains('$');
@@ -447,8 +479,12 @@ impl Ctx<'_> {
         match t.as_slice() {
             [Tok::Id(v)] => Some((var(v, &mut self.vars), v.contains('$'))),
             [Tok::Id(v), Tok::Op(o), rest @ ..] if o == "(" && matches!(rest.last(), Some(Tok::Op(c)) if c == ")") => {
-                let ix = expr(&rest[..rest.len() - 1], &mut self.vars)?;
-                Some((format!("{}[({}) as usize]", arr(v, &mut self.vars), tn(&ix)), v.contains('$')))
+                let mut ixs = vec![];
+                for part in split_toks(&rest[..rest.len() - 1]) {
+                    ixs.push(expr(&part, &mut self.vars)?);
+                }
+                let a = arr(v, &mut self.vars);
+                Some((format!("{a}[{}]", index(&a, &ixs)?), v.contains('$')))
             }
             _ => None,
         }
@@ -459,10 +495,17 @@ impl Ctx<'_> {
             let t = lex(&it);
             match t.as_slice() {
                 [Tok::Id(v), Tok::Op(l), r @ ..] if l == "(" && matches!(r.last(), Some(Tok::Op(c)) if c == ")") => {
-                    let n = expr(&r[..r.len() - 1], &mut self.vars)?;
+                    let mut ns = vec![];
+                    for part in split_toks(&r[..r.len() - 1]) {
+                        ns.push(tn(&expr(&part, &mut self.vars)?));
+                    }
                     let a = arr(v, &mut self.vars);
                     let init = if v.contains('$') { "String::new()" } else { "0.0" };
-                    o += &format!("{a} = vec![{init}; ({}) as usize + 1]; ", tn(&n));
+                    match ns.as_slice() {
+                        [n] => o += &format!("{a} = vec![{init}; ({n}) as usize + 1]; "),
+                        [n, m] => o += &format!("{a} = vec![{init}; (({n}) as usize + 1) * (({m}) as usize + 1)]; d_{a} = ({m}) as usize + 1; "),
+                        _ => return None,
+                    }
                 }
                 _ => return None,
             }
@@ -628,10 +671,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     }
     // 配列は DIM が無くても添字 10 まで使える(BASIC の既定)。
     for v in cx.vars.iter().filter(|v| v.starts_with("a_")) {
-        decl += &format!("    let mut {v}: Vec<f64> = vec![0.0; 11];\n");
+        decl += &format!("    let mut {v}: Vec<f64> = vec![0.0; 121];\n    let mut d_{v}: usize = 11;\n");
     }
     for v in cx.vars.iter().filter(|v| v.starts_with("as_")) {
-        decl += &format!("    let mut {v}: Vec<String> = vec![String::new(); 11];\n");
+        decl += &format!("    let mut {v}: Vec<String> = vec![String::new(); 121];\n    let mut d_{v}: usize = 11;\n");
     }
     decl += "    let mut dp: usize = 0;\n";
     let data_lit: Vec<String> = data.iter().map(|d| format!("{d:?}")).collect();
