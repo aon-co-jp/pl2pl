@@ -233,3 +233,52 @@ pub fn to_rtf(text: &str) -> String {
     o.push('}');
     o
 }
+
+fn crc32(d: &[u8]) -> u32 {
+    let mut c = 0xFFFF_FFFFu32;
+    for &b in d {
+        c ^= b as u32;
+        for _ in 0..8 { c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 }; }
+    }
+    !c
+}
+
+/// 最小の docx(無圧縮 zip、段落=1行)。
+pub fn to_docx(text: &str) -> Vec<u8> {
+    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let mut body = String::new();
+    for l in text.lines() {
+        body.push_str(&format!(r#"<w:p><w:r><w:t xml:space="preserve">{}</w:t></w:r></w:p>"#, esc(l)));
+    }
+    let files: Vec<(&str, String)> = vec![
+        ("[Content_Types].xml", r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#.into()),
+        ("_rels/.rels", r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#.into()),
+        ("word/document.xml", format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{}</w:body></w:document>"#, body)),
+    ];
+    let (mut out, mut cd) = (Vec::new(), Vec::new());
+    for (name, data) in &files {
+        let (n, d) = (name.as_bytes(), data.as_bytes());
+        let (crc, off) = (crc32(d), out.len() as u32);
+        let mut h = Vec::new();
+        h.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        h.extend_from_slice(&crc.to_le_bytes());
+        h.extend_from_slice(&(d.len() as u32).to_le_bytes());
+        h.extend_from_slice(&(d.len() as u32).to_le_bytes());
+        h.extend_from_slice(&(n.len() as u16).to_le_bytes());
+        h.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+        out.extend_from_slice(&h); out.extend_from_slice(n); out.extend_from_slice(d);
+        cd.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+        cd.extend_from_slice(&[20, 0]); cd.extend_from_slice(&h);
+        cd.extend_from_slice(&[0u8; 10]); cd.extend_from_slice(&off.to_le_bytes()); cd.extend_from_slice(n);
+    }
+    let (cdo, cdl) = (out.len() as u32, cd.len() as u32);
+    out.extend_from_slice(&cd);
+    out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+    out.extend_from_slice(&[0, 0, 0, 0]);
+    out.extend_from_slice(&(files.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(files.len() as u16).to_le_bytes());
+    out.extend_from_slice(&cdl.to_le_bytes()); out.extend_from_slice(&cdo.to_le_bytes());
+    out.extend_from_slice(&[0, 0]);
+    out
+}
