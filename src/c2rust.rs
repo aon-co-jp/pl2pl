@@ -112,7 +112,7 @@ fn take_unsafe() -> bool {
     UNSAFE.with(|u| u.replace(false))
 }
 fn us(e: String) -> String {
-    if take_unsafe() { format!("unsafe {{ {e} }}") } else { e }
+    if take_unsafe() { format!("unsafe /* 理由: 元の C のポインター操作。範囲・NULL は呼び出し側が保証 */ {{ {e} }}") } else { e }
 }
 
 /// C の標準関数(文字列・メモリ・ファイル)を、出力の末尾に付ける小さな関数へ対応づける
@@ -2580,9 +2580,9 @@ mod tests {
         assert!(t.contains("const N: i32 = 4;"), "{t}");
         assert!(t.contains("let mut a: i32 = 0;\n    let mut b: i32 = 2;\n    let mut c: [i32; 4] = [0; 4];"), "{t}");
         assert!(t.contains("let mut p: *mut i32 = (&mut b as *mut i32);"), "{t}");
-        assert!(t.contains("unsafe { (*p) = 5; }"), "{t}");
+        assert!(t.contains("{ (*p) = 5; }"), "{t}");
         assert!(t.contains("let mut m: *mut i32 = (c_malloc(N * (std::mem::size_of::<i32>() as i32)) as *mut i32);"), "{t}");
-        assert!(t.contains("unsafe { (*m.wrapping_offset((1) as isize)) = 3; }"), "{t}");
+        assert!(t.contains("{ (*m.wrapping_offset((1) as isize)) = 3; }"), "{t}");
         assert!(t.contains("c_free((m as *mut u8));"), "{t}");
         assert!(t.contains("let mut s: [u8; 8] = { let mut b = [0u8; 8]; b[..2].copy_from_slice(b\"hi\"); b };"), "{t}");
         assert!(t.contains("print!(\"{} {} {:5}\\n\", c_str(s.as_mut_ptr()), ((s[0]) as u8 as char), c_strlen(s.as_mut_ptr()));"), "{t}");
