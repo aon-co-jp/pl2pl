@@ -168,3 +168,8 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 c2rust 関数ポインタ引数を確認
 **日本語**: `int apply(int (*f)(int), int v)` と `apply(dbl, 4)` は TODO 0件で gcc と一致(8 25)。`funcptr.c` をサンプル追加(コード変更なし)。
 **English**: `int apply(int (*f)(int), int v)` and `apply(dbl, 4)` convert with 0 TODOs and match gcc (8 25). `funcptr.c` added as a sample (no code change).
+
+
+## 2026-12-01 更新ルールの確認 / Update rule confirmed
+**日本語**: 作業のたびに README・CLAUDE・PORTING・POLICY を日英で更新し、push し、VPS にクローンがあれば `fetch`+`merge --ff-only` で反映する(ユーザー指示「毎回して下さい」)。pl2pl は VPS にクローンが無いため、反映対象なし。
+**English**: On every change, update README, CLAUDE, PORTING and POLICY in Japanese and English, push, and fast-forward the VPS clone if one exists (user instruction: "do it every time"). pl2pl has no VPS clone, so nothing to deploy.
