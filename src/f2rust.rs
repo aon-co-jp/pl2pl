@@ -211,7 +211,7 @@ pub(crate) fn split_commas(s: &str) -> Vec<String> {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let expanded = expand_oneline_if(src);
+    let expanded = expand_oneline_if(&expand_select_case(src));
     let src = expanded.as_str();
     let prog = Regex::new(r"(?i)^program\s+\w+$").unwrap();
     let endprog = Regex::new(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
