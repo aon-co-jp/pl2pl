@@ -412,3 +412,71 @@ mod docx_tests {
         assert_eq!(super::from_docx(&super::to_docx(t)).unwrap(), t);
     }
 }
+
+/// 富士通 FM-7 系 F-BASIC(Disk BASIC)のディスク(2D、256バイト×16セクタ、平らな像)からファイルを取り出す。
+/// 配置は yas-sim/floppy_image_library_d88_d77(Apache-2.0)の記述に従う:
+/// FAT=LBA 32(C1 H0 R1)の 6 バイト目から 1 クラスタ 1 バイト、ディレクトリ=LBA 35 から 28 セクタ・1件32バイト、
+/// クラスタ0=トラック4(LBA 64)、1クラスタ=8セクタ、0xC0〜0xC7=最終(使用セクタ数-1)、0xFD=最終で0セクタ。
+pub fn extract_fbasic(img: &[u8], out: &std::path::Path) -> Result<Vec<String>, String> {
+    const SS: usize = 256;
+    let sec = |lba: usize| img.get(lba * SS..lba * SS + SS);
+    let fat = sec(32).ok_or("FAT が無い / no FAT")?;
+    let mut rep = Vec::new();
+    for s in 0..28 {
+        let Some(d) = sec(35 + s) else { break };
+        for e in d.chunks(32) {
+            let (name, ty, asc, rnd, top) = (&e[0..8], e[11], e[12], e[13], e[14] as usize);
+            if name[0] == 0 || name[0] == 0xff { continue; }
+            if ty > 2 || !matches!(asc, 0 | 0xff) || !matches!(rnd, 0 | 0xff) || top > 151 { continue; }
+            let (mut data, mut c, mut guard) = (Vec::new(), top, 0);
+            loop {
+                guard += 1;
+                if guard > 160 { return Err("FAT が循環 / FAT loop".into()); }
+                let nx = fat[5 + c];
+                let used = match nx { 0..=0x97 => 8, 0xc0..=0xc7 => (nx & 0x0f) as usize + 1, 0xfd => 0, _ => return Err(format!("FAT が不正 {nx:#x} / bad FAT")) };
+                let base = 64 + c * 8;
+                for k in 0..used { data.extend_from_slice(sec(base + k).ok_or("像が短い / image too short")?); }
+                if nx <= 0x97 { c = nx as usize } else { break }
+            }
+            let nm = sjis_to_utf8(name).0.trim_end().to_string();
+            let ext = match (ty, asc) { (0, 0xff) | (1, 0xff) => "txt", (0, _) => "bas.bin", (1, _) => "dat", _ => "bin" };
+            let fname = format!("{}.{}", nm.replace(['/', '\\', ':'], "_"), ext);
+            let p = out.join(&fname);
+            if p.exists() { rep.push(format!("{fname}\t既にあるので上書きせず / exists")); continue; }
+            std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+            std::fs::write(&p, &data).map_err(|e| e.to_string())?;
+            rep.push(format!("{fname}\t種類 {ty}{}\t{} バイト", if asc == 0xff { " ASCII" } else { "" }, data.len()));
+        }
+    }
+    Ok(rep)
+}
+
+#[cfg(test)]
+mod fbasic_tests {
+    #[test]
+    fn fbasic_two_clusters() {
+        let mut img = vec![0xe5u8; 80 * 16 * 256];
+        let fat = 32 * 256;
+        for c in 0..152 { img[fat + 5 + c] = 0xff; }
+        img[fat + 5 + 3] = 7;      // 3 -> 7
+        img[fat + 5 + 7] = 0xc1;   // 7 は最終、2 セクタ使用
+        let d = 35 * 256;
+        img[d..d + 32].fill(0);
+        img[d..d + 8].copy_from_slice(b"HELLO   ");
+        img[d + 11] = 0; img[d + 12] = 0xff; img[d + 13] = 0; img[d + 14] = 3;
+        img[d + 32] = 0; // 次は削除済み
+        for k in (d + 64..d + 256).step_by(32) { img[k] = 0xff; }
+        for s in 0..28 { if s > 0 { img[(35 + s) * 256] = 0xff; for k in (0..256).step_by(32) { img[(35 + s) * 256 + k] = 0xff; } } }
+        img[(64 + 3 * 8) * 256] = b'A';
+        img[(64 + 7 * 8 + 1) * 256] = b'Z';
+        let dir = std::env::temp_dir().join(format!("pl2pl-fb-{}", std::process::id()));
+        let r = super::extract_fbasic(&img, &dir).unwrap();
+        assert_eq!(r.len(), 1, "{r:?}");
+        let got = std::fs::read(dir.join("HELLO.txt")).unwrap();
+        assert_eq!(got.len(), 10 * 256);
+        assert_eq!(got[0], b'A');
+        assert_eq!(got[9 * 256], b'Z');
+        let _ = std::fs::remove_file(dir.join("HELLO.txt"));
+        let _ = std::fs::remove_dir(&dir);
+    }
+}
