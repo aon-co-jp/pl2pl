@@ -165,3 +165,22 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 c2f: 関数対応 / c2f function support
 **日本語**: `pl2pl c2f` が C の関数(`int add(int a, int b) { return a + b; }`)に対応し、`contains` 内の function へ変換。初期値に関数呼び出しを含む宣言(`int s = add(3, 4);`)も通る。手元PCで gfortran の出力が gcc と一致(`s=7 h=2.50`)、単体テスト追加。これで rust2c/rust2f/c2f の関数対応が揃った。未了: 構造体・ポインター・参照引数・void 関数。
 **English**: `pl2pl c2f` now handles C functions (`int add(int a, int b) { return a + b; }`), emitting functions under `contains`; declarations whose initializer calls a function (`int s = add(3, 4);`) also pass. On the local PC the gfortran output matches gcc (`s=7 h=2.50`) and a unit test was added. Function support is now complete for rust2c, rust2f and c2f. Open: structs, pointers, reference parameters and void functions.
+
+
+## 2026-12-01 仕様: 変換後のコードは高セキュリティ・高速・脆弱性が出にくい / Spec: converted code must be high-security, high-speed and resistant to frequent vulnerabilities
+
+**日本語(ユーザー指示)**: pl2pl が出力するコードは、**ハイセキュリティ・ハイスピードで、頻繁な脆弱性問題が起きにくい**ことを仕様とする。
+- **メモリ安全**: 変換先は既定で安全な Rust(`unsafe` を出さない・生ポインターより参照や `Vec`/`Option`)。どうしても `unsafe` が要る所は TODO と理由を出して人が確認する。範囲外アクセスは境界検査、整数は `checked_*`/`wrapping_*` を意図して選ぶ。
+- **入口の防御**: 外から入る JSON は RS-JSON の `parse_secure`(サイズ・深さ・重複キーの上限つき)で読む。SQL はプレースホルダー(文字列連結で作らない)。ファイルパスは `..` を拒否。
+- **API**: 新しい REST は作らない(Versionless の Connect のみ)。生成サーバーは待ち受け既定を `127.0.0.1`、タイムアウト・本文サイズ上限・同時接続上限を持つ。秘密は出力に書かず環境変数やファイルから読む。
+- **依存を最小に**: 依存クレートは必要最小限で版を固定(`Cargo.lock` を同梱)。出力に `cargo audit`/`cargo deny` の CI 設定を付ける。メジャー更新の頻度が低い成熟したクレートを選ぶ。
+- **速度**: 生成物の `Cargo.toml` はリリースで `opt-level=3`・`lto`・`codegen-units=1`・`panic=abort`(適する場合)。不要なコピーや動的確保を避ける。速度は実測(元のコードと出力の一致を保ったまま)で確認する。
+- **正直な現状**: これは仕様(守るべき基準)。現時点の `c2rust` は生ポインター・`unsafe` を使う箇所があり、`Cargo.toml` の最適化設定・`cargo audit` の自動付与・境界検査の網羅は**未実装/未確認**。順に実装し、実測してから「対応済み」と書く。
+
+**English (user instruction)**: Code emitted by pl2pl is specified to be **high-security, high-speed and resistant to frequent vulnerability problems**.
+- **Memory safety**: target safe Rust by default (emit no `unsafe`; prefer references, `Vec` and `Option` over raw pointers). Where `unsafe` is unavoidable, emit a TODO with the reason for human review. Bounds-check out-of-range access and choose `checked_*`/`wrapping_*` integer ops deliberately.
+- **Input defence**: read external JSON with RS-JSON `parse_secure` (size, depth and duplicate-key limits). Use placeholders for SQL (never string concatenation). Reject `..` in file paths.
+- **API**: no new REST (Versionless Connect only). Generated servers bind `127.0.0.1` by default and have timeouts, body-size limits and a concurrency cap. Secrets are never written into output; read them from environment variables or files.
+- **Minimal dependencies**: keep crates to the minimum with pinned versions (ship `Cargo.lock`). Add `cargo audit`/`cargo deny` CI to the output. Prefer mature crates that rarely make major releases.
+- **Speed**: generated `Cargo.toml` uses `opt-level=3`, `lto`, `codegen-units=1` and `panic=abort` where suitable; avoid needless copies and heap allocation. Verify speed by measurement, keeping output identical to the original.
+- **Honest status**: this is a specification (the bar to meet). Today `c2rust` still uses raw pointers and `unsafe` in places, and automatic optimisation settings in `Cargo.toml`, automatic `cargo audit` setup and full bounds-checking are **not implemented or not verified**. They will be built in order and called "done" only after measurement.
