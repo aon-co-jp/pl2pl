@@ -1,17 +1,24 @@
 #include <stdio.h>
 #include <stdlib.h>
-struct Node { int v; struct Node *next; };
-int main(void) {
-  struct Node *head = NULL;
-  for (int i = 1; i <= 3; i++) {
-    struct Node *n = malloc(sizeof(struct Node));
-    n->v = i * 10;
-    n->next = head;
-    head = n;
+typedef struct Node { int v; struct Node *next; } Node;
+static Node *push(Node *h, int v) {
+  Node *n = malloc(sizeof(Node));
+  n->v = v;
+  n->next = h;
+  return n;
+}
+int main() {
+  Node *h = NULL;
+  for (int i = 1; i <= 5; i++) {
+    h = push(h, i * i);
   }
-  int sum = 0;
-  for (struct Node *p = head; p != NULL; p = p->next) sum += p->v;
-  printf("sum=%d first=%d\n", sum, head->v);
-  while (head) { struct Node *t = head->next; free(head); head = t; }
+  int s = 0;
+  while (h) {
+    Node *t = h->next;
+    s += h->v;
+    free(h);
+    h = t;
+  }
+  printf("%d\n", s);
   return 0;
 }
