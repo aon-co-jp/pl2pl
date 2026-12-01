@@ -164,3 +164,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 c2rust 1行形式の関数(構造体ポインタ)に対応
 **日本語**: `static Node *push(Node *h,int v) { ... }` のように関数を1行に書いた形が、構造体の定義と同じ扱いで除外されていたのを直した(`split_one_liners`、`)` で終わる見出しだけを対象)。連結リストは TODO 0件で gcc と一致(55)、`linkedlist1.c` をサンプル追加、cargo test 全成功(77件+通し4本)。未確認: 関数ポインタ引数 `int (*f)(int)`。
 **English**: One-line functions such as `static Node *push(Node *h,int v) { ... }` were skipped because they were treated like struct definitions; fixed in `split_one_liners` (only headers ending in `)` are split). The linked list now has 0 TODOs and matches gcc (55); `linkedlist1.c` added as a sample; cargo test passes (77 plus 4 end-to-end). Unverified: function-pointer parameters `int (*f)(int)`.
+
+## 2026-12-01 c2rust 関数ポインタ引数を確認
+**日本語**: `int apply(int (*f)(int), int v)` と `apply(dbl, 4)` は TODO 0件で gcc と一致(8 25)。`funcptr.c` をサンプル追加(コード変更なし)。
+**English**: `int apply(int (*f)(int), int v)` and `apply(dbl, 4)` convert with 0 TODOs and match gcc (8 25). `funcptr.c` added as a sample (no code change).
