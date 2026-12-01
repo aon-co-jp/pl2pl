@@ -10,5 +10,5 @@ program f6
     s = s * 2 + a(i)
   end do
   print *, s, n
-  print *, h * 4.0
+  print *, h * n
 end program f6
