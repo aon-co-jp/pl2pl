@@ -230,3 +230,8 @@ mod tests {
         assert!(cm("unsafe_reason", &[]).contains("pointer operation"));
     }
 }
+
+/// Fortran 用: 1行 132 桁の制限があるので、言語ごとに別の `! ` 行へ分ける(`indent` は行頭の空白)。
+pub fn cm_f(key: &str, vars: &[(&str, &str)], indent: &str) -> String {
+    cm(key, vars).replace(" / ", &format!("\n{indent}! "))
+}

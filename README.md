@@ -154,3 +154,7 @@
 ## 2026-12-01 追記: --lang を f2rust・f2c・cpp2c・c2cpp の先頭コメントにも適用 / --lang now covers headers of f2rust, f2c, cpp2c, c2cpp
 **日本語**: 4つの変換器の先頭コメント(「最初の一歩・TODO は手で直す」)も `--lang`(1〜4言語)に対応。テスト全件成功。未了: 関数内の難所コメント、c2rust/rust2c などの先頭コメントの残り。
 **English**: The header comment ("first step; fix TODO lines by hand") of these four converters now follows `--lang` (1 to 4 languages). All tests pass. Open: tricky-spot comments inside functions and the remaining headers of c2rust/rust2c and others.
+
+## 2026-12-01 追記: --lang を先頭コメントの残りにも適用(Fortran は言語ごとに行を分ける) / --lang now covers the remaining headers
+**日本語**: c2rust・rust2c・rust2f・c2f・c2cpp系の先頭コメントも `--lang` 対応。Fortran は1行132桁の制限があるため、言語ごとに別の `!` 行へ分ける(`i18n::cm_f`)。テスト全件成功。未了: 関数内の難所コメント、COBOL・PHP など他の変換器の先頭コメント。
+**English**: The remaining headers of c2rust, rust2c, rust2f and c2f now follow `--lang`. Fortran has a 132-column limit, so each language goes on its own `!` line (`i18n::cm_f`). All tests pass. Open: tricky-spot comments inside functions and headers of other converters (COBOL, PHP, ...).
