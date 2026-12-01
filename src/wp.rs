@@ -282,3 +282,73 @@ pub fn to_docx(text: &str) -> Vec<u8> {
     out.extend_from_slice(&[0, 0]);
     out
 }
+
+/// RTF から本文だけを取り出す(\uN?・\par・\tab・エスケープ・\'hh(CP932)。fonttbl 等の宛先グループは読み飛ばす)。
+pub fn from_rtf(s: &str) -> String {
+    let b = s.as_bytes();
+    let (mut i, mut out, mut skip_depth, mut depth) = (0usize, String::new(), 0usize, 0usize);
+    let mut pend: Vec<u8> = Vec::new();
+    let mut hi: Option<u16> = None;
+    let flush = |pend: &mut Vec<u8>, out: &mut String| {
+        if !pend.is_empty() { out.push_str(&sjis_to_utf8(pend).0); pend.clear(); }
+    };
+    while i < b.len() {
+        let c = b[i];
+        match c {
+            b'{' => { depth += 1; i += 1; }
+            b'}' => { if skip_depth == depth { skip_depth = 0; } depth = depth.saturating_sub(1); i += 1; }
+            b'\\' => {
+                i += 1;
+                if i >= b.len() { break; }
+                let n = b[i];
+                if n == b'\\' || n == b'{' || n == b'}' {
+                    if skip_depth == 0 { flush(&mut pend, &mut out); out.push(n as char); }
+                    i += 1; continue;
+                }
+                if n == b'\'' {
+                    let h = u8::from_str_radix(std::str::from_utf8(&b[i + 1..(i + 3).min(b.len())]).unwrap_or("3f"), 16).unwrap_or(b'?');
+                    if skip_depth == 0 { pend.push(h); }
+                    i += 3; continue;
+                }
+                let st = i;
+                while i < b.len() && b[i].is_ascii_alphabetic() { i += 1; }
+                let w = std::str::from_utf8(&b[st..i]).unwrap_or("");
+                let ns = i;
+                if i < b.len() && (b[i] == b'-' || b[i].is_ascii_digit()) { i += 1; while i < b.len() && b[i].is_ascii_digit() { i += 1; } }
+                let num: i32 = std::str::from_utf8(&b[ns..i]).unwrap_or("").parse().unwrap_or(0);
+                if i < b.len() && b[i] == b' ' { i += 1; }
+                if skip_depth != 0 { continue; }
+                match w {
+                    "fonttbl" | "colortbl" | "stylesheet" | "info" | "pict" | "*" => skip_depth = depth,
+                    "par" | "line" => { flush(&mut pend, &mut out); out.push('\n'); }
+                    "tab" => { flush(&mut pend, &mut out); out.push('\t'); }
+                    "u" => {
+                        flush(&mut pend, &mut out);
+                        let u = (num as i16) as u16;
+                        if (0xD800..0xDC00).contains(&u) { hi = Some(u); }
+                        else if let (Some(h), true) = (hi.take(), (0xDC00..0xE000).contains(&u)) {
+                            if let Some(ch) = char::from_u32(0x10000 + (((h - 0xD800) as u32) << 10) + (u - 0xDC00) as u32) { out.push(ch); }
+                        } else if let Some(ch) = char::from_u32(u as u32) { out.push(ch); }
+                        if i < b.len() && b[i] != b'\\' && b[i] != b'{' && b[i] != b'}' { i += 1; } // \uc1 の代替1文字
+                    }
+                    _ => {}
+                }
+                if st == ns && n == b'*' { i += 1; skip_depth = depth; }
+            }
+            b'\r' | b'\n' => { i += 1; }
+            _ => { if skip_depth == 0 { flush(&mut pend, &mut out); out.push(c as char); } i += 1; }
+        }
+    }
+    flush(&mut pend, &mut out);
+    out
+}
+
+#[cfg(test)]
+mod rtf_tests {
+    #[test]
+    fn rtf_roundtrip() {
+        let t = "日本語 \\{a}\n①テスト😀\n";
+        assert_eq!(super::from_rtf(&super::to_rtf(t)).trim_end(), t.trim_end());
+        assert_eq!(super::from_rtf(r"{\rtf1{\fonttbl{\f0 X;}}\'93\'fa\par}"), "日\n");
+    }
+}
