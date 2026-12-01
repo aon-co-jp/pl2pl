@@ -2469,8 +2469,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(r) = l.strip_prefix("return").filter(|r| r.starts_with(' ') || r.starts_with(';')) {
             let r = r.trim().trim_end_matches(';').trim();
             wrapped = true;
-            emit = if in_main || r.is_empty() {
+            emit = if r.is_empty() || (in_main && r == "0") {
                 Some("return;".into())
+            } else if in_main {
+                // main の終了コード(0 以外)を捨てない: process::exit に渡す / keep a non-zero exit code of main
+                init(r, &T::I32).map(|e| format!("std::process::exit({});", us(e)))
             } else {
                 ret_ty.as_ref().and_then(|t| init(r, t)).map(|e| format!("return {};", us(e)))
             };
