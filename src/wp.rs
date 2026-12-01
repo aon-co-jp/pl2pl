@@ -92,3 +92,74 @@ pub fn backup(src: &Path, out: &Path) -> Result<(usize, usize, Vec<String>), Str
     fs::write(&mp, man).map_err(|e| e.to_string())?;
     Ok((ok, skipped, notes))
 }
+
+/// FAT12 のフロッピーイメージ(MS-DOS 形式。NEC 文豪・PC-98 と共通の形式を含む)から
+/// 全ファイルを取り出す。イメージには書き込まない。ブートセクターの BPB を読み、
+/// 無いときは大きさから 1.2MB(1024 バイト/セクター、PC-98)を仮定する。
+pub fn extract_fat12(img: &[u8], out: &Path) -> Result<Vec<String>, String> {
+    let u16le = |o: usize| u16::from_le_bytes([img[o], img[o + 1]]) as usize;
+    if img.len() < 512 { return Err("小さすぎる / too small".into()); }
+    let (bps, spc, rsv, nfat, nroot, spf) = {
+        let b = u16le(11);
+        if [512, 1024, 2048].contains(&b) && img[13] != 0 && img[16] != 0 {
+            (b, img[13] as usize, u16le(14), img[16] as usize, u16le(17), u16le(22))
+        } else if img.len() == 1_261_568 {
+            (1024, 1, 1, 2, 192, 2) // PC-98 2HD の標準値(目安)
+        } else {
+            return Err("BPB が無く形式を判定できない / no BPB".into());
+        }
+    };
+    let fat = rsv * bps;
+    let root = fat + nfat * spf * bps;
+    let data = root + nroot * 32;
+    let cl = spc * bps;
+    if data > img.len() { return Err("BPB が大きさと合わない / BPB inconsistent".into()); }
+    let next = |c: usize| -> usize {
+        let o = fat + c * 3 / 2;
+        let v = u16le(o);
+        if c & 1 == 1 { v >> 4 } else { v & 0xFFF }
+    };
+    let mut got = vec![];
+    // (ディレクトリの開始位置, 項目数か 0=クラスター連鎖, 相対パス)
+    let mut stack: Vec<(Option<usize>, String)> = vec![(None, String::new())];
+    while let Some((start, prefix)) = stack.pop() {
+        let entries: Vec<u8> = match start {
+            None => img[root..data].to_vec(),
+            Some(c0) => {
+                let mut v = vec![]; let mut c = c0; let mut guard = 0;
+                while (2..0xFF0).contains(&c) && guard < 4096 {
+                    let o = data + (c - 2) * cl;
+                    if o + cl > img.len() { break; }
+                    v.extend_from_slice(&img[o..o + cl]); c = next(c); guard += 1;
+                }
+                v
+            }
+        };
+        for e in entries.chunks(32) {
+            if e.len() < 32 || e[0] == 0 { break; }
+            if e[0] == 0xE5 || e[0] == b'.' || e[11] == 0x0F || e[11] & 0x08 != 0 { continue; }
+            // 名前は Shift_JIS の可能性があるので、ASCII 以外は16進で残す(元の名前は一覧に記録)
+            let part = |b: &[u8]| -> String { let n = b.iter().rposition(|&x| x != b' ').map_or(0, |i| i + 1); b[..n].iter().map(|&x| if x.is_ascii_graphic() { (x as char).to_string() } else { format!("%{x:02X}") }).collect::<String>().trim_end().to_string() };
+            let base = part(&e[0..8]).trim_end_matches(' ').to_string();
+            let ext = part(&e[8..11]).trim_end_matches(' ').to_string();
+            let name = if ext.is_empty() { base } else { format!("{base}.{ext}") };
+            let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
+            let c0 = u16::from_le_bytes([e[26], e[27]]) as usize;
+            if e[11] & 0x10 != 0 { stack.push((Some(c0), rel)); continue; }
+            let size = u32::from_le_bytes([e[28], e[29], e[30], e[31]]) as usize;
+            let mut buf = Vec::with_capacity(size); let mut c = c0; let mut guard = 0;
+            while buf.len() < size && (2..0xFF0).contains(&c) && guard < 8192 {
+                let o = data + (c - 2) * cl;
+                if o + cl > img.len() { break; }
+                buf.extend_from_slice(&img[o..o + cl]); c = next(c); guard += 1;
+            }
+            buf.truncate(size);
+            let dst = out.join(&rel);
+            if dst.exists() { got.push(format!("{rel}\t既にあるので上書きせず / exists")); continue; }
+            if let Some(d) = dst.parent() { fs::create_dir_all(d).map_err(|e| e.to_string())?; }
+            fs::write(&dst, &buf).map_err(|e| e.to_string())?;
+            got.push(format!("{rel}\t{}{}", buf.len(), if buf.len() < size { "\t途中で切れている / truncated" } else { "" }));
+        }
+    }
+    Ok(got)
+}
