@@ -321,3 +321,8 @@ Source: [Wikipedia ワークステーション](https://ja.wikipedia.org/wiki/%E
 ## 2026-12-02 c2rust 1行関数の件: 不具合ではなかった / one-line function: not a bug
 **日本語**: 前回「1行関数で `.rs` が出ない」とした件を再現したところ、原因は試験用 C ファイルの作り方の誤り(printf の `\n` が実際の改行になり C として壊れていた)だった。正しいファイルでは `.rs` が出て、gcc と rustc の出力が一致(`5 3.5`、WSL Ubuntu-24.04)。サンプル `tests/samples/c2rust/addline.c` を追加。コード変更なし。次: s390x の実リンク・QEMU 確認。
 **English**: The earlier "no `.rs` for a one-line function" was caused by a malformed test C file (the printf `\n` became a real newline). With a correct file the `.rs` is produced and gcc and rustc print the same output (`5 3.5`, WSL Ubuntu-24.04). Added sample `tests/samples/c2rust/addline.c`; no code change. Next: s390x link and QEMU check.
+
+## 2026-12-02 00:05 進捗と再開メッセージ / Progress and resume message
+**日本語**: c2rust の1行関数は不具合なし(試験ファイルの誤り、サンプル addline.c 追加、375677f)。s390x はリンク用の gcc-s390x-linux-gnu と qemu-user を WSL へ導入中で、リンク・実行は未確認。
+**English**: c2rust one-line functions are fine (the test file was malformed; sample addline.c added, 375677f). For s390x, gcc-s390x-linux-gnu and qemu-user are being installed in WSL; linking and running are unverified.
+**再開用メッセージ / Resume**: 前の続きです。`F:\pl2pl\PORTING.md` 末尾を読み、確認なしで (1) s390x を `--no-default-features` でリンクし QEMU で実行して通常ビルドと比較、(2) 日本のPC調査と `basic2rust` 最小実装、(3) `--dialect` 富士通/日立/NEC を進める。毎回 README・CLAUDE・PORTING・POLICY を日英で更新し push、VPS クローンは fetch+merge --ff-only。実測してから完了、秘密なし、新RESTなし、返答は日本語。 / Continue from the end of `F:\pl2pl\PORTING.md` without asking: s390x link + QEMU run, Japanese PCs and `basic2rust`, `--dialect`. Update the 4 docs in JA/EN each time, push, fast-forward VPS clones.
