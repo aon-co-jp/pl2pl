@@ -256,3 +256,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 追記: c2rust の出力が clippy を通る / c2rust output passes clippy
 **日本語**: `pl2pl c2rust` の出力(linkedlist・funcptr・structsort2・linkedlist1)で `cargo clippy -- -D warnings` のエラーが0件になった(生成ファイル先頭に、生成パターン由来の lint だけを `#![allow]` で明示)。`cargo test` は80件+統合4件すべて成功。**未了**: 関数内の難所コメント、他の変換器(f2rust・f2c・cpp2c)への同コメント、`unsafe` 自体の削減。
 **English**: Output of `pl2pl c2rust` (linkedlist, funcptr, structsort2, linkedlist1) now has 0 errors under `cargo clippy -- -D warnings`; only lints caused by generated patterns are allowed explicitly in a header `#![allow]`. `cargo test`: 80 unit + 4 integration all pass. **Open**: comments for tricky spots inside functions, the same comments in other converters (f2rust, f2c, cpp2c), and reducing `unsafe` itself.
+
+## 2026-12-01 追記: c2rust の1行関数形式を確認 / One-line function form verified
+**日本語**: `Node *push(...) { ... }` のように本体が1行の関数も c2rust で正しく変換でき、gcc と rustc の出力が一致(7)。回帰用に `tests/samples/c2rust/oneline_fn.c` を追加。**未了**: 未対応構文の洗い出し、rust2c/c2f/rust2f の構造体・ポインター・void 関数。
+**English**: Functions whose body is on one line, such as `Node *push(...) { ... }`, convert correctly with c2rust; gcc and rustc outputs match (7). Added `tests/samples/c2rust/oneline_fn.c` as a regression sample. **Open**: a survey of unsupported syntax; structs, pointers and void functions in rust2c/c2f/rust2f.
