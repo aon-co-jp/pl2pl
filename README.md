@@ -169,3 +169,6 @@ English: Platform expansion (s390x etc.) and the conversion survey plan are at t
 
 日本語: メインフレーム(z/OS・IBM・日立・富士通)対応の計画は PORTING.md 末尾(未実装)。
 English: The mainframe (z/OS, IBM, Hitachi, Fujitsu) support plan is at the end of PORTING.md (not implemented yet).
+
+日本語: DEC(VAX/OpenVMS等)対応の計画は PORTING.md 末尾(未実装)。
+English: The DEC (VAX/OpenVMS etc.) support plan is at the end of PORTING.md (not implemented yet).
