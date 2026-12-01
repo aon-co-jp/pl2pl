@@ -1,5 +1,6 @@
 mod c2rust;
 mod basic2rust;
+mod wp;
 mod i18n;
 mod cobol;
 mod f2c;
@@ -35,6 +36,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl cobol <dir|file> --out <dir> [--os linux|macos|unix|windows] [--dialect ibm|mf|default]
                                              COBOL(IBM)+JCL → 選んだ OS の GnuCOBOL(ソースは変えず、検出・ビルド手順・JCL→bash)
   pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC → Rust [--dialect n88|fbasic|msx](N88=NEC PC-8801/9801、fbasic=富士通 FM-7/77/77AV/FMR、msx)
+  pl2pl wp-backup <dir|file> --out <dir>     ワープロ文書・FDイメージのバックアップ(元に書き込まない、SHA-256 と形式推定を WP-MANIFEST.tsv に、複製後に検査)
   pl2pl c2rust <dir|file> --out <dir>        (最初の一歩)単純な C(変数・if/while/for・関数・printf)→ Rust。わからない行は TODO で残す
   pl2pl f2c <dir|file> --out <dir>           (最初の一歩)単純な Fortran → C。わからない行は TODO で残す
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
@@ -199,6 +201,18 @@ fn main() {
         let (name, text) = match fmt.as_str() { "openapi" => ("openapi.json", ir::to_openapi(&eps)), "fastapi" => ("main.py", ir::to_fastapi(&eps)), _ => ("ir.json", ir::to_json(&eps)) };
         let _ = util::write(&out, Path::new(name), &text);
         println!("pl2pl ir: {} 件のルート → {}/{}", eps.len(), out.display(), name);
+        return;
+    }
+    if cmd == "wp-backup" {
+        // ワープロ文書のバックアップ: 元には書き込まず、複製+SHA-256+形式推定+検査
+        match wp::backup(&input, &out) {
+            Ok((ok, skip, notes)) => {
+                for n in &notes { println!("  {n}"); }
+                println!("pl2pl wp-backup: {ok} ファイル複製・検査一致、{skip} 件は上書きせず → {}/WP-MANIFEST.tsv", out.display());
+                if notes.iter().any(|n| n.contains("MISMATCH")) { std::process::exit(1); }
+            }
+            Err(e) => { eprintln!("pl2pl wp-backup: 失敗 / failed: {e}"); std::process::exit(1); }
+        }
         return;
     }
     let mut rep: Vec<String> = vec![];
