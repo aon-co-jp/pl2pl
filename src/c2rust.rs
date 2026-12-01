@@ -2509,6 +2509,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             todo_close.push(stack.len());
         }
     }
+    let mut out = annotate_hotspots(&out);
     let rt_used = ["c_strlen(", "c_strcpy(", "c_strcat(", "c_strcmp(", "c_atoi(", "c_str(", "c_malloc(", "c_calloc(", "c_free(", "c_fopen(", "c_fclose(", "c_fputs", "c_fgets(", "CFile", "c_scan_", "c_alt(", "c_altz(", "c_sprintf("];
     if rt_used.iter().any(|k| out.contains(k)) {
         out.push_str(RUNTIME);
@@ -2723,4 +2724,34 @@ fn simplify_unsigned(src: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// 難所(ヒープ確保・ポインター演算・グローバル変数)の行の末尾に、`--lang` で選んだ言語の注意書きを付ける。
+/// 生成した本体だけが対象(あとで足すランタイム部分には付けない)。
+fn annotate_hotspots(code: &str) -> String {
+    let (heap, ptr, glob) = (
+        crate::i18n::cm("note_heap", &[]),
+        crate::i18n::cm("note_ptr", &[]),
+        crate::i18n::cm("note_global", &[]),
+    );
+    code.lines()
+        .map(|l| {
+            let t = l.trim_start();
+            if t.starts_with("//") || l.contains("//") {
+                return l.to_string();
+            }
+            let note = if t.starts_with("static mut G_") {
+                &glob
+            } else if l.contains("c_malloc(") || l.contains("c_calloc(") {
+                &heap
+            } else if l.contains(".wrapping_offset(") {
+                &ptr
+            } else {
+                return l.to_string();
+            };
+            format!("{l} // {note}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n"
 }
