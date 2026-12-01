@@ -8,7 +8,8 @@
 //! 文字列(`char s[N]`・`char *`、strlen/strcpy/strcat/strcmp/atoi、printf の %s・%c・幅指定)、
 //! `#define 名前 値`、ファイル入出力(fopen/fprintf/fputs/fgets/fclose)、`int a, b;` の複数宣言、
 //! sqrt などの数学関数、`f(a, a[0])` の借用エラー回避(引数を先に一時変数へ)。
-//! 未対応(TODO のまま): 関数形式のマクロ・ポインタのポインタ・scanf など。
+//! 追加(2026-12-02): realloc/memcpy/memmove/memcmp/strstr、`char **`(ポインターのポインター)の宣言・キャスト、char* 欄を持つ構造体、文ブロックのマクロ(`SWAP(t, a, b)`)。
+//! 未対応(TODO のまま): 複雑なマクロ・scanf の一部など。
 use regex::Regex;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -144,6 +145,11 @@ fn builtins() {
         ("atol", "c_atol", vec![c()], Some(T::I64)),
         ("malloc", "c_malloc", vec![T::I32], Some(c())),
         ("calloc", "c_calloc", vec![T::I32, T::I32], Some(c())),
+        ("realloc", "c_realloc", vec![c(), T::I32], Some(c())),
+        ("memcpy", "c_memcpy", vec![c(), c(), T::I32], Some(c())),
+        ("memmove", "c_memmove", vec![c(), c(), T::I32], Some(c())),
+        ("memcmp", "c_memcmp", vec![c(), c(), T::I32], Some(T::I32)),
+        ("strstr", "c_strstr", vec![c(), c()], Some(c())),
         ("free", "c_free", vec![c()], None),
         ("fopen", "c_fopen", vec![c(), c()], Some(f())),
         ("fclose", "c_fclose", vec![f()], Some(T::I32)),
@@ -190,9 +196,14 @@ fn c_scan_i64() -> i64 { c_scan_tok().parse().unwrap_or(0) }
 fn c_scan_f64() -> f64 { c_scan_tok().parse().unwrap_or(0.0) }
 fn c_scan_f32() -> f32 { c_scan_tok().parse().unwrap_or(0.0) }
 fn c_str(p: *mut u8) -> &'static str { unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(p, c_strlen(p) as usize)) } }
-extern "C" { fn malloc(n: usize) -> *mut std::ffi::c_void; fn calloc(n: usize, m: usize) -> *mut std::ffi::c_void; fn free(p: *mut std::ffi::c_void); }
+extern "C" { fn malloc(n: usize) -> *mut std::ffi::c_void; fn realloc(p: *mut std::ffi::c_void, n: usize) -> *mut std::ffi::c_void; fn calloc(n: usize, m: usize) -> *mut std::ffi::c_void; fn free(p: *mut std::ffi::c_void); }
 fn c_malloc(n: i32) -> *mut u8 { unsafe { malloc(n as usize) as *mut u8 } }
 fn c_calloc(n: i32, m: i32) -> *mut u8 { unsafe { calloc(n as usize, m as usize) as *mut u8 } }
+fn c_realloc(p: *mut u8, n: i32) -> *mut u8 { unsafe { realloc(p as *mut std::ffi::c_void, n.max(0) as usize) as *mut u8 } }
+fn c_memcpy(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { unsafe { std::ptr::copy(s, d, n.max(0) as usize); } d }
+fn c_memmove(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { c_memcpy(d, s, n) }
+fn c_memcmp(a: *mut u8, b: *mut u8, n: i32) -> i32 { unsafe { for i in 0..n.max(0) as usize { let (x, y) = (*a.add(i), *b.add(i)); if x != y { return x as i32 - y as i32; } } } 0 }
+fn c_strstr(h: *mut u8, n: *mut u8) -> *mut u8 { let (hs, ns) = (c_str(h), c_str(n)); match hs.find(ns) { Some(i) => h.wrapping_add(i), None => std::ptr::null_mut() } }
 fn c_free(p: *mut u8) { unsafe { free(p as *mut std::ffi::c_void) } }
 struct CFile { r: Option<std::io::BufReader<std::fs::File>>, w: Option<std::fs::File> }
 fn c_fopen(path: *mut u8, mode: *mut u8) -> *mut CFile {
@@ -562,8 +573,8 @@ impl Px {
                 self.i += 1;
             }
             if self.eat(")") {
-                let ptr = words.last().map(|w| w == "*").unwrap_or(false);
-                let ct = if ptr { base_ty(&words[..words.len() - 1].join(" ")).map(|b| T::Raw(Box::new(b))) } else { base_ty(&words.join(" ")).filter(is_num) };
+                let nstar = words.iter().rev().take_while(|w| *w == "*").count();
+                let ct = if nstar > 0 { base_ty(&words[..words.len() - nstar].join(" ")).map(|b| (0..nstar).fold(b, |a, _| T::Raw(Box::new(a)))) } else { base_ty(&words.join(" ")).filter(is_num) };
                 if let Some(ct) = ct {
                     let (e, t) = self.unary()?;
                     return Some((coerce(&e, &t, &ct)?, ct));
@@ -679,8 +690,8 @@ impl Px {
                 words.push(w.to_string());
                 self.i += 1;
             }
-            let ptr = words.last().map(|w| w == "*").unwrap_or(false);
-            let bt = if ptr { base_ty(&words[..words.len() - 1].join(" ")).map(|b| T::Raw(Box::new(b))) } else { base_ty(&words.join(" ")) };
+            let nstar = words.iter().rev().take_while(|w| *w == "*").count();
+            let bt = if nstar > 0 { base_ty(&words[..words.len() - nstar].join(" ")).map(|b| (0..nstar).fold(b, |a, _| T::Raw(Box::new(a)))) } else { base_ty(&words.join(" ")) };
             if let Some(bt) = bt {
                 if self.eat(")") {
                     return Some((format!("(std::mem::size_of::<{}>() as i32)", rs(&bt)), T::I32));
@@ -1060,6 +1071,23 @@ fn assign(l: &str) -> Option<String> {
 /// 宣言 1 つ(`int x = 1;`・`int *p = &v;`・`char s[] = "ab";`・`struct P ps[3];` など)
 fn decl_one(l: &str) -> Option<String> {
     let re = Regex::new(&format!(r"^({TYPES})(?:\s+|\s*(\*)\s*)(\w+)((?:\s*\[\s*\w*\s*\])*)\s*(?:=\s*(.+))?;$")).unwrap();
+    // `T **p = ...;` はポインターのポインター(生ポインターの生ポインター)
+    let re2 = Regex::new(&format!(r"^({TYPES})\s*\*\s*\*\s*(\w+)\s*(?:=\s*(.+))?;$")).unwrap();
+    if let Some(c) = re2.captures(l) {
+        let b = base_ty(&c[1])?;
+        let t = T::Raw(Box::new(T::Raw(Box::new(b))));
+        take_unsafe();
+        let v = match c.get(3) {
+            Some(x) => {
+                let (e, et) = ex(x.as_str())?;
+                coerce(&e, &et, &t)?
+            }
+            None => zero(&t),
+        };
+        let v = us(v);
+        set_var(&c[2], t.clone());
+        return Some(format!("let mut {}: {} = {v};", &c[2], rs(&t)));
+    }
     let c = re.captures(l)?;
     let mut b = base_ty(&c[1])?;
     let mut ds = dims(&c[4])?;
@@ -1391,11 +1419,26 @@ fn expand_fn_macros(src: &str) -> String {
                                 let mut b = body.clone();
                                 for (p, a) in ps.iter().zip(&args) {
                                     let re = Regex::new(&format!(r"\b{}\b", regex::escape(p))).unwrap();
-                                    b = re.replace_all(&b, regex::NoExpand(&format!("({})", a.trim()))).to_string();
+                                    let at = a.trim();
+                                    // 型の引数(`char *`・`int`)は括弧で包まない(宣言になるため)
+                                    let is_type = Regex::new(&format!(r"^(?:const\s+)?(?:{TYPES})(?:\s*\*)*$")).unwrap().is_match(at);
+                                    let rep = if is_type { at.to_string() } else { format!("({at})") };
+                                    b = re.replace_all(&b, regex::NoExpand(&rep)).to_string();
                                 }
                                 out.push_str(&rest[..pos]);
-                                out.push_str(&format!("({b})"));
-                                rest = &after[e + 1..];
+                                let blk = b.starts_with('{') && b.ends_with('}');
+                                if blk {
+                                    // 文のブロックのマクロ(`{ t tmp = a; ... }`)は、式の括弧で包まずそのまま置き、直後の `;` は捨てる
+                                    // 行頭に単独で置かれたブロックは、そのまま `{` では扱えないので `if (1) { ... }` にする
+                                    if out.trim().is_empty() && rest[..pos].trim().is_empty() {
+                                        out.push_str("if (1) ");
+                                    }
+                                    out.push_str(&b);
+                                    rest = after[e + 1..].strip_prefix(';').unwrap_or(&after[e + 1..]);
+                                } else {
+                                    out.push_str(&format!("({b})"));
+                                    rest = &after[e + 1..];
+                                }
                                 changed = true;
                                 continue;
                             }
@@ -2022,6 +2065,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     if c.get(2).is_some() {
                         // ポインター欄(`struct Node *next;`・`char *name;`)は生ポインター。構造体を指すものがある構造体は「連結型」
                         if let Some(b) = base_ty(&c[1]) {
+                            // char* など struct 以外を指す欄でも、Default を持てないので生ポインター構造体として扱う
+                            RAWSTRUCTS.with(|r| r.borrow_mut().insert(n.clone()));
                             if let T::St(sn) = &b {
                                 RAWSTRUCTS.with(|r| r.borrow_mut().insert(n.clone()));
                                 RAWSTRUCTS.with(|r| r.borrow_mut().insert(sn.clone()));
@@ -2513,7 +2558,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     let mut out = annotate_hotspots(&out);
-    let rt_used = ["c_strlen(", "c_strcpy(", "c_strcat(", "c_strcmp(", "c_atoi(", "c_str(", "c_malloc(", "c_calloc(", "c_free(", "c_fopen(", "c_fclose(", "c_fputs", "c_fgets(", "CFile", "c_scan_", "c_alt(", "c_altz(", "c_sprintf("];
+    let rt_used = ["c_strlen(", "c_strcpy(", "c_strcat(", "c_strcmp(", "c_atoi(", "c_str(", "c_malloc(", "c_calloc(", "c_realloc(", "c_memcpy(", "c_memmove(", "c_memcmp(", "c_strstr(", "c_free(", "c_fopen(", "c_fclose(", "c_fputs", "c_fgets(", "CFile", "c_scan_", "c_alt(", "c_altz(", "c_sprintf("];
     if rt_used.iter().any(|k| out.contains(k)) {
         out.push_str(RUNTIME);
     }
