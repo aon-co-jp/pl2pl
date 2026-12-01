@@ -36,7 +36,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl cobol <dir|file> --out <dir> [--os linux|macos|unix|windows] [--dialect ibm|mf|default]
                                              COBOL(IBM)+JCL → 選んだ OS の GnuCOBOL(ソースは変えず、検出・ビルド手順・JCL→bash)
   pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC → Rust [--dialect n88|fbasic|hitachi|msx](N88=NEC PC-8801/9801、fbasic=富士通 FM-7/77/77AV/FMR、hitachi=日立 ベーシックマスター/MB-S1、msx)
-  pl2pl wp-extract <image> --out <dir>       FAT12 のフロッピーイメージ(MS-DOS・PC-98 形式、ベタまたは D88)から全ファイルを取り出す
+  pl2pl wp-extract <image> --out <dir>       FAT12 のフロッピーイメージ(MS-DOS・PC-98 形式、ベタまたは D88)から全ファイルを取り出す。--fbasic で富士通 FM-7 系 F-BASIC のディスク
   pl2pl wp-text <dir|file> --out <dir>       Shift_JIS の文書(.txt/.doc)を UTF-8 へ(CR LF→LF、末尾の 0x1A を除く)。--rtf で RTF、--docx で docx へ。.rtf は本文を取り出して .txt へ
   pl2pl wp-backup <dir|file> --out <dir>     ワープロ文書・FDイメージのバックアップ(元に書き込まない、SHA-256 と形式推定を WP-MANIFEST.tsv に、複製後に検査)
   pl2pl c2rust <dir|file> --out <dir>        (最初の一歩)単純な C(変数・if/while/for・関数・printf)→ Rust。わからない行は TODO で残す
@@ -212,7 +212,9 @@ fn main() {
         if ext == "d88" || ext == "d77" || ext == "d98" {
             img = match wp::d88_to_raw(&img) { Ok(r) => r, Err(e) => { eprintln!("pl2pl wp-extract: D88 を読めない / cannot read D88: {e}"); std::process::exit(1); } };
         }
-        match wp::extract_fat12(&img, &out) {
+        let fbasic = a.iter().any(|x| x == "--fbasic");
+        let r = if fbasic { wp::extract_fbasic(&img, &out) } else { wp::extract_fat12(&img, &out) };
+        match r {
             Ok(list) => { for l in &list { println!("  {l}"); } println!("pl2pl wp-extract: {} 件 → {}", list.len(), out.display()); }
             Err(e) => { eprintln!("pl2pl wp-extract: 失敗 / failed: {e}"); std::process::exit(1); }
         }
