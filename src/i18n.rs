@@ -146,6 +146,32 @@ fn text(key: &str, lang: &str) -> &'static str {
             "دالة {from} الأصلية `{n}` (بلا قيمة إرجاع)، حُوّلت بواسطة pl2pl {tool}",
             "تابع {from} اصلی `{n}` (بدون مقدار بازگشتی)، با pl2pl {tool} تبدیل شد",
         ],
+        "hdr" => [
+            "pl2pl {tool} で変換(最初の一歩)。TODO({tool}) の行は手で直してください。",
+            "Converted by pl2pl {tool} (first step). Fix the TODO({tool}) lines by hand.",
+            "由 pl2pl {tool} 转换(第一步)。请手动修正 TODO({tool}) 的行。",
+            "由 pl2pl {tool} 轉換(第一步)。請手動修正 TODO({tool}) 的行。",
+            "pl2pl {tool}로 변환(첫 단계). TODO({tool}) 줄은 직접 고치세요.",
+            "Mit pl2pl {tool} umgesetzt (erster Schritt). TODO({tool})-Zeilen bitte von Hand korrigieren.",
+            "Converti par pl2pl {tool} (première étape). Corrigez à la main les lignes TODO({tool}).",
+            "Convertido con pl2pl {tool} (primer paso). Corrija a mano las líneas TODO({tool}).",
+            "Convertido com pl2pl {tool} (primeiro passo). Corrija à mão as linhas TODO({tool}).",
+            "Преобразовано pl2pl {tool} (первый шаг). Строки TODO({tool}) исправьте вручную.",
+            "Convertito con pl2pl {tool} (primo passo). Correggi a mano le righe TODO({tool}).",
+            "Omgezet met pl2pl {tool} (eerste stap). Corrigeer de TODO({tool})-regels met de hand.",
+            "Przekonwertowano przez pl2pl {tool} (pierwszy krok). Wiersze TODO({tool}) popraw ręcznie.",
+            "pl2pl {tool} ile dönüştürüldü (ilk adım). TODO({tool}) satırlarını elle düzeltin.",
+            "Được pl2pl {tool} chuyển đổi (bước đầu). Hãy sửa tay các dòng TODO({tool}).",
+            "แปลงด้วย pl2pl {tool} (ขั้นแรก) โปรดแก้บรรทัด TODO({tool}) ด้วยมือ",
+            "Dikonversi oleh pl2pl {tool} (langkah pertama). Perbaiki baris TODO({tool}) secara manual.",
+            "pl2pl {tool} द्वारा रूपांतरित (पहला कदम)। TODO({tool}) वाली पंक्तियाँ हाथ से ठीक करें।",
+            "Konverterad med pl2pl {tool} (första steget). Rätta TODO({tool})-raderna för hand.",
+            "Перетворено pl2pl {tool} (перший крок). Рядки TODO({tool}) виправте вручну.",
+            "Převedeno pomocí pl2pl {tool} (první krok). Řádky TODO({tool}) opravte ručně.",
+            "Μετατράπηκε με pl2pl {tool} (πρώτο βήμα). Διορθώστε χειροκίνητα τις γραμμές TODO({tool}).",
+            "حُوّل بواسطة pl2pl {tool} (الخطوة الأولى). صحّح أسطر TODO({tool}) يدويًا.",
+            "با pl2pl {tool} تبدیل شد (گام اول). خط‌های TODO({tool}) را دستی اصلاح کنید.",
+        ],
         _ => return "",
     };
     let i = LANGS.iter().position(|l| *l == lang).unwrap_or(1);
@@ -182,7 +208,7 @@ mod tests {
 
     #[test]
     fn all_languages_have_every_key() {
-        for key in ["unsafe_reason", "c_fn_doc", "fn_from", "fn_from_void"] {
+        for key in ["unsafe_reason", "c_fn_doc", "fn_from", "fn_from_void", "hdr"] {
             for l in LANGS {
                 assert!(!text(key, l).is_empty(), "{key} {l}");
             }

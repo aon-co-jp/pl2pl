@@ -57,7 +57,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let endif = Regex::new(r"(?i)^end\s*if$").unwrap();
     let print = Regex::new(r"(?i)^print\s*\*\s*,\s*(.+)$").unwrap();
     let assign = Regex::new(r"^\w+\s*=\s*[^=].*$").unwrap();
-    let mut out = String::from("// pl2pl f2rust で変換(最初の一歩)。TODO(f2rust) の行は手で直してください。\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n");
+    let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n", crate::i18n::cm("hdr", &[("tool", "f2rust")]));
     INTS.with(|s| s.borrow_mut().clear());
     let mut depth = 0usize;
     let mut todo = 0;
