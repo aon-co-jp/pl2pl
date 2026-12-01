@@ -78,3 +78,7 @@
 ## 2026-12-01 rust2f/c2f: 長い write を `&` で継続 / Long write statements wrapped with `&`
 **日本語**: xlang の Rust 化試験(`xlang_e2e`)が、gfortran のある ARM の CI で失敗した。`rust2f` が出す長い `write(*, ...)` が132桁を超え、gfortran が「Line truncated」で拒否したため(手元 WSL は gfortran が無く見えていなかった本物の不具合)。引数ごとに `&` で継続するよう直し、132桁以内を確かめる単体テストを追加(77件成功)。**未確認**: 修正後に gfortran で実際にビルドできるか(次の CI の ARM で確認する)。
 **English**: The Rust xlang test (`xlang_e2e`) failed on the ARM CI runner, which has gfortran: the long `write(*, ...)` that `rust2f` emitted exceeded 132 columns and gfortran rejected it ("Line truncated"). This was a real bug hidden locally because WSL has no gfortran. Arguments are now continued with `&`, and a unit test checks the 132-column limit (77 pass). **Unverified**: that gfortran now builds the output (to be confirmed by the next ARM CI run).
+
+## 2026-12-01 run-sample.sh を削除
+**日本語**: `tests/run-sample.sh`(WSLのパス固定の手動スクリプト、OpenMP/COBOLの目視用)は、Rust の `omp_e2e` と `run-cobol.sh` で置き換わっているため削除。残るシェルは Python 出力比較・外部ツール依存・全体まとめ(run-all)のみ。
+**English**: Removed `tests/run-sample.sh` (a manual script with hard-coded WSL paths); `omp_e2e` and `run-cobol.sh` cover it. Remaining shell scripts are Python-output comparison, external-tool dependent, or the run-all umbrella.
