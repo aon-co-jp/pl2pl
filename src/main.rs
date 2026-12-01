@@ -35,7 +35,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
 
   pl2pl cobol <dir|file> --out <dir> [--os linux|macos|unix|windows] [--dialect ibm|mf|default]
                                              COBOL(IBM)+JCL → 選んだ OS の GnuCOBOL(ソースは変えず、検出・ビルド手順・JCL→bash)
-  pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC → Rust [--dialect n88|fbasic|msx](N88=NEC PC-8801/9801、fbasic=富士通 FM-7/77/77AV/FMR、msx)
+  pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC → Rust [--dialect n88|fbasic|hitachi|msx](N88=NEC PC-8801/9801、fbasic=富士通 FM-7/77/77AV/FMR、hitachi=日立 ベーシックマスター/MB-S1、msx)
   pl2pl wp-backup <dir|file> --out <dir>     ワープロ文書・FDイメージのバックアップ(元に書き込まない、SHA-256 と形式推定を WP-MANIFEST.tsv に、複製後に検査)
   pl2pl c2rust <dir|file> --out <dir>        (最初の一歩)単純な C(変数・if/while/for・関数・printf)→ Rust。わからない行は TODO で残す
   pl2pl f2c <dir|file> --out <dir>           (最初の一歩)単純な Fortran → C。わからない行は TODO で残す

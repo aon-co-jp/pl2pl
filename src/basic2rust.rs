@@ -654,6 +654,8 @@ fn model_specific(d: &str, kw: &str) -> bool {
     let common = ["SCREEN", "COLOR", "LINE", "PSET", "PRESET", "CIRCLE", "PAINT", "WIDTH", "CONSOLE", "PEEK", "POKE", "EXEC", "CALL", "OUT", "INP", "PLAY", "SOUND", "OPEN", "CLOSE", "LOAD", "SAVE", "DEFUSR", "USR", "KEY", "GET", "PUT"];
     let own: &[&str] = match d {
         "fbasic" => &["SYMBOL", "CONNECT", "TERM", "MON", "INTERVAL", "MERGE"],
+        // 日立(ベーシックマスター レベル3・MB-S1 など)は独自命令の資料を未確認。共通の機種固有命令だけで判定する。
+        "hitachi" => &[],
         "msx" => &["VPOKE", "VPEEK", "SPRITE", "BASE", "VDP", "STRIG", "STICK", "BSAVE", "BLOAD"],
         _ => &["DEF SEG", "MOUSE", "ROLL", "VIEW", "WINDOW", "BSAVE", "BLOAD"],
     };
