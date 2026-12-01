@@ -37,7 +37,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
                                              COBOL(IBM)+JCL → 選んだ OS の GnuCOBOL(ソースは変えず、検出・ビルド手順・JCL→bash)
   pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC → Rust [--dialect n88|fbasic|hitachi|msx](N88=NEC PC-8801/9801、fbasic=富士通 FM-7/77/77AV/FMR、hitachi=日立 ベーシックマスター/MB-S1、msx)
   pl2pl wp-extract <image> --out <dir>       FAT12 のフロッピーイメージ(MS-DOS・PC-98 形式、ベタまたは D88)から全ファイルを取り出す
-  pl2pl wp-text <dir|file> --out <dir>       Shift_JIS の文書(.txt/.doc)を UTF-8 へ(CR LF→LF、末尾の 0x1A を除く)。--rtf で RTF へ
+  pl2pl wp-text <dir|file> --out <dir>       Shift_JIS の文書(.txt/.doc)を UTF-8 へ(CR LF→LF、末尾の 0x1A を除く)。--rtf で RTF、--docx で docx へ
   pl2pl wp-backup <dir|file> --out <dir>     ワープロ文書・FDイメージのバックアップ(元に書き込まない、SHA-256 と形式推定を WP-MANIFEST.tsv に、複製後に検査)
   pl2pl c2rust <dir|file> --out <dir>        (最初の一歩)単純な C(変数・if/while/for・関数・printf)→ Rust。わからない行は TODO で残す
   pl2pl f2c <dir|file> --out <dir>           (最初の一歩)単純な Fortran → C。わからない行は TODO で残す
@@ -229,6 +229,11 @@ fn main() {
                 let r = rel.with_extension("rtf");
                 if out.join(&r).exists() { println!("  {}\t既にあるので上書きせず / exists", r.display()); continue; }
                 let _ = util::write(&out, &r, &wp::to_rtf(&t));
+            } else if a.iter().any(|x| x == "--docx") {
+                let r = out.join(rel.with_extension("docx"));
+                if r.exists() { println!("  {}\t既にあるので上書きせず / exists", r.display()); continue; }
+                if let Some(d) = r.parent() { let _ = std::fs::create_dir_all(d); }
+                let _ = std::fs::write(&r, wp::to_docx(&t));
             } else {
                 let _ = util::write(&out, &rel, &t);
             }
