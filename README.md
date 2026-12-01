@@ -416,3 +416,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - 2026-12-02 f2rust: select case 対応(f21一致)。*f2rust: select case supported (f21 matches).*
 
 - 2026-12-02 f2rust: s390x で f1〜f21 が21/21一致。*f2rust: f1-f21 match on s390x (21/21).*
+
+- 2026-12-02 f2rust: 文字列の配列対応(f22一致)。N88の実ファイル照合は未了。*f2rust: character arrays (f22 matches); real N88 file check still open.*

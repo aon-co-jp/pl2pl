@@ -560,3 +560,6 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - **2026-12-02 f2rust: select case / select case**: 整数の `select case`(値・`a,b`・範囲 `a:b`/`a:`/`:b`・`case default`)を if/else if に展開して変換。f21 が gfortran と一致、試験91件成功。文字列の `select case`・`module`・文字列配列は未対応。*Integer `select case` (values, lists, ranges, default) expands to if/else-if; f21 matches gfortran; 91 tests pass. String select, module and character arrays remain open.*
 
 - **2026-12-02 s390x 再確認 / s390x recheck**: f1〜f21 の 21本が x86 の gfortran と s390x(QEMU)で一致(21/21)。*f1-f21 match x86 gfortran under s390x QEMU (21/21).*
+
+- **2026-12-02 f2rust: 文字列の配列 / character arrays**: `character(len=n) :: a(m)` を `Vec<String>` にし、要素の代入・参照・`trim`・`len`・`//` に対応。f22 が gfortran と一致、試験91件成功。固定長・固定要素数のみ。**未対応**: `module`、文字列の `select case`、2次元の文字列配列。*Character arrays (fixed length and size) as Vec<String> with element assign/read, trim, len and `//`; f22 matches gfortran; 91 tests pass. Still open: module, string select case, 2-D character arrays.*
+- **N88 の実ファイル / real N88 files**: GitHub 検索(`gh search`・リポジトリの一覧)では、バイナリ保存の実ファイルは見つからなかった(見つかったのはアスキー保存の .bas のみ)。照合は引き続き未了。*GitHub search found only ASCII-saved .bas files, no real tokenized files; the real-file check stays open.*

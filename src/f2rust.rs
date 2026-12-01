@@ -90,6 +90,9 @@ pub(crate) fn ops(e: &str) -> String {
                 }
             })
             .to_string();
+        // 文字列配列の要素: len(a(i)) / len_trim(a(i))
+        s = Regex::new(r"(?i)\blen_trim\s*\(\s*(\w+)\s*\(([^()]*)\)\s*\)").unwrap().replace_all(&s, |c: &regex::Captures| if STRARR.with(|a| a.borrow().contains(&c[1])) { format!("({}[({}) as usize].trim_end_matches(' ').len() as i32)", &c[1], &c[2]) } else { c[0].to_string() }).to_string();
+        s = Regex::new(r"(?i)\blen\s*\(\s*(\w+)\s*\(([^()]*)\)\s*\)").unwrap().replace_all(&s, |c: &regex::Captures| if STRARR.with(|a| a.borrow().contains(&c[1])) { format!("({}[({}) as usize].len() as i32)", &c[1], &c[2]) } else { c[0].to_string() }).to_string();
         // len_trim(s) / len(s)
         s = Regex::new(r"(?i)\blen_trim\s*\(\s*(\w+)\s*\)").unwrap().replace_all(&s, |c: &regex::Captures| if is_strname(&c[1]) { format!("({}.trim_end_matches(' ').len() as i32)", &c[1]) } else { c[0].to_string() }).to_string();
         s = Regex::new(r"(?i)\blen\s*\(\s*(\w+)\s*\)").unwrap().replace_all(&s, |c: &regex::Captures| if is_strname(&c[1]) { format!("({}.len() as i32)", &c[1]) } else { c[0].to_string() }).to_string();
@@ -454,9 +457,24 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     }
                     if is_char {
                         if n.contains('(') {
-                            todo += 1;
-                            out.push_str(&format!("{ind}// TODO(f2rust): 文字列の配列は未対応: {l}\n"));
-                            rep.push(format!("{name}:{}: 文字列の配列は未対応 `{l}`", i + 1));
+                            let an = n.split('(').next().unwrap_or("").trim().to_string();
+                            let sz = n[n.find('(').unwrap() + 1..n.rfind(')').unwrap_or(n.len())].trim().to_string();
+                            let m = sz.parse::<usize>().ok().or_else(|| params.get(&sz).copied());
+                            match (m, clen) {
+                                (Some(m), Some(k)) if k != usize::MAX => {
+                                    STRS.with(|x| x.borrow_mut().insert(an.clone()));
+                                    STRARR.with(|x| x.borrow_mut().insert(an.clone()));
+                                    STRLEN.with(|x| x.borrow_mut().insert(an.clone(), k));
+                                    out.push_str(&format!("{ind}let mut {an}: Vec<String> = vec![\" \".repeat({k}); {}];
+", m + 1));
+                                }
+                                _ => {
+                                    todo += 1;
+                                    out.push_str(&format!("{ind}// TODO(f2rust): 文字列の配列は未対応: {l}
+"));
+                                    rep.push(format!("{name}:{}: 文字列の配列は未対応 `{l}`", i + 1));
+                                }
+                            }
                             break 'one;
                         }
                         let len = match (clen, &init_raw) {
@@ -563,6 +581,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
             }
             out.push_str(&format!("{ind}println!(\"{f}\"{});\n", a.iter().map(|x| format!(", {x}")).collect::<String>()));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*\(([^()]*)\)\s*=\s*([^=].*)$").unwrap().captures(l).filter(|c| STRARR.with(|a| a.borrow().contains(&c[1]))) {
+            // 文字列配列の要素への代入
+            let an = c[1].to_string();
+            let k = STRLEN.with(|m| m.borrow().get(&an).copied()).unwrap_or(1);
+            out.push_str(&format!("{ind}{an}[({}) as usize] = __pad(&({}), {k});
+", ops(c[2].trim()), sx(c[3].trim())));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*([^=].*)$").unwrap().captures(l).filter(|c| is_strname(&c[1])) {
             // 文字列の代入: 長さが決まっていれば Fortran と同じく空白で埋める(長ければ切る)。
             let n = c[1].to_string();

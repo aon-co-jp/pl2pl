@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 thread_local! { static STRS: std::cell::RefCell<HashSet<String>> = Default::default(); }
+thread_local! { static STRARR: std::cell::RefCell<HashSet<String>> = Default::default(); }
 thread_local! { static MUTREF: std::cell::RefCell<HashSet<String>> = Default::default(); }
 thread_local! { static STRLEN: std::cell::RefCell<HashMap<String, usize>> = Default::default(); }
 thread_local! { static SIGS: std::cell::RefCell<HashMap<String, Sig>> = Default::default(); }
@@ -155,7 +156,7 @@ fn reg_ty(ty: &str, n: &str) {
 
 /// 各単位の先頭で、変数の集合を空にして、関数の名前(型つき)を入れ直す。
 fn reset_sets() {
-    for f in [&INTS, &DBLS, &ARRS, &LOGS, &REALS, &STRS, &MUTREF] {
+    for f in [&INTS, &DBLS, &ARRS, &LOGS, &REALS, &STRS, &MUTREF, &STRARR] {
         f.with(|s| s.borrow_mut().clear());
     }
     STRLEN.with(|m| m.borrow_mut().clear());
@@ -285,7 +286,7 @@ fn is_strname(n: &str) -> bool {
 
 /// 文字列の式か(引用符のリテラル、または character 変数を含む。len(...) などの整数を返す関数は除く)。
 fn is_str_expr(e: &str) -> bool {
-    let t = Regex::new(r"(?i)\b(len_trim|len|index|ichar)\s*\([^()]*\)").unwrap().replace_all(e, "0").to_string();
+    let t = Regex::new(r"(?i)\b(len_trim|len|index|ichar)\s*\((?:[^()]|\([^()]*\))*\)").unwrap().replace_all(e, "0").to_string();
     t.contains('\'') || t.contains('"') || Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(&t).any(|m| is_strname(m.as_str()))
 }
 
@@ -298,6 +299,9 @@ fn sx(e: &str) -> String {
         let p = p.trim();
         if p.starts_with('\'') || p.starts_with('"') {
             return rust_lit(p);
+        }
+        if let Some(c) = Regex::new(r"^(\w+)\s*\(([^():]*)\)$").unwrap().captures(p).filter(|c| STRARR.with(|a| a.borrow().contains(&c[1]))) {
+            return format!("{}[({}) as usize].clone()", &c[1], ops(c[2].trim()));
         }
         if let Some(c) = trimre.captures(p) {
             return format!("__trim(&({}))", sx(&c[1]));
