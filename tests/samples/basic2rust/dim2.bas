@@ -1,0 +1,4 @@
+10 DIM M(2,3)
+20 FOR I = 0 TO 2: FOR J = 0 TO 3: M(I,J) = I * 10 + J: NEXT J: NEXT I
+30 PRINT M(1,2); M(2,3); M(0,0)
+40 B(3) = 7: PRINT B(3)
