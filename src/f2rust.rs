@@ -1,10 +1,36 @@
 //! `pl2pl f2rust`: とても単純な Fortran(program、integer / real、do、if、print *)を Rust へ書き換える最初の一歩。
 //! わからない行は黙って捨てず `// TODO(f2rust): 元の行` として残し、レポートにも載せる。
 //! 配列・subroutine/function・module・書式付き出力・`**` は未対応(TODO のまま)。
-//! `print *` は gfortran に合わせる(各項目の前に空白 1 個、整数は幅 11)。小数(real)の桁数は近似で、gfortran と一致するのは整数と文字列。
+//! `print *` は gfortran に合わせる(各項目の前に空白 1 個、整数は幅 11、real は有効 9 桁・double は 17 桁の G 形式)。
 use regex::Regex;
 
 thread_local! { static INTS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
+thread_local! { static REALS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
+
+/// 単精度(real)だけの式か。gfortran の `print *` は real を有効数字 9 桁、double を 17 桁で出す。
+fn is_real_expr(e: &str) -> bool {
+    let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
+    !ids.is_empty() && REALS.with(|s| ids.iter().all(|i| s.borrow().contains(i)))
+}
+
+/// gfortran の list-directed 出力(G 形式)を再現する補助関数。生成する Rust に入れる。
+const FR: &str = r#"
+fn __fr(x: f64, d: i32) -> String {
+    let (w, t, ed) = if d == 9 { (16usize, 4usize, 2usize) } else { (25, 5, 3) };
+    let a = x.abs();
+    if a != 0.0 && (a < 0.1 || a >= 10f64.powi(d)) {
+        let s = format!("{:.*E}", (d - 1) as usize, x);
+        let (m, e) = s.split_once('E').unwrap();
+        let e: i32 = e.parse().unwrap();
+        let body = format!("{m}E{}{:0ed$}", if e < 0 { '-' } else { '+' }, e.abs(), ed = ed);
+        format!("{:>w$}", body, w = w)
+    } else {
+        let ip = if a == 0.0 { 1 } else { a.log10().floor() as i32 + 1 };
+        let body = format!("{:.*}", (d - ip).max(0) as usize, x);
+        format!("{:>w$}{}", body, " ".repeat(t), w = w - t)
+    }
+}
+"#;
 
 /// 整数だけの式か(変数が integer と宣言済み、または整数リテラル)。gfortran の `print *` は整数を幅 11 で出す。
 fn is_int_expr(e: &str) -> bool {
@@ -13,7 +39,7 @@ fn is_int_expr(e: &str) -> bool {
 }
 
 pub(crate) fn ops(e: &str) -> String {
-    let mut s = e.to_string();
+    let mut s = Regex::new(r"\b(\d+\.?\d*)[dD]([+-]?\d+)\b").unwrap().replace_all(e, "${1}e${2}").to_string();
     for (a, b) in [(".eq.", "=="), (".ne.", "!="), (".gt.", ">"), (".lt.", "<"), (".ge.", ">="), (".le.", "<="), (".and.", "&&"), (".or.", "||"), (".not.", "!"), ("/=", "!=")] {
         let re = Regex::new(&format!("(?i){}", regex::escape(a))).unwrap();
         s = re.replace_all(&s, b).to_string();
@@ -61,6 +87,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let assign = Regex::new(r"^\w+\s*=\s*[^=].*$").unwrap();
     let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n", crate::i18n::cm("hdr", &[("tool", "f2rust")]));
     INTS.with(|s| s.borrow_mut().clear());
+    REALS.with(|s| s.borrow_mut().clear());
+    let mut use_fr = false;
     let mut depth = 0usize;
     let mut todo = 0;
     for (i, raw) in src.lines().enumerate() {
@@ -99,7 +127,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if els.is_match(l) {
             out.push_str(&format!("{}}} else {{\n", "    ".repeat(depth.saturating_sub(1))));
         } else if let Some(c) = decl.captures(l) {
-            let t = if c[1].to_lowercase().starts_with("integer") { "i32" } else { "f64" };
+            let lc = c[1].to_lowercase();
+            let t = if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
             for v in split_commas(&c[4]) {
                 let (n, init) = match v.split_once('=') {
                     Some((a, b)) => (a.trim().to_string(), ops(b.trim())),
@@ -113,6 +142,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
                 if t == "i32" {
                     INTS.with(|s| s.borrow_mut().insert(n.clone()));
+                }
+                if t == "f32" {
+                    REALS.with(|s| s.borrow_mut().insert(n.clone()));
                 }
                 out.push_str(&format!("{ind}let mut {n}: {t} = {init};\n"));
             }
@@ -128,8 +160,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     f.push_str(" {:>11}");
                     a.push(ops(it));
                 } else {
+                    use_fr = true;
                     f.push_str(" {}");
-                    a.push(ops(it));
+                    if is_real_expr(it) { a.push(format!("__fr(({}) as f64, 9)", ops(it))) } else { a.push(format!("__fr(({}) as f64, 17)", ops(it))) }
                 }
             }
             out.push_str(&format!("{ind}println!(\"{f}\"{});
@@ -144,6 +177,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     }
     if todo > 0 {
         rep.push(format!("{name}: 未対応の行 {todo} 個(TODO(f2rust) として残しました)"));
+    }
+    if use_fr {
+        out.push_str(FR);
     }
     let base = name.rsplit('/').next().unwrap_or(name);
     let base = base.rsplit_once('.').map(|x| x.0).unwrap_or(base);
