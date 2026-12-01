@@ -2,6 +2,7 @@ mod c2rust;
 mod basic2rust;
 mod wp;
 mod fbasic_ir;
+mod msx_tok;
 mod i18n;
 mod cobol;
 mod f2c;
@@ -37,6 +38,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl cobol <dir|file> --out <dir> [--os linux|macos|unix|windows] [--dialect ibm|mf|default]
                                              COBOL(IBM)+JCL → 選んだ OS の GnuCOBOL(ソースは変えず、検出・ビルド手順・JCL→bash)
   pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC → Rust [--dialect n88|fbasic|hitachi|msx](N88=NEC PC-8801/9801、fbasic=富士通 FM-7/77/77AV/FMR、hitachi=日立 ベーシックマスター/MB-S1、msx)
+  pl2pl basic-detok <dir> --out <dir> [--format msx|fbasic]  中間コードの BASIC を文字の .bas へ
   pl2pl wp-extract <image> --out <dir>       FAT12 のフロッピーイメージ(MS-DOS・PC-98 形式、ベタまたは D88)から全ファイルを取り出す。--fbasic で富士通 FM-7 系 F-BASIC のディスク
   pl2pl wp-text <dir|file> --out <dir>       Shift_JIS の文書(.txt/.doc)を UTF-8 へ(CR LF→LF、末尾の 0x1A を除く)。--rtf で RTF、--docx で docx へ。.rtf は本文を取り出して .txt へ
   pl2pl wp-backup <dir|file> --out <dir>     ワープロ文書・FDイメージのバックアップ(元に書き込まない、SHA-256 と形式推定を WP-MANIFEST.tsv に、複製後に検査)
@@ -204,6 +206,23 @@ fn main() {
         let (name, text) = match fmt.as_str() { "openapi" => ("openapi.json", ir::to_openapi(&eps)), "fastapi" => ("main.py", ir::to_fastapi(&eps)), _ => ("ir.json", ir::to_json(&eps)) };
         let _ = util::write(&out, Path::new(name), &text);
         println!("pl2pl ir: {} 件のルート → {}/{}", eps.len(), out.display(), name);
+        return;
+    }
+    if cmd == "basic-detok" {
+        // 中間コードの BASIC(MSX は 0xFF で始まる)を文字の .bas へ。--format msx|fbasic(既定 msx)
+        let fmt = a.iter().position(|x| x == "--format").and_then(|k| a.get(k + 1)).map(|s| s.as_str()).unwrap_or("msx");
+        let mut n = 0;
+        for (p, rel) in util::files(&input, &["bas", "BAS", "bin", "BIN"]) {
+            let raw = std::fs::read(&p).unwrap_or_default();
+            let t = if fmt == "fbasic" { wp::fbasic_detokenize(&raw) } else { msx_tok::detokenize(&raw) };
+            let r = rel.with_extension("txt.bas");
+            match t {
+                Some(t) if !out.join(&r).exists() => { let _ = util::write(&out, &r, &t); println!("  {}\t{} 行", r.display(), t.lines().count()); n += 1; }
+                Some(_) => println!("  {}\t既にあるので上書きせず / exists", r.display()),
+                None => println!("  {}\t中間コードではない / not tokenized", rel.display()),
+            }
+        }
+        println!("pl2pl basic-detok: {n} ファイル → {}", out.display());
         return;
     }
     if cmd == "wp-extract" {
