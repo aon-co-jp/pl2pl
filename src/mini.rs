@@ -855,7 +855,7 @@ pub fn rust2c_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
             bodies.push_str(&format!("int main(void) {{\n{body}    return 0;\n}}\n\n"));
         } else {
             protos.push_str(&format!("{sg};\n"));
-            bodies.push_str(&format!("{sg} {{\n{body}}}\n\n"));
+            bodies.push_str(&format!("/* 元の Rust の関数 `{n}`。pl2pl rust2c で変換(引数・戻り値の型は明示) */\n{sg} {{\n{body}}}\n\n"));
         }
     }
     let mut o = String::from("/* pl2pl rust2c で変換(最初の一歩)。TODO(rust2c) の行は手で直してください。 */\n#include <stdio.h>\n#include <stdbool.h>\n");
@@ -1017,7 +1017,7 @@ pub fn rust2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
             }
         }
         let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
-        funcs.push_str(&format!("  function {n}({pn}) result(rs_ret)\n"));
+        funcs.push_str(&format!("  ! 元の Rust の関数 `{n}`。pl2pl rust2f で変換\n  function {n}({pn}) result(rs_ret)\n"));
         for (p, t) in &params {
             funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
         }
@@ -1118,7 +1118,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
             }
         }
         let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
-        funcs.push_str(&format!("  function {n}({pn}) result(rs_ret)\n"));
+        funcs.push_str(&format!("  ! 元の C の関数 `{n}`。pl2pl c2f で変換\n  function {n}({pn}) result(rs_ret)\n"));
         for (p, t) in &params {
             funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
         }
