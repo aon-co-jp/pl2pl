@@ -58,3 +58,12 @@
 
 ## سياسة API: إلغاء REST كليًّا والانتقال إلى gRPC / Connect
 **لا نُنشئ أي REST API جديدة** في هذا المستودع. الواجهات التي تُستدعى من المتصفح أو `curl` تستخدم **استدعاءات Connect البسيطة** (`POST /<package>.<Service>/<Method>` مع `content-type: application/json`)، والاتصال بين الخدمات يستخدم **gRPC / gRPC-web**. وGraphQL للقراءة فقط. وتُنقل واجهات REST القديمة عند تعديلها، ويُحذف المسار القديم بعد نقلها. وتُقرأ بيانات JSON بـ RS-JSON (`from_str_secure` / `parse_secure`). والاستثناء الوحيد هو ما يحدّد معيارُ الطرف الآخر شكلَه (ACME وعمليات رد النداء في OAuth/OIDC وWebhook الجهات الخارجية وفحوص الصحة والملفات الثابتة وOTLP). وعند الشك نستخدم Connect. المرجع الأصلي: [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md).
+
+## 2026-12-02 تحديث: BASIC وملفات معالجات النصوص وs390x وFortran
+
+- يحوّل الأمر `pl2pl basic2rust` لغة BASIC ذات أرقام الأسطر (الجزء المشترك بين N88-BASIC وMSX-BASIC وFujitsu F-BASIC) إلى Rust. يدعم المصفوفات ذات البعد الواحد والبعدين (`DIM`) و`DATA` / `READ` / `RESTORE` و`DEF FN` و`INPUT` و`SWAP` والبرامج المكتوبة بلا مسافات (`FORI=1TO3`). وعند استخدام `--dialect n88|fbasic|msx|hitachi` تُذكر في التقرير الأوامر الخاصة بكل طراز بدلًا من تحويلها. لم تتم المقارنة بعدُ مع BASIC حقيقي.
+- ملفات معالجات النصوص: ينسخ `pl2pl wp-backup` الملفات بايتًا ببايت ويتحقق منها (قائمة SHA-256 في `WP-MANIFEST.tsv`). ويستخرج `pl2pl wp-extract` الملفات من صور الأقراص المرنة (FAT12 وD88، ومع `--fbasic` أقراص Fujitsu F-BASIC). ويحوّل `pl2pl wp-text` نص Shift_JIS إلى UTF-8، ويكتب RTF (`--rtf`) وdocx (`--docx`)، ويقرأ RTF وdocx مرة أخرى. أما الصيغ الخاصة بالأجهزة المخصصة (Shoin وOASYS وRupo) فلا تُقرأ بعد.
+- يعيد `pl2pl basic-detok --format msx` وقارئ F-BASIC ملفات BASIC المخزنة بالرمز الوسيط إلى نص عادي. لم تُجرَّب بعدُ على صور أقراص حقيقية.
+- جرى فحص s390x (IBM Z، ترتيب البايتات big-endian) على QEMU: 45 مثالًا من `c2rust` ومخرجات `basic2rust` و`f2rust` (17 من 17) والبناء المتقاطع لـ COBOL (`CROSS=s390x-linux-gnu bash build.sh`، 9 أمثلة) كلها تطابق نتائج x86_64. لم يُفحص جهاز IBM Z الحقيقي ولا z/OS.
+- صار `f2rust` يدعم DO مع خطوة، والحلقات المتداخلة والحلقات التي لا تُنفَّذ أبدًا، وإخراج `real` / `double precision`، و`**`، والمصفوفات ذات البعد الواحد والبعدين، و`parameter`، والتعبيرات التي تخلط الأعداد الحقيقية بالصحيحة، والدوال المدمجة، و`do while`، و`exit` / `cycle`، و`logical`. الأمثلة f1 حتى f17 تطابق gfortran. لم يُدعم بعدُ: `character` والإجراءات الفرعية والدوال والإخراج المنسَّق.
+- تنجح 88 اختبار وحدة. ما زال مفتوحًا: قراءة ملفات N88-BASIC بالرمز الوسيط (يلزم جدول الرموز وملفات محفوظة حقيقية).
