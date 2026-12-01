@@ -178,3 +178,8 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 rust2c: 関数対応 / rust2c function support
 **日本語**: `pl2pl rust2c` が `fn name(a: i32, b: f64) -> i32 { ... }` の型つき署名・複数関数・末尾式/`return` に対応(関数ごとに変換し、プロトタイプ+本体を出力)。手元PC(WSL)で gcc と rustc の出力一致(`s=7 h=2.50`)、cargo test 全成功(78+4件)。未了: rust2f/c2f の関数対応(Fortran は `contains` 内への配置が必要)、構造体・参照引数。VPSはダウンロード用のクローンのみでテストは手元で行う。
 **English**: `pl2pl rust2c` now handles typed signatures (`fn name(a: i32, b: f64) -> i32 { ... }`), several functions and tail expressions / `return` (converted per function, emitting prototypes plus bodies). On the local PC (WSL) gcc and rustc outputs match (`s=7 h=2.50`) and cargo test passes (78+4). Open: function support for rust2f/c2f (Fortran needs placement under `contains`), structs and reference parameters. The VPS holds only a download clone; all tests run on the local PC.
+
+
+## 2026-12-01 /demo ページ追加 / /demo page added
+**日本語**: `webpage/demo/index.html` を追加(説明・最新版への Windows .exe リンク・SHA-256 は Releases 参照・署名なしの注記)。公開先 https://easy-web.tokyo/pl2pl/demo/ 。
+**English**: Added `webpage/demo/index.html` (description, Windows .exe links to the latest release, SHA-256 on Releases, unsigned note), served at https://easy-web.tokyo/pl2pl/demo/.
