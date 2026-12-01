@@ -5,13 +5,14 @@
 use regex::Regex;
 
 thread_local! { static INTS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
+thread_local! { static DBLS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static ARRS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static REALS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 
 /// 単精度(real)だけの式か。gfortran の `print *` は real を有効数字 9 桁、double を 17 桁で出す。
 fn is_real_expr(e: &str) -> bool {
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
-    !ids.is_empty() && REALS.with(|s| ids.iter().all(|i| s.borrow().contains(i)))
+    ids.iter().any(|i| REALS.with(|s| s.borrow().contains(i))) && ids.iter().all(|i| REALS.with(|s| s.borrow().contains(i)) || INTS.with(|s| s.borrow().contains(i)))
 }
 
 /// gfortran の list-directed 出力(G 形式)を再現する補助関数。生成する Rust に入れる。
@@ -41,6 +42,35 @@ fn is_int_expr(e: &str) -> bool {
 
 pub(crate) fn ops(e: &str) -> String {
     let mut s = Regex::new(r"\b(\d+\.?\d*)[dD]([+-]?\d+)\b").unwrap().replace_all(e, "${1}e${2}").to_string();
+    // 実数と整数が混ざった式: Fortran は整数を実数へ自動で変換するので、整数の変数に `as f32/f64` を付ける。
+    let idre = Regex::new(r"\b[A-Za-z_]\w*\b").unwrap();
+    let ids: Vec<String> = idre.find_iter(&s).map(|m| m.as_str().to_string()).collect();
+    let has_r = ids.iter().any(|i| REALS.with(|r| r.borrow().contains(i)));
+    let has_d = ids.iter().any(|i| DBLS.with(|r| r.borrow().contains(i)));
+    if has_r || has_d {
+        let t = if has_d { "f64" } else { "f32" };
+        let v = Regex::new(r"\b([A-Za-z_]\w*)\b(\s*\()?").unwrap();
+        s = v
+            .replace_all(&s, |c: &regex::Captures| {
+                if c.get(2).is_none() && INTS.with(|n| n.borrow().contains(&c[1])) && !ARRS.with(|a| a.borrow().contains(&c[1])) {
+                    format!("({} as {t})", &c[1])
+                } else {
+                    c[0].to_string()
+                }
+            })
+            .to_string();
+        // 整数リテラルも実数に(ただし `**` の指数と配列の添字の中はそのまま)。
+        let lit = Regex::new(r"(\*\*\s*|[A-Za-z_]\w*\s*\()?\b(\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)").unwrap();
+        s = lit
+            .replace_all(&s, |c: &regex::Captures| {
+                if c.get(1).is_some() || c[2].contains(['.', 'e', 'E']) {
+                    c[0].to_string()
+                } else {
+                    format!("{}.0", &c[2])
+                }
+            })
+            .to_string();
+    }
     // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
     let ar = Regex::new(r"\b([A-Za-z_]\w*)\(([^()]*)\)").unwrap();
     s = ar
@@ -110,6 +140,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n", crate::i18n::cm("hdr", &[("tool", "f2rust")]));
     INTS.with(|s| s.borrow_mut().clear());
     ARRS.with(|s| s.borrow_mut().clear());
+    DBLS.with(|s| s.borrow_mut().clear());
     REALS.with(|s| s.borrow_mut().clear());
     let mut use_fr = false;
     let mut depth = 0usize;
@@ -184,6 +215,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
                 if t == "f32" {
                     REALS.with(|s| s.borrow_mut().insert(n.clone()));
+                }
+                if t == "f64" {
+                    DBLS.with(|s| s.borrow_mut().insert(n.clone()));
                 }
                 if is_param {
                     if let Ok(v) = init.trim().parse::<usize>() {
