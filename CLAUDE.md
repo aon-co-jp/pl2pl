@@ -148,3 +148,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 rust2c の関数 未対応を実測で確認
 **日本語**: `fn sq(x: i32) -> i32 { x * x }` を含む Rust を `pl2pl rust2c` に通すと、関数定義は「main の外は未対応」としてレポートに出るだけで、呼び出し `sq(i)` はそのまま残り、C ではビルドできない(実測)。`mini.rs` は main 1本の中間表現(`St` の列)前提で、関数を扱うには型つきの関数署名と複数単位の出力へ作り直す必要がある(c2f・rust2f も同様)。次の作業。
 **English**: Running Rust with `fn sq(x: i32) -> i32 { x * x }` through `pl2pl rust2c` only reports "outside main is unsupported"; the call `sq(i)` stays and the C does not build (measured). `mini.rs` assumes one main as a flat list of statements; functions need typed signatures and multi-unit output (same for c2f and rust2f). Next task.
+
+## 2026-12-01 c2rust: `} return a;` の誤変換を修正
+**日本語**: 1行に書いた関数 `static int gcd(int a,int b){ while (b != 0) { ... } return a; }` で、制御構文の `}` の直後の文が TODO になり、さらに後続の main が gcd の中に入る**誤変換**になっていた。`split_one_liners` の `stmts` が、制御構文(while/for/if/switch/else/do)の `}` で深さ0に戻ったとき(後ろが else/while/`;` でなければ)文を区切るようにした。サンプル `gcdline.c`(strcpy・strlen・gcd)が gcc と一致、全試験成功(単体77+通し)。
+**English**: In a one-line function such as `static int gcd(int a,int b){ while (b != 0) { ... } return a; }`, the statement after a control block `}` became a TODO and the following `main` ended up nested inside `gcd` (a mistranslation). `stmts` in `split_one_liners` now splits at a control-structure `}` returning to depth 0 (unless followed by else/while/`;`). Sample `gcdline.c` matches gcc; all tests pass (77 unit plus end-to-end).
