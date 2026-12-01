@@ -430,3 +430,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - **2026-12-02 f2rust 文字列の select case / string select case**: `select case (s)` の `case ('red')`・`case ('green','blue')`・`default` が、既存の展開でそのまま動くことを f23 で実測(gfortran と一致、全23本一致、cargo test 91件成功)。**未了**: module、2次元の文字配列。*String select case works through the existing expansion (f23 matches gfortran; all 23 samples match; 91 tests pass). Open: module, 2-D character arrays.*
 
 - **2026-12-02 s390x 再確認 / s390x recheck**: f1〜f23 を rustc で s390x へクロスビルドし qemu-s390x で実行、23/23 が gfortran と一致(NG 0)。*f1-f23 cross-built for s390x and run under qemu: 23/23 match (0 NG).*
+
+- **2026-12-02 f2rust module / module**: 手続きだけを持つ `module … contains … end module` と `use` は、中の関数・サブルーチンを平らに展開して動く(f24 が gfortran と一致、全24本一致)。出力には `TODO(f2rust): module/use` の注記が残る。**未了**: モジュール変数(共有データ)、2次元の文字配列。*Modules that only hold procedures work by flattening (f24 matches gfortran; all 24 match). Module-level variables and 2-D character arrays are still open.*
