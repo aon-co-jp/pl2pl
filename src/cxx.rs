@@ -29,7 +29,7 @@ fn base(name: &str) -> String {
 pub fn c2cpp(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let inc = Regex::new(r"^(\s*#\s*include\s*)<([\w./]+)>").unwrap();
     let malloc = Regex::new(r"=\s*(malloc|calloc|realloc)\s*\(").unwrap();
-    let mut out = String::from("// pl2pl c2cpp で変換(最初の一歩)。TODO(c2cpp) の行は手で直してください。\n");
+    let mut out = format!("// {}\n", crate::i18n::cm("hdr", &[("tool", "c2cpp")]));
     let kws: Vec<Regex> = CPP_KW.iter().map(|k| Regex::new(&format!(r"\b{k}\b")).unwrap()).collect();
     for (i, line) in src.lines().enumerate() {
         let mut l = line.to_string();
@@ -184,7 +184,7 @@ pub fn cpp2c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Strin
     if todo > 0 {
         rep.push(format!("{name}: 未対応の行 {todo} 個(TODO(cpp2c) として残しました)"));
     }
-    let mut head = String::from("/* pl2pl cpp2c で変換(最初の一歩)。TODO(cpp2c) の行は手で直してください。 */\n#include <stdio.h>\n");
+    let mut head = format!("/* {} */\n#include <stdio.h>\n", crate::i18n::cm("hdr", &[("tool", "cpp2c")]));
     if need_bool {
         head.push_str("#include <stdbool.h>\n");
     }

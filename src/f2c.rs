@@ -21,7 +21,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let endif = Regex::new(r"(?i)^end\s*if$").unwrap();
     let print = Regex::new(r"(?i)^print\s*\*\s*,\s*(.+)$").unwrap();
     let assign = Regex::new(r"^\w+\s*=\s*[^=].*$").unwrap();
-    let mut out = String::from("/* pl2pl f2c で変換(最初の一歩)。TODO(f2c) の行は手で直してください。 */\n#include <stdio.h>\n\n");
+    let mut out = format!("/* {} */\n#include <stdio.h>\n\n", crate::i18n::cm("hdr", &[("tool", "f2c")]));
     let mut ints: HashSet<String> = HashSet::new();
     let (mut depth, mut todo) = (0usize, 0);
     for (i, raw) in src.lines().enumerate() {
