@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 thread_local! { static STRS: std::cell::RefCell<HashSet<String>> = Default::default(); }
+thread_local! { static STRDIM: std::cell::RefCell<std::collections::HashMap<String, usize>> = Default::default(); }
 thread_local! { static STRARR: std::cell::RefCell<HashSet<String>> = Default::default(); }
 thread_local! { static MUTREF: std::cell::RefCell<HashSet<String>> = Default::default(); }
 thread_local! { static STRLEN: std::cell::RefCell<HashMap<String, usize>> = Default::default(); }
@@ -156,6 +157,7 @@ fn reg_ty(ty: &str, n: &str) {
 
 /// 各単位の先頭で、変数の集合を空にして、関数の名前(型つき)を入れ直す。
 fn reset_sets() {
+    STRDIM.with(|d| d.borrow_mut().clear());
     for f in [&INTS, &DBLS, &ARRS, &LOGS, &REALS, &STRS, &MUTREF, &STRARR] {
         f.with(|s| s.borrow_mut().clear());
     }
@@ -301,7 +303,7 @@ fn sx(e: &str) -> String {
             return rust_lit(p);
         }
         if let Some(c) = Regex::new(r"^(\w+)\s*\(([^():]*)\)$").unwrap().captures(p).filter(|c| STRARR.with(|a| a.borrow().contains(&c[1]))) {
-            return format!("{}[({}) as usize].clone()", &c[1], ops(c[2].trim()));
+            return format!("{}[({}) as usize].clone()", &c[1], sidx(&c[1], c[2].trim()));
         }
         if let Some(c) = trimre.captures(p) {
             return format!("__trim(&({}))", sx(&c[1]));
@@ -609,4 +611,12 @@ fn expand_select_case(src: &str) -> String {
         out.push('\n');
     }
     out
+}
+
+/// 2次元の文字配列 g(i,j) は1次元へ平らにする: i + j*(行数+1)。1次元ならそのまま。
+fn sidx(name: &str, idx: &str) -> String {
+    match (STRDIM.with(|d| d.borrow().get(name).copied()), idx.split_once(',')) {
+        (Some(w), Some((a, b))) => format!("{} + ({}) * {w}", ops(a.trim()), ops(b.trim())),
+        _ => ops(idx),
+    }
 }
