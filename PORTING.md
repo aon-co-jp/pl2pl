@@ -74,3 +74,7 @@
 ## 2026-12-01 tests/ci.sh の整理 / tests/ci.sh tidy-up
 **日本語**: OpenMP と cport の確認は `cargo test`(`omp_e2e`・`cport_e2e`)が行うようになったので、`tests/ci.sh` から重複を外した。また `cargo test` が失敗しても `grep` が成功して見逃す不具合があったため、`set -eo pipefail` にした(失敗がCIに伝わる)。構文確認(`bash -n`)のみで、CI での実行はこれから。
 **English**: OpenMP and cport are now checked by `cargo test` (`omp_e2e`, `cport_e2e`), so the duplicates were removed from `tests/ci.sh`. Also, a failing `cargo test` was masked because the piped `grep` succeeded; the script now uses `set -eo pipefail` so failures reach CI. Only a syntax check (`bash -n`) was done; the CI run is still to come.
+
+## 2026-12-01 rust2f/c2f: 長い write を `&` で継続 / Long write statements wrapped with `&`
+**日本語**: xlang の Rust 化試験(`xlang_e2e`)が、gfortran のある ARM の CI で失敗した。`rust2f` が出す長い `write(*, ...)` が132桁を超え、gfortran が「Line truncated」で拒否したため(手元 WSL は gfortran が無く見えていなかった本物の不具合)。引数ごとに `&` で継続するよう直し、132桁以内を確かめる単体テストを追加(77件成功)。**未確認**: 修正後に gfortran で実際にビルドできるか(次の CI の ARM で確認する)。
+**English**: The Rust xlang test (`xlang_e2e`) failed on the ARM CI runner, which has gfortran: the long `write(*, ...)` that `rust2f` emitted exceeded 132 columns and gfortran rejected it ("Line truncated"). This was a real bug hidden locally because WSL has no gfortran. Arguments are now continued with `&`, and a unit test checks the 132-column limit (77 pass). **Unverified**: that gfortran now builds the output (to be confirmed by the next ARM CI run).
