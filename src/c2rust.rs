@@ -1254,6 +1254,41 @@ fn rewrite_void_cmp(src: &str) -> String {
     out.join("\n")
 }
 
+/// `int *v = malloc(3 * sizeof(*v));`(宣言中の変数に対する `sizeof *v`)を `sizeof(int)` に直す。
+/// 宣言の途中では `v` の型がまだ分からないため、宣言の型名をここで当てはめる。
+fn rewrite_sizeof_deref(src: &str) -> String {
+    let decl = Regex::new(r"^(\s*(?:(?:unsigned|long|struct|const)\s+)*\w+)\s*\*\s*(\w+)\s*=(.*)$").unwrap();
+    src.lines()
+        .map(|l| match decl.captures(l) {
+            Some(c) => {
+                let (ty, name) = (c[1].trim().to_string(), c[2].to_string());
+                let re = Regex::new(&format!(r"sizeof\s*(?:\(\s*\*\s*{n}\s*\)|\*\s*{n}\b)", n = regex::escape(&name))).unwrap();
+                if re.is_match(&c[3]) {
+                    let rest = re.replace_all(&c[3], format!("sizeof({})", ty.trim_start_matches(|ch: char| ch.is_whitespace())).as_str()).into_owned();
+                    format!("{} *{} ={}", &c[1], name, rest)
+                } else {
+                    l.to_string()
+                }
+            }
+            None => l.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// 構造体の欄 `int x, y` / `char *a, *b` を、1欄ずつ(`int x`・`int y`)に分ける。1つだけならそのまま。
+fn split_fields(f: &str) -> Vec<String> {
+    let f = f.trim();
+    if f.contains('(') || !f.contains(',') {
+        return vec![f.to_string()];
+    }
+    let re = Regex::new(r"^((?:unsigned\s+|long\s+|struct\s+|const\s+)*\w+)\s+(.+)$").unwrap();
+    match re.captures(f) {
+        Some(c) => c[2].split(',').map(|d| format!("{} {}", &c[1], d.trim())).collect(),
+        None => vec![f.to_string()],
+    }
+}
+
 /// 1 行の `struct P { char name[16]; int age; };` を、欄ごとの行に開く。
 fn expand_oneline_struct(src: &str) -> String {
     let re = Regex::new(r"^(\s*struct\s+\w+)\s*\{(.*)\}\s*;\s*$").unwrap();
@@ -1262,7 +1297,9 @@ fn expand_oneline_struct(src: &str) -> String {
         if let Some(c) = re.captures(l) {
             out.push(format!("{} {{", &c[1]));
             for f in c[2].split(';').map(|x| x.trim()).filter(|x| !x.is_empty()) {
-                out.push(format!("    {f};"));
+                for g in split_fields(f) {
+                    out.push(format!("    {g};"));
+                }
             }
             out.push("};".to_string());
         } else {
@@ -1536,7 +1573,14 @@ fn split_one_liners(src: &str) -> String {
             }
         }
         // 1行に文が複数ある(`a(); b();`)ときは1文ずつの行にする
-        if depth < 6 && !t.contains('{') && !t.contains('}') && !t.starts_with('#') {
+        // (波括弧は、`= {1, 2}` のような初期化子の中だけにある場合は許す)
+        let only_init_braces = {
+            let cs: Vec<char> = t.chars().collect();
+            cs.iter().enumerate().all(|(i, &c)| {
+                c != '{' || cs[..i].iter().rev().find(|x| !x.is_whitespace()).map_or(false, |p| matches!(p, '=' | ',' | '{'))
+            })
+        };
+        if depth < 6 && only_init_braces && !t.starts_with('#') && !t.starts_with('}') {
             let kws = ["for", "while", "if", "else", "do", "case", "switch", "default", "return"];
             let first = t.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("");
             if !kws.contains(&first) {
@@ -1843,7 +1887,9 @@ fn expand_typedef_structs(src: &str) -> String {
         let mut d = format!("struct {name} {{\n");
         for f in body.split(';') {
             if !f.trim().is_empty() {
-                d.push_str(&format!("{};\n", f.trim()));
+                for g in split_fields(f) {
+                    d.push_str(&format!("{g};\n"));
+                }
             }
         }
         d.push_str("};");
@@ -1913,7 +1959,7 @@ fn rewrite_ptr_params(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_void_cmp(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src)))))))))))));
+    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))))));
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
     let multi = Regex::new(&format!(r"^({TYPES})\s+(.+);$")).unwrap();
