@@ -497,7 +497,7 @@ fn c_str(s: &str) -> String {
 }
 
 pub fn emit_c(sts: &[St], tag: &str) -> String {
-    let mut o = format!("/* pl2pl {tag} で変換(最初の一歩)。TODO({tag}) の行は手で直してください。 */\n#include <stdio.h>\n#include <stdbool.h>\n\nint main(void) {{\n");
+    let mut o = format!("/* {} */\n#include <stdio.h>\n#include <stdbool.h>\n\nint main(void) {{\n", crate::i18n::cm("hdr", &[("tool", &tag)]));
     let mut d = 1usize;
     for s in sts {
         let ind = "    ".repeat(d);
@@ -616,7 +616,7 @@ fn f_ty(t: Ty) -> &'static str {
 }
 
 pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> String {
-    let mut o = format!("! pl2pl {tag} で変換(最初の一歩)。TODO({tag}) の行は手で直してください。\nprogram {prog}\n  implicit none\n");
+    let mut o = format!("! {}\nprogram {prog}\n  implicit none\n", crate::i18n::cm_f("hdr", &[("tool", &tag)], ""));
     // 宣言は先頭へまとめる(Fortran の決まり)。for の変数も integer として宣言
     let mut seen: Vec<String> = vec![];
     for s in sts {
@@ -868,7 +868,7 @@ pub fn rust2c_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
             bodies.push_str(&format!("/* {} */\n{sg} {{\n{body}}}\n\n", crate::i18n::cm("fn_from", &[("from", "Rust"), ("n", &n), ("tool", "rust2c")])));
         }
     }
-    let mut o = String::from("/* pl2pl rust2c で変換(最初の一歩)。TODO(rust2c) の行は手で直してください。 */\n#include <stdio.h>\n#include <stdbool.h>\n");
+    let mut o = format!("/* {} */\n#include <stdio.h>\n#include <stdbool.h>\n", crate::i18n::cm("hdr", &[("tool", "rust2c")]));
     if helper {
         o.push_str(RS_F64_C.trim_end_matches("int main(void) {"));
     }
@@ -1029,9 +1029,9 @@ pub fn rust2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
         let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
         // 戻り値なし(void)は subroutine、ある場合は function(`call 名前(...)` と対応する)
         if ret.is_none() {
-            funcs.push_str(&format!("  ! {}\n  subroutine {n}({pn})\n", crate::i18n::cm("fn_from_void", &[("from", "Rust"), ("n", &n), ("tool", "rust2f")])));
+            funcs.push_str(&format!("  ! {}\n  subroutine {n}({pn})\n", crate::i18n::cm_f("fn_from_void", &[("from", "Rust"), ("n", &n), ("tool", "rust2f")], "  ")));
         } else {
-            funcs.push_str(&format!("  ! {}\n  function {n}({pn}) result(rs_ret)\n", crate::i18n::cm("fn_from", &[("from", "Rust"), ("n", &n), ("tool", "rust2f")])));
+            funcs.push_str(&format!("  ! {}\n  function {n}({pn}) result(rs_ret)\n", crate::i18n::cm_f("fn_from", &[("from", "Rust"), ("n", &n), ("tool", "rust2f")], "  ")));
         }
         for (p, t) in &params {
             funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
@@ -1043,7 +1043,7 @@ pub fn rust2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
         }
     }
     let prog = prog_name(name);
-    let mut o = format!("! pl2pl rust2f で変換(最初の一歩)。TODO(rust2f) の行は手で直してください。\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}");
+    let mut o = format!("! {}\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}", crate::i18n::cm_f("hdr", &[("tool", "rust2f")], ""));
     if helper {
         o.push_str(RS_F64_F.trim_start_matches("contains\n"));
     }
@@ -1139,9 +1139,9 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
         // 戻り値なし(void)は subroutine、ある場合は function(`call 名前(...)` と対応する)
         if ret.is_none() {
-            funcs.push_str(&format!("  ! {}\n  subroutine {n}({pn})\n", crate::i18n::cm("fn_from_void", &[("from", "C"), ("n", &n), ("tool", "c2f")])));
+            funcs.push_str(&format!("  ! {}\n  subroutine {n}({pn})\n", crate::i18n::cm_f("fn_from_void", &[("from", "C"), ("n", &n), ("tool", "c2f")], "  ")));
         } else {
-            funcs.push_str(&format!("  ! {}\n  function {n}({pn}) result(rs_ret)\n", crate::i18n::cm("fn_from", &[("from", "C"), ("n", &n), ("tool", "c2f")])));
+            funcs.push_str(&format!("  ! {}\n  function {n}({pn}) result(rs_ret)\n", crate::i18n::cm_f("fn_from", &[("from", "C"), ("n", &n), ("tool", "c2f")], "  ")));
         }
         for (p, t) in &params {
             funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
@@ -1153,7 +1153,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         }
     }
     let prog = prog_name(name);
-    let mut o = format!("! pl2pl c2f で変換(最初の一歩)。TODO(c2f) の行は手で直してください。\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}");
+    let mut o = format!("! {}\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}", crate::i18n::cm_f("hdr", &[("tool", "c2f")], ""));
     if helper {
         o.push_str(RS_F64_F.trim_start_matches("contains\n"));
     }

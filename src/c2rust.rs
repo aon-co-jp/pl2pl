@@ -2044,7 +2044,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
         }
     }
-    let mut out = String::from("// pl2pl c2rust で変換。TODO(c2rust) の行は手で直してください。\n#![allow(unused_mut, unused_variables, unused_parens, unused_assignments, unused_unsafe, dead_code, non_snake_case, non_upper_case_globals)]\n// 元の C を 1 行ずつ写した結果の書き方の癖だけを許す(意味・安全性に関わる lint は許さない)\n#![allow(clippy::needless_return, clippy::manual_range_contains, clippy::print_with_newline, clippy::suspicious_else_formatting, clippy::possible_missing_else, clippy::double_parens, clippy::needless_late_init)]\n\n");
+    let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens, unused_assignments, unused_unsafe, dead_code, non_snake_case, non_upper_case_globals)]\n// 元の C を 1 行ずつ写した結果の書き方の癖だけを許す(意味・安全性に関わる lint は許さない)\n#![allow(clippy::needless_return, clippy::manual_range_contains, clippy::print_with_newline, clippy::suspicious_else_formatting, clippy::possible_missing_else, clippy::double_parens, clippy::needless_late_init)]\n\n", crate::i18n::cm("hdr", &[("tool", "c2rust")]));
     let mut in_main = false;
     let mut ret_ty: Option<T> = None;
     let mut stack: Vec<bool> = vec![];
