@@ -9,5 +9,10 @@ license = "MIT"
 regex = "1"
 walkdir = "2"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
-ureq = "2"
+ureq = { version = "2", default-features = false, features = ["gzip"] }
 open-cpu = { git = "https://github.com/aon-co-jp/open-cpu" }
+
+[features]
+# tls: https(更新確認・取得)。ring(C)が要るので s390x 等では `--no-default-features` で純 Rust にできる / needs ring (C); disable for s390x etc.
+default = ["tls"]
+tls = ["ureq/tls"]
