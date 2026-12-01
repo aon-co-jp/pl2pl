@@ -511,3 +511,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - **2026-12-02 02:00 区切りの再開メッセージ / Resume message**: 到達点=f2rust は f1〜f17(整数割り算・2次元配列・real/double混在・組み込み関数・DO WHILE・EXIT/CYCLE・論理型)が gfortran と一致し s390x(QEMU)でも17/17一致、COBOL は `CROSS=s390x-linux-gnu bash build.sh` で9本が x86 と一致、c2rust 45本・basic2rust 3本も s390x 一致、試験88件成功。未了=N88-BASIC の中間コードの復号(トークン資料と実機の保存ファイルが要る)、f2rust の character(文字列)・サブルーチン/関数・書式つき出力。再開: 「F:\pl2pl\PORTING.md 末尾を読み、未了を確認なしで続けて」。*Reached: f2rust f1-f17 match gfortran and s390x (17/17); COBOL cross-build for s390x matches on 9 samples; 88 tests pass. Open: N88 detokenizer (needs a token reference and real saved files), Fortran character, subroutines/functions, formatted output.*
 
 - 2026-12-02 f2rust: character・subroutine/function・書式つき出力・1行if対応(f1〜f20がgfortranと一致)。*f2rust now handles character, subroutines/functions, formatted output and one-line if (f1-f20 match gfortran).*
+
+- 2026-12-02 pl2pl: N88-BASIC 中間コードの復号(`basic-detok --format n88`、実ファイルでの照合は未了)。*N88-BASIC detokenizer added (`basic-detok --format n88`; real-file check pending).*

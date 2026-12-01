@@ -3,6 +3,7 @@ mod basic2rust;
 mod wp;
 mod fbasic_ir;
 mod msx_tok;
+mod n88_tok;
 mod i18n;
 mod cobol;
 mod f2c;
@@ -214,7 +215,7 @@ fn main() {
         let mut n = 0;
         for (p, rel) in util::files(&input, &["bas", "BAS", "bin", "BIN"]) {
             let raw = std::fs::read(&p).unwrap_or_default();
-            let t = if fmt == "fbasic" { wp::fbasic_detokenize(&raw) } else { msx_tok::detokenize(&raw) };
+            let t = if fmt == "fbasic" { wp::fbasic_detokenize(&raw) } else if fmt == "n88" { n88_tok::detokenize(&raw) } else { msx_tok::detokenize(&raw) };
             let r = rel.with_extension("txt.bas");
             match t {
                 Some(t) if !out.join(&r).exists() => { let _ = util::write(&out, &r, &t); println!("  {}\t{} 行", r.display(), t.lines().count()); n += 1; }
