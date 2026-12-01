@@ -428,3 +428,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - **2026-12-02 f2rust 精度の混在・組み込み関数 / mixed precision and intrinsics**: real/double の混在式(`z = x*y+1.0d0` の暗黙変換)と mod・abs・max・min・sqrt などの組み込み関数に対応。サンプル f11・f12 を含む f1〜f22 の全22本が gfortran と出力一致、cargo test 91件成功。**未了**: module、文字列の select case、2次元の文字配列。*f2rust handles mixed real/double expressions and intrinsics (mod, abs, max, min, sqrt, ...). All 22 samples f1-f22 match gfortran; 91 tests pass. Open: module, string select case, 2-D character arrays.*
 
 - **2026-12-02 f2rust 文字列の select case / string select case**: `select case (s)` の `case ('red')`・`case ('green','blue')`・`default` が、既存の展開でそのまま動くことを f23 で実測(gfortran と一致、全23本一致、cargo test 91件成功)。**未了**: module、2次元の文字配列。*String select case works through the existing expansion (f23 matches gfortran; all 23 samples match; 91 tests pass). Open: module, 2-D character arrays.*
+
+- **2026-12-02 s390x 再確認 / s390x recheck**: f1〜f23 を rustc で s390x へクロスビルドし qemu-s390x で実行、23/23 が gfortran と一致(NG 0)。*f1-f23 cross-built for s390x and run under qemu: 23/23 match (0 NG).*
