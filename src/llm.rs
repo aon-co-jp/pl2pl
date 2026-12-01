@@ -16,16 +16,19 @@ pub fn pick(available_mb: u64) -> (&'static str, u64) {
 
 fn post(url: &str, path: &str, body: &str) -> Result<String, String> {
     let r = ureq::post(&format!("{}/aruaru_llm.v1.Llm/{path}", url.trim_end_matches('/')))
-        .set("content-type", "application/json")
-        .timeout(std::time::Duration::from_secs(3600))
-        .send_string(body);
+        .header("content-type", "application/json")
+        .config().timeout_global(Some(std::time::Duration::from_secs(3600))).http_status_as_error(false).build()
+        .send(body);
     match r {
-        Ok(resp) => {
+        Ok(mut resp) => {
+            let code = resp.status().as_u16();
             let mut s = String::new();
-            resp.into_reader().take(1_000_000).read_to_string(&mut s).map_err(|e| e.to_string())?;
+            resp.body_mut().as_reader().take(1_000_000).read_to_string(&mut s).map_err(|e| e.to_string())?;
+            if code >= 400 {
+                return Err(format!("HTTP {code}: {}", s.chars().take(200).collect::<String>()));
+            }
             Ok(s)
         }
-        Err(ureq::Error::Status(code, resp)) => Err(format!("HTTP {code}: {}", resp.into_string().unwrap_or_default().chars().take(200).collect::<String>())),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -37,10 +40,14 @@ pub fn setup(url: &str, dry: bool, force_id: Option<&str>) -> i32 {
         return 0;
     }
     let force_id = force_id.or(if choice != "auto" && choice != "off" { Some(choice.as_str()) } else { None });
-    let mut sys = sysinfo::System::new();
-    sys.refresh_memory();
-    let total = sys.total_memory() / 1024 / 1024;
-    let avail = sys.available_memory() / 1024 / 1024;
+    // sysinfo 0.40 は初期化が失敗しうる(失敗時は 0 = 最小の候補へ)
+    let (total, avail) = match sysinfo::System::new() {
+        Ok(mut sys) => {
+            sys.refresh_memory();
+            (sys.total_memory() / 1024 / 1024, sys.available_memory() / 1024 / 1024)
+        }
+        Err(_) => (0, 0),
+    };
     // 空きメモリで選ぶ(他のアプリが使っている分は除く)
     let (id, size) = match force_id {
         Some(i) => CANDIDATES.iter().find(|c| c.0 == i).copied().unwrap_or((CANDIDATES[2].0, CANDIDATES[2].1)),
@@ -141,7 +148,7 @@ pub fn find_binary() -> Option<std::path::PathBuf> {
 }
 
 pub fn healthy(url: &str) -> bool {
-    ureq::get(&format!("{}/healthz", url.trim_end_matches('/'))).timeout(std::time::Duration::from_secs(2)).call().is_ok()
+    ureq::get(&format!("{}/healthz", url.trim_end_matches('/'))).config().timeout_global(Some(std::time::Duration::from_secs(2))).build().call().is_ok()
 }
 
 /// 動いていなければ、同梱の aruaru-llm を 127.0.0.1 だけで待ち受ける形で起動する。

@@ -44,7 +44,7 @@ fn json_field(body: &str, key: &str) -> Option<String> {
 }
 
 fn get(url: &str) -> Result<String, String> {
-    ureq::get(url).set("User-Agent", "pl2pl-watch").timeout(std::time::Duration::from_secs(30)).call().map_err(|e| e.to_string())?.into_string().map_err(|e| e.to_string())
+    ureq::get(url).header("User-Agent", "pl2pl-watch").config().timeout_global(Some(std::time::Duration::from_secs(30))).build().call().map_err(|e| e.to_string())?.body_mut().read_to_string().map_err(|e| e.to_string())
 }
 
 pub fn latest(e: &Eco) -> Result<String, String> {
