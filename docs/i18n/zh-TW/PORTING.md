@@ -64,12 +64,12 @@
 <!-- directive-20261125-1130 -->
 ## 2026-11-25 指示（11:30 前不需確認）
 
-到 2026-11-25 11:30 為止，未完成的事項不必確認，自動做到完成。即使判斷需求很少、必要性不高，或是得從頭大規模重做，也不要改用別的方式敷衍，而是正面重做。同時開發的對象：COBOL_to、Java_to、MFastAPI、2MFastAPI（把其他語言和框架轉成與 MFastAPI 相容的程式碼；Node.js 和 TypeScript 是例外，可以選用，也可以都不選）、RMojo、RPoRea（RPoem 與 Reaxt 的整合）、2RPoRea（把其他語言和框架轉成 RPoRea）、Reaxt（React + Next.js + Nuxt.js + Nest.js 的整合）。改動其中一項時，要檢查其他項目，並在同一天以日文和英文更新 README、CLAUDE、PORTING 和 POLICY。
+到 2026-11-25 11:30 為止，未完成的事項不必確認，自動做到完成。即使判斷需求很少、必要性不高，或是得從頭大規模重做，也不要改用別的方式敷衍，而是正面重做。同時開發的對象：COBOL_to、Java_to、RFastAPI、2RFastAPI（把其他語言和框架轉成與 RFastAPI 相容的程式碼；Node.js 和 TypeScript 是例外，可以選用，也可以都不選）、RMojo、RPoRea（RPoem 與 Reaxt 的整合）、2RPoRea（把其他語言和框架轉成 RPoRea）、Reaxt（React + Next.js + Nuxt.js + Nest.js 的整合）。改動其中一項時，要檢查其他項目，並在同一天以日文和英文更新 README、CLAUDE、PORTING 和 POLICY。
 
 <!-- directive-20261125-mojo -->
-## 2026-11-25 補充：MFastAPI 必須能從 Mojo 使用
+## 2026-11-25 補充：RFastAPI 必須能從 Mojo 使用
 
-MFastAPI 要維持**可從 Mojo 使用的規格**（Python 語法、Rust 實作、支援 Mojo；在 Windows 上，透過 RMojo 的 `compat/wsl-bridge` 使用 WSL 中的 Mojo）。2MFastAPI 的轉換結果也必須能從 Mojo 使用。現況：`mojo/` 是參考實作，階段 B、C 的伺服器仍屬實驗性質。從 Mojo 呼叫的實機確認，只有實際確認過的範圍才能寫成「已確認」。到 11:30 為止不需確認，自動進行。
+RFastAPI 要維持**可從 Mojo 使用的規格**（Python 語法、Rust 實作、支援 Mojo；在 Windows 上，透過 RMojo 的 `compat/wsl-bridge` 使用 WSL 中的 Mojo）。2RFastAPI 的轉換結果也必須能從 Mojo 使用。現況：`mojo/` 是參考實作，階段 B、C 的伺服器仍屬實驗性質。從 Mojo 呼叫的實機確認，只有實際確認過的範圍才能寫成「已確認」。到 11:30 為止不需確認，自動進行。
 
 ## 2026-11-25 補充：c2rust 支援陣列與 break/continue
 

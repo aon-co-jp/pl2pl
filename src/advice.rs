@@ -63,7 +63,7 @@ fn includes(choice: &str) -> &'static [&'static str] {
         "rpoem" => &["rust", "poem", "rpoem", "tokio", "wasm", "tauri", "wundergraph-cosmo", "open-cosmo", "html5", "css3"],
         "rporea" => &["rust", "poem", "rpoem", "reaxt", "tokio", "wasm", "tauri", "wundergraph-cosmo", "open-cosmo", "html5", "css3"],
         "fastapi" => &["python", "fastapi"],
-        "mfastapi" => &["python", "fastapi", "mojo"],
+        "rfastapi" => &["python", "fastapi", "mojo"],
         "bootstrap-ts" => &["html5", "css3", "javascript", "typescript", "bootstrap"],
         "rust-wasm" => &["rust", "wasm", "html5", "css3"],
         _ => &[],
@@ -107,9 +107,9 @@ pub fn node_alternatives(backend: &str) -> String {
             "【選んだ言語(Rust)の代わり】RPoem / RPoRea + Reaxt: 画面は Rust から WASM(wasm-bindgen-cli)にするため Node.js が要りません。`open-runo-view`(React 相当の仮想 DOM と SSR)、`open-runo-crossui`(Windows・macOS・Linux・Android・Web 向けの画面を1つの Rust から生成)、通信は Connect / gRPC-web(REST や Express が要りません)。",
             "[For your language (Rust)] RPoem / RPoRea + Reaxt: the UI is built from Rust to WASM (wasm-bindgen-cli), so Node.js is not needed. `open-runo-view` (a React-like virtual DOM with SSR), `open-runo-crossui` (generates UIs for Windows, macOS, Linux, Android and Web from one Rust codebase), and Connect / gRPC-web for communication (no REST or Express needed).",
         ),
-        "fastapi" | "mfastapi" => (
-            "【選んだ言語(Python)の代わり】FastAPI / MFastAPI は静的ファイルの配信(Starlette)を内蔵しており、Jinja2 のテンプレートで HTML を返せるので、画面のビルドに Node.js は要りません(この変換の出力も `web/` を FastAPI が配信します)。",
-            "[For your language (Python)] FastAPI / MFastAPI serve static files (Starlette) out of the box and can return HTML from Jinja2 templates, so the UI needs no Node.js build (this converter's output also serves `web/` from FastAPI).",
+        "fastapi" | "rfastapi" => (
+            "【選んだ言語(Python)の代わり】FastAPI / RFastAPI は静的ファイルの配信(Starlette)を内蔵しており、Jinja2 のテンプレートで HTML を返せるので、画面のビルドに Node.js は要りません(この変換の出力も `web/` を FastAPI が配信します)。",
+            "[For your language (Python)] FastAPI / RFastAPI serve static files (Starlette) out of the box and can return HTML from Jinja2 templates, so the UI needs no Node.js build (this converter's output also serves `web/` from FastAPI).",
         ),
         _ => ("", ""),
     };
@@ -141,7 +141,7 @@ pub fn check_also(backend: &str, frontend: &str, also: &str) -> (Vec<String>, Ve
                 "rust-axum" => "Axum",
                 "rust-poem" => "Poem",
                 "fastapi" => "FastAPI",
-                "mfastapi" => "MFastAPI",
+                "rfastapi" => "RFastAPI",
                 "bootstrap-ts" => "Bootstrap + TypeScript",
                 _ => "Rust + WASM",
             };
@@ -186,8 +186,8 @@ mod tests {
         assert!(r2.is_empty() && n2.len() == 2 && n2[0].contains("推薦はしておりません") && n2[1].contains("do not recommend"));
     }
     #[test]
-    fn mfastapi_includes_fastapi_and_unknown() {
-        let (r, _) = check_also("mfastapi", "bootstrap-ts", "fastapi,mojo,bootstrap,foo");
+    fn rfastapi_includes_fastapi_and_unknown() {
+        let (r, _) = check_also("rfastapi", "bootstrap-ts", "fastapi,mojo,bootstrap,foo");
         assert_eq!(r.len(), 4);
         assert!(r[3].contains("foo"));
         assert!(check_also("rust-axum", "none", "tauri").0.is_empty());

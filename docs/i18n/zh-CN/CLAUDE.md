@@ -47,11 +47,11 @@
 
 <!-- directive-20261125-1130 -->
 ## 2026-11-25 指示（11:30 前无需确认）
-2026-11-25 11:30 之前，未完成的事项不必确认，自动做到完成。即使判断需求少、必要性低，或者需要从头大规模重做，也不要用别的办法糊弄，而要正面重做。同时开发的对象：COBOL_to、Java_to、MFastAPI、2MFastAPI（把其他语言和框架转换为兼容 MFastAPI 的代码；Node.js 和 TypeScript 可作为例外选用，也可以不选）、RMojo、RPoRea（RPoem 与 Reaxt 的整合）、2RPoRea（把其他语言和框架转换为 RPoRea）、Reaxt（React + Next.js + Nuxt.js + Nest.js 的整合）。改动其中一个，就要检查其他的，并在同一天用日文和英文更新 README、CLAUDE、PORTING 和 POLICY。
+2026-11-25 11:30 之前，未完成的事项不必确认，自动做到完成。即使判断需求少、必要性低，或者需要从头大规模重做，也不要用别的办法糊弄，而要正面重做。同时开发的对象：COBOL_to、Java_to、RFastAPI、2RFastAPI（把其他语言和框架转换为兼容 RFastAPI 的代码；Node.js 和 TypeScript 可作为例外选用，也可以不选）、RMojo、RPoRea（RPoem 与 Reaxt 的整合）、2RPoRea（把其他语言和框架转换为 RPoRea）、Reaxt（React + Next.js + Nuxt.js + Nest.js 的整合）。改动其中一个，就要检查其他的，并在同一天用日文和英文更新 README、CLAUDE、PORTING 和 POLICY。
 
 <!-- directive-20261125-mojo -->
-## 2026-11-25 补充：MFastAPI 必须能在 Mojo 中使用
-MFastAPI 要一直保持**可在 Mojo 中使用的规格**（Python 语法、Rust 实现、支持 Mojo；在 Windows 上，通过 RMojo 的 `compat/wsl-bridge` 使用 WSL 里的 Mojo）。2MFastAPI 的转换结果也必须能在 Mojo 中使用。现状：`mojo/` 是参考实现，阶段 B、C 的服务器还是实验性的。从 Mojo 调用的真机确认，只把实际确认过的范围写成“已确认”。11:30 之前不必确认，自动推进。
+## 2026-11-25 补充：RFastAPI 必须能在 Mojo 中使用
+RFastAPI 要一直保持**可在 Mojo 中使用的规格**（Python 语法、Rust 实现、支持 Mojo；在 Windows 上，通过 RMojo 的 `compat/wsl-bridge` 使用 WSL 里的 Mojo）。2RFastAPI 的转换结果也必须能在 Mojo 中使用。现状：`mojo/` 是参考实现，阶段 B、C 的服务器还是实验性的。从 Mojo 调用的真机确认，只把实际确认过的范围写成“已确认”。11:30 之前不必确认，自动推进。
 
 ## Versionless API 方针（2026-11-25）
 本仓库的 API 采用 **Versionless**（URL 和包名里不加 `v1` 等版本号，不破坏兼容性，只做添加来演进）。字段只增不减，新增的字段可以省略，不认识的字段直接忽略；改名时先添加新名字，再把旧名字标为不推荐（期限默认 6 个月以上，确认使用量为 0 之后才删除）；enum 要容许未知的值；出于安全的紧急修复是例外。现有的 `.v1` 为了不破坏调用方暂时保留，同时添加不带版本的别名，分阶段收掉。详情和出处见 [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md) 的末尾。将从现在开始逐步应用。

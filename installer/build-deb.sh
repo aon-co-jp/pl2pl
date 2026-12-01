@@ -32,7 +32,7 @@ Maintainer: aon-co-jp <noreply@users.noreply.github.com>
 Homepage: https://github.com/aon-co-jp/pl2pl
 Description: Java dialect auto-detection and conversion to Rust/RPoem/Python stacks
  Detects the Java dialect, standard and source format and converts to
- FastAPI, MFastAPI, Rust+Poem or Rust+RPoem projects.
+ FastAPI, RFastAPI, Rust+Poem or Rust+RPoem projects.
 EOF
 mkdir -p "$out"
 dpkg-deb --root-owner-group --build "$pkg" "$out/pl2pl_${ver}_${arch}.deb" >/dev/null

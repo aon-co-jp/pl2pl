@@ -2,17 +2,17 @@
 
 **日本語 → English**
 
-Java(2000年頃〜2026年のフレームワーク)のプロジェクトを**自動判定**し、**FastAPI / MFastAPI / Poem / RPoem** のいずれかへ変換するツールです。
-*Detects the Java framework(s) of a project (c. 2000–2026) and converts it to FastAPI, MFastAPI, Poem or RPoem.*
+Java(2000年頃〜2026年のフレームワーク)のプロジェクトを**自動判定**し、**FastAPI / RFastAPI / Poem / RPoem** のいずれかへ変換するツールです。
+*Detects the Java framework(s) of a project (c. 2000–2026) and converts it to FastAPI, RFastAPI, Poem or RPoem.*
 
 - Repository: https://github.com/aon-co-jp/Java_to / License: MIT
-- 兄弟 / Siblings: [COBOL_to](https://github.com/aon-co-jp/COBOL_to), [2FastAPI](https://github.com/aon-co-jp/2FastAPI), [2MFastAPI](https://github.com/aon-co-jp/2MFastAPI), [2Poem](https://github.com/aon-co-jp/2Poem); 統合構想 / unification plan: [pl2pl](https://github.com/aon-co-jp/pl2pl)
+- 兄弟 / Siblings: [COBOL_to](https://github.com/aon-co-jp/COBOL_to), [2FastAPI](https://github.com/aon-co-jp/2FastAPI), [2RFastAPI](https://github.com/aon-co-jp/2RFastAPI), [2Poem](https://github.com/aon-co-jp/2Poem); 統合構想 / unification plan: [pl2pl](https://github.com/aon-co-jp/pl2pl)
 
 ## 日本語
 ### 使い方
 ```
 java_to scan <dir>                                   # 判定結果とルートを表示
-java_to convert <dir> --target <fastapi|mfastapi|rust-poem|rpoem> --out <dir> [--rpoem-path ../RPoem]
+java_to convert <dir> --target <fastapi|rfastapi|rust-poem|rpoem> --out <dir> [--rpoem-path ../RPoem]
 java_to frameworks                                   # 判定できる58件の台帳
 ```
 ### 変換できるもの

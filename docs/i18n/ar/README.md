@@ -53,7 +53,7 @@ pl2pl ir ./project --out ./out --format openapi
 - التحقق من التشغيل على وحدة معالجة الرسوميات GPU (open-cuda / open-directx).
 
 ## الجديد في v0.2.0
-- اختر تركيبتك بنفسك: `pl2pl web <dir> --backend <rust-axum|rust-poem|fastapi|mfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out <dir>`. يُعاد كتابة COBOL؛ أما C وC++ وFortran فتبقى تعمل كما هي ويستدعيها الويب.
+- اختر تركيبتك بنفسك: `pl2pl web <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out <dir>`. يُعاد كتابة COBOL؛ أما C وC++ وFortran فتبقى تعمل كما هي ويستدعيها الويب.
 - يكتب `pl2pl c2rust` (لـ C وC++ البسيطتين) و`pl2pl f2rust` (لـ Fortran البسيطة) شيفرة Rust. ويُنشئ `pl2pl cobol --os <linux|macos|unix|windows>` سكربت بناء لـ GnuCOBOL.
 
 ## الجديد في v0.2.1 (2026-11-20)
@@ -78,11 +78,11 @@ pl2pl ir ./project --out ./out --format openapi
 
 <!-- directive-20261125-1130 -->
 ## 2026-11-25 توجيه (دون حاجة إلى تأكيد حتى 11:30)
-حتى 2026-11-25 الساعة 11:30، تُكمَل الأعمال المتبقية حتى النهاية تلقائيًّا دون سؤال. وحتى لو بدا الطلب عليها قليلًا أو الحاجة إليها ضعيفة، أو لزمت إعادة بناء كبيرة من الصفر، فلا نكتفي بطريقة أخرى بديلة؛ بل نعيد البناء بالطريقة الصحيحة. المشاريع التي تُطوَّر معًا: COBOL_to وJava_to وMFastAPI و2MFastAPI (يحوّل من لغات وأطر أخرى إلى شيفرة متوافقة مع MFastAPI؛ وNode.js وTypeScript استثناء اختياري، ويجوز ألا نختار أيًّا منهما) وRMojo وRPoRea (دمج RPoem وReaxt) و2RPoRea (يحوّل من لغات وأطر أخرى إلى RPoRea) وReaxt (دمج React وNext.js وNuxt.js وNest.js). عند تغيير أحدها تُفحص البقية، وتُحدَّث README وCLAUDE وPORTING وPOLICY باليابانية والإنجليزية في اليوم نفسه.
+حتى 2026-11-25 الساعة 11:30، تُكمَل الأعمال المتبقية حتى النهاية تلقائيًّا دون سؤال. وحتى لو بدا الطلب عليها قليلًا أو الحاجة إليها ضعيفة، أو لزمت إعادة بناء كبيرة من الصفر، فلا نكتفي بطريقة أخرى بديلة؛ بل نعيد البناء بالطريقة الصحيحة. المشاريع التي تُطوَّر معًا: COBOL_to وJava_to وRFastAPI و2RFastAPI (يحوّل من لغات وأطر أخرى إلى شيفرة متوافقة مع RFastAPI؛ وNode.js وTypeScript استثناء اختياري، ويجوز ألا نختار أيًّا منهما) وRMojo وRPoRea (دمج RPoem وReaxt) و2RPoRea (يحوّل من لغات وأطر أخرى إلى RPoRea) وReaxt (دمج React وNext.js وNuxt.js وNest.js). عند تغيير أحدها تُفحص البقية، وتُحدَّث README وCLAUDE وPORTING وPOLICY باليابانية والإنجليزية في اليوم نفسه.
 
 <!-- directive-20261125-mojo -->
-## 2026-11-25 إضافة: يجب أن يكون MFastAPI قابلًا للاستخدام من Mojo
-يحافظ MFastAPI على **مواصفة إمكان استخدامه من Mojo** (صيغة Python ونواة Rust ودعم Mojo؛ وفي Windows يُستخدم Mojo الحقيقي داخل WSL عبر `compat/wsl-bridge` الخاص بـ RMojo). ويجب أن تكون مخرجات 2MFastAPI قابلة للاستخدام من Mojo أيضًا. الوضع الحالي: `mojo/` تنفيذ مرجعي، وخادما المرحلتين B وC تجريبيان. لا نكتب «تم التحقق» إلا عمّا جرى تشغيله فعلًا. نواصل تلقائيًّا دون تأكيد حتى 11:30.
+## 2026-11-25 إضافة: يجب أن يكون RFastAPI قابلًا للاستخدام من Mojo
+يحافظ RFastAPI على **مواصفة إمكان استخدامه من Mojo** (صيغة Python ونواة Rust ودعم Mojo؛ وفي Windows يُستخدم Mojo الحقيقي داخل WSL عبر `compat/wsl-bridge` الخاص بـ RMojo). ويجب أن تكون مخرجات 2RFastAPI قابلة للاستخدام من Mojo أيضًا. الوضع الحالي: `mojo/` تنفيذ مرجعي، وخادما المرحلتين B وC تجريبيان. لا نكتب «تم التحقق» إلا عمّا جرى تشغيله فعلًا. نواصل تلقائيًّا دون تأكيد حتى 11:30.
 
 ## 2026-11-25 إضافة: دعم المصفوفات وbreak/continue في c2rust
 
