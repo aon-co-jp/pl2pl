@@ -732,9 +732,9 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                     o.push_str(&format!("{line}\n"));
                 }
             }
-            St::Return(e) => o.push_str(&format!("{ind}rs_ret = {}
-{ind}return
-", f_expr(e))),
+            // `return;`(値なし、void 関数)は `return` だけ。値ありは `rs_ret = 式` のあとに `return`
+            St::Return(e) if e.trim().is_empty() => o.push_str(&format!("{ind}return\n")),
+            St::Return(e) => o.push_str(&format!("{ind}rs_ret = {}\n{ind}return\n", f_expr(e))),
             St::Call(c) => o.push_str(&format!("{ind}call {c}\n")),
             St::Todo(l) => o.push_str(&format!("{ind}! TODO({tag}): {l}\n")),
         }
