@@ -188,3 +188,8 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 rust2f: 関数対応 / rust2f function support
 **日本語**: `pl2pl rust2f` も型つき関数に対応(関数は `contains` 内の `function name(...) result(rs_ret)`、`return` は `rs_ret = ...; return`)。手元PCで gfortran の出力が rustc/gcc と一致(`s=7 h=2.50`)、単体テスト追加。未了: `c2f`(C入力)の関数対応、構造体・参照引数。
 **English**: `pl2pl rust2f` now handles typed functions (as `function name(...) result(rs_ret)` under `contains`; `return` becomes `rs_ret = ...; return`). On the local PC the gfortran output matches rustc/gcc (`s=7 h=2.50`) and a unit test was added. Open: function support for `c2f` (C input), structs and reference parameters.
+
+
+## 2026-12-01 c2f: 関数対応 / c2f function support
+**日本語**: `pl2pl c2f` が C の関数(`int add(int a, int b) { return a + b; }`)に対応し、`contains` 内の function へ変換。初期値に関数呼び出しを含む宣言(`int s = add(3, 4);`)も通る。手元PCで gfortran の出力が gcc と一致(`s=7 h=2.50`)、単体テスト追加。これで rust2c/rust2f/c2f の関数対応が揃った。未了: 構造体・ポインター・参照引数・void 関数。
+**English**: `pl2pl c2f` now handles C functions (`int add(int a, int b) { return a + b; }`), emitting functions under `contains`; declarations whose initializer calls a function (`int s = add(3, 4);`) also pass. On the local PC the gfortran output matches gcc (`s=7 h=2.50`) and a unit test was added. Function support is now complete for rust2c, rust2f and c2f. Open: structs, pointers, reference parameters and void functions.
