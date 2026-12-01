@@ -239,3 +239,8 @@ Sources: [FM-7 (Wikipedia)](https://en.wikipedia.org/wiki/FM-7), [Fujitsu F-BASI
 **日本語**: `basic2rust` の出力 5 本(demo・swap・data・deffn・dim2)を `rustc --target s390x-unknown-linux-gnu`(リンカー `s390x-linux-gnu-gcc`、静的リンク)でビルドし、QEMU で実行。5 本とも x86_64 の出力と一致。**訂正**: 直前の2節の時刻「00:20」「00:25」は実際より遅く書いており、正しくは 00:16〜00:18 ごろ。**未確認**: 実機 IBM Z・z/OS、c2rust の Rust 出力の s390x 実行。
 **English**: Built 5 `basic2rust` outputs (demo, swap, data, deffn, dim2) with `rustc --target s390x-unknown-linux-gnu` (linker `s390x-linux-gnu-gcc`, static) and ran them under QEMU; all 5 match x86_64. **Correction**: the times "00:20" and "00:25" in the two previous sections are too late; the real time was about 00:16 to 00:18. **Unverified**: real IBM Z, z/OS, c2rust Rust output on s390x.
 **再開用メッセージ / Resume**: `F:\pl2pl\PORTING.md` 末尾を読み、確認なしで c2rust 出力の s390x 実行、日立 BASIC の資料、FD イメージ(FAT12・D88)からの取り出しを進める。4文書を日英で更新・push、VPS は ff。返答は日本語。 / Continue: c2rust output on s390x, Hitachi BASIC research, FAT12/D88 extraction; docs JA/EN, push, VPS ff.
+
+## 2026-12-02 00:19 s390x で c2rust の出力を実行 / c2rust output on s390x
+**日本語**: `c2rust` の出力 44 本(入力が要る `scan.c` を除く全サンプル)を s390x 向けに静的リンクでビルドし、QEMU で実行。44 本すべてが x86_64 の出力と一致(失敗 0)。**未確認**: 実機 IBM Z・z/OS。
+**English**: Built all 44 `c2rust` outputs (every sample except `scan.c`, which needs input) for s390x with static linking and ran them under QEMU; all 44 match x86_64 (0 failures). **Unverified**: real IBM Z, z/OS.
+**再開用メッセージ / Resume**: `F:\pl2pl\PORTING.md` 末尾を読み、確認なしで日立 BASIC の資料調査、FD イメージ(FAT12・D88)からの取り出しを進める。4文書を日英で更新・push、VPS は ff。返答は日本語。 / Continue: Hitachi BASIC research, FAT12/D88 extraction; docs JA/EN, push, VPS ff.
