@@ -156,3 +156,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 c2rust の洗い出し(構造体配列は通り、構造体ポインタは未対応)
 **日本語**: 構造体配列+qsort+再帰+2次元配列+switch+ビット演算の C(`structsort2.c`)は TODO 0件で gcc と一致、サンプルに追加。一方、連結リスト(`Node *push(Node *h, int v)`、`n->next`、自己参照 struct の malloc)は**未対応**で、関数と呼び出しが TODO になり、出力の Rust は走るが結果が違う(n=30 が n=0)。TODO はレポートに出る。関数ポインタ引数 `int (*f)(int)` も未確認。次の作業: 構造体ポインタ(`Node *`)と `->`、struct の malloc/free。
 **English**: A C program with a struct array, qsort, recursion, a 2D array, switch and bit operations (`structsort2.c`) converts with 0 TODOs and matches gcc; added as a sample. A linked list (`Node *push(Node *h, int v)`, `n->next`, malloc of a self-referential struct) is **unsupported**: the function and its call become TODOs, and the emitted Rust runs but prints different results (n=0 instead of n=30). The TODOs are in the report. Function-pointer parameters `int (*f)(int)` are unverified. Next: struct pointers (`Node *`), `->`, and malloc/free of structs.
+
+## 2026-12-01 c2rust 連結リスト(複数行の関数)
+**日本語**: 複数行で書いた `Node *push(Node *h,int v)`・malloc・`->`・free の連結リストは TODO 0件で変換でき、出力 55 が gcc と一致(`linkedlist.c` をサンプルに追加)。未対応は「関数を1行に書いた形」(`Node *push(...) { ... }`)だけ。
+**English**: A linked list written with multi-line functions (`Node *push(Node *h,int v)`, malloc, `->`, free) converts with 0 TODOs and prints 55 like gcc (`linkedlist.c` added as a sample). Only the one-line function form (`Node *push(...) { ... }`) remains unsupported.
