@@ -273,3 +273,6 @@ English: The mainframe (z/OS, IBM, Hitachi, Fujitsu) support plan is at the end 
 
 日本語: DEC(VAX/OpenVMS等)対応の計画は PORTING.md 末尾(未実装)。
 English: The DEC (VAX/OpenVMS etc.) support plan is at the end of PORTING.md (not implemented yet).
+
+日本語: 対応するメインフレーム系統の一覧(パンチカード・真空管世代を除く)は PORTING.md 末尾(IBM 以外は未実装)。
+English: The list of mainframe families in scope (excluding punched-card and vacuum-tube generations) is at the end of PORTING.md (only IBM is implemented).
