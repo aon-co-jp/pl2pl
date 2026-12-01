@@ -40,3 +40,8 @@
 ## 2026-12-01 c2rust の通し試験を Rust 化 / c2rust end-to-end test moved to Rust
 **日本語**: シェルの `tests/c2rust-check.sh`(gcc と rustc の出力比較)を、Rust の統合テスト `tests/c2rust_e2e.rs` に置き換えた(`cargo test --test c2rust_e2e` で実行)。`tests/samples/c2rust/*.c` の全サンプルを gcc と、`pl2pl c2rust` 出力の rustc で動かして標準出力を比べる(同名の `.in` があれば標準入力に渡す)。WSL で全サンプル成功(47秒)。gcc か rustc が無い環境では「未確認」と表示して飛ばす。保守するのは Rust だけになり、Windows でも動く(gcc があれば)。過去の記述にある `c2rust-check.sh` は、この日までの記録として残す。
 **English**: The shell script `tests/c2rust-check.sh` (comparing gcc and rustc output) is replaced by the Rust integration test `tests/c2rust_e2e.rs` (run with `cargo test --test c2rust_e2e`). It runs every `tests/samples/c2rust/*.c` with gcc and the rustc build of the `pl2pl c2rust` output and compares stdout (a same-named `.in` goes to stdin). All samples pass in WSL (47 s). Without gcc or rustc it prints "unverified" and skips. Only Rust needs maintaining now, and it works on Windows too (if gcc exists). Earlier mentions of `c2rust-check.sh` stay as history up to this day.
+
+
+## 2026-12-01 更新ルールの確認 / Update rule confirmed
+**日本語**: 作業のたびに README・CLAUDE・PORTING・POLICY を日英で更新し、push し、VPS にクローンがあれば `fetch`+`merge --ff-only` で反映する(ユーザー指示「毎回して下さい」)。pl2pl は VPS にクローンが無いため、反映対象なし。
+**English**: On every change, update README, CLAUDE, PORTING and POLICY in Japanese and English, push, and fast-forward the VPS clone if one exists (user instruction: "do it every time"). pl2pl has no VPS clone, so nothing to deploy.
