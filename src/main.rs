@@ -1,6 +1,7 @@
 mod c2rust;
 mod basic2rust;
 mod wp;
+mod fbasic_ir;
 mod i18n;
 mod cobol;
 mod f2c;
