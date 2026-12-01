@@ -413,6 +413,7 @@ name = "pl2pl"
 version = "0.2.2"
 dependencies = [
  "encoding_rs",
+ "flate2",
  "open-cpu",
  "regex",
  "sha2",

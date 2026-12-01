@@ -352,3 +352,63 @@ mod rtf_tests {
         assert_eq!(super::from_rtf(r"{\rtf1{\fonttbl{\f0 X;}}\'93\'fa\par}"), "日\n");
     }
 }
+
+/// zip の中のファイルを1つ取り出す(無圧縮と deflate に対応、中央ディレクトリから探す)。
+pub fn zip_entry(z: &[u8], want: &str) -> Option<Vec<u8>> {
+    let rd16 = |o: usize| z.get(o..o + 2).map(|x| u16::from_le_bytes([x[0], x[1]]) as usize);
+    let rd32 = |o: usize| z.get(o..o + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]) as usize);
+    let eocd = (0..z.len().saturating_sub(21)).rev().find(|&i| rd32(i) == Some(0x0605_4b50))?;
+    let (cnt, mut p) = (rd16(eocd + 10)?, rd32(eocd + 16)?);
+    for _ in 0..cnt {
+        if rd32(p)? != 0x0201_4b50 { return None; }
+        let (method, csize, nlen, xlen, clen, off) = (rd16(p + 10)?, rd32(p + 20)?, rd16(p + 28)?, rd16(p + 30)?, rd16(p + 32)?, rd32(p + 42)?);
+        let name = z.get(p + 46..p + 46 + nlen)?;
+        if name == want.as_bytes() {
+            let ds = off + 30 + rd16(off + 26)? + rd16(off + 28)?;
+            let data = z.get(ds..ds + csize)?;
+            return match method {
+                0 => Some(data.to_vec()),
+                8 => { use std::io::Read; let mut v = Vec::new(); flate2::read::DeflateDecoder::new(data).read_to_end(&mut v).ok()?; Some(v) }
+                _ => None,
+            };
+        }
+        p += 46 + nlen + xlen + clen;
+    }
+    None
+}
+
+/// docx の本文を取り出す(段落=1行、w:tab=タブ、w:br=改行)。
+pub fn from_docx(z: &[u8]) -> Option<String> {
+    let x = String::from_utf8(zip_entry(z, "word/document.xml")?).ok()?;
+    let (mut out, mut i) = (String::new(), 0usize);
+    let mut in_t = false;
+    while let Some(lt) = x[i..].find('<') {
+        let text = &x[i..i + lt];
+        if in_t {
+            out.push_str(&text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&"));
+        }
+        let gt = x[i + lt..].find('>')? + i + lt;
+        let tag = &x[i + lt + 1..gt];
+        let nm = tag.split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or("");
+        match nm {
+            "w:t" => in_t = !tag.ends_with('/'),
+            "" if tag.starts_with("/w:t") && tag.len() == 4 => in_t = false,
+            "w:tab" => out.push('\t'),
+            "w:br" | "w:cr" => out.push('\n'),
+            _ => {}
+        }
+        if tag == "/w:t" { in_t = false; }
+        if tag == "/w:p" { out.push('\n'); }
+        i = gt + 1;
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod docx_tests {
+    #[test]
+    fn docx_roundtrip() {
+        let t = "日本語 <a>&b\n①テスト\n";
+        assert_eq!(super::from_docx(&super::to_docx(t)).unwrap(), t);
+    }
+}
