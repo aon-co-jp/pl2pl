@@ -263,3 +263,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 追記: 関数内の難所コメント(--lang 対応) / Tricky-spot comments inside functions
 **日本語**: c2rust の出力で、ヒープ確保(malloc/calloc)・ポインター演算(wrapping_offset)・グローバル変数(static mut)の行の末尾に、`--lang` で選んだ言語の注意書きを付けた(`annotate_hotspots`)。テスト全件成功。未了: goto・その他の難所、他の変換器への展開。
 **English**: In c2rust output, lines with heap allocation (malloc/calloc), pointer arithmetic (wrapping_offset) and globals (static mut) now end with a note in the `--lang` languages (`annotate_hotspots`). All tests pass. Open: goto and other hotspots, other converters.
+
+## 2026-12-01 追記 / Update
+日本語: 対応OS拡大(s390x等)と相互変換の調査計画は PORTING.md 末尾。c2rust の main 終了コード修正済み。
+English: Platform expansion (s390x etc.) and the conversion survey plan are at the end of PORTING.md. c2rust now keeps main exit codes.
