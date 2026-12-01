@@ -212,3 +212,20 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 - **Minimal dependencies**: keep crates to the minimum with pinned versions (ship `Cargo.lock`). Add `cargo audit`/`cargo deny` CI to the output. Prefer mature crates that rarely make major releases.
 - **Speed**: generated `Cargo.toml` uses `opt-level=3`, `lto`, `codegen-units=1` and `panic=abort` where suitable; avoid needless copies and heap allocation. Verify speed by measurement, keeping output identical to the original.
 - **Honest status**: this is a specification (the bar to meet). Today `c2rust` still uses raw pointers and `unsafe` in places, and automatic optimisation settings in `Cargo.toml`, automatic `cargo audit` setup and full bounds-checking are **not implemented or not verified**. They will be built in order and called "done" only after measurement.
+
+
+## 2026-12-01 仕様追加: 変換後のコードは人間が保守・再開発しやすい / Spec: converted code is easy for humans to maintain and redevelop
+
+**日本語(ユーザー指示)**: 上の「高セキュリティ・高速」に加え、変換後のコードは**人間が読んで保守しやすく、保守・再開発の効率が高い**ことを仕様とする。
+- 元の関数名・変数名を保ち、対応表を `PL2PL-REPORT.md` に出す。元ソースの行番号をコメントで残し、再開発で差分を追えるようにする。
+- 1 関数 1 役割。長い関数は分ける。わからない所は理由つきの `TODO(<変換器>)` で残し、黙って捨てない。
+- `cargo fmt`・`cargo clippy -- -D warnings` を通す。変換結果に「元の出力と一致する」テストを付ける。
+- 出力に `hardening/`(`Cargo-release-profile.toml`・`deny.toml`・`audit.yml`・`MAINTAINING.md`)と `unsafe` 件数を添える(c2rust は実装済み、他の変換器は順次)。
+- **正直な現状**: `c2rust` は `hardening/` と `unsafe` 件数をレポートへ出すところまで実装・実測済み(linkedlist.c で unsafe 24 件と表示)。元の行番号コメント・clippy 通過・テスト自動付与は**未実装/未確認**。
+
+**English (user instruction)**: In addition to the high-security / high-speed spec above, converted code is specified to be **easy for humans to read and maintain, with efficient maintenance and redevelopment**.
+- Keep original function and variable names and list the mapping in `PL2PL-REPORT.md`. Leave original source line numbers in comments so redevelopment can follow diffs.
+- One responsibility per function; split long ones. Leave anything unclear as a `TODO(<converter>)` with a reason, never silently drop it.
+- Pass `cargo fmt` and `cargo clippy -- -D warnings`. Ship a test that checks the output matches the original program.
+- Output gets `hardening/` (`Cargo-release-profile.toml`, `deny.toml`, `audit.yml`, `MAINTAINING.md`) and an `unsafe` count (done for c2rust, other converters to follow).
+- **Honest status**: `c2rust` emits `hardening/` and the `unsafe` count in the report, verified (linkedlist.c shows 24 unsafe). Original line-number comments, clippy-clean output and automatic test generation are **not implemented or not verified**.
