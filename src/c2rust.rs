@@ -1985,6 +1985,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut todo = 0;
     let mut skip_fn = 0i32;
     let mut todo_close: Vec<usize> = vec![];
+    let mut if_false: Vec<usize> = vec![];
     for (i, raw) in src.lines().enumerate() {
         let l = strip_comment(raw).trim();
         if l.is_empty() || l.starts_with("#include") || l.starts_with("using namespace") {
@@ -2178,6 +2179,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if l == "}" && todo_close.last() == Some(&stack.len()) {
             todo_close.pop();
             stack.pop();
+            if if_false.last() == Some(&(stack.len() + 1)) {
+                if_false.pop();
+                out.push_str(&format!("{}}}\n", "    ".repeat(stack.len())));
+                continue;
+            }
             out.push_str(&format!("{}// TODO(c2rust): }}\n", "    ".repeat(stack.len())));
             continue;
         }
@@ -2420,6 +2426,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         rep.push(format!("{name}:{}: 未対応 `{l}`", i + 1));
         if l.ends_with('{') {
             // 変換できなかったブロックの開き。対応する `}` も TODO として残す(括弧の数を崩さない)
+            if !l.starts_with('}') && !l.starts_with("else") {
+                out.push_str(&format!("{ind}if false {{ // 本体は実行しない(変換できなかった開き)\n"));
+                if_false.push(stack.len() + 1);
+            }
             stack.push(false);
             todo_close.push(stack.len());
         }
@@ -2450,6 +2460,15 @@ mod tests {
     }");
         assert!(o.starts_with("    k++;
     if (k > 4) {"), "{o}");
+    }
+
+    #[test]
+    fn todo_block_opener_does_not_run_body() {
+        let src = "int main(void){\n int a = 1;\n while (weird_fn(a) > 0) {\n  a = 99;\n }\n return 0;\n}\n";
+        let (r, rep) = conv(src);
+        assert!(!rep.is_empty());
+        assert!(r.contains("if false {"), "{r}");
+        assert!(!r.contains("// TODO(c2rust): }"), "{r}");
     }
 
     #[test]
