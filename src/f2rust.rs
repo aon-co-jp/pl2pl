@@ -22,10 +22,16 @@ fn __mod<T: std::ops::Rem<Output = T>>(a: T, b: T) -> T { a % b }
 fn __abs<T: PartialOrd + std::ops::Neg<Output = T> + Default + Copy>(x: T) -> T { if x < T::default() { -x } else { x } }
 fn __max<T: PartialOrd>(a: T, b: T) -> T { if a > b { a } else { b } }
 fn __min<T: PartialOrd>(a: T, b: T) -> T { if a < b { a } else { b } }
-trait __Sq { fn __sq(self) -> Self; }
-impl __Sq for f32 { fn __sq(self) -> f32 { self.sqrt() } }
-impl __Sq for f64 { fn __sq(self) -> f64 { self.sqrt() } }
-fn __sqrt<T: __Sq>(x: T) -> T { x.__sq() }
+trait __Fl: Copy { fn __f(self, k: u8) -> Self; }
+impl __Fl for f32 { fn __f(self, k: u8) -> f32 { match k { 0 => self.sqrt(), 1 => self.sin(), 2 => self.cos(), 3 => self.exp(), _ => self.ln() } } }
+impl __Fl for f64 { fn __f(self, k: u8) -> f64 { match k { 0 => self.sqrt(), 1 => self.sin(), 2 => self.cos(), 3 => self.exp(), _ => self.ln() } } }
+fn __sqrt<T: __Fl>(x: T) -> T { x.__f(0) }
+fn __sin<T: __Fl>(x: T) -> T { x.__f(1) }
+fn __cos<T: __Fl>(x: T) -> T { x.__f(2) }
+fn __exp<T: __Fl>(x: T) -> T { x.__f(3) }
+fn __log<T: __Fl>(x: T) -> T { x.__f(4) }
+fn __int<T: Into<f64>>(x: T) -> i32 { x.into() as i32 }
+fn __real<T: Into<f64>>(x: T) -> f32 { x.into() as f32 }
 "#;
 
 const FR: &str = r#"
@@ -54,7 +60,7 @@ fn is_int_expr(e: &str) -> bool {
 
 pub(crate) fn ops(e: &str) -> String {
     let mut s = Regex::new(r"\b(\d+\.?\d*)[dD]([+-]?\d+)\b").unwrap().replace_all(e, "${1}e${2}").to_string();
-    s = Regex::new(r"(?i)\b(mod|abs|max|min|sqrt)\s*\(").unwrap().replace_all(&s, |c: &regex::Captures| format!("__{}(", c[1].to_lowercase())).to_string();
+    s = Regex::new(r"(?i)\b(mod|abs|max|min|sqrt|sin|cos|exp|log|int|real)\s*\(").unwrap().replace_all(&s, |c: &regex::Captures| format!("__{}(", c[1].to_lowercase())).to_string();
     // 実数と整数が混ざった式: Fortran は整数を実数へ自動で変換するので、整数の変数に `as f32/f64` を付ける。
     let idre = Regex::new(r"\b[A-Za-z_]\w*\b").unwrap();
     let ids: Vec<String> = idre.find_iter(&s).map(|m| m.as_str().to_string()).collect();
@@ -322,7 +328,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     if todo > 0 {
         rep.push(format!("{name}: 未対応の行 {todo} 個(TODO(f2rust) として残しました)"));
     }
-    if ["__mod(", "__abs(", "__max(", "__min(", "__sqrt("].iter().any(|f| out.contains(f)) {
+    if ["__mod(", "__abs(", "__max(", "__min(", "__sqrt(", "__sin(", "__cos(", "__exp(", "__log(", "__int(", "__real("].iter().any(|f| out.contains(f)) {
         out.push_str(INTR);
     }
     if use_fr {
