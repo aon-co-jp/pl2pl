@@ -213,9 +213,83 @@ pub(crate) fn split_commas(s: &str) -> Vec<String> {
     v
 }
 
+/// module の変数(contains より前の宣言)を取り出し、module / use / 変数宣言の行を除いたソースを返す。
+/// 変数は static mut に置き、使う手続きの先頭で &mut の別名(MUTREF)として共有する。
+fn strip_modules(src: &str) -> (String, Vec<(String, String, String)>) {
+    let modre = Regex::new(r"(?i)^module\s+(\w+)$").unwrap();
+    let endmod = Regex::new(r"(?i)^end\s*module(\s+\w+)?$").unwrap();
+    let usere = Regex::new(r"(?i)^use\s+\w+(\s*,.*)?$").unwrap();
+    let decl = decl_re();
+    let mut out = String::new();
+    let mut vars = vec![];
+    let mut in_mod = false;
+    let mut before_contains = false;
+    for raw in src.lines() {
+        let l = raw.split('!').next().unwrap_or("").trim();
+        if modre.is_match(l) {
+            in_mod = true;
+            before_contains = true;
+            continue;
+        }
+        if in_mod && endmod.is_match(l) {
+            in_mod = false;
+            continue;
+        }
+        if usere.is_match(l) {
+            continue;
+        }
+        if in_mod && before_contains {
+            if l.eq_ignore_ascii_case("contains") {
+                before_contains = false;
+                continue;
+            }
+            if l.is_empty() || l.eq_ignore_ascii_case("implicit none") || l.eq_ignore_ascii_case("private") || l.eq_ignore_ascii_case("public") {
+                continue;
+            }
+            if let Some(c) = decl.captures(l) {
+                let lc = c[1].to_lowercase();
+                if lc != "character" {
+                    let t = if lc.starts_with("logical") { "bool" } else if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
+                    for v in split_commas(&c[7]) {
+                        let (n, init) = match v.split_once('=') {
+                            Some((a, b)) => (a.trim().to_lowercase(), Some(b.trim().to_string())),
+                            None => (v.trim().to_lowercase(), None),
+                        };
+                        if n.contains('(') {
+                            continue;
+                        }
+                        let init = match init {
+                            Some(b) => ops(&b),
+                            None => if t == "bool" { "false".into() } else if t == "i32" { "0".into() } else { "0.0".into() },
+                        };
+                        vars.push((n, t.to_string(), init));
+                    }
+                    continue;
+                }
+            }
+        }
+        out.push_str(raw);
+        out.push('\n');
+    }
+    (out, vars)
+}
+
+/// 手続きの先頭で、module 変数の &mut の別名を作る(static mut への唯一の unsafe)。
+fn mod_prelude(out: &mut String, vars: &[(String, String, String)], shadow: &HashSet<String>) {
+    for (n, t, _) in vars {
+        if shadow.contains(n) {
+            continue;
+        }
+        reg_ty(t, n);
+        MUTREF.with(|x| x.borrow_mut().insert(n.clone()));
+        out.push_str(&format!("    let {n}: &mut {t} = unsafe {{ &mut *std::ptr::addr_of_mut!(__M_{}) }};\n", n.to_uppercase()));
+    }
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let expanded = expand_oneline_if(&expand_select_case(src));
-    let src = expanded.as_str();
+    let (stripped, modvars) = strip_modules(&expanded);
+    let src = stripped.as_str();
     let prog = Regex::new(r"(?i)^program\s+\w+$").unwrap();
     let endprog = Regex::new(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
     let decl = decl_re();
@@ -248,6 +322,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let print = Regex::new(r"(?i)^print\s*\*\s*(?:,\s*(.+))?$").unwrap();
     let assign = Regex::new(r"^\w+(\([^()]*\))?\s*=\s*[^=].*$").unwrap();
     let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n", crate::i18n::cm("hdr", &[("tool", "f2rust")]));
+    for (n, t, init) in &modvars {
+        out.push_str(&format!("static mut __M_{}: {t} = {init};\n", n.to_uppercase()));
+    }
     reset_sets();
     let mut use_fr = false;
     let mut depth = 0usize;
@@ -287,6 +364,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             reset_sets();
             params.clear();
             out.push_str("fn main() {\n");
+            mod_prelude(&mut out, &modvars, &HashSet::new());
             depth += 1;
             main_open = true;
         } else if l.eq_ignore_ascii_case("contains") {
@@ -324,6 +402,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 let t = if sig.rty == "str" { "String" } else { sig.rty.as_str() };
                 out.push_str(&format!("    let mut {}: {t} = {init};\n", sig.res));
             }
+            let shadow: HashSet<String> = sig.vars.keys().cloned().chain(sig.args.iter().cloned()).collect();
+            mod_prelude(&mut out, &modvars, &shadow);
             cur_unit = Some((nm, sig));
         } else if endu.is_match(l) {
             if let Some((_, sig)) = cur_unit.take() {
