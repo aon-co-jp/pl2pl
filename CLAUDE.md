@@ -542,3 +542,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - 2026-12-02 f2rust: character・subroutine/function・書式つき出力・1行if対応(f1〜f20がgfortranと一致)。*f2rust now handles character, subroutines/functions, formatted output and one-line if (f1-f20 match gfortran).*
 
 - 2026-12-02 pl2pl: N88-BASIC 中間コードの復号(`basic-detok --format n88`、実ファイルでの照合は未了)。*N88-BASIC detokenizer added (`basic-detok --format n88`; real-file check pending).*
+
+- 2026-12-02 f2rust: select case 対応(f21一致)。*f2rust: select case supported (f21 matches).*
