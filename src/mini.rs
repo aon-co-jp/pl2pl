@@ -690,7 +690,19 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                 if f.is_empty() {
                     o.push_str(&format!("{ind}write(*, '(a)'{adv}) ''\n"));
                 } else {
-                    o.push_str(&format!("{ind}write(*, '({})'{adv}) {}\n", f.join(","), a.join(", ")));
+                    // gfortran は 132 桁を超える行を拒否するので、長いときは引数ごとに `&` で継続する
+                    let mut line = format!("{ind}write(*, '({})'{adv}) ", f.join(","));
+                    let mut first = true;
+                    for (k, arg) in a.iter().enumerate() {
+                        let piece = if k + 1 < a.len() { format!("{arg}, ") } else { arg.to_string() };
+                        if !first && line.len() + piece.len() > 100 {
+                            o.push_str(&format!("{line}&\n"));
+                            line = format!("{ind}    & ");
+                        }
+                        line.push_str(&piece);
+                        first = false;
+                    }
+                    o.push_str(&format!("{line}\n"));
                 }
             }
             St::Todo(l) => o.push_str(&format!("{ind}! TODO({tag}): {l}\n")),
@@ -817,5 +829,14 @@ mod rev_step {
         assert!(t.contains("for (int i = 5 - 1; i >= 0; i--) {") && t.contains("for (int j = 1; j <= 10; j += 3) {") && t.contains("TODO(rust2c): for k"), "{t}");
         let f = &super::rust2f(src, "s.rs", &mut vec![])[0].1;
         assert!(f.contains("do i = 5 - 1, 0, -1") && f.contains("do j = 1, 10, 3"), "{f}");
+    }
+}
+#[cfg(test)]
+mod long_write {
+    #[test]
+    fn rust2f_long_println_is_wrapped_under_132_columns() {
+        let src = "fn main() {\n    let s: i64 = 1;\n    let x: f64 = 1.5;\n    let n: i32 = 3;\n    println!(\"s={} x={:.3} n={:4} ok={} half={} more={} and={} again={}\", s, x, n, true, x / 4.0, s + 1, n + 2, s * 3);\n}\n";
+        let f = &super::rust2f(src, "s.rs", &mut vec![])[0].1;
+        assert!(f.lines().all(|l| l.len() <= 132), "{f}");
     }
 }
