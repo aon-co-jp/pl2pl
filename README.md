@@ -101,3 +101,16 @@
 - Pass `cargo fmt` and `cargo clippy -- -D warnings`. Ship a test that checks the output matches the original program.
 - Output gets `hardening/` (`Cargo-release-profile.toml`, `deny.toml`, `audit.yml`, `MAINTAINING.md`) and an `unsafe` count (done for c2rust, other converters to follow).
 - **Honest status**: `c2rust` emits `hardening/` and the `unsafe` count in the report, verified (linkedlist.c shows 24 unsafe). Original line-number comments, clippy-clean output and automatic test generation are **not implemented or not verified**.
+
+
+## 2026-12-01 仕様追加: 随所にコメント / Spec: comments throughout the converted code
+
+**日本語(ユーザー指示)**: 変換後のコードには、人間が保守・再開発しやすいように**随所にコメントを付ける**。各関数に「元のどこか(行番号と元の宣言)」、複雑な所・`unsafe`・`TODO` には**理由**のコメントを付ける。ヘッダーに変換元・変換器・注意点を書く。**現状**: `c2rust` は各関数の前に `/// 元の C(行 N): ...` を付ける(実測済み、下記)。`unsafe` ごとの理由コメント、他の変換器(rust2c/rust2f/c2f など)へのコメント付与は**未実装**。
+**English (user instruction)**: Converted code gets **comments throughout** so humans can maintain and redevelop it. Each function states where it came from (line number and original declaration); complex spots, `unsafe` blocks and `TODO`s carry a **reason**. The header names the source, converter and caveats. **Status**: `c2rust` now emits `/// 元の C(行 N): ...` before every function (measured). Per-`unsafe` reason comments and comments in the other converters (rust2c/rust2f/c2f and so on) are **not implemented yet**.
+
+
+## 2026-12-01 まとめ(再掲): 変換後コードの仕様 / Summary: spec for converted code
+**日本語(ユーザー指示)**: 変換後のコードは (1) **ハイセキュリティ**(メモリ安全・入口の防御・依存最小・`cargo audit`/`deny`)、(2) **ハイスピード**(release 最適化、実測)、(3) **頻繁な脆弱性問題が起きにくい**(`unsafe` を出さない/件数を報告、新 REST なし)、(4) **人間が保守しやすい**(元の名前を保つ・`fmt`/`clippy`・テスト)、(5) **随所にコメント**(各関数に元の行番号と宣言、`unsafe`/TODO に理由)、(6) 保守・再開発の効率が高いこと、を仕様とする。
+**実装済み(実測)**: c2rust は `hardening/`(Cargo のリリース設定・deny.toml・audit.yml・MAINTAINING.md)と `unsafe` 件数をレポートへ出し、各関数の前に `/// 元の C(行 N): ...` を付ける(linkedlist.c で確認、cargo test 全成功)。**未実装/未確認**: `unsafe` ごとの理由コメント、他の変換器へのコメント付与、`clippy -D warnings` 通過、テスト自動付与。
+**English (user instruction)**: Converted code is specified to be (1) **high-security** (memory safety, input defence, minimal dependencies, `cargo audit`/`deny`), (2) **high-speed** (release optimisation, measured), (3) **resistant to frequent vulnerabilities** (emit no `unsafe` or report its count, no new REST), (4) **easy for humans to maintain** (keep original names, `fmt`/`clippy`, tests), (5) **commented throughout** (original line number and declaration on each function, reasons on `unsafe`/TODO), and (6) efficient to maintain and redevelop.
+**Done (measured)**: c2rust writes `hardening/` (release profile, deny.toml, audit.yml, MAINTAINING.md) and the `unsafe` count into the report, and puts `/// 元の C(行 N): ...` before each function (checked with linkedlist.c; cargo test fully passes). **Not implemented/verified**: per-`unsafe` reason comments, comments in the other converters, `clippy -D warnings` cleanliness, automatic test generation.
