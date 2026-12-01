@@ -7,6 +7,8 @@
 use std::collections::BTreeSet;
 
 thread_local! {
+    /// 機種(方言): n88 / fbasic / msx。機種固有の命令を報告に書き分ける。
+    static DIALECT: std::cell::RefCell<String> = std::cell::RefCell::new("n88".into());
     /// DEF FN の定義: 名前 → (引数名, 本体のトークン)。使う所で引数をトークンごと差し込む。
     static DEFS: std::cell::RefCell<std::collections::HashMap<String, (Vec<String>, Vec<Tok>)>> = Default::default();
 }
@@ -384,6 +386,12 @@ impl Ctx<'_> {
         }
     }
     fn todo(&mut self, s: &str) -> String {
+        let kw = s.to_ascii_uppercase().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_string();
+        let d = DIALECT.with(|d| d.borrow().clone());
+        if model_specific(&d, &kw) {
+            self.rep.push(format!("{}: {} 行: 機種固有({d}) / model-specific ({d}): `{}`", self.name, self.ln, s));
+            return format!("// TODO(basic2rust, {d}): {s}");
+        }
         self.rep.push(format!("{}: {} 行: 未対応 / unsupported: `{}`", self.name, self.ln, s));
         format!("// TODO(basic2rust): {s}")
     }
@@ -428,6 +436,19 @@ impl Ctx<'_> {
         }
         if kw == "READ" {
             return self.read(&s[4..]).unwrap_or_else(|| self.todo(s));
+        }
+        if kw == "CLS" {
+            return "{ print!(\"{}[2J[H\", out); out.clear(); }".into();
+        }
+        if kw == "LOCATE" {
+            let a: Vec<String> = split_top(&s[6..]);
+            if a.len() >= 2 {
+                if let (Some(x), Some(y)) = (expr(&lex(&a[0]), &mut self.vars), expr(&lex(&a[1]), &mut self.vars)) {
+                    // BASIC は 0 始まり、ANSI は 1 始まり。
+                    return format!("{{ print!(\"{{}}[{{}};{{}}H\", out, ({}) as i64 + 1, ({}) as i64 + 1); out.clear(); }}", tn(&y), tn(&x));
+                }
+            }
+            return self.todo(s);
         }
         if kw == "SWAP" {
             // F-BASIC・N88 共通: SWAP A, B
@@ -627,7 +648,24 @@ impl Ctx<'_> {
     }
 }
 
+/// 機種固有の命令(画面・音・入出力・機械語)。変換はせず「機種固有」と報告する。
+/// 一覧は記憶と検索結果からの目安で、各マニュアルとの突き合わせは未確認。
+fn model_specific(d: &str, kw: &str) -> bool {
+    let common = ["SCREEN", "COLOR", "LINE", "PSET", "PRESET", "CIRCLE", "PAINT", "WIDTH", "CONSOLE", "PEEK", "POKE", "EXEC", "CALL", "OUT", "INP", "PLAY", "SOUND", "OPEN", "CLOSE", "LOAD", "SAVE", "DEFUSR", "USR", "KEY", "GET", "PUT"];
+    let own: &[&str] = match d {
+        "fbasic" => &["SYMBOL", "CONNECT", "TERM", "MON", "INTERVAL", "MERGE"],
+        "msx" => &["VPOKE", "VPEEK", "SPRITE", "BASE", "VDP", "STRIG", "STICK", "BSAVE", "BLOAD"],
+        _ => &["DEF SEG", "MOUSE", "ROLL", "VIEW", "WINDOW", "BSAVE", "BLOAD"],
+    };
+    common.contains(&kw) || own.contains(&kw)
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    convert_dialect(src, name, rep, "n88")
+}
+
+pub fn convert_dialect(src: &str, name: &str, rep: &mut Vec<String>, dialect: &str) -> Vec<(String, String)> {
+    DIALECT.with(|d| *d.borrow_mut() = dialect.to_ascii_lowercase());
     DEFS.with(|d| d.borrow_mut().clear());
     let mut lines: Vec<(u32, String)> = vec![];
     for l in src.lines() {
