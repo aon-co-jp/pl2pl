@@ -50,7 +50,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let prog = Regex::new(r"(?i)^program\s+\w+$").unwrap();
     let endprog = Regex::new(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
     let decl = Regex::new(r"(?i)^(integer|real|double\s+precision)(\s*\(\s*\w+\s*\))?\s*(::)?\s*(.+)$").unwrap();
-    let dol = Regex::new(r"(?i)^do\s+(\w+)\s*=\s*([^,]+),\s*([^,]+)$").unwrap();
+    let dol = Regex::new(r"(?i)^do\s+(\w+)\s*=\s*([^,]+),\s*([^,]+)(?:,\s*([^,]+))?$").unwrap();
+    // Fortran の DO は終了後も変数が残る(例: do i=1,3 の後 i=4)ので while で書き、増分は end do で足す。
+    let mut dos: Vec<(String, usize)> = vec![];
     let enddo = Regex::new(r"(?i)^end\s*do$").unwrap();
     let ifl = Regex::new(r"(?i)^(else\s+)?if\s*\((.*)\)\s*then$").unwrap();
     let els = Regex::new(r"(?i)^else$").unwrap();
@@ -70,12 +72,23 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if prog.is_match(l) {
             out.push_str("fn main() {\n");
             depth += 1;
+        } else if enddo.is_match(l) && dos.last().map(|d| d.1 + 2 == depth).unwrap_or(false) {
+            let (v, _) = dos.pop().unwrap();
+            out.push_str(&format!("{ind}{v} += __step_{v};\n"));
+            depth -= 1;
+            out.push_str(&format!("{}}}\n", "    ".repeat(depth)));
+            depth -= 1;
+            out.push_str(&format!("{}}}\n", "    ".repeat(depth)));
         } else if endprog.is_match(l) || enddo.is_match(l) || endif.is_match(l) {
             depth = depth.saturating_sub(1);
             out.push_str(&format!("{}}}\n", "    ".repeat(depth)));
         } else if let Some(c) = dol.captures(l) {
-            out.push_str(&format!("{ind}for {} in {}..={} {{\n", &c[1], ops(c[2].trim()), ops(c[3].trim())));
-            depth += 1;
+            let v = c[1].to_string();
+            let st = c.get(4).map(|m| ops(m.as_str().trim())).unwrap_or_else(|| "1".into());
+            let in2 = "    ".repeat(depth + 1);
+            out.push_str(&format!("{ind}{{\n{in2}{v} = {};\n{in2}let __end_{v} = {};\n{in2}let __step_{v} = {st};\n{in2}while (__step_{v} > 0 && {v} <= __end_{v}) || (__step_{v} < 0 && {v} >= __end_{v}) {{\n", ops(c[2].trim()), ops(c[3].trim())));
+            dos.push((v, depth));
+            depth += 2;
         } else if let Some(c) = ifl.captures(l) {
             if c.get(1).is_some() {
                 out.push_str(&format!("{}}} else if {} {{\n", "    ".repeat(depth.saturating_sub(1)), ops(c[2].trim())));
@@ -145,7 +158,7 @@ mod tests {
         let mut r = vec![];
         let o = convert("program t\n  implicit none\n  integer :: i, s = 0\n  do i = 1, 3\n    s = s + i\n  end do\n  if (s .gt. 5) then\n    print *, 'sum', s\n  else\n    print *, 'small'\n  end if\nend program t\n", "t.f90", &mut r);
         let t = &o[0].1;
-        assert!(t.contains("for i in 1..=3 {") && t.contains("if s > 5 {") && t.contains("println!(\" sum {:>11}\", s);"), "{t}");
+        assert!(t.contains("let __step_i = 1;") && t.contains("i += __step_i;") && t.contains("if s > 5 {") && t.contains("println!(\" sum {:>11}\", s);"), "{t}");
         assert!(r.is_empty(), "{r:?}");
     }
     #[test]
