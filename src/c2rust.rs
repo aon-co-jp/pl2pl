@@ -2443,6 +2443,30 @@ mod tests {
         let o = convert(s, "t.c", &mut r);
         (o[0].1.clone(), r)
     }
+
+    #[test]
+    fn split_index_incr_prefix_if() {
+        let o = super::split_index_incr("    if (++k > 4) {
+    }");
+        assert!(o.starts_with("    k++;
+    if (k > 4) {"), "{o}");
+    }
+
+    #[test]
+    fn prefix_incr_in_if_condition() {
+        let (t, r) = conv("int main() {
+  int k = 0;
+  for (;;) {
+    if (++k > 4) break;
+    if (k == 2) continue;
+    printf(\"k%d \", k);
+  }
+  return 0;
+}
+");
+        assert!(!t.contains("// TODO(c2rust):") && r.is_empty(), "{t}{r:?}");
+        assert!(t.contains("k += 1;") && t.contains("if k > 4 {"), "{t}");
+    }
     #[test]
     fn fn_macro_and_ternary() {
         let (t, r) = conv("#define SQ(x) ((x) * (x))\nint main(void) {\n  int n = 3;\n  int m = n > 2 ? SQ(n) : 0; /* c */\n  printf(\"%x\\n\", m);\n  return 0;\n}\n");
@@ -2530,8 +2554,15 @@ fn split_index_incr(src: &str) -> String {
     let re = Regex::new(r"^(\s*)(\w+(?:\.\w+|->\w+)*)\[(\w+)(\+\+|--)\]\s*=\s*(.+);\s*$").unwrap();
     let pre = Regex::new(r"^(\s*).*\[(--|\+\+)(\w+)\]").unwrap();
     let pre_strip = Regex::new(r"\[(?:--|\+\+)(\w+)\]").unwrap();
+    // `if (++k > 4) {` / `if (--n == 0) {` の前置増減は、先に `k++;` を1行出して条件から外す(if の条件は1回だけ評価されるので同じ意味)
+    let pre_if = Regex::new(r"^(\s*)if\s*\(\s*(\+\+|--)(\w+)(.*)$").unwrap();
     let mut out: Vec<String> = vec![];
     for l in src.lines() {
+        if let Some(c) = pre_if.captures(l) {
+            out.push(format!("{}{}{};", &c[1], &c[3], &c[2]));
+            out.push(format!("{}if ({}{}", &c[1], &c[3], &c[4]));
+            continue;
+        }
         if let Some(c) = re.captures(l) {
             out.push(format!("{}{}[{}] = {};", &c[1], &c[2], &c[3], &c[5]));
             out.push(format!("{}{}{};", &c[1], &c[3], &c[4]));
