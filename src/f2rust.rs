@@ -4,6 +4,8 @@
 //! `print *` は gfortran に合わせる(各項目の前に空白 1 個、整数は幅 11、real は有効 9 桁・double は 17 桁の G 形式)。
 use regex::Regex;
 
+include!("f2rust_ext.rs");
+
 thread_local! { static INTS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static DBLS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static ARRS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
@@ -57,12 +59,42 @@ fn __fr(x: f64, d: i32) -> String {
 fn is_int_expr(e: &str) -> bool {
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
     // mod・abs・max・min は引数が整数なら整数、int は常に整数を返すので名前を除いて判定する。
-    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int"].contains(&i.to_lowercase().as_str())).collect();
+    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
     !e.contains('.') && INTS.with(|s| ids.iter().all(|i| s.borrow().contains(i)))
 }
 
 pub(crate) fn ops(e: &str) -> String {
-    let mut s = Regex::new(r"\b(\d+\.?\d*)[dD]([+-]?\d+)\b").unwrap().replace_all(e, "${1}e${2}").to_string();
+    let mut s = e.to_string();
+    if s.contains('\'') || s.contains('"') || STRS.with(|x| !x.borrow().is_empty()) {
+        // 文字列の比較 `a == 'abc'` → __seq(a, "abc")。長さの違いは空白埋めとして比較する。
+        let opnd = r#"(?:'(?:[^']|'')*'|"[^"]*"|\b[A-Za-z_]\w*\b(?:\s*\([^()]*:[^()]*\))?)"#;
+        let cmp = Regex::new(&format!(r"(?i)({opnd})\s*(==|/=|\.eq\.|\.ne\.)\s*({opnd})")).unwrap();
+        let isop = |x: &str| x.starts_with('\'') || x.starts_with('"') || is_strname(x.split('(').next().unwrap_or("").trim());
+        let conv = |x: &str| -> String {
+            let x = x.trim();
+            if x.starts_with('\'') || x.starts_with('"') {
+                rust_lit(x)
+            } else if x.contains('(') {
+                sx(x)
+            } else {
+                format!("{x}.as_str()")
+            }
+        };
+        s = cmp
+            .replace_all(&s, |c: &regex::Captures| {
+                if isop(&c[1]) || isop(&c[3]) {
+                    let neg = c[2] == *"/=" || c[2].eq_ignore_ascii_case(".ne.");
+                    format!("{}__seq({}, {})", if neg { "!" } else { "" }, conv(&c[1]), conv(&c[3]))
+                } else {
+                    c[0].to_string()
+                }
+            })
+            .to_string();
+        // len_trim(s) / len(s)
+        s = Regex::new(r"(?i)\blen_trim\s*\(\s*(\w+)\s*\)").unwrap().replace_all(&s, |c: &regex::Captures| if is_strname(&c[1]) { format!("({}.trim_end_matches(' ').len() as i32)", &c[1]) } else { c[0].to_string() }).to_string();
+        s = Regex::new(r"(?i)\blen\s*\(\s*(\w+)\s*\)").unwrap().replace_all(&s, |c: &regex::Captures| if is_strname(&c[1]) { format!("({}.len() as i32)", &c[1]) } else { c[0].to_string() }).to_string();
+    }
+    let mut s = Regex::new(r"\b(\d+\.?\d*)[dD]([+-]?\d+)\b").unwrap().replace_all(&s, "${1}e${2}").to_string();
     s = Regex::new(r"(?i)\b(mod|abs|max|min|sqrt|sin|cos|exp|log|int|real)\s*\(").unwrap().replace_all(&s, |c: &regex::Captures| format!("__{}(", c[1].to_lowercase())).to_string();
     // 実数と整数が混ざった式: Fortran は整数を実数へ自動で変換するので、整数の変数に `as f32/f64` を付ける。
     let idre = Regex::new(r"\b[A-Za-z_]\w*\b").unwrap();
@@ -145,6 +177,11 @@ pub(crate) fn ops(e: &str) -> String {
         };
         s = s.replacen(&c[0], &r, 1);
     }
+    s = wrap_calls(&s);
+    let refs: Vec<String> = MUTREF.with(|m| m.borrow().iter().cloned().collect());
+    for n in refs {
+        s = Regex::new(&format!(r"\b{}\b", regex::escape(&n))).unwrap().replace_all(&s, format!("(*{n})").as_str()).to_string();
+    }
     s
 }
 
@@ -174,9 +211,28 @@ pub(crate) fn split_commas(s: &str) -> Vec<String> {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let expanded = expand_oneline_if(src);
+    let src = expanded.as_str();
     let prog = Regex::new(r"(?i)^program\s+\w+$").unwrap();
     let endprog = Regex::new(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
-    let decl = Regex::new(r"(?i)^(integer|real|double\s+precision|logical)(\s*\(\s*\w+\s*\))?(\s*,\s*parameter)?\s*(::)?\s*(.+)$").unwrap();
+    let decl = decl_re();
+    let (subr, func, endu) = (subr_re(), func_re(), endu_re());
+    let callre = Regex::new(r"(?i)^call\s+(\w+)\s*(?:\((.*)\))?$").unwrap();
+    let write_re = Regex::new(r#"(?i)^write\s*\(\s*(\*|\d+)\s*,\s*('(?:[^']|'')*'|"[^"]*"|\d+|\*)\s*\)\s*(.*)$"#).unwrap();
+    let printf_re = Regex::new(r#"(?i)^print\s+('(?:[^']|'')*'|"[^"]*"|\d+)\s*(?:,\s*(.*))?$"#).unwrap();
+    let labfmt = Regex::new(r"(?i)^(\d+)\s+format\s*(\(.*\))$").unwrap();
+    let mut labels: HashMap<String, String> = HashMap::new();
+    for raw in src.lines() {
+        if let Some(c) = labfmt.captures(raw.split('!').next().unwrap_or("").trim()) {
+            labels.insert(c[1].to_string(), c[2].to_string());
+        }
+    }
+    let sigs = scan_units(src);
+    SIGS.with(|g| *g.borrow_mut() = sigs);
+    let mut main_open = false;
+    let mut cur_unit: Option<(String, Sig)> = None;
+    let mut skip: HashSet<String> = HashSet::new();
+    let mut use_fmt = false;
     let mut params: std::collections::HashMap<String, usize> = Default::default();
     let dol = Regex::new(r"(?i)^do\s+(\w+)\s*=\s*([^,]+),\s*([^,]+)(?:,\s*([^,]+))?$").unwrap();
     // Fortran の DO は終了後も変数が残る(例: do i=1,3 の後 i=4)ので while で書き、増分は end do で足す。
@@ -186,14 +242,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut whiles: Vec<usize> = vec![];
     let els = Regex::new(r"(?i)^else$").unwrap();
     let endif = Regex::new(r"(?i)^end\s*if$").unwrap();
-    let print = Regex::new(r"(?i)^print\s*\*\s*,\s*(.+)$").unwrap();
+    let print = Regex::new(r"(?i)^print\s*\*\s*(?:,\s*(.+))?$").unwrap();
     let assign = Regex::new(r"^\w+(\([^()]*\))?\s*=\s*[^=].*$").unwrap();
     let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n", crate::i18n::cm("hdr", &[("tool", "f2rust")]));
-    INTS.with(|s| s.borrow_mut().clear());
-    ARRS.with(|s| s.borrow_mut().clear());
-    DBLS.with(|s| s.borrow_mut().clear());
-    REALS.with(|s| s.borrow_mut().clear());
-    LOGS.with(|s| s.borrow_mut().clear());
+    reset_sets();
     let mut use_fr = false;
     let mut depth = 0usize;
     let mut todo = 0;
@@ -203,9 +255,120 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         let ind = "    ".repeat(depth);
+        if labfmt.is_match(l) {
+            continue;
+        }
+        // write(*,*) は print * と同じ、書式つきの print / write は fio に取っておく。
+        let mut l_buf = String::new();
+        let mut fio: Option<(String, String)> = None;
+        let fmt_of = |f: &str| -> String {
+            if f.starts_with('\'') {
+                f[1..f.len() - 1].replace("''", "'")
+            } else if f.starts_with('"') {
+                f[1..f.len() - 1].to_string()
+            } else {
+                labels.get(f).cloned().unwrap_or_default()
+            }
+        };
+        if let Some(c) = write_re.captures(l) {
+            if &c[2] == "*" {
+                l_buf = if c[3].trim().is_empty() { "print *".to_string() } else { format!("print *, {}", c[3].trim()) };
+            } else {
+                fio = Some((fmt_of(&c[2]), c[3].trim().to_string()));
+            }
+        } else if let Some(c) = printf_re.captures(l) {
+            fio = Some((fmt_of(&c[1]), c.get(2).map(|x| x.as_str().trim().to_string()).unwrap_or_default()));
+        }
+        let l: &str = if l_buf.is_empty() { l } else { l_buf.as_str() };
         if prog.is_match(l) {
+            reset_sets();
+            params.clear();
             out.push_str("fn main() {\n");
             depth += 1;
+            main_open = true;
+        } else if l.eq_ignore_ascii_case("contains") {
+            if main_open {
+                out.push_str("}\n");
+                depth = 0;
+                main_open = false;
+            }
+        } else if let Some((nm, sig)) = subr.captures(l).and_then(|c| { let n = c[1].to_lowercase(); SIGS.with(|g| g.borrow().get(&n).cloned()).map(|s| (n, s)) }).or_else(|| func.captures(l).and_then(|c| { let n = c[2].to_lowercase(); SIGS.with(|g| g.borrow().get(&n).cloned()).map(|s| (n, s)) })) {
+            // subroutine / function の始まり: 引数の型を登録し、結果の変数(function)を宣言する。
+            reset_sets();
+            params.clear();
+            skip.clear();
+            out.push_str(&unit_header(&nm, &sig));
+            depth = 1;
+            for a in &sig.args {
+                skip.insert(a.clone());
+                match param_kind(&sig, a) {
+                    PK::Arr(t) => {
+                        reg_ty(&t, a);
+                        ARRS.with(|x| x.borrow_mut().insert(a.clone()));
+                    }
+                    PK::Str => reg_ty("str", a),
+                    PK::Mut(t) => {
+                        reg_ty(&t, a);
+                        MUTREF.with(|x| x.borrow_mut().insert(a.clone()));
+                    }
+                    PK::Val(t) => reg_ty(&t, a),
+                }
+            }
+            if sig.is_fn {
+                skip.insert(sig.res.clone());
+                reg_ty(&sig.rty, &sig.res);
+                let init = match sig.rty.as_str() { "bool" => "false", "i32" => "0", "str" => "String::new()", _ => "0.0" };
+                let t = if sig.rty == "str" { "String" } else { sig.rty.as_str() };
+                out.push_str(&format!("    let mut {}: {t} = {init};\n", sig.res));
+            }
+            cur_unit = Some((nm, sig));
+        } else if endu.is_match(l) {
+            if let Some((_, sig)) = cur_unit.take() {
+                if sig.is_fn {
+                    out.push_str(&format!("    {}\n", sig.res));
+                }
+            }
+            out.push_str("}\n");
+            depth = 0;
+            skip.clear();
+        } else if let (true, Some((_, sig))) = (l.eq_ignore_ascii_case("return"), cur_unit.as_ref()) {
+            out.push_str(&format!("{ind}return{};\n", if sig.is_fn { format!(" {}", sig.res) } else { String::new() }));
+        } else if let Some(c) = callre.captures(l) {
+            let nm = c[1].to_lowercase();
+            match SIGS.with(|g| g.borrow().get(&nm).cloned()) {
+                Some(sig) if !sig.is_fn => {
+                    let args: Vec<String> = c.get(2).map(|x| split_commas(x.as_str())).unwrap_or_default().iter().map(|a| if a.trim().starts_with('\'') || a.trim().starts_with('"') { a.trim().to_string() } else { ops(a.trim()) }).collect();
+                    out.push_str(&format!("{ind}{nm}({});\n", rewrite_args(&sig, &args).join(", ")));
+                }
+                _ => {
+                    todo += 1;
+                    out.push_str(&format!("{ind}// TODO(f2rust): {l}\n"));
+                    rep.push(format!("{name}:{}: 未対応 `{l}`", i + 1));
+                }
+            }
+        } else if let Some((fmt, items)) = fio.take() {
+            // 書式つきの出力(print '(...)', x / write(*,'(...)') x / ラベルつき format)
+            match parse_fmt(&fmt) {
+                Err(e) => {
+                    todo += 1;
+                    out.push_str(&format!("{ind}// TODO(f2rust): {l}\n"));
+                    rep.push(format!("{name}:{}: 書式が未対応({e}) `{l}`", i + 1));
+                }
+                Ok((fd, rv)) => {
+                    let its: Vec<String> = split_commas(&items).iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).map(|it| if is_str_expr(&it) { sx(&it) } else { ops(&it) }).collect();
+                    match emit_fmt(&fd, rv, &its) {
+                        Ok(code) => {
+                            use_fmt = true;
+                            out.push_str(&format!("{ind}{code}\n"));
+                        }
+                        Err(e) => {
+                            todo += 1;
+                            out.push_str(&format!("{ind}// TODO(f2rust): {l}\n"));
+                            rep.push(format!("{name}:{}: 書式が未対応({e}) `{l}`", i + 1));
+                        }
+                    }
+                }
+            }
         } else if enddo.is_match(l) && dos.last().map(|d| d.1 + 2 == depth).unwrap_or(false) {
             let (v, _) = dos.pop().unwrap();
             out.push_str(&format!("{ind}{v} += __step_{v};\n"));
@@ -213,7 +376,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("{}}}\n", "    ".repeat(depth)));
             depth -= 1;
             out.push_str(&format!("{}}}\n", "    ".repeat(depth)));
+        } else if endprog.is_match(l) && !main_open {
+            // contains の後ろの end program: 何も出さない
         } else if endprog.is_match(l) || enddo.is_match(l) || endif.is_match(l) {
+            if endprog.is_match(l) {
+                main_open = false;
+            }
             if enddo.is_match(l) && whiles.last() == Some(&depth) {
                 whiles.pop();
             }
@@ -258,72 +426,129 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("{}}} else {{\n", "    ".repeat(depth.saturating_sub(1))));
         } else if let Some(c) = decl.captures(l) {
             let lc = c[1].to_lowercase();
-            let t = if lc.starts_with("logical") { "bool" } else if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
-            let is_param = c.get(3).is_some();
-            for v in split_commas(&c[5]) {
-                let (n, init) = match v.split_once('=') {
-                    Some((a, b)) => (a.trim().to_string(), ops(b.trim())),
-                    None => (v.trim().to_string(), if t == "bool" { "false".into() } else if t == "i32" { "0".into() } else { "0.0".into() }),
-                };
-                let dim = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*(?:,\s*(\w+)\s*)?\)$").unwrap();
-                let size = |w: &str| w.parse::<usize>().ok().or_else(|| params.get(w).copied()).map(|z| z + 1);
-                let dsz = dim.captures(&n).and_then(|d| {
-                    let a = size(&d[2])?;
-                    match d.get(3) { Some(b) => Some((d[1].to_string(), a, Some(size(b.as_str())?))), None => Some((d[1].to_string(), a, None)) }
-                });
-                if let Some((an, sz, sz2)) = dsz {
-                    ARRS.with(|a| a.borrow_mut().insert(an.clone()));
-                    if t == "i32" {
-                        INTS.with(|s| s.borrow_mut().insert(an.clone()));
+            let attrs = c.get(5).map(|x| x.as_str().to_lowercase()).unwrap_or_default();
+            let dim_attr = Regex::new(r"(?i)dimension\s*\(([^)]*)\)").unwrap().captures(c.get(5).map(|x| x.as_str()).unwrap_or("")).map(|d| d[1].trim().to_string());
+            let is_char = lc == "character";
+            let t = if is_char { "String" } else if lc.starts_with("logical") { "bool" } else if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
+            let is_param = attrs.contains("parameter");
+            let clen: Option<usize> = c.get(3).map(|x| x.as_str().to_string()).or_else(|| c.get(4).map(|x| x.as_str().to_string())).map(|w| if w == "*" { usize::MAX } else { w.parse::<usize>().ok().or_else(|| params.get(&w).copied()).unwrap_or(1) });
+            for v in split_commas(&c[7]) {
+                'one: {
+                    let (n, init_raw) = match v.split_once('=') {
+                        Some((a, b)) => (a.trim().to_string(), Some(b.trim().to_string())),
+                        None => (v.trim().to_string(), None),
+                    };
+                    let n = if !n.contains('(') { dim_attr.as_ref().map(|d| format!("{n}({d})")).unwrap_or(n) } else { n };
+                    let bn = n.split('(').next().unwrap_or("").trim().to_lowercase();
+                    // 仮引数・function の結果の変数は、関数の見出しで宣言済み(型だけ登録する)。
+                    if skip.contains(&bn) {
+                        if let Some((_, sig)) = cur_unit.as_ref() {
+                            if let Some((ty, _, arr)) = sig.vars.get(&bn) {
+                                reg_ty(ty, &bn);
+                                if *arr {
+                                    ARRS.with(|x| x.borrow_mut().insert(bn.clone()));
+                                }
+                            }
+                        }
+                        break 'one;
                     }
-                    if t == "f32" {
-                        REALS.with(|s| s.borrow_mut().insert(an.clone()));
+                    if is_char {
+                        if n.contains('(') {
+                            todo += 1;
+                            out.push_str(&format!("{ind}// TODO(f2rust): 文字列の配列は未対応: {l}\n"));
+                            rep.push(format!("{name}:{}: 文字列の配列は未対応 `{l}`", i + 1));
+                            break 'one;
+                        }
+                        let len = match (clen, &init_raw) {
+                            (Some(usize::MAX), Some(r)) if r.starts_with('\'') || r.starts_with('"') => Some(r.len().saturating_sub(2)),
+                            (Some(usize::MAX), _) => None,
+                            (Some(k), _) => Some(k),
+                            (None, _) => Some(1),
+                        };
+                        STRS.with(|x| x.borrow_mut().insert(n.clone()));
+                        STRLEN.with(|m| m.borrow_mut().insert(n.clone(), len.unwrap_or(usize::MAX)));
+                        let init = match (&init_raw, len) {
+                            (Some(r), Some(k)) => format!("__pad(&({}), {k})", sx(r)),
+                            (Some(r), None) => sx(r),
+                            (None, Some(k)) => format!("\" \".repeat({k})"),
+                            (None, None) => "String::new()".to_string(),
+                        };
+                        if is_param {
+                            out.push_str(&format!("{ind}let {n}: String = {init};\n"));
+                        } else {
+                            out.push_str(&format!("{ind}let mut {n}: String = {init};\n"));
+                        }
+                        break 'one;
                     }
-                    let z = if t == "i32" { "0" } else { "0.0" };
-                    if let Some(s2) = sz2 {
-                        out.push_str(&format!("{ind}let mut {an}: [[{t}; {s2}]; {sz}] = [[{z}; {s2}]; {sz}];
-"));
-                        continue;
+                    let init = match &init_raw {
+                        Some(b) => ops(b),
+                        None => if t == "bool" { "false".into() } else if t == "i32" { "0".into() } else { "0.0".into() },
+                    };
+                    let dim = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*(?:,\s*(\w+)\s*)?\)$").unwrap();
+                    let size = |w: &str| w.parse::<usize>().ok().or_else(|| params.get(w).copied()).map(|z| z + 1);
+                    if let Some(d) = dim.captures(&n) {
+                        let an = d[1].to_string();
+                        let (d2, d3) = (d[2].to_string(), d.get(3).map(|x| x.as_str().to_string()));
+                        ARRS.with(|a| a.borrow_mut().insert(an.clone()));
+                        match t {
+                            "i32" => INTS.with(|s| s.borrow_mut().insert(an.clone())),
+                            "f32" => REALS.with(|s| s.borrow_mut().insert(an.clone())),
+                            "f64" => DBLS.with(|s| s.borrow_mut().insert(an.clone())),
+                            _ => false,
+                        };
+                        let z = if t == "i32" { "0" } else if t == "bool" { "false" } else { "0.0" };
+                        let e1 = size(&d2).map(|k| k.to_string());
+                        let e1v = e1.clone().unwrap_or_else(|| format!("(({}) as usize + 1)", ops(&d2)));
+                        match &d3 {
+                            Some(d3) => {
+                                let e2 = size(d3).map(|k| k.to_string());
+                                let e2v = e2.clone().unwrap_or_else(|| format!("(({}) as usize + 1)", ops(d3)));
+                                if e1.is_some() && e2.is_some() {
+                                    out.push_str(&format!("{ind}let mut {an}: [[{t}; {e2v}]; {e1v}] = [[{z}; {e2v}]; {e1v}];\n"));
+                                } else {
+                                    out.push_str(&format!("{ind}let mut {an}: Vec<Vec<{t}>> = vec![vec![{z}; {e2v}]; {e1v}];\n"));
+                                }
+                            }
+                            None => {
+                                if e1.is_some() {
+                                    out.push_str(&format!("{ind}let mut {an}: [{t}; {e1v}] = [{z}; {e1v}];\n"));
+                                } else {
+                                    out.push_str(&format!("{ind}let mut {an}: Vec<{t}> = vec![{z}; {e1v}];\n"));
+                                }
+                            }
+                        }
+                        break 'one;
                     }
-                    out.push_str(&format!("{ind}let mut {an}: [{t}; {sz}] = [{z}; {sz}];
-"));
-                    continue;
-                }
-                if n.contains('(') {
-                    todo += 1;
-                    out.push_str(&format!("{ind}// TODO(f2rust): 配列は未対応: {l}\n"));
-                    rep.push(format!("{name}:{}: 配列は未対応 `{l}`", i + 1));
-                    break;
-                }
-                if t == "bool" {
-                    LOGS.with(|s| s.borrow_mut().insert(n.clone()));
-                }
-                if t == "i32" {
-                    INTS.with(|s| s.borrow_mut().insert(n.clone()));
-                }
-                if t == "f32" {
-                    REALS.with(|s| s.borrow_mut().insert(n.clone()));
-                }
-                if t == "f64" {
-                    DBLS.with(|s| s.borrow_mut().insert(n.clone()));
-                }
-                if is_param {
-                    if let Ok(v) = init.trim().parse::<usize>() {
-                        params.insert(n.clone(), v);
+                    if n.contains('(') {
+                        todo += 1;
+                        out.push_str(&format!("{ind}// TODO(f2rust): 配列は未対応: {l}\n"));
+                        rep.push(format!("{name}:{}: 配列は未対応 `{l}`", i + 1));
+                        break 'one;
                     }
-                    out.push_str(&format!("{ind}let {n}: {t} = {init};\n"));
-                    continue;
+                    reg_ty(t, &n);
+                    if is_param {
+                        if let Ok(v) = init.trim().parse::<usize>() {
+                            params.insert(n.clone(), v);
+                        }
+                        out.push_str(&format!("{ind}let {n}: {t} = {init};\n"));
+                        break 'one;
+                    }
+                    out.push_str(&format!("{ind}let mut {n}: {t} = {init};\n"));
                 }
-                out.push_str(&format!("{ind}let mut {n}: {t} = {init};\n"));
             }
         } else if let Some(c) = print.captures(l) {
             // gfortran の `print *`: 各項目の前に空白 1 個、整数は幅 11、文字列はそのまま(実機 gfortran 16 で確認)
             let (mut f, mut a) = (String::new(), vec![]);
-            for it in split_commas(&c[1]) {
+            for it in split_commas(c.get(1).map(|x| x.as_str()).unwrap_or("")) {
                 let it = it.trim();
-                if (it.starts_with(char::from(39)) && it.ends_with(char::from(39)) || it.starts_with('"') && it.ends_with('"')) && it.len() >= 2 {
+                let q = it.chars().next().unwrap_or(' ');
+                let pure_lit = (q == '\'' || q == '"') && it.len() >= 2 && it.ends_with(q) && !it[1..it.len() - 1].replace(&format!("{q}{q}"), "").contains(q);
+                if pure_lit {
                     f.push(' ');
-                    f.push_str(&it[1..it.len() - 1].replace('{', "{{").replace('}', "}}"));
+                    f.push_str(&it[1..it.len() - 1].replace(&format!("{q}{q}"), &q.to_string()).replace('{', "{{").replace('}', "}}"));
+                } else if is_str_expr(it) {
+                    f.push_str(" {}");
+                    a.push(sx(it));
                 } else if LOGS.with(|g| g.borrow().contains(it)) {
                     // 論理値は gfortran と同じく T / F
                     f.push_str(" {}");
@@ -337,8 +562,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     if is_real_expr(it) { a.push(format!("__fr(({}) as f64, 9)", ops(it))) } else { a.push(format!("__fr(({}) as f64, 17)", ops(it))) }
                 }
             }
-            out.push_str(&format!("{ind}println!(\"{f}\"{});
-", a.iter().map(|x| format!(", {x}")).collect::<String>()));
+            out.push_str(&format!("{ind}println!(\"{f}\"{});\n", a.iter().map(|x| format!(", {x}")).collect::<String>()));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*([^=].*)$").unwrap().captures(l).filter(|c| is_strname(&c[1])) {
+            // 文字列の代入: 長さが決まっていれば Fortran と同じく空白で埋める(長ければ切る)。
+            let n = c[1].to_string();
+            let k = STRLEN.with(|m| m.borrow().get(&n).copied()).unwrap_or(usize::MAX);
+            let e = sx(c[2].trim());
+            if k == usize::MAX {
+                out.push_str(&format!("{ind}{n} = {e};\n"));
+            } else {
+                out.push_str(&format!("{ind}{n} = __pad(&({e}), {k});\n"));
+            }
         } else if assign.is_match(l) {
             // 代入: 右辺の型(double を含むか)と左辺の型が違えば Fortran と同じく変換する。
             let (lhs, rhs) = l.split_once('=').unwrap();
@@ -370,6 +604,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     if use_fr {
         out.push_str(FR);
     }
+    if ["__pad(", "__trim(", "__sub(", "__seq("].iter().any(|f| out.contains(f)) {
+        out.push_str(STRH);
+    }
+    if use_fmt {
+        out.push_str(FMTH);
+    }
     let base = name.rsplit('/').next().unwrap_or(name);
     let base = base.rsplit_once('.').map(|x| x.0).unwrap_or(base);
     vec![(format!("{base}.rs"), out)]
@@ -391,5 +631,41 @@ mod tests {
         let mut r = vec![];
         let o = convert("program t\n  real :: a(3)\n  call foo()\nend program t\n", "u.f90", &mut r);
         assert!(o[0].1.contains("TODO(f2rust)") && r.len() >= 2);
+    }
+    #[test]
+    fn oneline_if_and_units() {
+        let mut r = vec![];
+        let src = "program t
+  integer :: n
+  n = fact(4)
+  if (n > 3) print *, 'big'
+  call bump(n)
+  print '(I5)', n
+contains
+  integer function fact(k)
+    integer :: k
+    fact = k * 2
+  end function fact
+  subroutine bump(m)
+    integer :: m
+    m = m + 1
+  end subroutine bump
+end program t
+";
+        let o = convert(src, "t.f90", &mut r);
+        let t = &o[0].1;
+        assert!(t.contains("fn fact(") && t.contains("fn bump(") && t.contains("if n > 3 {"), "{t}");
+        assert!(!t.contains("// TODO(f2rust):"), "{t}");
+    }
+    #[test]
+    fn character_basic() {
+        let mut r = vec![];
+        let o = convert("program t
+  character(len=8) :: s
+  s = 'hi'
+  print *, trim(s)
+end program t
+", "c.f90", &mut r);
+        assert!(o[0].1.contains("__pad(") && !o[0].1.contains("// TODO(f2rust):"), "{}", o[0].1);
     }
 }
