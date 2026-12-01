@@ -281,6 +281,19 @@ impl Ctx<'_> {
         if kw == "RETURN" {
             return "{ pc = match gosub.pop() { Some(r) => r, None => break }; continue; }".into();
         }
+        if kw == "SWAP" {
+            // F-BASIC・N88 共通: SWAP A, B
+            let a: Vec<&str> = s[4..].split(',').map(|x| x.trim()).collect();
+            if a.len() == 2 {
+                let (x, y) = (var(&a[0].to_ascii_uppercase(), &mut self.vars), var(&a[1].to_ascii_uppercase(), &mut self.vars));
+                return format!("std::mem::swap(&mut {x}, &mut {y});");
+            }
+        }
+        if kw == "BEEP" {
+            // 音は出さない(試験で音を鳴らさない決まり)。報告だけ残す。
+            self.rep.push(format!("{}: {} 行: BEEP は無視 / BEEP ignored", self.name, self.ln));
+            return "// BEEP".into();
+        }
         if kw == "GOTO" {
             return self.target(&s[4..]).unwrap_or_else(|| self.todo(s));
         }
