@@ -211,6 +211,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if endprog.is_match(l) || enddo.is_match(l) || endif.is_match(l) {
             depth = depth.saturating_sub(1);
             out.push_str(&format!("{}}}\n", "    ".repeat(depth)));
+        } else if let Some(c) = Regex::new(r"(?i)^do\s+while\s*\((.*)\)$").unwrap().captures(l) {
+            // DO WHILE は Rust の while にそのまま対応(end do で閉じる)。
+            out.push_str(&format!("{ind}while {} {{\n", ops(c[1].trim())));
+            depth += 1;
         } else if let Some(c) = dol.captures(l) {
             let v = c[1].to_string();
             let st = c.get(4).map(|m| ops(m.as_str().trim())).unwrap_or_else(|| "1".into());
