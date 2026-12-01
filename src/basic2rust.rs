@@ -1,0 +1,512 @@
+//! `pl2pl basic2rust`: 行番号つきの古い BASIC(N88-BASIC・MSX-BASIC などに共通する基本部分)を Rust へ書き換える最初の一歩。
+//! 対応: 行番号、`:` で区切った複数文、REM / `'`、LET と代入、PRINT(`;` `,` と文字列・数式)、IF 条件 THEN 行番号|文 [ELSE 行番号|文]、
+//! GOTO、GOSUB / RETURN、FOR / TO / STEP / NEXT、END / STOP、数値変数(倍精度)と文字列変数(`A$`)、
+//! 関数 INT・ABS・SQR・SGN と MOD、`^`。
+//! 未対応の文は黙って捨てず `// TODO(basic2rust): 元の文` として残し、レポートに載せる。
+//! 数値の PRINT は N88 系に合わせる(正の数は前に空白 1 個、数の後ろにも空白 1 個、整数値は小数点なし)。
+use std::collections::BTreeSet;
+
+#[derive(Debug, Clone, PartialEq)]
+enum Tok {
+    Num(String),
+    Str(String),
+    Id(String),
+    Op(String),
+}
+
+fn lex(s: &str) -> Vec<Tok> {
+    let c: Vec<char> = s.chars().collect();
+    let (mut i, mut v) = (0, vec![]);
+    while i < c.len() {
+        let ch = c[i];
+        if ch.is_whitespace() {
+            i += 1;
+        } else if ch == '"' {
+            let mut j = i + 1;
+            while j < c.len() && c[j] != '"' {
+                j += 1;
+            }
+            v.push(Tok::Str(c[i + 1..j.min(c.len())].iter().collect()));
+            i = j + 1;
+        } else if ch.is_ascii_digit() || (ch == '.' && i + 1 < c.len() && c[i + 1].is_ascii_digit()) {
+            let mut j = i;
+            while j < c.len() && (c[j].is_ascii_digit() || c[j] == '.') {
+                j += 1;
+            }
+            v.push(Tok::Num(c[i..j].iter().collect()));
+            i = j;
+        } else if ch.is_ascii_alphabetic() {
+            let mut j = i;
+            while j < c.len() && (c[j].is_ascii_alphanumeric()) {
+                j += 1;
+            }
+            if j < c.len() && (c[j] == '$' || c[j] == '%' || c[j] == '!' || c[j] == '#') {
+                j += 1;
+            }
+            v.push(Tok::Id(c[i..j].iter().collect::<String>().to_ascii_uppercase()));
+            i = j;
+        } else {
+            let two: String = c[i..(i + 2).min(c.len())].iter().collect();
+            if ["<>", "<=", ">="].contains(&two.as_str()) {
+                v.push(Tok::Op(two));
+                i += 2;
+            } else {
+                v.push(Tok::Op(ch.to_string()));
+                i += 1;
+            }
+        }
+    }
+    v
+}
+
+fn var(name: &str, vars: &mut BTreeSet<String>) -> String {
+    let base = name.trim_end_matches(['%', '!', '#']);
+    let r = if let Some(b) = base.strip_suffix('$') { format!("s_{}", b.to_ascii_lowercase()) } else { format!("v_{}", base.to_ascii_lowercase()) };
+    vars.insert(r.clone());
+    r
+}
+
+/// 式を Rust の式へ。戻り値は (Rust 式, 文字列型か)。比較は 1.0/0.0 ではなく bool のまま使う所(IF)向けに cond で切り替える。
+struct P<'a> {
+    t: &'a [Tok],
+    i: usize,
+    vars: &'a mut BTreeSet<String>,
+}
+
+impl<'a> P<'a> {
+    fn peek(&self) -> Option<&Tok> {
+        self.t.get(self.i)
+    }
+    fn op(&self, s: &str) -> bool {
+        matches!(self.peek(), Some(Tok::Op(o)) if o == s) || matches!(self.peek(), Some(Tok::Id(o)) if o == s)
+    }
+    // 結果は (式, is_str, is_bool)
+    fn or(&mut self) -> Option<(String, bool, bool)> {
+        let mut l = self.and()?;
+        while self.op("OR") {
+            self.i += 1;
+            let r = self.and()?;
+            l = (format!("({} || {})", tb(&l), tb(&r)), false, true);
+        }
+        Some(l)
+    }
+    fn and(&mut self) -> Option<(String, bool, bool)> {
+        let mut l = self.cmp()?;
+        while self.op("AND") {
+            self.i += 1;
+            let r = self.cmp()?;
+            l = (format!("({} && {})", tb(&l), tb(&r)), false, true);
+        }
+        Some(l)
+    }
+    fn cmp(&mut self) -> Option<(String, bool, bool)> {
+        let l = self.add()?;
+        for (b, r) in [("=", "=="), ("<>", "!="), ("<=", "<="), (">=", ">="), ("<", "<"), (">", ">")] {
+            if self.op(b) {
+                self.i += 1;
+                let rr = self.add()?;
+                return Some((format!("({} {} {})", l.0, r, rr.0), false, true));
+            }
+        }
+        Some(l)
+    }
+    fn add(&mut self) -> Option<(String, bool, bool)> {
+        let mut l = self.mul()?;
+        while self.op("+") || self.op("-") {
+            let o = if self.op("+") { "+" } else { "-" };
+            self.i += 1;
+            let r = self.mul()?;
+            l = if l.1 { (format!("format!(\"{{}}{{}}\", {}, {})", l.0, r.0), true, false) } else { (format!("({} {} {})", tn(&l), o, tn(&r)), false, false) };
+        }
+        Some(l)
+    }
+    fn mul(&mut self) -> Option<(String, bool, bool)> {
+        let mut l = self.pow()?;
+        loop {
+            let o = if self.op("*") {
+                "*"
+            } else if self.op("/") {
+                "/"
+            } else if self.op("MOD") {
+                "%"
+            } else if self.op("\\") {
+                "\\"
+            } else {
+                break;
+            };
+            self.i += 1;
+            let r = self.pow()?;
+            l = match o {
+                "%" => (format!("(({}).trunc() % ({}).trunc())", tn(&l), tn(&r)), false, false),
+                "\\" => (format!("(({}).trunc() / ({}).trunc()).trunc()", tn(&l), tn(&r)), false, false),
+                _ => (format!("({} {} {})", tn(&l), o, tn(&r)), false, false),
+            };
+        }
+        Some(l)
+    }
+    fn pow(&mut self) -> Option<(String, bool, bool)> {
+        let l = self.unary()?;
+        if self.op("^") {
+            self.i += 1;
+            let r = self.pow()?;
+            return Some((format!("({}).powf({})", tn(&l), tn(&r)), false, false));
+        }
+        Some(l)
+    }
+    fn unary(&mut self) -> Option<(String, bool, bool)> {
+        if self.op("-") {
+            self.i += 1;
+            let r = self.unary()?;
+            return Some((format!("(-{})", tn(&r)), false, false));
+        }
+        if self.op("NOT") {
+            self.i += 1;
+            let r = self.cmp()?;
+            return Some((format!("(!{})", tb(&r)), false, true));
+        }
+        self.atom()
+    }
+    fn atom(&mut self) -> Option<(String, bool, bool)> {
+        let t = self.peek()?.clone();
+        self.i += 1;
+        match t {
+            Tok::Num(n) => Some((if n.contains('.') { format!("{}f64", if n.starts_with('.') { format!("0{n}") } else { n }) } else { format!("{n}.0f64") }, false, false)),
+            Tok::Str(s) => Some((format!("String::from({:?})", s), true, false)),
+            Tok::Op(o) if o == "(" => {
+                let e = self.or()?;
+                if !self.op(")") {
+                    return None;
+                }
+                self.i += 1;
+                Some((format!("({})", e.0), e.1, e.2))
+            }
+            Tok::Id(f) if ["INT", "ABS", "SQR", "SGN", "FIX", "LEN", "STR$", "VAL", "CHR$", "ASC"].contains(&f.as_str()) => {
+                if !self.op("(") {
+                    return None;
+                }
+                self.i += 1;
+                let a = self.or()?;
+                if !self.op(")") {
+                    return None;
+                }
+                self.i += 1;
+                let x = tn(&a);
+                Some(match f.as_str() {
+                    "INT" => (format!("({x}).floor()"), false, false),
+                    "FIX" => (format!("({x}).trunc()"), false, false),
+                    "ABS" => (format!("({x}).abs()"), false, false),
+                    "SQR" => (format!("({x}).sqrt()"), false, false),
+                    "SGN" => (format!("sgn({x})"), false, false),
+                    "LEN" => (format!("({}.chars().count() as f64)", a.0), false, false),
+                    "STR$" => (format!("str_num({x})"), true, false),
+                    "VAL" => (format!("({}.trim().parse::<f64>().unwrap_or(0.0))", a.0), false, false),
+                    "CHR$" => (format!("(char::from_u32({x} as u32).unwrap_or(' ').to_string())"), true, false),
+                    _ => (format!("({}.chars().next().map(|c| c as u32 as f64).unwrap_or(0.0))", a.0), false, false),
+                })
+            }
+            Tok::Id(v) if !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"].contains(&v.as_str()) => {
+                let s = v.contains('$');
+                Some((format!("{}.clone()", var(&v, self.vars)).replace(".clone()", if s { ".clone()" } else { "" }), s, false))
+            }
+            _ => None,
+        }
+    }
+}
+
+fn tn(e: &(String, bool, bool)) -> String {
+    if e.2 { format!("(if {} {{ -1.0 }} else {{ 0.0 }})", e.0) } else { e.0.clone() }
+}
+fn tb(e: &(String, bool, bool)) -> String {
+    if e.2 { e.0.clone() } else { format!("({} != 0.0)", e.0) }
+}
+
+/// 式を全部読めたときだけ Some。
+fn expr(t: &[Tok], vars: &mut BTreeSet<String>) -> Option<(String, bool, bool)> {
+    let mut p = P { t, i: 0, vars };
+    let e = p.or()?;
+    if p.i == t.len() { Some(e) } else { None }
+}
+
+/// `:` で文を分ける(文字列の中は分けない)。
+fn split_stmts(s: &str) -> Vec<String> {
+    let (mut v, mut q, mut cur) = (vec![], false, String::new());
+    for ch in s.chars() {
+        if ch == '"' {
+            q = !q;
+        }
+        if ch == ':' && !q {
+            v.push(std::mem::take(&mut cur));
+        } else {
+            cur.push(ch);
+        }
+    }
+    v.push(cur);
+    v.into_iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
+}
+
+struct Ctx<'a> {
+    lines: &'a [(u32, usize)],
+    next_line: usize,
+    vars: BTreeSet<String>,
+    rep: &'a mut Vec<String>,
+    name: &'a str,
+    ln: u32,
+    pos: usize,
+}
+
+impl Ctx<'_> {
+    fn target(&mut self, n: &str) -> Option<String> {
+        let n: u32 = n.trim().parse().ok()?;
+        match self.lines.iter().find(|x| x.0 == n).map(|x| x.1) {
+            Some(p) => Some(format!("{{ pc = {p}; continue; }}")),
+            None => {
+                self.rep.push(format!("{}: {} 行: 存在しない行番号 {} / no such line", self.name, self.ln, n));
+                Some("{ break; }".into())
+            }
+        }
+    }
+    fn todo(&mut self, s: &str) -> String {
+        self.rep.push(format!("{}: {} 行: 未対応 / unsupported: `{}`", self.name, self.ln, s));
+        format!("// TODO(basic2rust): {s}")
+    }
+    fn stmt(&mut self, s: &str) -> String {
+        let up = s.to_ascii_uppercase();
+        let kw = up.split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_string();
+        if kw == "REM" || s.starts_with('\'') {
+            return format!("// {s}");
+        }
+        if kw == "END" || kw == "STOP" {
+            return "break;".into();
+        }
+        if kw == "RETURN" {
+            return "{ pc = match gosub.pop() { Some(r) => r, None => break }; continue; }".into();
+        }
+        if kw == "GOTO" {
+            return self.target(&s[4..]).unwrap_or_else(|| self.todo(s));
+        }
+        if kw == "GOSUB" {
+            let next = self.pos + 1;
+            return match self.target(&s[5..]) {
+                Some(t) => format!("gosub.push({next}); {t}"),
+                None => self.todo(s),
+            };
+        }
+        if kw == "PRINT" || s.starts_with('?') {
+            let rest = if s.starts_with('?') { &s[1..] } else { &s[5..] };
+            return self.print(rest).unwrap_or_else(|| self.todo(s));
+        }
+        if kw == "IF" {
+            return self.ifs(s).unwrap_or_else(|| self.todo(s));
+        }
+        if kw == "FOR" {
+            return self.fors(s).unwrap_or_else(|| self.todo(s));
+        }
+        if kw == "NEXT" {
+            return "{ let f = match fors.last() { Some(f) => *f, None => break }; let v = __NEXTMATCH__; if (f.2 >= 0.0 && v <= f.1) || (f.2 < 0.0 && v >= f.1) { pc = f.3; continue; } fors.pop(); }".into();
+        }
+        let body = if kw == "LET" { s[3..].trim() } else { s };
+        if let Some(eq) = body.find('=') {
+            let (l, r) = (body[..eq].trim(), body[eq + 1..].trim());
+            let lt = lex(l);
+            if let [Tok::Id(v)] = lt.as_slice() {
+                let name = var(v, &mut self.vars);
+                if let Some(e) = expr(&lex(r), &mut self.vars) {
+                    return if v.contains('$') { format!("{name} = {};", e.0) } else { format!("{name} = {};", tn(&e)) };
+                }
+            }
+        }
+        self.todo(s)
+    }
+    fn print(&mut self, rest: &str) -> Option<String> {
+        let t = lex(rest);
+        let (mut parts, mut cur, mut newline) = (vec![], vec![], true);
+        let mut d = 0;
+        for tk in &t {
+            match tk {
+                Tok::Op(o) if o == "(" => d += 1,
+                Tok::Op(o) if o == ")" => d -= 1,
+                _ => {}
+            }
+            if d == 0 && matches!(tk, Tok::Op(o) if o == ";" || o == ",") {
+                parts.push((std::mem::take(&mut cur), tk.clone()));
+            } else {
+                cur.push(tk.clone());
+            }
+        }
+        if !cur.is_empty() {
+            parts.push((cur, Tok::Op("".into())));
+        } else if !parts.is_empty() {
+            newline = false;
+        }
+        let mut out = String::from("{ ");
+        for (p, sep) in parts {
+            if !p.is_empty() {
+                let e = expr(&p, &mut self.vars)?;
+                if e.1 { out += &format!("out.push_str(&{}); ", e.0) } else { out += &format!("out.push_str(&prn_num({})); ", tn(&e)) }
+            }
+            if sep == Tok::Op(",".into()) {
+                out += "tab14(&mut out); ";
+            }
+        }
+        if newline {
+            out += "println!(\"{}\", out); out.clear(); ";
+        } else {
+            out += "";
+        }
+        out += "}";
+        Some(out)
+    }
+    fn branch(&mut self, s: &str) -> Option<String> {
+        let s = s.trim();
+        if s.chars().all(|c| c.is_ascii_digit()) {
+            return self.target(s);
+        }
+        let v: Vec<String> = split_stmts(s).iter().map(|x| self.stmt(x)).collect();
+        Some(format!("{{ {} }}", v.join(" ")))
+    }
+    fn ifs(&mut self, s: &str) -> Option<String> {
+        let up = s.to_ascii_uppercase();
+        let th = up.find(" THEN").or_else(|| up.find("THEN"))?;
+        let cond = expr(&lex(&s[2..th]), &mut self.vars)?;
+        let after = &s[th + up[th..].find("THEN")? + 4..];
+        let upa = after.to_ascii_uppercase();
+        let (t, e) = match upa.find("ELSE") {
+            Some(p) => (&after[..p], Some(&after[p + 4..])),
+            None => (after, None),
+        };
+        let tb_ = self.branch(t)?;
+        Some(match e {
+            Some(e) => format!("if {} {} else {}", tb(&cond), tb_, self.branch(e)?),
+            None => format!("if {} {} else {{ pc = {}; continue; }}", tb(&cond), tb_, self.next_line),
+        })
+    }
+    fn fors(&mut self, s: &str) -> Option<String> {
+        let up = s.to_ascii_uppercase();
+        let eq = s.find('=')?;
+        let to = up.find(" TO ")?;
+        let v = s[3..eq].trim().to_ascii_uppercase();
+        if v.contains('$') {
+            return None;
+        }
+        let name = var(&v, &mut self.vars);
+        let (lim, step) = match up.find(" STEP ") {
+            Some(p) => (&s[to + 4..p], &s[p + 6..]),
+            None => (&s[to + 4..], "1"),
+        };
+        let st = tn(&expr(&lex(&s[eq + 1..to]), &mut self.vars)?);
+        let li = tn(&expr(&lex(lim), &mut self.vars)?);
+        let sp = tn(&expr(&lex(step), &mut self.vars)?);
+        // 文ごとに pc を振るので、FOR の本体は次の文から(同じ行の続きでもよい)。
+        Some(format!("{name} = {st}; fors.push((\"{name}\", {li}, {sp}, {}));", self.pos + 1))
+    }
+}
+
+pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let mut lines: Vec<(u32, String)> = vec![];
+    for l in src.lines() {
+        let l = l.trim_end_matches('\r').trim();
+        if l.is_empty() {
+            continue;
+        }
+        let d: String = l.chars().take_while(|c| c.is_ascii_digit()).collect();
+        match d.parse::<u32>() {
+            Ok(n) => lines.push((n, l[d.len()..].trim().to_string())),
+            Err(_) => rep.push(format!("{name}: 行番号がない行 / line without a number: `{l}`")),
+        }
+    }
+    lines.sort_by_key(|x| x.0);
+    // 文ごとに pc を振る。IF の後ろは同じ行の残り全部が IF に属する(偽なら次の行へ)。
+    let mut flat: Vec<(u32, String)> = vec![];
+    let mut map: Vec<(u32, usize)> = vec![];
+    for (n, body) in &lines {
+        map.push((*n, flat.len()));
+        let st = split_stmts(body);
+        let mut k = 0;
+        while k < st.len() {
+            if st[k].to_ascii_uppercase().starts_with("IF") {
+                flat.push((*n, st[k..].join(":")));
+                break;
+            }
+            flat.push((*n, st[k].clone()));
+            k += 1;
+        }
+        if st.is_empty() {
+            flat.push((*n, "REM".into()));
+        }
+    }
+    let mut cx = Ctx { lines: &map, next_line: 0, vars: BTreeSet::new(), rep, name, ln: 0, pos: 0 };
+    let mut arms = String::new();
+    for (i, (n, stx)) in flat.iter().enumerate() {
+        cx.ln = *n;
+        cx.pos = i;
+        cx.next_line = map.iter().find(|x| x.0 > *n).map(|x| x.1).unwrap_or(flat.len());
+        let st = cx.stmt(stx);
+        arms += &format!("            {i} => {{ // {n}
+                {}
+                pc = {};
+            }}
+", st, i + 1);
+    }
+    let nums_v: Vec<&String> = cx.vars.iter().filter(|v| v.starts_with("v_")).collect();
+    let strs_v: Vec<&String> = cx.vars.iter().filter(|v| v.starts_with("s_")).collect();
+    // 変数は loop の外で宣言するので、GOTO で行をまたいでも値は残る。NEXT は FOR の変数名で match して増やす。
+    let mut decl = String::new();
+    for v in &nums_v {
+        decl += &format!("    let mut {v}: f64 = 0.0;\n");
+    }
+    for v in &strs_v {
+        decl += &format!("    let mut {v}: String = String::new();\n");
+    }
+    let mut nm = String::from("match f.0 { ");
+    for v in &nums_v {
+        nm += &format!("\"{v}\" => {{ {v} += f.2; {v} }} ");
+    }
+    nm += "_ => 0.0 }";
+    let arms = arms.replace("__NEXTMATCH__", &nm);
+    let code = format!(
+        r#"// pl2pl basic2rust で変換。TODO(basic2rust) の行は手で直してください。
+#![allow(unused_mut, unused_variables, unused_assignments, unused_parens, unused_macros, unreachable_code, dead_code, unused_braces)]
+
+fn str_num(x: f64) -> String {{
+    if x == x.trunc() && x.abs() < 1e15 {{ format!("{{}}", x as i64) }} else {{ format!("{{}}", x) }}
+}}
+
+/// N88 系の PRINT: 正の数は前に空白、後ろにも空白。
+fn prn_num(x: f64) -> String {{
+    let s = str_num(x);
+    if x >= 0.0 {{ format!(" {{}} ", s) }} else {{ format!("{{}} ", s) }}
+}}
+
+fn sgn(x: f64) -> f64 {{
+    if x > 0.0 {{ 1.0 }} else if x < 0.0 {{ -1.0 }} else {{ 0.0 }}
+}}
+
+/// `,` は 14 桁ごとの区切りへ進める。
+fn tab14(out: &mut String) {{
+    let n = out.chars().count();
+    let next = (n / 14 + 1) * 14;
+    while out.chars().count() < next {{
+        out.push(' ');
+    }}
+}}
+
+fn main() {{
+{decl}    let mut gosub: Vec<usize> = Vec::new();
+    let mut fors: Vec<(&str, f64, f64, usize)> = Vec::new();
+    let mut out = String::new();
+    let mut pc: usize = 0;
+    loop {{
+        match pc {{
+{arms}            _ => break,
+        }}
+    }}
+    if !out.is_empty() {{
+        println!("{{}}", out);
+    }}
+}}
+"#
+    );
+    let _ = (&nums_v, &strs_v);
+    let stem = std::path::Path::new(name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "out".into());
+    vec![(format!("{stem}.rs"), code)]
+}
