@@ -66,3 +66,12 @@ RFastAPI 要維持**可從 Mojo 使用的規格**（Python 語法、Rust 實作�
 ## API 方針：全面廢除 REST，改用 gRPC / Connect
 
 本儲存庫**不再新增 REST API**。從瀏覽器或 `curl` 呼叫的 API 使用 **Connect 的簡單呼叫**（`POST /<套件>.<Service>/<Method>`，`content-type: application/json`），服務之間則使用 **gRPC / gRPC-web**。GraphQL 僅供讀取。既有的 REST 在動到時就遷移，遷移後刪除舊路徑。JSON 用 RS-JSON（`from_str_secure` / `parse_secure`）讀取。例外只限於格式由對方標準決定的情況（ACME、OAuth/OIDC 的回呼、第三方 Webhook、健康檢查、靜態檔案、OTLP）。拿不定主意時就用 Connect。以上方連結為準。
+
+## 2026-12-02 更新：BASIC、文書處理機檔案、s390x、Fortran
+
+- `pl2pl basic2rust` 把附行號的 BASIC（N88-BASIC、MSX-BASIC 與富士通 F-BASIC 的共同部分）轉換成 Rust。支援一維與二維陣列（`DIM`）、`DATA` / `READ` / `RESTORE`、`DEF FN`、`INPUT`、`SWAP`，以及不寫空格的程式（`FORI=1TO3`）。`--dialect n88|fbasic|msx|hitachi` 會把機種專用的敘述回報出來，而不是轉換。尚未與真正的 BASIC 對照。
+- 文書處理機檔案：`pl2pl wp-backup` 逐位元組複製檔案並檢查（SHA-256 清單在 `WP-MANIFEST.tsv`）。`pl2pl wp-extract` 從磁碟片映像檔取出檔案（FAT12、D88，加 `--fbasic` 可讀富士通 F-BASIC 磁碟）。`pl2pl wp-text` 把 Shift_JIS 文字轉成 UTF-8，可寫出 RTF（`--rtf`）與 docx（`--docx`），也能讀回 RTF 與 docx。專用機（書院、OASYS、Rupo）的自有格式尚未支援。
+- `pl2pl basic-detok --format msx` 與 F-BASIC 讀取功能可把中間碼形式的 BASIC 檔案還原成文字。尚未用真實的磁碟映像檔測試。
+- 已在 QEMU 下確認 s390x（IBM Z，大端序）：45 個 `c2rust` 範例、`basic2rust` 輸出、`f2rust`（17 個中的 17 個）以及 COBOL 交叉建置（`CROSS=s390x-linux-gnu bash build.sh`，9 個範例）的結果都與 x86_64 一致。真實的 IBM Z 機器與 z/OS 尚未確認。
+- `f2rust` 現在支援帶步長的 DO、巢狀與零次迴圈、`real` / `double precision` 的輸出、`**`、一維與二維陣列、`parameter`、實數與整數混合的運算式、內建函式、`do while`、`exit` / `cycle` 以及 `logical`。範例 f1 到 f17 與 gfortran 一致。尚未支援：`character`、副程式與函式、帶格式的輸出。
+- 88 項單元測試通過。仍未完成：N88-BASIC 中間碼檔案的讀取（需要記號表與真實儲存的檔案）。

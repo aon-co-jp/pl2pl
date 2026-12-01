@@ -90,5 +90,14 @@ RFastAPI keeps the **specification of being usable from Mojo** (Python syntax, R
 
 `pl2pl c2rust` now handles fixed-size arrays (`int a[8] = {...};` and `double w[4];`; missing initial values are filled with 0), reading and writing by index (`a[j + 1]` becomes `a[(j + 1) as usize]`), `break;`, `continue;`, and `while (1)` as `loop`. A sample with bubble sort and `while (1)` was built with gcc and rustc in WSL, and the outputs match exactly (`1 2 3 4 5 7 8 9` / `6.00 12.00 9`). 56 unit tests pass. Not yet: pointers, structs, 2-D arrays, passing arrays to functions, and implicit conversion between int and float (`k * 1.5` must be written with `(double)k`).
 
+## 2026-12-02 Update: BASIC, word-processor files, s390x, Fortran
+
+- `pl2pl basic2rust` turns line-numbered BASIC (the common core of N88-BASIC, MSX-BASIC and Fujitsu F-BASIC) into Rust. It handles 1-D and 2-D arrays (`DIM`), `DATA` / `READ` / `RESTORE`, `DEF FN`, `INPUT`, `SWAP`, and programs written without spaces (`FORI=1TO3`). `--dialect n88|fbasic|msx|hitachi` reports model-specific statements instead of converting them. Not checked against a real BASIC yet.
+- Word-processor files: `pl2pl wp-backup` copies files byte for byte and checks them (SHA-256 list in `WP-MANIFEST.tsv`). `pl2pl wp-extract` takes files out of floppy images (FAT12, D88, and Fujitsu F-BASIC disks with `--fbasic`). `pl2pl wp-text` turns Shift_JIS text into UTF-8, writes RTF (`--rtf`) and docx (`--docx`), and reads RTF and docx back. The own formats of dedicated machines (Shoin, OASYS, Rupo) are not read yet.
+- `pl2pl basic-detok --format msx` and the F-BASIC reader turn tokenized BASIC files back into text. Real disk images are not tested yet.
+- s390x (IBM Z, big-endian) was checked under QEMU: 45 `c2rust` samples, `basic2rust` outputs, `f2rust` (17 of 17) and the COBOL cross-build (`CROSS=s390x-linux-gnu bash build.sh`, 9 samples) all match the x86_64 results. Real IBM Z hardware and z/OS are not checked.
+- `f2rust` now handles DO with a step, nested and zero-trip loops, `real` / `double precision` output, `**`, 1-D and 2-D arrays, `parameter`, mixed real / integer expressions, intrinsic functions, `do while`, `exit` / `cycle` and `logical`. Samples f1 to f17 match gfortran. Not yet: `character`, subroutines and functions, formatted output.
+- 88 unit tests pass. Still open: the N88-BASIC tokenized-file reader (needs a token table and real saved files).
+
 ## Learn more
 [LANGUAGES.md](../../LANGUAGES.md) (list of languages) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinations) / [DESIGN.md](../../DESIGN.md) (the design, written by the owner) / [components/README.md](../../../components/README.md) (parts that come with it). These files are in Japanese.
