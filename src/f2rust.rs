@@ -7,6 +7,7 @@ use regex::Regex;
 thread_local! { static INTS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static DBLS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static ARRS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
+thread_local! { static LOGS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static REALS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 
 /// 単精度(real)だけの式か。gfortran の `print *` は real を有効数字 9 桁、double を 17 桁で出す。
@@ -123,7 +124,7 @@ pub(crate) fn ops(e: &str) -> String {
     s = ar
         .replace_all(&s, |c: &regex::Captures| if ARRS.with(|a| a.borrow().contains(&c[1])) { format!("{}{}", &c[1], c[2].split(',').map(|x| format!("[({}) as usize]", x.trim())).collect::<String>()) } else { c[0].to_string() })
         .to_string();
-    for (a, b) in [(".eq.", "=="), (".ne.", "!="), (".gt.", ">"), (".lt.", "<"), (".ge.", ">="), (".le.", "<="), (".and.", "&&"), (".or.", "||"), (".not.", "!"), ("/=", "!=")] {
+    for (a, b) in [(".eq.", "=="), (".ne.", "!="), (".gt.", ">"), (".lt.", "<"), (".ge.", ">="), (".le.", "<="), (".and.", "&&"), (".or.", "||"), (".not.", "!"), (".true.", "true"), (".false.", "false"), ("/=", "!=")] {
         let re = Regex::new(&format!("(?i){}", regex::escape(a))).unwrap();
         s = re.replace_all(&s, b).to_string();
     }
@@ -173,7 +174,7 @@ pub(crate) fn split_commas(s: &str) -> Vec<String> {
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let prog = Regex::new(r"(?i)^program\s+\w+$").unwrap();
     let endprog = Regex::new(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
-    let decl = Regex::new(r"(?i)^(integer|real|double\s+precision)(\s*\(\s*\w+\s*\))?(\s*,\s*parameter)?\s*(::)?\s*(.+)$").unwrap();
+    let decl = Regex::new(r"(?i)^(integer|real|double\s+precision|logical)(\s*\(\s*\w+\s*\))?(\s*,\s*parameter)?\s*(::)?\s*(.+)$").unwrap();
     let mut params: std::collections::HashMap<String, usize> = Default::default();
     let dol = Regex::new(r"(?i)^do\s+(\w+)\s*=\s*([^,]+),\s*([^,]+)(?:,\s*([^,]+))?$").unwrap();
     // Fortran の DO は終了後も変数が残る(例: do i=1,3 の後 i=4)ので while で書き、増分は end do で足す。
@@ -190,6 +191,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     ARRS.with(|s| s.borrow_mut().clear());
     DBLS.with(|s| s.borrow_mut().clear());
     REALS.with(|s| s.borrow_mut().clear());
+    LOGS.with(|s| s.borrow_mut().clear());
     let mut use_fr = false;
     let mut depth = 0usize;
     let mut todo = 0;
@@ -254,12 +256,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("{}}} else {{\n", "    ".repeat(depth.saturating_sub(1))));
         } else if let Some(c) = decl.captures(l) {
             let lc = c[1].to_lowercase();
-            let t = if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
+            let t = if lc.starts_with("logical") { "bool" } else if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
             let is_param = c.get(3).is_some();
             for v in split_commas(&c[5]) {
                 let (n, init) = match v.split_once('=') {
                     Some((a, b)) => (a.trim().to_string(), ops(b.trim())),
-                    None => (v.trim().to_string(), if t == "i32" { "0".into() } else { "0.0".into() }),
+                    None => (v.trim().to_string(), if t == "bool" { "false".into() } else if t == "i32" { "0".into() } else { "0.0".into() }),
                 };
                 let dim = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*(?:,\s*(\w+)\s*)?\)$").unwrap();
                 let size = |w: &str| w.parse::<usize>().ok().or_else(|| params.get(w).copied()).map(|z| z + 1);
@@ -291,6 +293,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     rep.push(format!("{name}:{}: 配列は未対応 `{l}`", i + 1));
                     break;
                 }
+                if t == "bool" {
+                    LOGS.with(|s| s.borrow_mut().insert(n.clone()));
+                }
                 if t == "i32" {
                     INTS.with(|s| s.borrow_mut().insert(n.clone()));
                 }
@@ -317,6 +322,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 if (it.starts_with(char::from(39)) && it.ends_with(char::from(39)) || it.starts_with('"') && it.ends_with('"')) && it.len() >= 2 {
                     f.push(' ');
                     f.push_str(&it[1..it.len() - 1].replace('{', "{{").replace('}', "}}"));
+                } else if LOGS.with(|g| g.borrow().contains(it)) {
+                    // 論理値は gfortran と同じく T / F
+                    f.push_str(" {}");
+                    a.push(format!("if {it} {{ \"T\" }} else {{ \"F\" }}"));
                 } else if is_int_expr(it) {
                     f.push_str(" {:>11}");
                     a.push(ops(it));
