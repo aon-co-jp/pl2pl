@@ -1410,7 +1410,8 @@ fn split_one_liners(src: &str) -> String {
     }
     fn stmts(inner: &str) -> Vec<String> {
         let (mut v, mut cur, mut d, mut q, mut esc) = (vec![], String::new(), 0i32, None::<char>, false);
-        for ch in inner.chars() {
+        let chars: Vec<char> = inner.chars().collect();
+        for (idx, &ch) in chars.iter().enumerate() {
             cur.push(ch);
             if let Some(qc) = q {
                 if esc { esc = false } else if ch == '\\' { esc = true } else if ch == qc { q = None }
@@ -1419,7 +1420,22 @@ fn split_one_liners(src: &str) -> String {
             match ch {
                 '"' | '\'' => q = Some(ch),
                 '(' | '[' | '{' => d += 1,
-                ')' | ']' | '}' => d -= 1,
+                ')' | ']' | '}' => {
+                    d -= 1;
+                    // `while (..) { .. } return a;` のように、制御構文の `}` で文が終わる場合は、そこで区切る
+                    // (後ろが else / while で続くとき、初期化子 `= {..}` のときは区切らない)
+                    if ch == '}' && d == 0 {
+                        let head = cur.trim_start();
+                        let ctl = ["while", "for", "if", "switch", "else", "do"].iter().any(|k| head.starts_with(k) && !head[k.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_'));
+                        let rest: String = chars[idx + 1..].iter().collect();
+                        let rest = rest.trim_start();
+                        let cont = rest.starts_with("else") || rest.starts_with("while") || rest.starts_with(';');
+                        if ctl && !cont && !rest.is_empty() {
+                            v.push(cur.trim().to_string());
+                            cur.clear();
+                        }
+                    }
+                }
                 ';' if d == 0 => { v.push(cur.trim().to_string()); cur.clear(); }
                 _ => {}
             }
