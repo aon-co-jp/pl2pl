@@ -43,3 +43,8 @@
 ## 2026-12-01 更新ルールの確認 / Update rule confirmed
 **日本語**: 作業のたびに README・CLAUDE・PORTING・POLICY を日英で更新し、push し、VPS にクローンがあれば `fetch`+`merge --ff-only` で反映する(ユーザー指示「毎回して下さい」)。pl2pl は VPS にクローンが無いため、反映対象なし。
 **English**: On every change, update README, CLAUDE, PORTING and POLICY in Japanese and English, push, and fast-forward the VPS clone if one exists (user instruction: "do it every time"). pl2pl has no VPS clone, so nothing to deploy.
+
+
+## 2026-12-01 rust2c: 関数対応 / rust2c function support
+**日本語**: `pl2pl rust2c` が `fn name(a: i32, b: f64) -> i32 { ... }` の型つき署名・複数関数・末尾式/`return` に対応(関数ごとに変換し、プロトタイプ+本体を出力)。手元PC(WSL)で gcc と rustc の出力一致(`s=7 h=2.50`)、cargo test 全成功(78+4件)。未了: rust2f/c2f の関数対応(Fortran は `contains` 内への配置が必要)、構造体・参照引数。VPSはダウンロード用のクローンのみでテストは手元で行う。
+**English**: `pl2pl rust2c` now handles typed signatures (`fn name(a: i32, b: f64) -> i32 { ... }`), several functions and tail expressions / `return` (converted per function, emitting prototypes plus bodies). On the local PC (WSL) gcc and rustc outputs match (`s=7 h=2.50`) and cargo test passes (78+4). Open: function support for rust2f/c2f (Fortran needs placement under `contains`), structs and reference parameters. The VPS holds only a download clone; all tests run on the local PC.
