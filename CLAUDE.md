@@ -524,3 +524,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - **2026-12-02 f2rust: 組み込み関数 / intrinsics**: `mod`・`abs`・`max`・`min`・`sqrt` を、整数と実数の両方で使える総称関数として出力に付けて変換。f1〜f12がgfortranと一致、試験88件成功。未了: N88の復号(資料と実機の保存ファイル待ち)、ほかの組み込み関数(sin・cos・int・real等)。*Intrinsics mod/abs/max/min/sqrt convert via generic helpers; f1-f12 match gfortran; 88 tests pass. Open: N88 detokenizer (needs a token reference and real saved files), more intrinsics.* 再開: 「F:\pl2pl\PORTING.md 末尾から未了を確認なしで続けて」。
 
 - **2026-12-02 f2rust: 組み込み関数の追加 / more intrinsics**: `sin`・`cos`・`exp`・`log`(real/double両方)、`int`(0方向への切り捨て)、`real` に対応。f1〜f13がgfortranと一致、試験88件成功。未了: N88の復号(資料と実機の保存ファイル待ち)。*Added sin/cos/exp/log (real and double), int (truncation) and real; f1-f13 match gfortran; 88 tests pass. Open: N88 detokenizer.* 再開: 「F:\pl2pl\PORTING.md 末尾から未了を確認なしで続けて」。
+
+- **2026-12-02 f2rust の s390x 確認 / f2rust on s390x**: f1〜f13 の変換結果を s390x 向けにクロスビルド(`rustc --target s390x-unknown-linux-gnu`)し、QEMU の出力が x86 の gfortran と13本とも一致。*f2rust output for f1-f13 cross-built for s390x matches x86 gfortran under QEMU (13/13).* 再開: 「F:\pl2pl\PORTING.md 末尾から未了を確認なしで続けて」。
