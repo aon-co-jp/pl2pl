@@ -1,6 +1,6 @@
 //! `pl2pl f2rust`: とても単純な Fortran(program、integer / real、do、if、print *)を Rust へ書き換える最初の一歩。
 //! わからない行は黙って捨てず `// TODO(f2rust): 元の行` として残し、レポートにも載せる。
-//! 配列・subroutine/function・module・書式付き出力・`**` は未対応(TODO のまま)。
+//! 配列・subroutine/function・module・書式付き出力は未対応(TODO のまま)。
 //! `print *` は gfortran に合わせる(各項目の前に空白 1 個、整数は幅 11、real は有効 9 桁・double は 17 桁の G 形式)。
 use regex::Regex;
 
@@ -43,6 +43,21 @@ pub(crate) fn ops(e: &str) -> String {
     for (a, b) in [(".eq.", "=="), (".ne.", "!="), (".gt.", ">"), (".lt.", "<"), (".ge.", ">="), (".le.", "<="), (".and.", "&&"), (".or.", "||"), (".not.", "!"), ("/=", "!=")] {
         let re = Regex::new(&format!("(?i){}", regex::escape(a))).unwrap();
         s = re.replace_all(&s, b).to_string();
+    }
+    // `a ** b`: 整数の累乗は pow、実数を整数乗は powi、実数乗は powf(Fortran と同じく整数どうしは整数で計算)。
+    let pw = Regex::new(r"([A-Za-z_]\w*|\d+(?:\.\d*)?(?:e[+-]?\d+)?|\([^()]*\))\s*\*\*\s*(-?[A-Za-z_]\w*|-?\d+(?:\.\d*)?(?:e[+-]?\d+)?|\([^()]*\))").unwrap();
+    while let Some(c) = pw.captures(&s) {
+        let (b, e) = (c[1].to_string(), c[2].to_string());
+        let lit = b.chars().next().unwrap().is_ascii_digit();
+        let b2 = if lit && b.contains('.') { format!("{b}f64") } else { b.clone() };
+        let bint = is_int_expr(&b);
+        let b = if lit && !b.contains('.') { format!("{b}i32") } else { b };
+        let r = if is_int_expr(&e) {
+            if bint { format!("({b}).pow(({e}) as u32)") } else { format!("({b2}).powi({e})") }
+        } else {
+            format!("({b2}).powf({e})")
+        };
+        s = s.replacen(&c[0], &r, 1);
     }
     s
 }
@@ -167,7 +182,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             out.push_str(&format!("{ind}println!(\"{f}\"{});
 ", a.iter().map(|x| format!(", {x}")).collect::<String>()));
-        } else if assign.is_match(l) && !l.contains("**") {
+        } else if assign.is_match(l) {
             out.push_str(&format!("{ind}{};\n", ops(l)));
         } else {
             todo += 1;
