@@ -56,6 +56,8 @@ fn __fr(x: f64, d: i32) -> String {
 /// 整数だけの式か(変数が integer と宣言済み、または整数リテラル)。gfortran の `print *` は整数を幅 11 で出す。
 fn is_int_expr(e: &str) -> bool {
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
+    // mod・abs・max・min は引数が整数なら整数、int は常に整数を返すので名前を除いて判定する。
+    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int"].contains(&i.to_lowercase().as_str())).collect();
     !e.contains('.') && INTS.with(|s| ids.iter().all(|i| s.borrow().contains(i)))
 }
 
