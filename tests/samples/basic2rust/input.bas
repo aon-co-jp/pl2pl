@@ -1,0 +1,3 @@
+10 INPUT "NAME"; N$
+20 INPUT "A,B", A, B
+30 PRINT "HI "; N$; A + B
