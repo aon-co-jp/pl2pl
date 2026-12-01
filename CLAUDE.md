@@ -104,3 +104,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 ## 2026-12-01 omp の通し試験も Rust 化 / omp end-to-end test also in Rust
 **日本語**: `tests/ci.sh` の OpenMP 部分(元の C と `pl2pl omp` 出力の同一結果確認)を `tests/omp_e2e.rs` にした(`cargo test --test omp_e2e`、WSL で成功)。gcc や `-fopenmp` が無ければ「未確認」で飛ばす。`tests/run-php.sh` は生成した Python(FastAPI)を Python で確かめる試験なので Rust にしない。
 **English**: The OpenMP part of `tests/ci.sh` (same result as the original C) is now `tests/omp_e2e.rs` (`cargo test --test omp_e2e`, passes in WSL); without gcc or `-fopenmp` it skips as "unverified". `tests/run-php.sh` stays: it checks generated Python (FastAPI) with Python.
+
+## 2026-12-01 cport の通し試験も Rust 化 / cport end-to-end test also in Rust
+**日本語**: `tests/ci.sh` の cport 部分(出力 `legacy.c` を gcc -Wall でビルドして実行)を `tests/cport_e2e.rs` にした(`cargo test --test cport_e2e`、WSL で成功)。gcc が無ければ「未確認」で飛ばす。cobol(cobc と生成シェルが要る)・numba・kokkos・run-php は、対象が Python やツール依存のため Rust にしない。
+**English**: The cport part of `tests/ci.sh` (build the generated `legacy.c` with gcc -Wall and run it) is now `tests/cport_e2e.rs` (`cargo test --test cport_e2e`, passes in WSL); it skips as "unverified" without gcc. cobol (needs cobc and generated shell), numba, kokkos and run-php stay as they are: they depend on Python or external tools.
