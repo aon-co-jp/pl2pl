@@ -534,3 +534,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - **2026-12-02 f2rust: 論理型 / logical**: `logical` の宣言を `bool` に、`.true.`/`.false.` を true/false に、`print *` の論理値を gfortran と同じ T / F に変換。f1〜f16がgfortranと一致、試験88件成功。*`logical` maps to bool, `.true.`/`.false.` to true/false, and `print *` shows T/F like gfortran; f1-f16 match gfortran; 88 tests pass.* 再開: 「F:\pl2pl\PORTING.md 末尾から未了を確認なしで続けて」。
 
 - **2026-12-02 f2rust の s390x 再確認 / s390x recheck**: f1〜f16 を s390x 向けにクロスビルドし、QEMU の出力が x86 の gfortran と16本とも一致。*f1-f16 cross-built for s390x match x86 gfortran under QEMU (16/16).*
+
+- **2026-12-02 f2rust: 整数の組み込み関数の表示 / integer intrinsics in print**: `print *, mod(-7, 3)` などが実数として表示されていた不具合を修正(mod・abs・max・min・int を整数として判定)。負数の mod も gfortran と一致。f1〜f17一致、試験88件成功。*Fixed integer intrinsics being printed as reals; negative mod matches gfortran; f1-f17 match; 88 tests pass.* 再開: 「F:\pl2pl\PORTING.md 末尾から未了を確認なしで続けて」。
