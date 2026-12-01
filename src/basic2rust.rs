@@ -679,7 +679,7 @@ pub fn convert_dialect(src: &str, name: &str, rep: &mut Vec<String>, dialect: &s
         }
         let d: String = l.chars().take_while(|c| c.is_ascii_digit()).collect();
         match d.parse::<u32>() {
-            Ok(n) => lines.push((n, l[d.len()..].trim().to_string())),
+            Ok(n) => lines.push((n, spacify(l[d.len()..].trim()))),
             Err(_) => rep.push(format!("{name}: 行番号がない行 / line without a number: `{l}`")),
         }
     }
@@ -808,4 +808,45 @@ fn main() {{
     let _ = (&nums_v, &strs_v);
     let stem = std::path::Path::new(name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "out".into());
     vec![(format!("{stem}.rs"), code)]
+}
+
+/// 空白なしの書き方(`FORI=1TO3`)を、本物の BASIC と同じく予約語を左から最長一致で切り出して空白を入れる。
+/// 文字列の中と REM・`'` の後ろは変えない。
+fn spacify(s: &str) -> String {
+    const KW: &[&str] = &[
+        "RESTORE", "RETURN", "LOCATE", "SCREEN", "CIRCLE", "PRESET", "STRING$", "RIGHT$", "INKEY$",
+        "PRINT", "GOSUB", "INPUT", "COLOR", "PAINT", "WIDTH", "LEFT$", "SOUND", "CLOSE", "WHILE", "RANDOMIZE",
+        "GOTO", "THEN", "ELSE", "NEXT", "STEP", "STOP", "DATA", "READ", "SWAP", "BEEP", "MID$", "STR$", "CHR$", "LINE", "PSET", "PEEK", "POKE", "OPEN", "WEND",
+        "FOR", "END", "LET", "DIM", "REM", "AND", "NOT", "MOD", "DEF", "INT", "FIX", "ABS", "SQR", "SGN", "LEN", "VAL", "ASC", "RND", "SIN", "COS", "TAN", "ATN", "EXP", "LOG", "TAB", "SPC", "CLS", "XOR",
+        "INTERVAL", "CONNECT", "CONSOLE", "DEFUSR", "DSKINI", "SPRITE", "SYMBOL", "WINDOW", "VPOKE", "VPEEK", "BSAVE", "BLOAD", "STRIG", "STICK", "FIELD", "FILES", "MERGE", "MOUSE", "LSET", "RSET", "DRAW", "ROLL", "VIEW", "EXEC", "CALL", "PLAY", "LOAD", "SAVE", "TERM", "WAIT", "NAME", "BASE", "KEY", "GET", "PUT", "OUT", "INP", "USR", "MON", "PEN", "VDP", "SEG",
+        "IF", "TO", "OR", "FN", "ON",
+    ];
+    let u: Vec<char> = s.chars().collect();
+    let up: Vec<char> = s.to_ascii_uppercase().chars().collect();
+    let (mut o, mut i, mut in_str) = (String::new(), 0usize, false);
+    while i < u.len() {
+        let c = u[i];
+        if in_str { o.push(c); if c == '"' { in_str = false; } i += 1; continue; }
+        if c == '"' { in_str = true; o.push(c); i += 1; continue; }
+        if c == '\'' { o.extend(&u[i..]); break; }
+        let prev_ident = i > 0 && (up[i - 1].is_ascii_alphanumeric() || up[i - 1] == '$') && !o.ends_with(' ');
+        let _ = prev_ident;
+        if let Some(k) = KW.iter().filter(|k| up[i..].starts_with(&k.chars().collect::<Vec<_>>())).max_by_key(|k| k.len()) {
+            let n = k.chars().count();
+            if !o.is_empty() && !o.ends_with(' ') && !o.ends_with('(') && !o.ends_with(',') { o.push(' '); }
+            o.extend(&u[i..i + n]);
+            i += n;
+            if *k == "REM" { o.extend(&u[i..]); break; }
+            if *k == "FN" {
+                // FN の直後の関数名は 1 語として残す(FNSQ を FN SQ にしない)
+                while i < u.len() && (u[i].is_ascii_alphanumeric() || u[i] == '$') { o.push(u[i]); i += 1; }
+                continue;
+            }
+            if i < u.len() && u[i] != ' ' && u[i] != '(' && u[i] != '$' { o.push(' '); }
+            continue;
+        }
+        o.push(c);
+        i += 1;
+    }
+    o
 }
