@@ -53,7 +53,7 @@ pl2pl ir ./project --out ./out --format openapi
 - Vérifier le fonctionnement sur GPU (open-cuda / open-directx).
 
 ## Nouveautés de la v0.2.0
-- Choisissez votre combinaison : `pl2pl web <dir> --backend <rust-axum|rust-poem|fastapi|mfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out <dir>`. Le COBOL est réécrit ; C, C++ et Fortran tournent tels quels et sont appelés par le web.
+- Choisissez votre combinaison : `pl2pl web <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out <dir>`. Le COBOL est réécrit ; C, C++ et Fortran tournent tels quels et sont appelés par le web.
 - `pl2pl c2rust` (C et C++ simples) et `pl2pl f2rust` (Fortran simple) produisent du Rust. `pl2pl cobol --os <linux|macos|unix|windows>` crée un script de construction pour GnuCOBOL.
 
 ## Nouveautés de la v0.2.1 (2026-11-20)
@@ -78,11 +78,11 @@ pl2pl ir ./project --out ./out --format openapi
 
 <!-- directive-20261125-1130 -->
 ## 2026-11-25 Directive (pas de confirmation jusqu'à 11:30)
-Jusqu'au 2026-11-25 11:30, mener à bien, automatiquement et sans demander confirmation, tout le travail inachevé. Même si la demande paraît faible ou peu nécessaire, ou s'il faut tout refaire de zéro à grande échelle, ne pas s'en tirer par une autre méthode : refaire le travail pour de bon. Développés ensemble : COBOL_to, Java_to, MFastAPI, 2MFastAPI (convertit d'autres langages et frameworks vers du code compatible MFastAPI ; Node.js et TypeScript sont une exception facultative, et ne choisir ni l'un ni l'autre est permis), RMojo, RPoRea (RPoem et Reaxt intégrés), 2RPoRea (convertit d'autres langages et frameworks vers RPoRea) et Reaxt (React + Next.js + Nuxt.js + Nest.js intégrés). Quand l'un change, vérifier les autres et mettre à jour README, CLAUDE, PORTING et POLICY en japonais et en anglais le même jour.
+Jusqu'au 2026-11-25 11:30, mener à bien, automatiquement et sans demander confirmation, tout le travail inachevé. Même si la demande paraît faible ou peu nécessaire, ou s'il faut tout refaire de zéro à grande échelle, ne pas s'en tirer par une autre méthode : refaire le travail pour de bon. Développés ensemble : COBOL_to, Java_to, RFastAPI, 2RFastAPI (convertit d'autres langages et frameworks vers du code compatible RFastAPI ; Node.js et TypeScript sont une exception facultative, et ne choisir ni l'un ni l'autre est permis), RMojo, RPoRea (RPoem et Reaxt intégrés), 2RPoRea (convertit d'autres langages et frameworks vers RPoRea) et Reaxt (React + Next.js + Nuxt.js + Nest.js intégrés). Quand l'un change, vérifier les autres et mettre à jour README, CLAUDE, PORTING et POLICY en japonais et en anglais le même jour.
 
 <!-- directive-20261125-mojo -->
-## 2026-11-25 Ajout : MFastAPI doit être utilisable depuis Mojo
-MFastAPI garde la **spécification d'être utilisable depuis Mojo** (syntaxe Python, cœur en Rust, prise en charge de Mojo ; sous Windows, le vrai Mojo dans WSL est piloté via `compat/wsl-bridge` de RMojo). Le résultat de 2MFastAPI doit lui aussi être utilisable depuis Mojo. État actuel : `mojo/` est une implémentation de référence, et ses serveurs des étapes B et C sont expérimentaux. Seul ce qui a réellement été exécuté est qualifié de « vérifié ». On continue automatiquement et sans demander confirmation jusqu'à 11:30.
+## 2026-11-25 Ajout : RFastAPI doit être utilisable depuis Mojo
+RFastAPI garde la **spécification d'être utilisable depuis Mojo** (syntaxe Python, cœur en Rust, prise en charge de Mojo ; sous Windows, le vrai Mojo dans WSL est piloté via `compat/wsl-bridge` de RMojo). Le résultat de 2RFastAPI doit lui aussi être utilisable depuis Mojo. État actuel : `mojo/` est une implémentation de référence, et ses serveurs des étapes B et C sont expérimentaux. Seul ce qui a réellement été exécuté est qualifié de « vérifié ». On continue automatiquement et sans demander confirmation jusqu'à 11:30.
 
 ## 2026-11-25 Ajout : c2rust, tableaux et break/continue
 

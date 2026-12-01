@@ -53,7 +53,7 @@ pl2pl ir ./project --out ./out --format openapi
 - GPU에서 돌아가는지 확인(open-cuda / open-directx).
 
 ## v0.2.0의 새 기능
-- 마음대로 조합: `pl2pl web <dir> --backend <rust-axum|rust-poem|fastapi|mfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out <dir>`. COBOL은 다시 쓰고, C·C++·Fortran은 그대로 실행하며 웹에서 부릅니다.
+- 마음대로 조합: `pl2pl web <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out <dir>`. COBOL은 다시 쓰고, C·C++·Fortran은 그대로 실행하며 웹에서 부릅니다.
 - `pl2pl c2rust`(단순한 C와 C++)와 `pl2pl f2rust`(단순한 Fortran)는 Rust를 만듭니다. `pl2pl cobol --os <linux|macos|unix|windows>`는 GnuCOBOL 빌드 스크립트를 만듭니다.
 
 ## v0.2.1의 새 소식 (2026-11-20)
@@ -81,11 +81,11 @@ pl2pl ir ./project --out ./out --format openapi
 
 <!-- directive-20261125-1130 -->
 ## 2026-11-25 지시(11:30까지 확인 불필요)
-2026-11-25 11:30까지, 남은 일은 확인 없이 완성될 때까지 자동으로 진행합니다. 수요가 적거나 필요성이 낮다고 판단되더라도, 또는 처음부터 크게 다시 만들어야 하더라도 다른 방식으로 대신하지 않고 정면으로 다시 만듭니다. 동시에 개발하는 대상: COBOL_to, Java_to, MFastAPI, 2MFastAPI(다른 언어·프레임워크에서 MFastAPI 호환으로. Node.js와 TypeScript는 예외적으로 고를 수 있고, 고르지 않는 선택도 가능), RMojo, RPoRea(RPoem과 Reaxt의 통합), 2RPoRea(다른 언어·프레임워크에서 RPoRea로), Reaxt(React+Next.js+Nuxt.js+Nest.js의 통합). 하나를 바꾸면 다른 것도 확인하고, README, CLAUDE, PORTING, POLICY를 일본어와 영어로 같은 날 갱신합니다.
+2026-11-25 11:30까지, 남은 일은 확인 없이 완성될 때까지 자동으로 진행합니다. 수요가 적거나 필요성이 낮다고 판단되더라도, 또는 처음부터 크게 다시 만들어야 하더라도 다른 방식으로 대신하지 않고 정면으로 다시 만듭니다. 동시에 개발하는 대상: COBOL_to, Java_to, RFastAPI, 2RFastAPI(다른 언어·프레임워크에서 RFastAPI 호환으로. Node.js와 TypeScript는 예외적으로 고를 수 있고, 고르지 않는 선택도 가능), RMojo, RPoRea(RPoem과 Reaxt의 통합), 2RPoRea(다른 언어·프레임워크에서 RPoRea로), Reaxt(React+Next.js+Nuxt.js+Nest.js의 통합). 하나를 바꾸면 다른 것도 확인하고, README, CLAUDE, PORTING, POLICY를 일본어와 영어로 같은 날 갱신합니다.
 
 <!-- directive-20261125-mojo -->
-## 2026-11-25 추가: MFastAPI는 Mojo에서 쓸 수 있어야 함
-MFastAPI는 **Mojo에서 사용할 수 있는 사양**을 유지합니다(Python 구문, Rust 구현, Mojo 지원. Windows에서는 RMojo의 `compat/wsl-bridge`를 거쳐 WSL의 Mojo를 사용). 2MFastAPI의 변환 결과도 Mojo에서 쓸 수 있어야 합니다. 현재 상태: `mojo/`는 참조 구현이며 단계 B·C의 서버는 실험적입니다. Mojo에서 호출해 보는 실제 환경 확인은, 확인한 범위만 "확인됨"이라고 씁니다. 11:30까지 확인 없이 자동으로 진행합니다.
+## 2026-11-25 추가: RFastAPI는 Mojo에서 쓸 수 있어야 함
+RFastAPI는 **Mojo에서 사용할 수 있는 사양**을 유지합니다(Python 구문, Rust 구현, Mojo 지원. Windows에서는 RMojo의 `compat/wsl-bridge`를 거쳐 WSL의 Mojo를 사용). 2RFastAPI의 변환 결과도 Mojo에서 쓸 수 있어야 합니다. 현재 상태: `mojo/`는 참조 구현이며 단계 B·C의 서버는 실험적입니다. Mojo에서 호출해 보는 실제 환경 확인은, 확인한 범위만 "확인됨"이라고 씁니다. 11:30까지 확인 없이 자동으로 진행합니다.
 
 ## 2026-11-25 추가: c2rust의 배열과 break/continue 지원
 `pl2pl c2rust`가 고정 길이 배열(`int a[8] = {...};`, `double w[4];`. 모자란 초깃값은 0으로 채움), 인덱스 읽기·쓰기(`a[j + 1]` → `a[(j + 1) as usize]`), `break;`, `continue;`, `while (1)` → `loop`를 지원합니다. 버블 정렬과 `while (1)`이 들어간 예제를 WSL의 gcc와 rustc로 돌려 출력이 완전히 일치했습니다(`1 2 3 4 5 7 8 9` / `6.00 12.00 9`). 단위 테스트 56개 통과. 아직 안 되는 것: 포인터, 구조체, 2차원 배열, 배열을 함수에 넘기기, 정수와 소수의 암묵적 형변환(`k * 1.5`는 `(double)k`라고 써야 함).

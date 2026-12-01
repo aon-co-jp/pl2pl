@@ -29,27 +29,27 @@ Mac の GPU は Metal が標準で、この表には含めていない。/ Metal
 ## 2. 既存ツール / Existing tools
 | ツール Tool | 変換元 → 変換先 | 状態 Status |
 |---|---|---|
-| COBOL_to | COBOL → FastAPI / MFastAPI / Poem / RPoem | 実装あり(最小構文) |
+| COBOL_to | COBOL → FastAPI / RFastAPI / Poem / RPoem | 実装あり(最小構文) |
 | Java_to | Java (Spring, JAX-RS, Servlet, Spark…) → same four | v0.1.0 (CI green, installers) |
 | 2FastAPI | Flask / Django → FastAPI | 実装あり |
-| 2MFastAPI | Flask / Django / FastAPI → MFastAPI | 実装あり |
+| 2RFastAPI | Flask / Django / FastAPI → RFastAPI | 実装あり |
 | 2Poem | Flask / Django / FastAPI → Poem / RPoem | 実装あり |
-| MFastAPI / RPoem / RMojo | 変換先の実行基盤 / target runtimes | 実装あり |
+| RFastAPI / RPoem / RMojo | 変換先の実行基盤 / target runtimes | 実装あり |
 
 ## 3. 22言語の現在地 / Where the 22 languages stand
 - 既存ツールで変換可 / convertible now: COBOL, Java, Python (Flask/Django/FastAPI)
-- 変換先として既にある / already a target: Python (FastAPI/MFastAPI), Rust (Poem/RPoem)
+- 変換先として既にある / already a target: Python (FastAPI/RFastAPI), Rust (Poem/RPoem)
 - 未着手 / not started: Access, Access VBA, VBA, Excel VBA, VB, VB.NET, C#.NET, F#, F#.NET, C, C++, Perl, PHP, Ruby, JavaScript, TypeScript, Go, Fortran
 
 ## 4. 変換先の全体像 / Target overview
-- 既存(Web) / existing: FastAPI, MFastAPI, Poem, RPoem
+- 既存(Web) / existing: FastAPI, RFastAPI, Poem, RPoem
 - 新規(OS移植) / new (OS porting): GnuCOBOL + shell on Linux, standard C / POSIX, Windows ports
 - 新規(スパコン) / new (HPC): C/C++/Fortran with MPI + OpenMP; Python with Numba/mpi4py; CUDA/HIP/SYCL via Kokkos
 
 ## 5. メインに検討するフレームワーク(統合版) / Frameworks to consider first
 | 優先 Prio | 対象 Item | 理由 Reason |
 |---|---|---|
-| 1 | FastAPI, MFastAPI, Poem, RPoem | 既存4種の変換先 / existing targets |
+| 1 | FastAPI, RFastAPI, Poem, RPoem | 既存4種の変換先 / existing targets |
 | 1 | MPI, OpenMP, CUDA, Slurm, CMake | スパコンの共通基盤 / HPC common base |
 | 2 | Spring, Flask/Django (input) | 実装済みの入力を維持 / keep existing inputs |
 | 2 | PHP (Laravel, Symfony), C# (ASP.NET), Go (Gin) | 次の入力候補。Java_to を流用 / next inputs, reuse Java_to |

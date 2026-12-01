@@ -1,5 +1,5 @@
 //! COBOL(など)の変換結果に、組み合わせを選んだ「アプリの骨組み」を足す。
-//! 選べるもの: backend(rust-axum / rust-poem / fastapi / mfastapi / rpoem / rporea) x frontend(bootstrap-ts / rust-wasm / none) x db(none / mysql / mariadb / postgres / sqlite)。
+//! 選べるもの: backend(rust-axum / rust-poem / fastapi / rfastapi / rpoem / rporea) x frontend(bootstrap-ts / rust-wasm / none) x db(none / mysql / mariadb / postgres / sqlite)。
 //! 変換器(cobol_to)の出力は、Rust なら `src/lib.rs` の `PROGRAMS`、Python なら `app.py` の `run_program` を持つ。ここはそれを包むだけで、COBOL の中身は変えない。
 use std::path::Path;
 
@@ -10,7 +10,7 @@ pub struct Stack {
     pub db: String,
 }
 
-pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "mfastapi", "rpoem", "rporea"];
+pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea"];
 pub const FRONTENDS: &[&str] = &["bootstrap-ts", "rust-wasm", "none"];
 pub const DBS: &[&str] = &["none", "mysql", "mariadb", "postgres", "sqlite"];
 
@@ -41,7 +41,7 @@ impl Stack {
     pub fn converter_target(&self) -> &'static str {
         match self.backend.as_str() {
             "fastapi" => "fastapi",
-            "mfastapi" => "mfastapi",
+            "rfastapi" => "rfastapi",
             "rpoem" | "rporea" => "rpoem",
             _ => "rust-poem", // axum も poem も同じ Rust の登録表(PROGRAMS)から作る
         }

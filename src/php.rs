@@ -1037,9 +1037,9 @@ pub fn generate(all_files: &[(String, String)], target: &str, rep: &mut Vec<Stri
         rep.push(format!("Blade {} 枚を Jinja2(templates/)へ変換(@php・@auth・@can・@push 等は TODO として残し、上のレポートに列挙)", blade_files.len()));
         outf[1].1 = format!("{}jinja2\n", outf[1].1);
     }
-    if target == "mfastapi" {
-        outf.push(("run_mfastapi.py".to_string(), "import mfastapi\nfrom main import app\n\nmfastapi.accelerate(app)\n\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n".to_string()));
-        outf[1].1 = format!("{}mfastapi\n", outf[1].1);
+    if target == "rfastapi" {
+        outf.push(("run_rfastapi.py".to_string(), "import rfastapi\nfrom main import app\n\nrfastapi.accelerate(app)\n\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n".to_string()));
+        outf[1].1 = format!("{}rfastapi\n", outf[1].1);
     }
     rep.push(format!("ルート {} 本を FastAPI へ写しました(ミドルウェアと、変換できない文を含む本体は TODO として報告)", routes.len()));
     outf

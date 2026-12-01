@@ -1,4 +1,4 @@
-//! FastAPI / MFastAPI 用の Python プロジェクトを書き出す。
+//! FastAPI / RFastAPI 用の Python プロジェクトを書き出す。
 //! models.py(データクラス→pydantic・enum)、services.py(その他のクラス)、controllers.py(ルートを持つクラス)、
 //! main.py(ルート登録)、java_rt.py(小さな実行時部品)、requirements.txt。
 
@@ -296,9 +296,9 @@ pub fn generate(p: &Project, target: &str, name: &str) -> Out {
     m.push_str(&main_m.lines.join("\n"));
     m.push('\n');
     files.push(("main.py".into(), m));
-    files.push(("requirements.txt".into(), format!("fastapi\nuvicorn\npydantic>=2{}\n", if target == "mfastapi" { "\nmfastapi" } else { "" })));
-    if target == "mfastapi" {
-        files.push(("run_mfastapi.py".into(), "import mfastapi\nimport uvicorn\nfrom main import app\n\nmfastapi.accelerate(app)  # 全ルートの登録後に呼ぶ\n\nif __name__ == \"__main__\":\n    uvicorn.run(app, host=\"0.0.0.0\", port=8000)\n".into()));
+    files.push(("requirements.txt".into(), format!("fastapi\nuvicorn\npydantic>=2{}\n", if target == "rfastapi" { "\nrfastapi" } else { "" })));
+    if target == "rfastapi" {
+        files.push(("run_rfastapi.py".into(), "import rfastapi\nimport uvicorn\nfrom main import app\n\nrfastapi.accelerate(app)  # 全ルートの登録後に呼ぶ\n\nif __name__ == \"__main__\":\n    uvicorn.run(app, host=\"0.0.0.0\", port=8000)\n".into()));
     }
     Out { files, warnings, todo_count: todo }
 }

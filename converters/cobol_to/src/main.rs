@@ -16,7 +16,7 @@ impl Target {
     fn label(self) -> &'static str {
         match self {
             Target::FastApi => "最新Python + 最新FastAPI + HTML5/CSS3(Bootstrap・TypeScript・Node.js は任意で、推薦はしません)",
-            Target::MFastApi => "最新Python + 最新MFastAPI + HTML5/CSS3(Bootstrap・TypeScript・Node.js は任意で、推薦はしません)",
+            Target::MFastApi => "最新Python + 最新RFastAPI + HTML5/CSS3(Bootstrap・TypeScript・Node.js は任意で、推薦はしません)",
             Target::RustPoem => "最新Rust + 最新Poem",
             Target::RPoem => "最新Rust + 最新RPoem (Rust→WASM。Bootstrap・TypeScript・Node.js は使わない設計。詳しくは pl2pl info nojs)",
         }
@@ -24,7 +24,7 @@ impl Target {
     fn slug(self) -> &'static str {
         match self {
             Target::FastApi => "fastapi",
-            Target::MFastApi => "mfastapi",
+            Target::MFastApi => "rfastapi",
             Target::RustPoem => "rust-poem",
             Target::RPoem => "rpoem",
         }
@@ -72,7 +72,7 @@ fn write(p: &Path, s: &str) {
 fn scaffold(t: Target, out: &Path, mods: &[String]) {
     let calls: String = mods.iter().map(|m| format!("    (\"{m}\", programs::{m}::run),\n")).collect();
     if t.is_python() {
-        let fw = if t == Target::FastApi { "fastapi" } else { "mfastapi" };
+        let fw = if t == Target::FastApi { "fastapi" } else { "rfastapi" };
         write(&out.join("programs/__init__.py"), "");
         let reg: String = mods.iter().map(|m| format!("from programs import {m}\n")).collect();
         let tbl: String = mods.iter().map(|m| format!("    \"{m}\": {m}.run,\n")).collect();

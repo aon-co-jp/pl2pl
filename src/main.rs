@@ -42,11 +42,11 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl omp    <dir|file> --out <dir>        C/C++ の独立ループへ OpenMP 指示行を付ける
   pl2pl kokkos <dir|file> --out <dir>        C++ の独立ループを Kokkos へ
   pl2pl pyhpc  <dir|file> --out <dir> [--mpi]  Python の数値関数へ Numba、--mpi で mpi4py の雛形
-  pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|mfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] [--also tauri,cosmo,nodejs,...] --out <dir>
+  pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] [--also tauri,cosmo,nodejs,...] --out <dir>
                                               COBOL(など)を、選んだ組み合わせのアプリの骨組みごと変換(最優先機能)
-  pl2pl web    <dir> --target <fastapi|mfastapi|rust-poem|rpoem> --out <dir> [--dry-run]
+  pl2pl web    <dir> --target <fastapi|rfastapi|rust-poem|rpoem> --out <dir> [--dry-run]
                                               Java/COBOL/Flask/Django を判定し java_to・cobol_to・2fastapi・2poem へ振り分け
-  pl2pl php    <dir> --out <dir> [--target fastapi|mfastapi] [--explain]   PHP(Laravel/Symfony)のルートを FastAPI の骨組みへ
+  pl2pl php    <dir> --out <dir> [--target fastapi|rfastapi] [--explain]   PHP(Laravel/Symfony)のルートを FastAPI の骨組みへ
   pl2pl gpu    <dir|file> --out <dir> --target <open-cuda|open-directx>   (試作)独立ループから GPU カーネル(.cu / .hlsl)
   pl2pl doctor                                   open-cpu(同梱)で検出した CPU 情報と、同梱コンポーネントの一覧
   pl2pl llm setup [--url http://127.0.0.1:4600] [--model <id>] [--dry-run]

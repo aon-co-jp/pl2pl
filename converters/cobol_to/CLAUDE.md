@@ -5,7 +5,7 @@
 ## 日本語
 
 ### 役割
-COBOL(各方言・各版・固定/自由形式)を自動判定し、Python(FastAPI/MFastAPI)または Rust(Poem/RPoem)のプロジェクトへ変換するツール。作業場所は `F:\COBOL_to`、GitHub は `aon-co-jp/COBOL_to`(公開、MIT)。`COBOL2` → `COBOL-to` → `COBOL_to` と改名した経緯があるが、**履歴は新規**(旧名は残っていない)。
+COBOL(各方言・各版・固定/自由形式)を自動判定し、Python(FastAPI/RFastAPI)または Rust(Poem/RPoem)のプロジェクトへ変換するツール。作業場所は `F:\COBOL_to`、GitHub は `aon-co-jp/COBOL_to`(公開、MIT)。`COBOL2` → `COBOL-to` → `COBOL_to` と改名した経緯があるが、**履歴は新規**(旧名は残っていない)。
 
 ### 構成
 - `src/detect.rs` 方言・規格・書式の判定(キーワードと桁位置の根拠つき)
@@ -40,7 +40,7 @@ COBOL(各方言・各版・固定/自由形式)を自動判定し、Python(FastA
 ## English
 
 ### Role
-A tool that auto-detects COBOL (dialects, standards, fixed/free format) and converts to Python (FastAPI/MFastAPI) or Rust (Poem/RPoem) projects. Working copy `F:\COBOL_to`; GitHub `aon-co-jp/COBOL_to` (public, MIT). It was renamed `COBOL2` → `COBOL-to` → `COBOL_to`, but the **history is fresh** (no old names remain).
+A tool that auto-detects COBOL (dialects, standards, fixed/free format) and converts to Python (FastAPI/RFastAPI) or Rust (Poem/RPoem) projects. Working copy `F:\COBOL_to`; GitHub `aon-co-jp/COBOL_to` (public, MIT). It was renamed `COBOL2` → `COBOL-to` → `COBOL_to`, but the **history is fresh** (no old names remain).
 
 ### Layout
 - `src/detect.rs` dialect/standard/format detection with evidence

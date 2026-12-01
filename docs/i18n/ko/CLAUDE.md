@@ -44,11 +44,11 @@
 
 <!-- directive-20261125-1130 -->
 ## 2026-11-25 지시(11:30까지 확인 불필요)
-2026-11-25 11:30까지, 남은 일은 확인 없이 완성될 때까지 자동으로 진행합니다. 수요가 적거나 필요성이 낮다고 판단되더라도, 또는 처음부터 크게 다시 만들어야 하더라도 다른 방식으로 대신하지 않고 정면으로 다시 만듭니다. 동시에 개발하는 대상: COBOL_to, Java_to, MFastAPI, 2MFastAPI(다른 언어·프레임워크에서 MFastAPI 호환으로. Node.js와 TypeScript는 예외적으로 고를 수 있고, 고르지 않는 선택도 가능), RMojo, RPoRea(RPoem과 Reaxt의 통합), 2RPoRea(다른 언어·프레임워크에서 RPoRea로), Reaxt(React+Next.js+Nuxt.js+Nest.js의 통합). 하나를 바꾸면 다른 것도 확인하고, README, CLAUDE, PORTING, POLICY를 일본어와 영어로 같은 날 갱신합니다.
+2026-11-25 11:30까지, 남은 일은 확인 없이 완성될 때까지 자동으로 진행합니다. 수요가 적거나 필요성이 낮다고 판단되더라도, 또는 처음부터 크게 다시 만들어야 하더라도 다른 방식으로 대신하지 않고 정면으로 다시 만듭니다. 동시에 개발하는 대상: COBOL_to, Java_to, RFastAPI, 2RFastAPI(다른 언어·프레임워크에서 RFastAPI 호환으로. Node.js와 TypeScript는 예외적으로 고를 수 있고, 고르지 않는 선택도 가능), RMojo, RPoRea(RPoem과 Reaxt의 통합), 2RPoRea(다른 언어·프레임워크에서 RPoRea로), Reaxt(React+Next.js+Nuxt.js+Nest.js의 통합). 하나를 바꾸면 다른 것도 확인하고, README, CLAUDE, PORTING, POLICY를 일본어와 영어로 같은 날 갱신합니다.
 
 <!-- directive-20261125-mojo -->
-## 2026-11-25 추가: MFastAPI는 Mojo에서 쓸 수 있어야 함
-MFastAPI는 **Mojo에서 사용할 수 있는 사양**을 유지합니다(Python 구문, Rust 구현, Mojo 지원. Windows에서는 RMojo의 `compat/wsl-bridge`를 거쳐 WSL의 Mojo를 사용). 2MFastAPI의 변환 결과도 Mojo에서 쓸 수 있어야 합니다. 현재 상태: `mojo/`는 참조 구현이며 단계 B·C의 서버는 실험적입니다. Mojo에서 호출해 보는 실제 환경 확인은, 확인한 범위만 "확인됨"이라고 씁니다. 11:30까지 확인 없이 자동으로 진행합니다.
+## 2026-11-25 추가: RFastAPI는 Mojo에서 쓸 수 있어야 함
+RFastAPI는 **Mojo에서 사용할 수 있는 사양**을 유지합니다(Python 구문, Rust 구현, Mojo 지원. Windows에서는 RMojo의 `compat/wsl-bridge`를 거쳐 WSL의 Mojo를 사용). 2RFastAPI의 변환 결과도 Mojo에서 쓸 수 있어야 합니다. 현재 상태: `mojo/`는 참조 구현이며 단계 B·C의 서버는 실험적입니다. Mojo에서 호출해 보는 실제 환경 확인은, 확인한 범위만 "확인됨"이라고 씁니다. 11:30까지 확인 없이 자동으로 진행합니다.
 
 ## Versionless API 방침 (2026-11-25)
 이 저장소의 API는 **Versionless**입니다(URL이나 패키지 이름에 `v1` 등을 붙이지 않고, 호환성을 깨지 않으면서 더하기만 해서 발전시킵니다). 필드는 더하기만 하고, 더하는 필드는 생략할 수 있게 하며, 모르는 필드는 무시합니다. 이름을 바꿀 때는 새 이름을 더하고 옛 이름을 폐기 예정으로 둡니다(기한은 기본 6개월 이상, 사용이 0인 것을 확인한 뒤 삭제). enum은 모르는 값도 허용하고, 보안상 긴급 수정은 예외입니다. 기존 `.v1`은 호출하는 쪽이 깨지지 않도록 당분간 남겨 두고, 버전 없는 별칭을 더해 단계적으로 정리합니다. 자세한 내용과 출처는 [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md) 끝부분을 보세요. 적용은 앞으로 차례로 합니다.

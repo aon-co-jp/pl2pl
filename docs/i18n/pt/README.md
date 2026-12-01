@@ -53,7 +53,7 @@ pl2pl ir ./project --out ./out --format openapi
 - Verificar o funcionamento na GPU (open-cuda / open-directx).
 
 ## Novidades da v0.2.0
-- Escolha sua combinação: `pl2pl web <dir> --backend <rust-axum|rust-poem|fastapi|mfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out <dir>`. O COBOL é reescrito; C, C++ e Fortran continuam rodando como estão e a web os chama.
+- Escolha sua combinação: `pl2pl web <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out <dir>`. O COBOL é reescrito; C, C++ e Fortran continuam rodando como estão e a web os chama.
 - `pl2pl c2rust` (C e C++ simples) e `pl2pl f2rust` (Fortran simples) geram Rust. `pl2pl cobol --os <linux|macos|unix|windows>` cria um script de compilação para o GnuCOBOL.
 
 ## Novidades da v0.2.1 (2026-11-20)
@@ -80,11 +80,11 @@ Situação: uma ferramenta que reescreve programas antigos (COBOL, C, C++, Fortr
 
 <!-- directive-20261125-1130 -->
 ## 2026-11-25 Diretriz (sem confirmação até as 11:30)
-Até 2026-11-25 11:30, o que estiver pendente avança automaticamente até ficar pronto, sem pedir confirmação. Mesmo que a demanda pareça pequena, a necessidade pareça baixa ou seja preciso refazer tudo do zero em grande escala, não se troca por outro caminho: refazemos de frente. Desenvolvidos em conjunto: COBOL_to, Java_to, MFastAPI, 2MFastAPI (converte outras linguagens e frameworks para um código compatível com o MFastAPI; Node.js e TypeScript são uma exceção opcional, e também é permitido não escolher nenhum dos dois), RMojo, RPoRea (RPoem e Reaxt integrados), 2RPoRea (converte outras linguagens e frameworks para o RPoRea) e Reaxt (React + Next.js + Nuxt.js + Nest.js integrados). Quando um muda, conferem-se os outros e atualizam-se README, CLAUDE, PORTING e POLICY em japonês e inglês no mesmo dia.
+Até 2026-11-25 11:30, o que estiver pendente avança automaticamente até ficar pronto, sem pedir confirmação. Mesmo que a demanda pareça pequena, a necessidade pareça baixa ou seja preciso refazer tudo do zero em grande escala, não se troca por outro caminho: refazemos de frente. Desenvolvidos em conjunto: COBOL_to, Java_to, RFastAPI, 2RFastAPI (converte outras linguagens e frameworks para um código compatível com o RFastAPI; Node.js e TypeScript são uma exceção opcional, e também é permitido não escolher nenhum dos dois), RMojo, RPoRea (RPoem e Reaxt integrados), 2RPoRea (converte outras linguagens e frameworks para o RPoRea) e Reaxt (React + Next.js + Nuxt.js + Nest.js integrados). Quando um muda, conferem-se os outros e atualizam-se README, CLAUDE, PORTING e POLICY em japonês e inglês no mesmo dia.
 
 <!-- directive-20261125-mojo -->
-## 2026-11-25 Adendo: o MFastAPI deve poder ser usado a partir do Mojo
-O MFastAPI mantém a **especificação de poder ser usado a partir do Mojo** (sintaxe Python, núcleo em Rust, suporte a Mojo; no Windows, o Mojo de verdade dentro do WSL é acionado por meio do `compat/wsl-bridge` do RMojo). O resultado do 2MFastAPI também deve poder ser usado a partir do Mojo. Situação atual: `mojo/` é uma implementação de referência, e os servidores das etapas B e C são experimentais. Só o que foi realmente executado é chamado de «verificado». Seguimos automaticamente, sem pedir confirmação, até as 11:30.
+## 2026-11-25 Adendo: o RFastAPI deve poder ser usado a partir do Mojo
+O RFastAPI mantém a **especificação de poder ser usado a partir do Mojo** (sintaxe Python, núcleo em Rust, suporte a Mojo; no Windows, o Mojo de verdade dentro do WSL é acionado por meio do `compat/wsl-bridge` do RMojo). O resultado do 2RFastAPI também deve poder ser usado a partir do Mojo. Situação atual: `mojo/` é uma implementação de referência, e os servidores das etapas B e C são experimentais. Só o que foi realmente executado é chamado de «verificado». Seguimos automaticamente, sem pedir confirmação, até as 11:30.
 
 ## 2026-11-25 Adendo: c2rust com arrays e break/continue
 O `pl2pl c2rust` agora entende arrays de tamanho fixo (`int a[8] = {...};`, `double w[4];`, com os valores iniciais que faltarem preenchidos com 0), leitura e escrita por índice (`a[j + 1]` vira `a[(j + 1) as usize]`), `break;`, `continue;` e `while (1)` como `loop`. Um exemplo com bubble sort e `while (1)` foi executado com gcc e rustc no WSL, e as saídas coincidiram exatamente (`1 2 3 4 5 7 8 9` / `6.00 12.00 9`). 56 testes unitários aprovados. Ainda não: ponteiros, structs, arrays de duas dimensões, passar arrays para funções e a conversão implícita entre inteiro e decimal (`k * 1.5` precisa ser escrito como `(double)k`).

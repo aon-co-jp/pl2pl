@@ -11,11 +11,11 @@ use frameworks::{Found, Support};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "java_to — Java のフレームワークを自動判定し、FastAPI / MFastAPI / Poem / RPoem へ変換する
+const USAGE: &str = "java_to — Java のフレームワークを自動判定し、FastAPI / RFastAPI / Poem / RPoem へ変換する
 
 使い方:
   java_to scan <ディレクトリ>                                     判定結果(フレームワーク・ルート)を表示
-  java_to convert <ディレクトリ> --target <fastapi|mfastapi|rust-poem|rpoem> --out <出力先> [--name <名前>] [--rpoem-path ../RPoem]
+  java_to convert <ディレクトリ> --target <fastapi|rfastapi|rust-poem|rpoem> --out <出力先> [--name <名前>] [--rpoem-path ../RPoem]
   java_to frameworks                                              判定できるフレームワークの台帳(2000年頃〜2026-11)
   java_to --version
 ";
@@ -160,11 +160,11 @@ fn main() {
             let out = PathBuf::from(out);
             let name = arg(&args, "--name").unwrap_or_else(|| "converted-app".into());
             let result = match target.as_str() {
-                "fastapi" | "mfastapi" => pygen::generate(&pygen::Project { units: &l.units, endpoints: eps.clone() }, &target, &name),
+                "fastapi" | "rfastapi" => pygen::generate(&pygen::Project { units: &l.units, endpoints: eps.clone() }, &target, &name),
                 "rust-poem" | "poem" => rsgen::generate(&l.units, &eps, "poem", &name, ""),
                 "rpoem" => rsgen::generate(&l.units, &eps, "rpoem", &name, &arg(&args, "--rpoem-path").unwrap_or_else(|| "../RPoem".into())),
                 o => {
-                    eprintln!("java_to: 不明な --target: {o}(fastapi|mfastapi|rust-poem|rpoem)");
+                    eprintln!("java_to: 不明な --target: {o}(fastapi|rfastapi|rust-poem|rpoem)");
                     std::process::exit(2);
                 }
             };
