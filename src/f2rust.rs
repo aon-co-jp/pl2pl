@@ -180,6 +180,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut dos: Vec<(String, usize)> = vec![];
     let enddo = Regex::new(r"(?i)^end\s*do$").unwrap();
     let ifl = Regex::new(r"(?i)^(else\s+)?if\s*\((.*)\)\s*then$").unwrap();
+    let mut whiles: Vec<usize> = vec![];
     let els = Regex::new(r"(?i)^else$").unwrap();
     let endif = Regex::new(r"(?i)^end\s*if$").unwrap();
     let print = Regex::new(r"(?i)^print\s*\*\s*,\s*(.+)$").unwrap();
@@ -209,12 +210,32 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             depth -= 1;
             out.push_str(&format!("{}}}\n", "    ".repeat(depth)));
         } else if endprog.is_match(l) || enddo.is_match(l) || endif.is_match(l) {
+            if enddo.is_match(l) && whiles.last() == Some(&depth) {
+                whiles.pop();
+            }
             depth = depth.saturating_sub(1);
             out.push_str(&format!("{}}}\n", "    ".repeat(depth)));
         } else if let Some(c) = Regex::new(r"(?i)^do\s+while\s*\((.*)\)$").unwrap().captures(l) {
             // DO WHILE は Rust の while にそのまま対応(end do で閉じる)。
             out.push_str(&format!("{ind}while {} {{\n", ops(c[1].trim())));
             depth += 1;
+            whiles.push(depth);
+        } else if let Some(c) = Regex::new(r"(?i)^(?:if\s*\((.*)\)\s*)?(exit|cycle)$").unwrap().captures(l) {
+            // EXIT は break。DO 変数つきのループでの CYCLE は、増分を足してから continue(Fortran と同じ)。
+            let inner_do = dos.last().map(|d| d.1 + 2).unwrap_or(0);
+            let inner_wh = whiles.last().copied().unwrap_or(0);
+            let st = if c[2].eq_ignore_ascii_case("exit") {
+                "break;".to_string()
+            } else if inner_do > inner_wh {
+                let v = &dos.last().unwrap().0;
+                format!("{v} += __step_{v}; continue;")
+            } else {
+                "continue;".to_string()
+            };
+            match c.get(1) {
+                Some(cond) => out.push_str(&format!("{ind}if {} {{ {st} }}\n", ops(cond.as_str().trim()))),
+                None => out.push_str(&format!("{ind}{st}\n")),
+            }
         } else if let Some(c) = dol.captures(l) {
             let v = c[1].to_string();
             let st = c.get(4).map(|m| ops(m.as_str().trim())).unwrap_or_else(|| "1".into());
