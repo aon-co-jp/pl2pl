@@ -163,3 +163,33 @@ pub fn extract_fat12(img: &[u8], out: &Path) -> Result<Vec<String>, String> {
     }
     Ok(got)
 }
+
+/// D88 形式(日本のエミュレーターで広く使われるフロッピーイメージ)を、
+/// セクターを番号順に並べた「ベタ」イメージへ直す。ヘッダー 0x2B0 バイト
+/// (名前17・予備9・書き込み禁止1・媒体1・全体の大きさ4・トラック位置4×164)、
+/// 各セクターは 16 バイトの見出し(C,H,R,N・セクター数・密度・削除・状態・予備5・データ長)+データ。
+pub fn d88_to_raw(d: &[u8]) -> Result<Vec<u8>, String> {
+    if d.len() < 0x2B0 { return Err("D88 として小さすぎる / too small for D88".into()); }
+    let u32le = |o: usize| u32::from_le_bytes([d[o], d[o + 1], d[o + 2], d[o + 3]]) as usize;
+    let total = u32le(0x1C);
+    if total != d.len() { return Err(format!("D88 の大きさ欄 {total} が実際 {} と合わない / size mismatch", d.len())); }
+    let mut raw = vec![];
+    for t in 0..164 {
+        let mut o = u32le(0x20 + t * 4);
+        if o == 0 { continue; }
+        if o >= d.len() { return Err(format!("トラック {t} の位置が範囲外 / track offset out of range")); }
+        let n = u16::from_le_bytes([d[o + 4], d[o + 5]]) as usize;
+        let mut secs: Vec<(u8, Vec<u8>)> = vec![];
+        for _ in 0..n {
+            if o + 16 > d.len() { return Err("セクター見出しが切れている / truncated".into()); }
+            let r = d[o + 2];
+            let len = u16::from_le_bytes([d[o + 14], d[o + 15]]) as usize;
+            if o + 16 + len > d.len() { return Err("セクターデータが切れている / truncated".into()); }
+            secs.push((r, d[o + 16..o + 16 + len].to_vec()));
+            o += 16 + len;
+        }
+        secs.sort_by_key(|s| s.0);
+        for (_, s) in secs { raw.extend(s); }
+    }
+    Ok(raw)
+}
