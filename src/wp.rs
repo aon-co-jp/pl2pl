@@ -144,7 +144,10 @@ pub fn extract_fat12(img: &[u8], out: &Path) -> Result<Vec<String>, String> {
                 let (txt, _, bad) = encoding_rs::SHIFT_JIS.decode(&b[..n]);
                 if !bad && !txt.chars().any(|c| c.is_control() || "/\\:*?\"<>|".contains(c)) { return txt.into_owned(); }
                 b[..n].iter().map(|&x| if x.is_ascii_graphic() { (x as char).to_string() } else { format!("%{x:02X}") }).collect::<String>().trim_end().to_string() };
-            let base = part(&e[0..8]).trim_end_matches(' ').to_string();
+            // MS-DOS は先頭バイトが 0xE5 の名前(Shift_JIS の一部の漢字)を 0x05 で記録する
+            let mut nm = e[0..8].to_vec();
+            if nm[0] == 0x05 { nm[0] = 0xE5; }
+            let base = part(&nm).trim_end_matches(' ').to_string();
             let ext = part(&e[8..11]).trim_end_matches(' ').to_string();
             let name = if ext.is_empty() { base } else { format!("{base}.{ext}") };
             let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
@@ -196,4 +199,13 @@ pub fn d88_to_raw(d: &[u8]) -> Result<Vec<u8>, String> {
         for (_, s) in secs { raw.extend(s); }
     }
     Ok(raw)
+}
+
+/// Shift_JIS(CR LF・末尾の 0x1A を含む)の文書を UTF-8(LF)に変換する。
+/// 読めないバイトがあれば置換文字になり、その数を返す。
+pub fn sjis_to_utf8(b: &[u8]) -> (String, usize) {
+    let b = match b.iter().position(|&x| x == 0x1A) { Some(i) => &b[..i], None => b };
+    let (t, _, _) = encoding_rs::SHIFT_JIS.decode(b);
+    let bad = t.matches('\u{FFFD}').count();
+    (t.replace("\r\n", "\n"), bad)
 }

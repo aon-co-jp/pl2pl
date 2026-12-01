@@ -37,6 +37,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
                                              COBOL(IBM)+JCL → 選んだ OS の GnuCOBOL(ソースは変えず、検出・ビルド手順・JCL→bash)
   pl2pl basic2rust <dir|file> --out <dir>    (最初の一歩)行番号つき BASIC → Rust [--dialect n88|fbasic|hitachi|msx](N88=NEC PC-8801/9801、fbasic=富士通 FM-7/77/77AV/FMR、hitachi=日立 ベーシックマスター/MB-S1、msx)
   pl2pl wp-extract <image> --out <dir>       FAT12 のフロッピーイメージ(MS-DOS・PC-98 形式、ベタまたは D88)から全ファイルを取り出す
+  pl2pl wp-text <dir|file> --out <dir>       Shift_JIS の文書(.txt/.doc)を UTF-8 へ(CR LF→LF、末尾の 0x1A を除く)
   pl2pl wp-backup <dir|file> --out <dir>     ワープロ文書・FDイメージのバックアップ(元に書き込まない、SHA-256 と形式推定を WP-MANIFEST.tsv に、複製後に検査)
   pl2pl c2rust <dir|file> --out <dir>        (最初の一歩)単純な C(変数・if/while/for・関数・printf)→ Rust。わからない行は TODO で残す
   pl2pl f2c <dir|file> --out <dir>           (最初の一歩)単純な Fortran → C。わからない行は TODO で残す
@@ -215,6 +216,19 @@ fn main() {
             Ok(list) => { for l in &list { println!("  {l}"); } println!("pl2pl wp-extract: {} 件 → {}", list.len(), out.display()); }
             Err(e) => { eprintln!("pl2pl wp-extract: 失敗 / failed: {e}"); std::process::exit(1); }
         }
+        return;
+    }
+    if cmd == "wp-text" {
+        // Shift_JIS の文書(ワープロの MS-DOS テキスト書き出しなど)を UTF-8 へ。元のファイルは変えない
+        let mut n = 0;
+        for (p, rel) in util::files(&input, &["txt", "TXT", "doc", "DOC"]) {
+            let (t, bad) = wp::sjis_to_utf8(&std::fs::read(&p).unwrap_or_default());
+            if out.join(&rel).exists() { println!("  {}\t既にあるので上書きせず / exists", rel.display()); continue; }
+            let _ = util::write(&out, &rel, &t);
+            println!("  {}\t{} 文字{}", rel.display(), t.chars().count(), if bad > 0 { format!("\t読めないバイト {bad} 個 / {bad} undecodable") } else { String::new() });
+            n += 1;
+        }
+        println!("pl2pl wp-text: {n} ファイル → {}", out.display());
         return;
     }
     if cmd == "wp-backup" {
