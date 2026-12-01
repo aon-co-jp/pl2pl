@@ -66,6 +66,13 @@ fn var(name: &str, vars: &mut BTreeSet<String>) -> String {
     r
 }
 
+fn arr(name: &str, vars: &mut BTreeSet<String>) -> String {
+    let base = name.trim_end_matches(['%', '!', '#']);
+    let r = if let Some(b) = base.strip_suffix('$') { format!("as_{}", b.to_ascii_lowercase()) } else { format!("a_{}", base.to_ascii_lowercase()) };
+    vars.insert(r.clone());
+    r
+}
+
 /// 式を Rust の式へ。戻り値は (Rust 式, 文字列型か)。比較は 1.0/0.0 ではなく bool のまま使う所(IF)向けに cond で切り替える。
 struct P<'a> {
     t: &'a [Tok],
@@ -204,6 +211,17 @@ impl<'a> P<'a> {
                     _ => (format!("({}.chars().next().map(|c| c as u32 as f64).unwrap_or(0.0))", a.0), false, false),
                 })
             }
+            Tok::Id(v) if self.op("(") && !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"].contains(&v.as_str()) => {
+                self.i += 1;
+                let ix = self.or()?;
+                if !self.op(")") {
+                    return None;
+                }
+                self.i += 1;
+                let st = v.contains('$');
+                let a = arr(&v, self.vars);
+                Some((format!("{a}[({}) as usize]{}", tn(&ix), if st { ".clone()" } else { "" }), st, false))
+            }
             Tok::Id(v) if !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"].contains(&v.as_str()) => {
                 let s = v.contains('$');
                 Some((format!("{}.clone()", var(&v, self.vars)).replace(".clone()", if s { ".clone()" } else { "" }), s, false))
@@ -244,6 +262,28 @@ fn split_stmts(s: &str) -> Vec<String> {
     v.into_iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
 }
 
+/// 括弧と文字列の外の `,` で分ける。
+fn split_top(s: &str) -> Vec<String> {
+    let (mut v, mut d, mut q, mut cur) = (vec![], 0i32, false, String::new());
+    for ch in s.chars() {
+        match ch {
+            '"' => q = !q,
+            '(' if !q => d += 1,
+            ')' if !q => d -= 1,
+            ',' if !q && d == 0 => {
+                v.push(std::mem::take(&mut cur).trim().to_string());
+                continue;
+            }
+            _ => {}
+        }
+        cur.push(ch);
+    }
+    if !cur.trim().is_empty() {
+        v.push(cur.trim().to_string());
+    }
+    v
+}
+
 struct Ctx<'a> {
     lines: &'a [(u32, usize)],
     next_line: usize,
@@ -280,6 +320,18 @@ impl Ctx<'_> {
         }
         if kw == "RETURN" {
             return "{ pc = match gosub.pop() { Some(r) => r, None => break }; continue; }".into();
+        }
+        if kw == "DATA" {
+            return "// DATA".into();
+        }
+        if kw == "RESTORE" {
+            return "dp = 0;".into();
+        }
+        if kw == "DIM" {
+            return self.dim(&s[3..]).unwrap_or_else(|| self.todo(s));
+        }
+        if kw == "READ" {
+            return self.read(&s[4..]).unwrap_or_else(|| self.todo(s));
         }
         if kw == "SWAP" {
             // F-BASIC・N88 共通: SWAP A, B
@@ -320,15 +372,49 @@ impl Ctx<'_> {
         let body = if kw == "LET" { s[3..].trim() } else { s };
         if let Some(eq) = body.find('=') {
             let (l, r) = (body[..eq].trim(), body[eq + 1..].trim());
-            let lt = lex(l);
-            if let [Tok::Id(v)] = lt.as_slice() {
-                let name = var(v, &mut self.vars);
+            if let Some((name, st)) = self.lvalue(l) {
                 if let Some(e) = expr(&lex(r), &mut self.vars) {
-                    return if v.contains('$') { format!("{name} = {};", e.0) } else { format!("{name} = {};", tn(&e)) };
+                    return if st { format!("{name} = {};", e.0) } else { format!("{name} = {};", tn(&e)) };
                 }
             }
         }
         self.todo(s)
+    }
+    /// 代入先(変数か配列要素)。戻り値は (Rust の左辺, 文字列か)。
+    fn lvalue(&mut self, l: &str) -> Option<(String, bool)> {
+        let t = lex(l);
+        match t.as_slice() {
+            [Tok::Id(v)] => Some((var(v, &mut self.vars), v.contains('$'))),
+            [Tok::Id(v), Tok::Op(o), rest @ ..] if o == "(" && matches!(rest.last(), Some(Tok::Op(c)) if c == ")") => {
+                let ix = expr(&rest[..rest.len() - 1], &mut self.vars)?;
+                Some((format!("{}[({}) as usize]", arr(v, &mut self.vars), tn(&ix)), v.contains('$')))
+            }
+            _ => None,
+        }
+    }
+    fn dim(&mut self, rest: &str) -> Option<String> {
+        let mut o = String::new();
+        for it in split_top(rest) {
+            let t = lex(&it);
+            match t.as_slice() {
+                [Tok::Id(v), Tok::Op(l), r @ ..] if l == "(" && matches!(r.last(), Some(Tok::Op(c)) if c == ")") => {
+                    let n = expr(&r[..r.len() - 1], &mut self.vars)?;
+                    let a = arr(v, &mut self.vars);
+                    let init = if v.contains('$') { "String::new()" } else { "0.0" };
+                    o += &format!("{a} = vec![{init}; ({}) as usize + 1]; ", tn(&n));
+                }
+                _ => return None,
+            }
+        }
+        Some(o)
+    }
+    fn read(&mut self, rest: &str) -> Option<String> {
+        let mut o = String::new();
+        for it in split_top(rest) {
+            let (lhs, st) = self.lvalue(&it)?;
+            o += &if st { format!("{lhs} = data_s(&mut dp); ") } else { format!("{lhs} = data_n(&mut dp); ") };
+        }
+        Some(o)
     }
     fn print(&mut self, rest: &str) -> Option<String> {
         let t = lex(rest);
@@ -447,6 +533,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             flat.push((*n, "REM".into()));
         }
     }
+    let mut data: Vec<String> = vec![];
+    for (_, st) in &flat {
+        if st.to_ascii_uppercase().starts_with("DATA") {
+            for it in split_top(&st[4..]) {
+                data.push(it.trim_matches('"').to_string());
+            }
+        }
+    }
     let mut cx = Ctx { lines: &map, next_line: 0, vars: BTreeSet::new(), rep, name, ln: 0, pos: 0 };
     let mut arms = String::new();
     for (i, (n, stx)) in flat.iter().enumerate() {
@@ -470,6 +564,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     for v in &strs_v {
         decl += &format!("    let mut {v}: String = String::new();\n");
     }
+    // 配列は DIM が無くても添字 10 まで使える(BASIC の既定)。
+    for v in cx.vars.iter().filter(|v| v.starts_with("a_")) {
+        decl += &format!("    let mut {v}: Vec<f64> = vec![0.0; 11];\n");
+    }
+    for v in cx.vars.iter().filter(|v| v.starts_with("as_")) {
+        decl += &format!("    let mut {v}: Vec<String> = vec![String::new(); 11];\n");
+    }
+    decl += "    let mut dp: usize = 0;\n";
+    let data_lit: Vec<String> = data.iter().map(|d| format!("{d:?}")).collect();
     let mut nm = String::from("match f.0 { ");
     for v in &nums_v {
         nm += &format!("\"{v}\" => {{ {v} += f.2; {v} }} ");
@@ -479,6 +582,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let code = format!(
         r#"// pl2pl basic2rust で変換。TODO(basic2rust) の行は手で直してください。
 #![allow(unused_mut, unused_variables, unused_assignments, unused_parens, unused_macros, unreachable_code, dead_code, unused_braces)]
+
+const DATA: &[&str] = &[{data}];
+
+fn data_s(dp: &mut usize) -> String {{
+    let v = DATA.get(*dp).copied().unwrap_or("");
+    *dp += 1;
+    v.to_string()
+}}
+
+fn data_n(dp: &mut usize) -> f64 {{
+    data_s(dp).trim().parse().unwrap_or(0.0)
+}}
 
 fn str_num(x: f64) -> String {{
     if x == x.trunc() && x.abs() < 1e15 {{ format!("{{}}", x as i64) }} else {{ format!("{{}}", x) }}
@@ -517,7 +632,8 @@ fn main() {{
         println!("{{}}", out);
     }}
 }}
-"#
+"#,
+        data = data_lit.join(", ")
     );
     let _ = (&nums_v, &strs_v);
     let stem = std::path::Path::new(name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "out".into());
