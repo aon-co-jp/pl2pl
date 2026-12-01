@@ -212,7 +212,13 @@ fn main() {
     }
     let n = match cmd {
         "cobol" => run(&input, &out, &["cbl", "cob", "cobol", "cpy", "jcl"], &mut rep, cobol::convert),
-        "c2rust" => run(&input, &out, &["c", "cpp", "cc", "cxx"], &mut rep, c2rust::convert),
+        "c2rust" => {
+            let n = run(&input, &out, &["c", "cpp", "cc", "cxx"], &mut rep, c2rust::convert);
+            write_hardening(&out);
+            let u: usize = util::files(&out, &["rs"]).iter().map(|(p, _)| util::read(p).matches("unsafe").count()).sum();
+            rep.push(if u == 0 { "unsafe: 0 件(forbid(unsafe_code) を付けられます)".to_string() } else { format!("unsafe: {u} 件(生ポインター等。仕様どおり人が確認し、減らしてください)") });
+            n
+        }
         "f2c" => run(&input, &out, &["f90", "f95", "f03", "f08", "f", "for"], &mut rep, f2c::convert),
         "c2f" => run(&input, &out, &["c"], &mut rep, mini::c2f),
         "c2cpp" => run(&input, &out, &["c", "h"], &mut rep, cxx::c2cpp),
@@ -270,4 +276,16 @@ fn run<F: FnMut(&str, &str, &mut Vec<String>) -> Vec<(String, String)>>(input: &
         }
     }
     fs.len()
+}
+
+/// 変換後の Rust に添える、セキュリティ・速度の雛形(仕様: README「変換後のコードは高セキュリティ・高速」)。
+fn write_hardening(out: &Path) {
+    let files: [(&str, &str); 4] = [
+        ("hardening/Cargo-release-profile.toml", "# Cargo.toml の末尾へ貼り付ける(高速・小さく・パニックで止まる)\n[profile.release]\nopt-level = 3\nlto = true\ncodegen-units = 1\npanic = \"abort\"\noverflow-checks = true\n\n# 安全のため lib.rs / main.rs の先頭にも:\n# #![forbid(unsafe_code)]\n"),
+        ("hardening/deny.toml", "# cargo deny check で脆弱性・ライセンス・重複版を検査\n[advisories]\nyanked = \"deny\"\n\n[bans]\nmultiple-versions = \"warn\"\n\n[sources]\nunknown-registry = \"deny\"\nunknown-git = \"deny\"\n"),
+        ("hardening/audit.yml", "# .github/workflows/audit.yml へ置く: 毎週と依存変更時に脆弱性を検査\nname: audit\non:\n  schedule:\n    - cron: '0 3 * * 1'\n  push:\n    paths: ['Cargo.lock', 'Cargo.toml']\njobs:\n  audit:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: cargo install cargo-audit --locked && cargo audit\n"),
+    ];
+    for (rel, c) in files {
+        let _ = util::write(out, Path::new(rel), c);
+    }
 }
