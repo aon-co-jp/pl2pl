@@ -50,8 +50,20 @@ pub(crate) fn ops(e: &str) -> String {
     if has_r || has_d {
         let t = if has_d { "f64" } else { "f32" };
         // 整数だけの括弧 `(i / 2)` は Fortran と同じく整数で計算してから実数にするので、先に退避する。
-        let grp = Regex::new(r"(^|[^\w\s]|\s)\(([^()]*)\)").unwrap();
+        // 括弧のない項の先頭の整数だけの割り算(例 `i / 2 * x`): Fortran は左から計算するので整数で割る。
+        let head = Regex::new(r"(^\s*|=\s*|[+\-]\s*)((?:[A-Za-z_]\w*|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)(?:\s*[*/]\s*(?:[A-Za-z_]\w*|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?))*\s*/\s*(?:[A-Za-z_]\w*|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?))").unwrap();
         let mut saved: Vec<String> = vec![];
+        s = head
+            .replace_all(&s, |c: &regex::Captures| {
+                if is_int_expr(&c[2]) && !c[2].split(|ch: char| !ch.is_alphanumeric() && ch != '_').any(|w| ARRS.with(|a| a.borrow().contains(w))) {
+                    saved.push(format!("(({}) as {t})", &c[2]));
+                    format!("{}__keep{}__", &c[1], saved.len() - 1)
+                } else {
+                    c[0].to_string()
+                }
+            })
+            .to_string();
+        let grp = Regex::new(r"(^|[^\w\s]|\s)\(([^()]*)\)").unwrap();
         s = grp
             .replace_all(&s, |c: &regex::Captures| {
                 if c[2].contains('/') && is_int_expr(&c[2]) {
