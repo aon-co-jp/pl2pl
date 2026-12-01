@@ -2453,6 +2453,15 @@ mod tests {
     }
 
     #[test]
+    fn unsigned_long_decl_and_deref_postinc() {
+        let src = "int main(void){\n unsigned long h = 5381;\n const char *s = \"ab\";\n while (*s) { h = h * 33 + (unsigned char)*s++; }\n return 0;\n}\n";
+        let (r, rep) = conv(src);
+        assert!(!r.contains("// TODO(c2rust):"), "{r}");
+        assert!(rep.is_empty());
+        assert!(r.contains("let mut h: i64 = 5381;"), "{r}");
+    }
+
+    #[test]
     fn prefix_incr_in_if_condition() {
         let (t, r) = conv("int main() {
   int k = 0;
@@ -2556,11 +2565,22 @@ fn split_index_incr(src: &str) -> String {
     let pre_strip = Regex::new(r"\[(?:--|\+\+)(\w+)\]").unwrap();
     // `if (++k > 4) {` / `if (--n == 0) {` の前置増減は、先に `k++;` を1行出して条件から外す(if の条件は1回だけ評価されるので同じ意味)
     let pre_if = Regex::new(r"^(\s*)if\s*\(\s*(\+\+|--)(\w+)(.*)$").unwrap();
+    let post_deref = Regex::new(r"\*(\w+)\+\+").unwrap();
     let mut out: Vec<String> = vec![];
     for l in src.lines() {
         if let Some(c) = pre_if.captures(l) {
             out.push(format!("{}{}{};", &c[1], &c[3], &c[2]));
             out.push(format!("{}if ({}{}", &c[1], &c[3], &c[4]));
+            continue;
+        }
+        // 文の中の `*p++`(1回だけ)は、`*p` にして文のあとへ `p++;` を出す(`h = h * 33 + (unsigned char)*s++;` など)
+        let t = l.trim_start();
+        let simple = t.ends_with(';') && !l.contains('{') && !["for", "while", "if", "return", "else", "switch", "do"].iter().any(|k| t.starts_with(k));
+        if simple && post_deref.find_iter(l).count() == 1 {
+            let c = post_deref.captures(l).unwrap();
+            let indent: String = l.chars().take_while(|c| c.is_whitespace()).collect();
+            out.push(post_deref.replace(l, "*$1").into_owned());
+            out.push(format!("{}{}++;", indent, &c[1]));
             continue;
         }
         if let Some(c) = re.captures(l) {
@@ -2595,12 +2615,15 @@ fn simplify_unsigned(src: &str) -> String {
     }
     let suffix = Regex::new(r"\b(\d+)[uU](?:[lL]{1,2})?\b").unwrap();
     let pct = Regex::new(r"%(\d*)(l{0,2})u").unwrap();
+    // `unsigned long` / `unsigned long long` / `unsigned short` は `unsigned`(I64 で持つ)へ寄せる
+    let ulong = Regex::new(r"\bunsigned\s+(?:long\s+long|long|short)\b").unwrap();
     lines
         .into_iter()
         .map(|mut l| {
             for (re, to) in &aliases {
                 l = re.replace_all(&l, to.as_str()).into_owned();
             }
+            l = ulong.replace_all(&l, "unsigned").into_owned();
             l = suffix.replace_all(&l, "$1").into_owned();
             pct.replace_all(&l, "%${1}${2}d").into_owned()
         })
