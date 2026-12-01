@@ -422,3 +422,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - 2026-12-02 f2rust: 文字列の配列対応(f22一致)。N88の実ファイル照合は未了。*f2rust: character arrays (f22 matches); real N88 file check still open.*
 
 - 2026-12-02 N88の語の表を nBasicDecoder の表と照合して一致。実ファイル照合は未了。*N88 token table matches nBasicDecoder's; real-file check still open.*
+
+- 2026-12-02 N88復号を nBasicDecoder と差分試験(7行中6行一致、差は稀な0x0D/0x1Bのみ)。*N88 detokenizer differential-tested against nBasicDecoder (6/7 lines identical; only rare 0x0D/0x1B differ).*
