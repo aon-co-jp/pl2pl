@@ -34,3 +34,7 @@
 
 
 - 2026-11-30 c2rust: ポインターの配列(`struct Node *buckets[NB];`・`char *names[4] = {"a", "b"};`)と strdup に対応。連鎖法のハッシュ表(hashtab: malloc・連結リスト・`int *` 出力引数・文字列配列)が gcc と一致、全サンプル一致・テスト72件成功。/ c2rust: arrays of pointers (`struct Node *buckets[NB];`, `char *names[4] = {...}`) and strdup are supported. A chained hash table (hashtab: malloc, linked lists, an `int *` out parameter, a string array) matches gcc, all samples match and 72 tests pass.
+
+## 2026-12-01 c2rust の通し試験を Rust 化 / c2rust end-to-end test moved to Rust
+**日本語**: シェルの `tests/c2rust-check.sh`(gcc と rustc の出力比較)を、Rust の統合テスト `tests/c2rust_e2e.rs` に置き換えた(`cargo test --test c2rust_e2e` で実行)。`tests/samples/c2rust/*.c` の全サンプルを gcc と、`pl2pl c2rust` 出力の rustc で動かして標準出力を比べる(同名の `.in` があれば標準入力に渡す)。WSL で全サンプル成功(47秒)。gcc か rustc が無い環境では「未確認」と表示して飛ばす。保守するのは Rust だけになり、Windows でも動く(gcc があれば)。過去の記述にある `c2rust-check.sh` は、この日までの記録として残す。
+**English**: The shell script `tests/c2rust-check.sh` (comparing gcc and rustc output) is replaced by the Rust integration test `tests/c2rust_e2e.rs` (run with `cargo test --test c2rust_e2e`). It runs every `tests/samples/c2rust/*.c` with gcc and the rustc build of the `pl2pl c2rust` output and compares stdout (a same-named `.in` goes to stdin). All samples pass in WSL (47 s). Without gcc or rustc it prints "unverified" and skips. Only Rust needs maintaining now, and it works on Windows too (if gcc exists). Earlier mentions of `c2rust-check.sh` stay as history up to this day.
