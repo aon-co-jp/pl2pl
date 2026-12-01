@@ -77,7 +77,7 @@ pub(crate) fn ops(e: &str) -> String {
         let v = Regex::new(r"\b([A-Za-z_]\w*)\b(\s*\()?").unwrap();
         s = v
             .replace_all(&s, |c: &regex::Captures| {
-                if c.get(2).is_none() && INTS.with(|n| n.borrow().contains(&c[1])) && !ARRS.with(|a| a.borrow().contains(&c[1])) {
+                if c.get(2).is_none() && (INTS.with(|n| n.borrow().contains(&c[1])) || (t == "f64" && REALS.with(|n| n.borrow().contains(&c[1])))) && !ARRS.with(|a| a.borrow().contains(&c[1])) {
                     format!("({} as {t})", &c[1])
                 } else {
                     c[0].to_string()
@@ -285,7 +285,21 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("{ind}println!(\"{f}\"{});
 ", a.iter().map(|x| format!(", {x}")).collect::<String>()));
         } else if assign.is_match(l) {
-            out.push_str(&format!("{ind}{};\n", ops(l)));
+            // 代入: 右辺の型(double を含むか)と左辺の型が違えば Fortran と同じく変換する。
+            let (lhs, rhs) = l.split_once('=').unwrap();
+            let lname = lhs.trim().split('(').next().unwrap_or("").trim().to_string();
+            // 左辺の型も含めて計算の型を決めるため式全体で変換し、右辺だけを取り出す。
+            let full = ops(l);
+            let mut r = full.split_once('=').map(|(_, b)| b.trim().to_string()).unwrap_or_else(|| ops(rhs.trim()));
+            let rids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(rhs).map(|m| m.as_str().to_string()).collect();
+            let rd = rids.iter().any(|i| DBLS.with(|d| d.borrow().contains(i)));
+            let rr = rids.iter().any(|i| REALS.with(|d| d.borrow().contains(i)));
+            if REALS.with(|x| x.borrow().contains(&lname)) && !ARRS.with(|a| a.borrow().contains(&lname)) && rd {
+                r = format!("({r}) as f32");
+            } else if DBLS.with(|x| x.borrow().contains(&lname)) && rr && !rd {
+                r = format!("({r}) as f64");
+            }
+            out.push_str(&format!("{ind}{} = {r};\n", ops(lhs.trim())));
         } else {
             todo += 1;
             out.push_str(&format!("{ind}// TODO(f2rust): {l}\n"));
