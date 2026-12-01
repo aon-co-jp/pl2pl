@@ -2075,6 +2075,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         if matches!(t, T::Slice(_) | T::Ptr(_)) { format!("{n}: {}", rs(t)) } else { format!("mut {n}: {}", rs(t)) }
                     })
                     .collect();
+                // 保守のため、元の C のどこから来たかを関数の前に残す(行番号と元の宣言)
+                out.push_str(&format!("{ind}/// 元の C(行 {}): `{}`。引数・戻り値は同じ意味の Rust の型に変換済み。\n", i + 1, l.trim_end_matches('{').trim()));
                 out.push_str(&format!("{ind}fn {}({}){r} {{\n", &c[3], args.join(", ")));
                 stack.push(is_main);
                 in_main = is_main;
