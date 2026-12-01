@@ -1,10 +1,11 @@
 //! `pl2pl f2rust`: とても単純な Fortran(program、integer / real、do、if、print *)を Rust へ書き換える最初の一歩。
 //! わからない行は黙って捨てず `// TODO(f2rust): 元の行` として残し、レポートにも載せる。
-//! 配列・subroutine/function・module・書式付き出力は未対応(TODO のまま)。
+//! 2 次元以上の配列・subroutine/function・module・書式付き出力は未対応(TODO のまま)。
 //! `print *` は gfortran に合わせる(各項目の前に空白 1 個、整数は幅 11、real は有効 9 桁・double は 17 桁の G 形式)。
 use regex::Regex;
 
 thread_local! { static INTS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
+thread_local! { static ARRS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static REALS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 
 /// 単精度(real)だけの式か。gfortran の `print *` は real を有効数字 9 桁、double を 17 桁で出す。
@@ -40,6 +41,11 @@ fn is_int_expr(e: &str) -> bool {
 
 pub(crate) fn ops(e: &str) -> String {
     let mut s = Regex::new(r"\b(\d+\.?\d*)[dD]([+-]?\d+)\b").unwrap().replace_all(e, "${1}e${2}").to_string();
+    // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
+    let ar = Regex::new(r"\b([A-Za-z_]\w*)\(([^()]*)\)").unwrap();
+    s = ar
+        .replace_all(&s, |c: &regex::Captures| if ARRS.with(|a| a.borrow().contains(&c[1])) { format!("{}[({}) as usize]", &c[1], &c[2]) } else { c[0].to_string() })
+        .to_string();
     for (a, b) in [(".eq.", "=="), (".ne.", "!="), (".gt.", ">"), (".lt.", "<"), (".ge.", ">="), (".le.", "<="), (".and.", "&&"), (".or.", "||"), (".not.", "!"), ("/=", "!=")] {
         let re = Regex::new(&format!("(?i){}", regex::escape(a))).unwrap();
         s = re.replace_all(&s, b).to_string();
@@ -99,9 +105,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let els = Regex::new(r"(?i)^else$").unwrap();
     let endif = Regex::new(r"(?i)^end\s*if$").unwrap();
     let print = Regex::new(r"(?i)^print\s*\*\s*,\s*(.+)$").unwrap();
-    let assign = Regex::new(r"^\w+\s*=\s*[^=].*$").unwrap();
+    let assign = Regex::new(r"^\w+(\([^()]*\))?\s*=\s*[^=].*$").unwrap();
     let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n", crate::i18n::cm("hdr", &[("tool", "f2rust")]));
     INTS.with(|s| s.borrow_mut().clear());
+    ARRS.with(|s| s.borrow_mut().clear());
     REALS.with(|s| s.borrow_mut().clear());
     let mut use_fr = false;
     let mut depth = 0usize;
@@ -149,6 +156,21 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     Some((a, b)) => (a.trim().to_string(), ops(b.trim())),
                     None => (v.trim().to_string(), if t == "i32" { "0".into() } else { "0.0".into() }),
                 };
+                let dim = Regex::new(r"^(\w+)\s*\(\s*(\d+)\s*\)$").unwrap();
+                if let Some(d) = dim.captures(&n) {
+                    let (an, sz) = (d[1].to_string(), d[2].parse::<usize>().unwrap_or(0) + 1);
+                    ARRS.with(|a| a.borrow_mut().insert(an.clone()));
+                    if t == "i32" {
+                        INTS.with(|s| s.borrow_mut().insert(an.clone()));
+                    }
+                    if t == "f32" {
+                        REALS.with(|s| s.borrow_mut().insert(an.clone()));
+                    }
+                    let z = if t == "i32" { "0" } else { "0.0" };
+                    out.push_str(&format!("{ind}let mut {an}: [{t}; {sz}] = [{z}; {sz}];
+"));
+                    continue;
+                }
                 if n.contains('(') {
                     todo += 1;
                     out.push_str(&format!("{ind}// TODO(f2rust): 配列は未対応: {l}\n"));
