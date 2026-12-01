@@ -802,7 +802,7 @@ fn fmt(args: &str) -> Option<String> {
     if !(f.starts_with('"') && f.ends_with('"') && f.len() >= 2) {
         return None;
     }
-    let spec = Regex::new(r"%([-#]*)(\d*)(\.\d+)?(?:ll|l|h)?([dfscuixXo])|%%").unwrap();
+    let spec = Regex::new(r"%([-#]*)(\d*)(\.\d+)?(?:ll|l|hh|h|z|j|t)?([dfscuixXo])|%%").unwrap();
     let body = &f[1..f.len() - 1];
     let esc = |x: &str| x.replace('{', "{{").replace('}', "}}");
     let (mut out, mut last, mut k, mut vals) = (String::new(), 0, 0, vec![]);
@@ -1507,6 +1507,17 @@ fn split_one_liners(src: &str) -> String {
                         }
                     }
                 }
+            }
+        }
+        // `return 0; }` のように、文のあとに単独の閉じ括弧が付いた行は、文と `}` に分ける
+        if depth < 6 && t.ends_with('}') && !t.starts_with('}') && !t.contains('{') && !t.contains("//") && !t.starts_with('#') && net(t) == -1 {
+            let body = t[..t.len() - 1].trim_end();
+            if body.ends_with(';') {
+                for st in stmts(body) {
+                    one(&st, out, depth + 1);
+                }
+                out.push("}".to_string());
+                return;
             }
         }
         if depth < 6 && !t.starts_with('#') && !t.contains("//") && !t.starts_with("typedef") {
