@@ -1,4 +1,5 @@
 mod c2rust;
+mod i18n;
 mod cobol;
 mod f2c;
 mod cxx;
@@ -27,8 +28,10 @@ mod util;
 use std::path::{Path, PathBuf};
 
 const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバーター / platform and HPC porting converters
+  --lang <ja,en,...>  変換後コメントの言語(1〜4言語、既定 ja,en。英語だけ/他1言語との組み合わせも可。ja en zh zh-TW ko de fr es pt ru it nl pl tr vi th id hi sv uk cs el ar fa)
+                      comment languages in converted output (1 to 4, default ja,en)
 
-  pl2pl cobol  <dir|file> --out <dir> [--os linux|macos|unix|windows] [--dialect ibm|mf|default]
+  pl2pl cobol <dir|file> --out <dir> [--os linux|macos|unix|windows] [--dialect ibm|mf|default]
                                              COBOL(IBM)+JCL → 選んだ OS の GnuCOBOL(ソースは変えず、検出・ビルド手順・JCL→bash)
   pl2pl c2rust <dir|file> --out <dir>        (最初の一歩)単純な C(変数・if/while/for・関数・printf)→ Rust。わからない行は TODO で残す
   pl2pl f2c <dir|file> --out <dir>           (最初の一歩)単純な Fortran → C。わからない行は TODO で残す
@@ -125,6 +128,10 @@ fn main() {
         // 互換の完成度を試験で判定(open-cpu で並列数を決め、aruaru-llm の参考意見つき)。--apply で台帳へ反映
         let repo = std::path::PathBuf::from(arg(&a, "--repo").unwrap_or_else(|| "..".into()));
         std::process::exit(maturity::run_cmd(&repo, arg(&a, "--llm").as_deref(), a.iter().any(|x| x == "--apply")));
+    }
+    // 変換後コメントの言語(既定 ja,en。--lang en / ja,en,fr / all)
+    if let Some(l) = arg(&a, "--lang") {
+        i18n::set_lang(&l);
     }
     let (Some(input), Some(out)) = (a.get(2).filter(|x| !x.starts_with("--")), arg(&a, "--out")) else {
         println!("{USAGE}");

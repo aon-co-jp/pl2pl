@@ -112,7 +112,7 @@ fn take_unsafe() -> bool {
     UNSAFE.with(|u| u.replace(false))
 }
 fn us(e: String) -> String {
-    if take_unsafe() { format!("unsafe /* 理由: 元の C のポインター操作。範囲・NULL は呼び出し側が保証 */ {{ {e} }}") } else { e }
+    if take_unsafe() { format!("unsafe /* {} */ {{ {e} }}", crate::i18n::cm("unsafe_reason", &[])) } else { e }
 }
 
 /// C の標準関数(文字列・メモリ・ファイル)を、出力の末尾に付ける小さな関数へ対応づける
@@ -2133,7 +2133,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     })
                     .collect();
                 // 保守のため、元の C のどこから来たかを関数の前に残す(行番号と元の宣言)
-                out.push_str(&format!("{ind}/// 元の C(行 {}): `{}`。引数・戻り値は同じ意味の Rust の型に変換済み。\n", i + 1, l.trim_end_matches('{').trim()));
+                out.push_str(&format!("{ind}/// {}\n", crate::i18n::cm("c_fn_doc", &[("line", &(i + 1).to_string()), ("src", l.trim_end_matches('{').trim())])));
                 out.push_str(&format!("{ind}fn {}({}){r} {{\n", &c[3], args.join(", ")));
                 stack.push(is_main);
                 in_main = is_main;
