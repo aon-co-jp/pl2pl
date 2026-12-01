@@ -209,3 +209,27 @@ pub fn sjis_to_utf8(b: &[u8]) -> (String, usize) {
     let bad = t.matches('\u{FFFD}').count();
     (t.replace("\r\n", "\n"), bad)
 }
+
+/// UTF-8 の文章を RTF に書き出す。ASCII 以外は \uN? (符号付き16ビット、補助面はサロゲート対)で表す。
+/// 段落は改行ごとに \par。書式(罫線・ルビ・外字)はまだ扱わない。
+pub fn to_rtf(text: &str) -> String {
+    let mut o = String::from(r"{\rtf1\ansi\ansicpg932\deff0{\fonttbl{\f0 MS Mincho;}}\uc1");
+    o.push('\n');
+    for line in text.split('\n') {
+        for c in line.chars() {
+            match c {
+                '\\' | '{' | '}' => { o.push('\\'); o.push(c); }
+                '\t' => o.push_str(r"\tab "),
+                c if (c as u32) < 0x80 => o.push(c),
+                c => {
+                    let mut b = [0u16; 2];
+                    for u in c.encode_utf16(&mut b) { o.push_str(&format!(r"\u{}?", *u as i16)); }
+                }
+            }
+        }
+        o.push_str(r"\par");
+        o.push('\n');
+    }
+    o.push('}');
+    o
+}
