@@ -10,6 +10,7 @@ regex = "1"
 walkdir = "2"
 sha2 = "0.10"
 encoding_rs = "0.8"
+flate2 = "1"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 ureq = { version = "2", default-features = false, features = ["gzip"] }
 open-cpu = { git = "https://github.com/aon-co-jp/open-cpu" }

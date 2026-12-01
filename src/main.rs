@@ -221,11 +221,16 @@ fn main() {
     if cmd == "wp-text" {
         // Shift_JIS の文書(ワープロの MS-DOS テキスト書き出しなど)を UTF-8 へ。元のファイルは変えない
         let mut n = 0;
-        for (p, rel) in util::files(&input, &["txt", "TXT", "doc", "DOC", "rtf", "RTF"]) {
+        for (p, rel) in util::files(&input, &["txt", "TXT", "doc", "DOC", "rtf", "RTF", "docx", "DOCX"]) {
             let raw = std::fs::read(&p).unwrap_or_default();
-            let is_rtf = rel.extension().map(|e| e.eq_ignore_ascii_case("rtf")).unwrap_or(false);
-            let (t, bad) = if is_rtf { (wp::from_rtf(&String::from_utf8_lossy(&raw)), 0) } else { wp::sjis_to_utf8(&raw) };
-            let rel = if is_rtf { rel.with_extension("txt") } else { rel };
+            let ext = rel.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let (is_rtf, is_docx) = (ext == "rtf", ext == "docx");
+            let (t, bad) = if is_rtf {
+                (wp::from_rtf(&String::from_utf8_lossy(&raw)), 0)
+            } else if is_docx {
+                match wp::from_docx(&raw) { Some(t) => (t, 0), None => { println!("  {}\tdocx を読めず / unreadable docx", rel.display()); continue; } }
+            } else { wp::sjis_to_utf8(&raw) };
+            let rel = if is_rtf || is_docx { rel.with_extension("txt") } else { rel };
             if out.join(&rel).exists() { println!("  {}\t既にあるので上書きせず / exists", rel.display()); continue; }
             let rtf = a.iter().any(|x| x == "--rtf");
             if rtf {
