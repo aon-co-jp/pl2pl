@@ -459,7 +459,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         if n.contains('(') {
                             let an = n.split('(').next().unwrap_or("").trim().to_string();
                             let sz = n[n.find('(').unwrap() + 1..n.rfind(')').unwrap_or(n.len())].trim().to_string();
-                            let m = sz.parse::<usize>().ok().or_else(|| params.get(&sz).copied());
+                            let mut m = sz.parse::<usize>().ok().or_else(|| params.get(&sz).copied());
+                            if let Some((a, b)) = sz.split_once(',') {
+                                let g = |t: &str| t.trim().parse::<usize>().ok().or_else(|| params.get(t.trim()).copied());
+                                if let (Some(a), Some(b)) = (g(a), g(b)) {
+                                    STRDIM.with(|d| d.borrow_mut().insert(an.clone(), a + 1));
+                                    m = Some((a + 1) * (b + 1) - 1);
+                                }
+                            }
                             match (m, clen) {
                                 (Some(m), Some(k)) if k != usize::MAX => {
                                     STRS.with(|x| x.borrow_mut().insert(an.clone()));
@@ -557,15 +564,22 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = print.captures(l) {
             // gfortran の `print *`: 各項目の前に空白 1 個、整数は幅 11、文字列はそのまま(実機 gfortran 16 で確認)
             let (mut f, mut a) = (String::new(), vec![]);
+            let mut prev_chr = false; // gfortran は文字どうしが続くとき区切りの空白を入れない
             for it in split_commas(c.get(1).map(|x| x.as_str()).unwrap_or("")) {
                 let it = it.trim();
+                let was_chr = prev_chr;
+                prev_chr = false;
                 let q = it.chars().next().unwrap_or(' ');
                 let pure_lit = (q == '\'' || q == '"') && it.len() >= 2 && it.ends_with(q) && !it[1..it.len() - 1].replace(&format!("{q}{q}"), "").contains(q);
                 if pure_lit {
-                    f.push(' ');
+                    prev_chr = true;
+                    if !was_chr {
+                        f.push(' ');
+                    }
                     f.push_str(&it[1..it.len() - 1].replace(&format!("{q}{q}"), &q.to_string()).replace('{', "{{").replace('}', "}}"));
                 } else if is_str_expr(it) {
-                    f.push_str(" {}");
+                    prev_chr = true;
+                    f.push_str(if was_chr { "{}" } else { " {}" });
                     a.push(sx(it));
                 } else if LOGS.with(|g| g.borrow().contains(it)) {
                     // 論理値は gfortran と同じく T / F
@@ -586,7 +600,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let an = c[1].to_string();
             let k = STRLEN.with(|m| m.borrow().get(&an).copied()).unwrap_or(1);
             out.push_str(&format!("{ind}{an}[({}) as usize] = __pad(&({}), {k});
-", ops(c[2].trim()), sx(c[3].trim())));
+", sidx(&an, c[2].trim()), sx(c[3].trim())));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*([^=].*)$").unwrap().captures(l).filter(|c| is_strname(&c[1])) {
             // 文字列の代入: 長さが決まっていれば Fortran と同じく空白で埋める(長ければ切る)。
             let n = c[1].to_string();
