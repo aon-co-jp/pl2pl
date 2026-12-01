@@ -173,7 +173,7 @@ fn c_strcpy(d: *mut u8, s: *mut u8) -> *mut u8 { unsafe { let mut i = 0; loop { 
 fn c_strcat(d: *mut u8, s: *mut u8) -> *mut u8 { let n = c_strlen(d) as usize; c_strcpy(d.wrapping_add(n), s); d }
 fn c_strcmp(a: *mut u8, b: *mut u8) -> i32 { unsafe { let mut i = 0; loop { let (x, y) = (*a.add(i), *b.add(i)); if x != y || x == 0 { return x as i32 - y as i32; } i += 1; } } }
 fn c_atoi(p: *mut u8) -> i32 { let s = c_str(p).trim_start(); let mut n: i32 = 0; let mut neg = false; for (k, c) in s.chars().enumerate() { if k == 0 && (c == '-' || c == '+') { neg = c == '-'; continue; } match c.to_digit(10) { Some(d) => n = n * 10 + d as i32, None => break } } if neg { -n } else { n } }
-fn c_strdup(s: *mut u8) -> *mut u8 { let n = c_strlen(s) as usize; let d = unsafe { malloc(n + 1) }; c_strcpy(d, s); d }
+fn c_strdup(s: *mut u8) -> *mut u8 { let n = c_strlen(s) as usize; let d = c_malloc((n + 1) as i32); c_strcpy(d, s); d }
 fn c_strncpy(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { unsafe { let mut i = 0usize; let mut end = false; while i < n.max(0) as usize { let c = if end { 0 } else { *s.add(i) }; if c == 0 { end = true; } *d.add(i) = c; i += 1; } } d }
 fn c_strncmp(a: *mut u8, b: *mut u8, n: i32) -> i32 { unsafe { let mut i = 0usize; while i < n.max(0) as usize { let (x, y) = (*a.add(i), *b.add(i)); if x != y || x == 0 { return x as i32 - y as i32; } i += 1; } } 0 }
 fn c_strchr(s: *mut u8, ch: i32) -> *mut u8 { unsafe { let mut i = 0usize; loop { let c = *s.add(i); if c == ch as u8 { return s.add(i); } if c == 0 { return std::ptr::null_mut(); } i += 1; } } }
@@ -183,17 +183,17 @@ fn c_atof(p: *mut u8) -> f64 { let s = c_str(p).trim_start(); let mut end = 0; l
 fn c_atol(p: *mut u8) -> i64 { let s = c_str(p).trim_start(); let mut n: i64 = 0; let mut neg = false; for (k, c) in s.chars().enumerate() { if k == 0 && (c == '-' || c == '+') { neg = c == '-'; continue; } match c.to_digit(10) { Some(d) => n = n * 10 + d as i64, None => break } } if neg { -n } else { n } }
 fn c_altz(v: u32, k: char, w: usize) -> String { let s = c_alt(v, k); if v == 0 || s.len() >= w { return s; } let pl = if k == 'o' { 1 } else { 2 }; format!("{}{}{}", &s[..pl], "0".repeat(w - s.len()), &s[pl..]) }
 fn c_alt(v: u32, k: char) -> String { if v == 0 { return "0".to_string(); } match k { 'x' => format!("0x{:x}", v), 'X' => format!("0X{:X}", v), _ => format!("0{:o}", v) } }
-thread_local! { static C_SCAN_Q: std::cell::RefCell<std::collections::VecDeque<String>> = std::cell::RefCell::new(std::collections::VecDeque::new()); }
+thread_local! { static C_SCAN_Q: std::cell::RefCell<std::collections::VecDeque<String>> = const { std::cell::RefCell::new(std::collections::VecDeque::new()) }; }
 fn c_scan_tok() -> String { loop { if let Some(t) = C_SCAN_Q.with(|q| q.borrow_mut().pop_front()) { return t; } let mut l = String::new(); if std::io::stdin().read_line(&mut l).unwrap_or(0) == 0 { return String::new(); } C_SCAN_Q.with(|q| q.borrow_mut().extend(l.split_whitespace().map(String::from))); } }
 fn c_scan_i32() -> i32 { c_scan_tok().parse().unwrap_or(0) }
 fn c_scan_i64() -> i64 { c_scan_tok().parse().unwrap_or(0) }
 fn c_scan_f64() -> f64 { c_scan_tok().parse().unwrap_or(0.0) }
 fn c_scan_f32() -> f32 { c_scan_tok().parse().unwrap_or(0.0) }
 fn c_str(p: *mut u8) -> &'static str { unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(p, c_strlen(p) as usize)) } }
-extern "C" { fn malloc(n: usize) -> *mut u8; fn calloc(n: usize, m: usize) -> *mut u8; fn free(p: *mut u8); }
-fn c_malloc(n: i32) -> *mut u8 { unsafe { malloc(n as usize) } }
-fn c_calloc(n: i32, m: i32) -> *mut u8 { unsafe { calloc(n as usize, m as usize) } }
-fn c_free(p: *mut u8) { unsafe { free(p) } }
+extern "C" { fn malloc(n: usize) -> *mut std::ffi::c_void; fn calloc(n: usize, m: usize) -> *mut std::ffi::c_void; fn free(p: *mut std::ffi::c_void); }
+fn c_malloc(n: i32) -> *mut u8 { unsafe { malloc(n as usize) as *mut u8 } }
+fn c_calloc(n: i32, m: i32) -> *mut u8 { unsafe { calloc(n as usize, m as usize) as *mut u8 } }
+fn c_free(p: *mut u8) { unsafe { free(p as *mut std::ffi::c_void) } }
 struct CFile { r: Option<std::io::BufReader<std::fs::File>>, w: Option<std::fs::File> }
 fn c_fopen(path: *mut u8, mode: *mut u8) -> *mut CFile {
     let (p, m) = (c_str(path), c_str(mode));
@@ -1987,7 +1987,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
         }
     }
-    let mut out = String::from("// pl2pl c2rust で変換。TODO(c2rust) の行は手で直してください。\n#![allow(unused_mut, unused_variables, unused_parens, unused_assignments, unused_unsafe, dead_code, non_snake_case, non_upper_case_globals)]\n\n");
+    let mut out = String::from("// pl2pl c2rust で変換。TODO(c2rust) の行は手で直してください。\n#![allow(unused_mut, unused_variables, unused_parens, unused_assignments, unused_unsafe, dead_code, non_snake_case, non_upper_case_globals)]\n// 元の C を 1 行ずつ写した結果の書き方の癖だけを許す(意味・安全性に関わる lint は許さない)\n#![allow(clippy::needless_return, clippy::manual_range_contains, clippy::print_with_newline, clippy::suspicious_else_formatting, clippy::possible_missing_else, clippy::double_parens, clippy::needless_late_init)]\n\n");
     let mut in_main = false;
     let mut ret_ty: Option<T> = None;
     let mut stack: Vec<bool> = vec![];
