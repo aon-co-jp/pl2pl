@@ -206,3 +206,8 @@ Sources: [FM-7 (Wikipedia)](https://en.wikipedia.org/wiki/FM-7), [Fujitsu F-BASI
 **日本語**: `DEF FNx(引数, ...)=式` を追加(使う所で引数を差し込んで展開、入れ子の FN も可)。サンプル `deffn.bas` を rustc で実行し `16  5` を確認(手計算と一致)。**未確認**: 2 次元配列・INPUT・本物の BASIC との突き合わせ・s390x(apt が止まっている)。
 **English**: Added `DEF FNx(args, ...)=expr` (expanded at each use with the arguments substituted; nested FN calls work). The sample `deffn.bas` runs under rustc and prints `16  5` (matches hand calculation). **Unverified**: 2D arrays, INPUT, comparison with a real BASIC, s390x (apt stalled).
 **再開用メッセージ / Resume**: 前の続きです。`F:\pl2pl\PORTING.md` 末尾を読み、確認なしで basic2rust の 2 次元配列・INPUT、`--dialect fbasic|n88|msx`、bwbasic での突き合わせ、s390x の QEMU 確認を進める。毎回4文書を日英で更新・push、VPS は ff。実測してから完了、秘密なし、新RESTなし、音を鳴らさない、返答は日本語。 / Continue without asking; update the 4 docs JA/EN, push, fast-forward the VPS.
+
+## 2026-12-02 00:30 basic2rust: 2 次元配列 / 2D arrays
+**日本語**: `DIM M(2,3)` と `M(I,J)` の読み書きを追加(1 本の Vec に行優先で並べる。DIM なしは 11×11)。サンプル `dim2.bas` を rustc で実行し ` 12  23  0`・` 7` を確認(手計算と一致)。既存の4サンプルの出力も変わらない。**未確認**: 3 次元以上、INPUT、本物の BASIC との突き合わせ、s390x(apt が止まっている)。
+**English**: Added `DIM M(2,3)` and reading/writing `M(I,J)` (one row-major Vec; 11x11 without DIM). The sample `dim2.bas` runs under rustc and prints ` 12  23  0` and ` 7` (matches hand calculation); the four earlier samples are unchanged. **Unverified**: 3+ dimensions, INPUT, comparison with a real BASIC, s390x (apt stalled).
+**再開用メッセージ / Resume**: 前の続きです。`F:\pl2pl\PORTING.md` 末尾を読み、確認なしで basic2rust の INPUT、`--dialect fbasic|n88|msx`、bwbasic での突き合わせ、s390x の QEMU 確認を進める。毎回4文書を日英で更新・push、VPS は ff。実測してから完了、秘密なし、新RESTなし、音を鳴らさない、返答は日本語。 / Continue without asking; update the 4 docs JA/EN, push, fast-forward the VPS.
