@@ -1,4 +1,4 @@
-[package]
+﻿[package]
 name = "pl2pl"
 version = "0.2.2"
 edition = "2021"
@@ -8,14 +8,14 @@ license = "MIT"
 [dependencies]
 regex = "1"
 walkdir = "2"
-sha2 = "0.10"
+sha2 = "0.11"
 encoding_rs = "0.8"
 flate2 = "1"
-sysinfo = { version = "0.33", default-features = false, features = ["system"] }
-ureq = { version = "2", default-features = false, features = ["gzip"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+ureq = { version = "3", default-features = false, features = ["gzip"] }
 open-cpu = { git = "https://github.com/aon-co-jp/open-cpu" }
 
 [features]
-# tls: https(更新確認・取得)。ring(C)が要るので s390x 等では `--no-default-features` で純 Rust にできる / needs ring (C); disable for s390x etc.
+# tls: https(譖ｴ譁ｰ遒ｺ隱阪・蜿門ｾ・縲Ｓing(C)縺瑚ｦ√ｋ縺ｮ縺ｧ s390x 遲峨〒縺ｯ `--no-default-features` 縺ｧ邏・Rust 縺ｫ縺ｧ縺阪ｋ / needs ring (C); disable for s390x etc.
 default = ["tls"]
-tls = ["ureq/tls"]
+tls = ["ureq/rustls"]
