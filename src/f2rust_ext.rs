@@ -556,3 +556,53 @@ fn expand_oneline_if(src: &str) -> String {
     }
     out
 }
+
+/// `select case` を if / else if の連なりに書き換える(整数の値・範囲 a:b・a:・:b・複数 a,b・default に対応)。
+fn expand_select_case(src: &str) -> String {
+    let sel = regex::Regex::new(r"(?i)^select\s+case\s*\((.*)\)$").unwrap();
+    let case = regex::Regex::new(r"(?i)^case\s*(?:\((.*)\)|default)$").unwrap();
+    let mut out = String::new();
+    let mut stack: Vec<(String, bool)> = vec![]; // (式, 最初の case を出したか)
+    for raw in src.lines() {
+        let t = raw.split('!').next().unwrap_or("").trim();
+        if let Some(c) = sel.captures(t) {
+            stack.push((c[1].trim().to_string(), false));
+            continue;
+        }
+        if t.eq_ignore_ascii_case("end select") && !stack.is_empty() {
+            let (_, started) = stack.pop().unwrap();
+            if started {
+                out.push_str("end if\n");
+            }
+            continue;
+        }
+        if let (Some(c), Some((e, started))) = (case.captures(t), stack.last_mut()) {
+            let lead = if *started { "else " } else { "" };
+            if let Some(list) = c.get(1) {
+                let conds: Vec<String> = list
+                    .as_str()
+                    .split(',')
+                    .map(|p| {
+                        let p = p.trim();
+                        match p.split_once(':') {
+                            Some((a, b)) if a.trim().is_empty() => format!("({e} <= {})", b.trim()),
+                            Some((a, b)) if b.trim().is_empty() => format!("({e} >= {})", a.trim()),
+                            Some((a, b)) => format!("({e} >= {} .and. {e} <= {})", a.trim(), b.trim()),
+                            None => format!("({e} == {p})"),
+                        }
+                    })
+                    .collect();
+                out.push_str(&format!("{lead}if ({}) then\n", conds.join(" .or. ")));
+            } else if *started {
+                out.push_str("else\n");
+            } else {
+                out.push_str("if (.true.) then\n");
+            }
+            *started = true;
+            continue;
+        }
+        out.push_str(raw);
+        out.push('\n');
+    }
+    out
+}
