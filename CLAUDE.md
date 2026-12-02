@@ -642,3 +642,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 ## 2026-12-02 py2rust
 **日本語**: `src/py2rust.rs`(行単位の変換、インデントで `{}` を決める)。サンプル `tests/samples/py2rust/p1〜p7.py` は python3 と rustc の出力を比べて確認(WSL Ubuntu-24.04)。未対応: float/文字列リスト・dict・クラス・例外。正規表現を sed/perl で書くと `\` が消えるので Edit で直す。
 **English**: `src/py2rust.rs` is line-based, and indentation decides the braces. Samples `tests/samples/py2rust/p1-p7.py` are checked by comparing python3 and rustc output (WSL Ubuntu-24.04). Unsupported: float/string lists, dicts, classes, exceptions. Writing regexes through sed/perl drops backslashes; fix them with the Edit tool.
+
+- 2026-12-02 py2rust: 文字列リスト対応(`SLISTS`)。次=dict・クラス・例外。/ py2rust: string lists done (`SLISTS`); next: dict, classes, exceptions.
