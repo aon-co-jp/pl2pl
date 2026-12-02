@@ -76,6 +76,7 @@ fn is_int_expr(e: &str) -> bool {
 
 pub(crate) fn ops(e: &str) -> String {
     let mut s = e.to_string();
+    s = Regex::new(r"(?i)\ballocated\s*\(\s*(\w+)\s*\)").unwrap().replace_all(&s, "(!$1.is_empty())").to_string();
     if s.contains('\'') || s.contains('"') || STRS.with(|x| !x.borrow().is_empty()) {
         // 文字列の比較 `a == 'abc'` → __seq(a, "abc")。長さの違いは空白埋めとして比較する。
         let opnd = r#"(?:'(?:[^']|'')*'|"[^"]*"|\b[A-Za-z_]\w*\b(?:\s*\([^()]*:[^()]*\))?)"#;
@@ -1121,6 +1122,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn allocated_to_is_empty() {
+        assert!(ops(".not. allocated(v)").contains("is_empty"), "{}", ops(".not. allocated(v)"));
+    }
+
     use super::*;
     #[test]
     fn basic() {
