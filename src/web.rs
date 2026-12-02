@@ -170,6 +170,10 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     let legacy = crate::stack::legacy_programs(dir);
     let (j, c, py, ph) = detect(dir);
     let mut code = 0;
+    if st.backend == "go" && (j + c + py.len() + ph > 0 || legacy.is_empty()) {
+        eprintln!("go は今のところ C/C++/Fortran の橋渡しだけに対応です(COBOL・Java・Python・PHP の変換結果に Go 出力は未実装)。/ The go backend currently supports only the C/C++/Fortran bridge; Go output for COBOL, Java, Python and PHP is not implemented yet.");
+        return 2;
+    }
     if j + c + py.len() + ph > 0 || legacy.is_empty() {
         code = run(dir, out, st.converter_target(), dry);
     }

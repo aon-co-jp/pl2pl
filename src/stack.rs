@@ -10,7 +10,7 @@ pub struct Stack {
     pub db: String,
 }
 
-pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea"];
+pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea", "go"];
 pub const FRONTENDS: &[&str] = &["bootstrap-ts", "rust-wasm", "none"];
 pub const DBS: &[&str] = &["none", "mysql", "mariadb", "postgres", "sqlite"];
 
@@ -376,6 +376,15 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         app.push_str("}\n\n\ndef run_program(body: dict) -> dict:\n    p = PROGRAMS.get(body.get(\"program\"))\n    if p is None:\n        return {\"code\": \"not_found\"}\n    r = subprocess.run([os.path.join(BASE, p)], capture_output=True, text=True, timeout=30)\n    return {\"output\": r.stdout, \"exit\": r.returncode}\n");
         w(out, "app.py", &app);
         w(out, "requirements.txt", "fastapi\nuvicorn\n");
+    } else if s.backend == "go" {
+        // Go: 標準ライブラリだけの net/http。Connect 形式 POST /cobol_to.Program/Run、登録表の実行ファイルを呼ぶ。
+        let mut m = String::from("package main\n\nimport (\n\t\"encoding/json\"\n\t\"net/http\"\n\t\"os/exec\"\n\t\"path/filepath\"\n\t\"time\"\n\t\"context\"\n)\n\nvar programs = map[string]string{\n");
+        for (name, _, _) in progs {
+            m.push_str(&format!("\t\"{name}\": \"bin/{name}\",\n"));
+        }
+        m.push_str("}\n\nfunc run(w http.ResponseWriter, r *http.Request) {\n\tvar b struct {\n\t\tProgram string `json:\"program\"`\n\t}\n\tw.Header().Set(\"content-type\", \"application/json\")\n\tif r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&b) != nil {\n\t\tw.WriteHeader(http.StatusBadRequest)\n\t\tjson.NewEncoder(w).Encode(map[string]any{\"code\": \"invalid_argument\"})\n\t\treturn\n\t}\n\tp, ok := programs[b.Program]\n\tif !ok {\n\t\tw.WriteHeader(http.StatusNotFound)\n\t\tjson.NewEncoder(w).Encode(map[string]any{\"code\": \"not_found\"})\n\t\treturn\n\t}\n\tctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)\n\tdefer cancel()\n\tout, err := exec.CommandContext(ctx, filepath.Clean(p)).Output()\n\tres := map[string]any{\"output\": string(out)}\n\tif err != nil {\n\t\tres[\"error\"] = err.Error()\n\t}\n\tjson.NewEncoder(w).Encode(res)\n}\n\nfunc main() {\n\thttp.HandleFunc(\"/cobol_to.Program/Run\", run)\n\thttp.Handle(\"/\", http.FileServer(http.Dir(\"web\")))\n\thttp.ListenAndServe(\"127.0.0.1:8080\", nil)\n}\n");
+        w(out, "main.go", &m);
+        w(out, "go.mod", "module legacyweb\n\ngo 1.21\n");
     } else {
         let mut lib = String::from("use std::process::Command;\n\nfn run(bin: &str) -> String {\n    match Command::new(bin).output() {\n        Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),\n        Err(e) => format!(\"error: {e} (build.sh を先に実行してください)\"),\n    }\n}\n\npub const PROGRAMS: &[(&str, fn() -> String)] = &[\n");
         for (name, _, _) in progs {
@@ -385,8 +394,25 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         w(out, "src/lib.rs", &lib);
         w(out, "Cargo.toml", "[package]\nname = \"legacy-web\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n");
     }
+    if s.backend == "go" {
+        n += scaffold_web_only(out, s);
+        return n + 2;
+    }
     n += scaffold(out, s);
     n
+}
+
+/// Go の backend は main.go を自分で書くので、画面(web/)と DB の雛形だけを足す。
+fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
+    let tmp = Stack { backend: "rust-axum".into(), frontend: s.frontend.clone(), db: s.db.clone() };
+    let before = out.join("Cargo.toml").exists();
+    let n = scaffold(out, &tmp);
+    // scaffold が足した Rust 用のファイルは Go では使わない
+    let _ = std::fs::remove_file(out.join("src/main.rs"));
+    if !before {
+        let _ = std::fs::remove_file(out.join("Cargo.toml"));
+    }
+    n.saturating_sub(2)
 }
 
 #[cfg(test)]
