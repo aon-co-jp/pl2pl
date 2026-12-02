@@ -534,3 +534,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - c2rust: va_copy 対応(c_variadic5) / va_copy support. 未了=vprintf等へのva_list渡し / open: passing va_list to vprintf.
 
 - 2026-12-03 c2rust: vprintfラッパーの展開(c_vprintf) / vprintf wrappers inlined. 未了=vsnprintf・vfprintf / open: vsnprintf, vfprintf.
+
+- 2026-12-03 f2rust: 複数文のwhereブロックと右辺の配列名置換(f64、f1〜f64一致) / multi-statement where blocks and rhs array substitution (f1-f64 match). 未了=3次元where / open: 3-D where.
