@@ -17,6 +17,9 @@ fn is_real_expr(e: &str) -> bool {
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
     // 組み込み関数名(sqrt など)は型を持たないので無視する。real(...) は単精度の実数の印にする。
     const FUNCS: &[&str] = &["sqrt", "sin", "cos", "exp", "log", "abs", "max", "min", "mod", "real", "int"];
+    if ids.iter().any(|i| i.eq_ignore_ascii_case("size")) {
+        return false; // size(...) は整数
+    }
     let vars: Vec<&String> = ids.iter().filter(|i| !FUNCS.contains(&i.to_lowercase().as_str())).collect();
     let real_mark = ids.iter().any(|i| i.eq_ignore_ascii_case("real") || i.eq_ignore_ascii_case("sqrt"));
     (vars.iter().any(|i| REALS.with(|s| s.borrow().contains(*i))) || (real_mark && !vars.is_empty()))
@@ -62,6 +65,9 @@ fn __fr(x: f64, d: i32) -> String {
 
 /// 整数だけの式か(変数が integer と宣言済み、または整数リテラル)。gfortran の `print *` は整数を幅 11 で出す。
 fn is_int_expr(e: &str) -> bool {
+    if Regex::new(r"(?i)^\s*size\s*\([^()]*\)\s*$").unwrap().is_match(e) {
+        return true; // size(a) / size(a, n) は配列の型によらず整数
+    }
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
     // mod・abs・max・min は引数が整数なら整数、int は常に整数を返すので名前を除いて判定する。
     let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim", "sum", "maxval", "minval", "size"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
@@ -163,7 +169,7 @@ pub(crate) fn ops(e: &str) -> String {
     }
     // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
     // size(a) / size(a, 1) / size(a, 2)(確保は 0..=N なので長さ-1)。
-    s = Regex::new(r"(?i)\bsize\s*\(\s*([A-Za-z_]\w*)\s*(?:,\s*([12])\s*)?\)")
+    s = Regex::new(r"(?i)\bsize\s*\(\s*([A-Za-z_]\w*)\s*(?:,\s*([12])(?:\.0+)?\s*)?\)")
         .unwrap()
         .replace_all(&s, |c: &regex::Captures| {
             if !ARRS.with(|a| a.borrow().contains(&c[1])) {
@@ -937,6 +943,23 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         }
                         break 'one;
                     }
+                    // allocatable の遅延形状 `v(:)` / `m(:,:)`: 空の Vec を作り、allocate で大きさを決める。
+                    if let Some(d) = Regex::new(r"^(\w+)\s*\(\s*:\s*(,\s*:\s*)?\)$").unwrap().captures(&n) {
+                        let an = d[1].to_string();
+                        ARRS.with(|a| a.borrow_mut().insert(an.clone()));
+                        match t {
+                            "i32" => INTS.with(|s| s.borrow_mut().insert(an.clone())),
+                            "f32" => REALS.with(|s| s.borrow_mut().insert(an.clone())),
+                            "f64" => DBLS.with(|s| s.borrow_mut().insert(an.clone())),
+                            _ => false,
+                        };
+                        if d.get(2).is_some() {
+                            out.push_str(&format!("{ind}let mut {an}: Vec<Vec<{t}>> = Vec::new();\n"));
+                        } else {
+                            out.push_str(&format!("{ind}let mut {an}: Vec<{t}> = Vec::new();\n"));
+                        }
+                        break 'one;
+                    }
                     if n.contains('(') {
                         todo += 1;
                         out.push_str(&format!("{ind}// TODO(f2rust): 配列は未対応: {l}\n"));
@@ -1005,6 +1028,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             } else {
                 out.push_str(&format!("{ind}{n} = __pad(&({e}), {k});\n"));
             }
+        } else if let Some(c) = Regex::new(r"(?i)^allocate\s*\(\s*(\w+)\s*\(([^()]*)\)\s*\)$").unwrap().captures(l) {
+            // allocate(v(n)) / allocate(m(r, c)): 0 番を使わない 1 始まりなので +1 の大きさにする。
+            let an = c[1].to_string();
+            let dims: Vec<String> = c[2].split(',').map(|x| format!("(({}) as usize + 1)", ops(x.trim()))).collect();
+            if dims.len() == 2 {
+                out.push_str(&format!("{ind}{an} = vec![vec![Default::default(); {}]; {}];\n", dims[1], dims[0]));
+            } else {
+                out.push_str(&format!("{ind}{an} = vec![Default::default(); {}];\n", dims[0]));
+            }
+        } else if let Some(c) = Regex::new(r"(?i)^deallocate\s*\(\s*(\w+)\s*\)$").unwrap().captures(l) {
+            out.push_str(&format!("{ind}{}.clear();\n", &c[1]));
         } else if assign.is_match(l) {
             // 代入: 右辺の型(double を含むか)と左辺の型が違えば Fortran と同じく変換する。
             let (lhs, rhs) = l.split_once('=').unwrap();
