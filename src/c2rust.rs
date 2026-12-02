@@ -2030,6 +2030,9 @@ fn rewrite_variadic(src: &str) -> String {
     }
     let mut out: Vec<String> = Vec::new();
     let mut cur: Option<String> = None;
+    let mut copies: Vec<String> = Vec::new();
+    let vaname = Regex::new(r"va_arg\s*\(\s*(\w+)").unwrap();
+    let vacopy = Regex::new(r"va_copy\s*\(\s*(\w+)\s*,").unwrap();
     let (mut nva, mut ncall) = (0usize, 0usize);
     let mut depth: i32 = 0;
     for l in lines.iter() {
@@ -2039,6 +2042,7 @@ fn rewrite_variadic(src: &str) -> String {
             let ty = fns[&name].1.clone();
             out.push(format!("{}{}{}({}, {} *__va) {{", &c[1], &c[2], name, &c[4], ty));
             out.push(format!("{}    int __vi = 0;", &c[1]));
+            copies.clear();
             cur = Some(name);
             depth = 1;
             continue;
@@ -2048,14 +2052,25 @@ fn rewrite_variadic(src: &str) -> String {
             depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
             if depth <= 0 {
                 cur = None;
-            } else if t.starts_with("va_list ") || t.starts_with("va_start") || t.starts_with("va_end") || t.starts_with("va_copy") {
+            } else if t.starts_with("va_copy") {
+                if let Some(c) = vacopy.captures(t) {
+                    let n = c[1].to_string();
+                    out.push(format!("{ind}int __vi_{n} = __vi;"));
+                    copies.push(n);
+                }
+                continue;
+            } else if t.starts_with("va_list ") || t.starts_with("va_start") || t.starts_with("va_end") {
                 continue;
             } else if let Some(a) = vaarg.captures(l) {
                 nva += 1;
                 let v = format!("__vv{nva}");
                 let ty = a[1].to_string();
-                out.push(format!("{ind}{ty} {v} = __va[__vi];"));
-                out.push(format!("{ind}__vi++;"));
+                let idx = match vaname.captures(l) {
+                    Some(c) if copies.contains(&c[1].to_string()) => format!("__vi_{}", &c[1]),
+                    _ => "__vi".to_string(),
+                };
+                out.push(format!("{ind}{ty} {v} = __va[{idx}];"));
+                out.push(format!("{ind}{idx}++;"));
                 out.push(vaarg.replace_all(l, v.as_str()).to_string());
                 continue;
             }
