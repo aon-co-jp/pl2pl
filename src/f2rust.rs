@@ -757,6 +757,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             skip.clear();
         } else if let (true, Some((_, sig))) = (l.eq_ignore_ascii_case("return"), cur_unit.as_ref()) {
             out.push_str(&format!("{ind}return{};\n", if sig.is_fn { format!(" {}", sig.res) } else { String::new() }));
+        } else if let Some(c) = Regex::new(r"(?i)^call\s+move_alloc\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)$").unwrap().captures(l) {
+            out.push_str(&format!("{ind}{} = std::mem::take(&mut {});\n", &c[2], &c[1]));
         } else if let Some(c) = callre.captures(l) {
             let nm = c[1].to_lowercase();
             match SIGS.with(|g| g.borrow().get(&nm).cloned()) {
