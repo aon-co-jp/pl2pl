@@ -16,6 +16,7 @@ mod ir;
 mod ir_emit;
 mod kokkos;
 mod pyhpc;
+mod pyai;
 mod llm;
 mod loops;
 mod omp;
@@ -54,6 +55,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl cport  <dir|file> --out <dir>        UNIX の C → Windows/Linux で通る C(互換ヘッダー+報告)
   pl2pl omp    <dir|file> --out <dir>        C/C++ の独立ループへ OpenMP 指示行を付ける
   pl2pl kokkos <dir|file> --out <dir>        C++ の独立ループを Kokkos へ
+  pl2pl pyai   <dir|file> --out <dir>  Python 2/3 の判定と 2→3 変換、AI ライブラリ(numpy・torch 等)の Rust 側の対応先
   pl2pl pyhpc  <dir|file> --out <dir> [--mpi]  Python の数値関数へ Numba、--mpi で mpi4py の雛形
   pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] [--also tauri,cosmo,nodejs,...] --out <dir>
                                               COBOL(など)を、選んだ組み合わせのアプリの骨組みごと変換(最優先機能)
@@ -327,6 +329,7 @@ fn main() {
         "f2rust" => run(&input, &out, &["f90", "f95", "f03", "f08", "f", "for"], &mut rep, f2rust::convert),
         "cport" => run(&input, &out, &["c", "h"], &mut rep, cport::convert),
         "kokkos" => run(&input, &out, &["cc", "cpp", "cxx", "hpp"], &mut rep, kokkos::convert),
+        "pyai" => run(&input, &out, &["py"], &mut rep, pyai::convert),
         "pyhpc" => {
             let mpi = a.iter().any(|x| x == "--mpi");
             run(&input, &out, &["py"], &mut rep, |s, n, r| pyhpc::convert(s, n, r, mpi))
