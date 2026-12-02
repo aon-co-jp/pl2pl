@@ -62,6 +62,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         if want == T::F { format!("f64::powf({}, {} as f64)", &c[1], &c[2]) } else { format!("i64::pow({}, {} as u32)", &c[1], &c[2]) }
     }).into_owned();
     s = Regex::new(r"(\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "($1).rem_euclid($2)").into_owned();
+    let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
     list_fix(&s)
 }
 
@@ -211,6 +212,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let mut f = vec![];
             let mut a = vec![];
             for x in split_args(&c[1]) {
+                if Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) && !x.starts_with('"') {
+                    f.push("{}".into());
+                    a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, ftype(&x, &vars), &vars)));
+                } else
                 if (x.starts_with("f\"") || x.starts_with("f'")) && x.len() >= 3 {
                     let body = &x[2..x.len() - 1];
                     let mut fs = String::new();
