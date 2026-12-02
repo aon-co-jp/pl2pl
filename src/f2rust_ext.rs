@@ -623,6 +623,36 @@ fn sidx(name: &str, idx: &str) -> String {
 
 /// where (cond) / x = v1 / elsewhere / x = v2 / end where を1行へ畳む(マスクは要素ごとに1回だけ評価)。
 pub fn expand_where_block(src: &str) -> String {
-    let re = regex::Regex::new(r"(?im)^([ \t]*)where\s*(\([^\r\n]*\))[ \t]*\r?\n[ \t]*([^\r\n=]+?=[^\r\n]+?)[ \t]*\r?\n[ \t]*else\s*where[ \t]*\r?\n[ \t]*([^\r\n=]+?=[^\r\n]+?)[ \t]*\r?\n[ \t]*end\s*where[ \t]*$").unwrap();
-    re.replace_all(src, "${1}where $2 $3 elsewhere $4").into_owned()
+    let re = regex::Regex::new(r"(?ims)^([ \t]*)where\s*(\([^\r\n]*\))[ \t]*\r?\n(.*?)^[ \t]*end\s*where[ \t]*\r?$").unwrap();
+    let else_re = regex::Regex::new(r"(?i)^else\s*where$").unwrap();
+    let assign = regex::Regex::new(r"^([A-Za-z_]\w*)\s*=\s*[^=].*$").unwrap();
+    re.replace_all(src, |c: &regex::Captures| {
+        // 各文を1行の where に分ける。条件の配列を書き換える形は評価順が変わるので対象外
+        let (mut then, mut els, mut in_else) = (Vec::new(), Vec::new(), false);
+        for t in c[3].lines().map(str::trim).filter(|t| !t.is_empty() && !t.starts_with('!')) {
+            if else_re.is_match(t) && !in_else {
+                in_else = true;
+                continue;
+            }
+            let Some(a) = assign.captures(t) else { return c[0].to_string() };
+            let item = (a[1].to_string(), t.to_string());
+            if in_else { els.push(item) } else { then.push(item) }
+        }
+        let in_cond = |n: &str| regex::Regex::new(&format!(r"(?i)\b{n}\b")).unwrap().is_match(&c[2]);
+        let single = then.len() == 1 && els.len() <= 1;
+        if then.is_empty()
+            || (!single && then.iter().chain(&els).any(|(n, _)| in_cond(n)))
+            || els.iter().any(|(n, _)| !then.iter().any(|(m, _)| m == n))
+        {
+            return c[0].to_string();
+        }
+        then.iter()
+            .map(|(n, s)| {
+                let e = els.iter().find(|(m, _)| m == n).map_or(String::new(), |(_, s)| format!(" elsewhere {s}"));
+                format!("{}where {} {s}{e}", &c[1], &c[2])
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+    .into_owned()
 }
