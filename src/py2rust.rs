@@ -112,6 +112,9 @@ fn indent_of(l: &str) -> usize {
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let lines: Vec<&str> = src.lines().collect();
+    for c in [&LISTS, &FLISTS, &SLISTS, &DICTS, &OBJS, &NORET, &RETLIST, &LPARAMS] { c.with(|v| v.borrow_mut().clear()); }
+    TRIES.with(|v| v.borrow_mut().clear());
+    LISTPARAMS.with(|m| m.borrow_mut().clear());
     let mut fns: HashMap<String, T> = HashMap::new();
     // 先に関数の戻り値型を決める(本体の最初の return から推定、引数は i64 とみなす)
     let def = Regex::new(r"^\s*def\s+(\w+)\s*\(([^)]*)\)\s*:\s*$").unwrap();
@@ -136,6 +139,23 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     let rt = r.trim();
                     if rt == "True" || rt == "False" || Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(rt) { t = T::B; }
                     break;
+                }
+            }
+            if !c[2].trim_start().starts_with("self") {
+                let mut body = String::new();
+                for l2 in &lines[i + 1..] {
+                    if !l2.trim().is_empty() && indent_of(l2) <= base { break; }
+                    body.push_str(l2);
+                    body.push('\n');
+                }
+                let mut idx = vec![];
+                for (k, p) in c[2].split(',').map(|x| x.trim().split('=').next().unwrap().trim()).filter(|x| !x.is_empty()).enumerate() {
+                    let e = regex::escape(p);
+                    if Regex::new(&format!(r"len\({e}\)|\b{e}\[|for\s+\w+\s+in\s+{e}\s*:|\b{e}\.append\(|sum\({e}\)")).unwrap().is_match(&body) { idx.push(k); }
+                }
+                if !idx.is_empty() { LISTPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), idx)); }
+                if let Some(r) = Regex::new(r"(?m)^\s*return\s+(\w+)\s*$").unwrap().captures(&body) {
+                    if Regex::new(&format!(r"(?m)^\s*{}\s*=\s*\[", regex::escape(&r[1]))).unwrap().is_match(&body) { RETLIST.with(|v| v.borrow_mut().push(c[1].to_string())); }
                 }
             }
             if !has_ret { NORET.with(|n| n.borrow_mut().push(c[1].to_string())); }
@@ -211,7 +231,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             } else {
                 sink.push_str(&format!("{pad}}}\n"));
             }
-            if isfn { vars = main_vars.clone(); }
+            if isfn { vars = main_vars.clone(); LPARAMS.with(|l| l.borrow_mut().clear()); }
         }
         let infn = stack.iter().any(|s| s.1);
         let depth = stack.iter().filter(|s| !s.1).count();
@@ -258,9 +278,12 @@ impl {} {{
         if let Some(c) = def.captures(t) {
             main_vars = vars.clone();
             vars.clear();
-            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).map(|p| { let nm = p.split('=').next().unwrap().trim(); vars.insert(nm.to_string(), T::I); format!("mut {nm}: i64") }).collect();
+            let lp = LISTPARAMS.with(|m| m.borrow().get(&c[1].to_string()).cloned().unwrap_or_default());
+            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).enumerate().map(|(k, p)| { let nm = p.split('=').next().unwrap().trim(); vars.insert(nm.to_string(), T::I); if lp.contains(&k) { LISTS.with(|l| l.borrow_mut().push(nm.to_string())); LPARAMS.with(|l| l.borrow_mut().push(nm.to_string())); format!("{nm}: &mut Vec<i64>") } else { format!("mut {nm}: i64") } }).collect();
             ret_t = fns[&c[1]];
-            fn_out.push_str(&format!("fn {}({}) -> {} {{\n", &c[1], params.join(", "), tname(ret_t)));
+            let rts = if RETLIST.with(|v| v.borrow().contains(&c[1].to_string())) { "Vec<i64>".to_string() } else { tname(ret_t).to_string() };
+            let rts = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else { format!(" -> {rts}") };
+            fn_out.push_str(&format!("fn {}({}){} {{\n", &c[1], params.join(", "), rts));
             stack.push((ind, true));
             continue;
         }
@@ -291,6 +314,13 @@ impl {} {{
         } else if let Some(c) = Regex::new(r"^(\w+)\.\w+\(.*\)$").unwrap().captures(t).filter(|c| &c[1] == "self" || OBJS.with(|o| o.borrow().contains(&c[1].to_string()))) {
             sink.push_str(&format!("{pad}{};
 ", conv_expr(t, T::I, &vars)));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\((.*)\)$").unwrap().captures(t).filter(|c| RETLIST.with(|v| v.borrow().contains(&c[2].to_string()))) {
+            LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
+            let args: Vec<String> = split_args(&c[3]).iter().map(|x| conv_expr(x, T::I, &vars)).collect();
+            let call = fix_calls(&format!("{}({})", &c[2], args.join(", ")), &fns);
+            sink.push_str(&format!("{pad}let mut {}: Vec<i64> = {};\n", &c[1], call));
+        } else if let Some(c) = Regex::new(r"^(\w+)\(.*\)$").unwrap().captures(t).filter(|c| fns.contains_key(&c[1].to_string()) && &c[1] != "print") {
+            sink.push_str(&format!("{pad}{};\n", fix_calls(&conv_expr(t, T::I, &vars), &fns)));
         } else if t == "try:" {
             sink.push_str(&format!("{pad}std::panic::set_hook(Box::new(|_| {{}}));\n{pad}let __r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {{\n"));
             TRIES.with(|v| v.borrow_mut().push(ind));
@@ -496,6 +526,10 @@ fn fix_calls(s: &str, fns: &HashMap<String, T>) -> String {
         out = re.replace_all(&out, |c: &regex::Captures| {
             let a = Regex::new(r"\((\w+) as f64\)").unwrap().replace_all(&c[1], "$1").into_owned();
             let a = Regex::new(r"\b(\d+)\.0\b").unwrap().replace_all(&a, "$1").into_owned();
+            let lp = LISTPARAMS.with(|m| m.borrow().get(n).cloned().unwrap_or_default());
+            let a = if lp.is_empty() { a } else {
+                split_args(&a).iter().enumerate().map(|(k, x)| if lp.contains(&k) && !x.starts_with('&') && LISTS.with(|l| l.borrow().contains(x)) { if LPARAMS.with(|l| l.borrow().contains(x)) { format!("&mut *{x}") } else { format!("&mut {x}") } } else { x.clone() }).collect::<Vec<_>>().join(", ")
+            };
             format!("{n}({a})")
         }).into_owned();
     }
@@ -515,6 +549,18 @@ fn list_fix(s: &str) -> String {
         o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<{ty}>()"));
         let re = Regex::new(&format!(r"\b{}\[([^\]]+)\]", regex::escape(&n))).unwrap();
         o = re.replace_all(&o, |c: &regex::Captures| format!("{n}[({}) as usize]", &c[1])).into_owned();
+    }
+    // リストを受け取るユーザー関数の呼び出しでは、実引数を &mut にする
+    let lps: Vec<(String, Vec<usize>)> = LISTPARAMS.with(|m| m.borrow().iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    for (f, idx) in lps {
+        let re = Regex::new(&format!(r"\b{}\(([^()]*)\)", regex::escape(&f))).unwrap();
+        o = re.replace_all(&o, |c: &regex::Captures| {
+            let a = split_args(&c[1]).iter().enumerate().map(|(k, x)| {
+                let is_list = LISTS.with(|l| l.borrow().contains(x));
+                if idx.contains(&k) && is_list { if LPARAMS.with(|l| l.borrow().contains(x)) { format!("&mut *{x}") } else { format!("&mut {x}") } } else { x.clone() }
+            }).collect::<Vec<_>>().join(", ");
+            format!("{f}({a})")
+        }).into_owned();
     }
     o
 }
@@ -611,3 +657,9 @@ thread_local! { static TRIES: std::cell::RefCell<Vec<usize>> = std::cell::RefCel
 thread_local! { static OBJS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
 
 thread_local! { static NORET: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
+
+thread_local! {
+    static LISTPARAMS: std::cell::RefCell<HashMap<String, Vec<usize>>> = std::cell::RefCell::new(HashMap::new());
+    static RETLIST: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]);
+    static LPARAMS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]);
+}
