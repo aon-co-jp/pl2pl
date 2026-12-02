@@ -644,3 +644,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **English**: `src/py2rust.rs` is line-based, and indentation decides the braces. Samples `tests/samples/py2rust/p1-p7.py` are checked by comparing python3 and rustc output (WSL Ubuntu-24.04). Unsupported: float/string lists, dicts, classes, exceptions. Writing regexes through sed/perl drops backslashes; fix them with the Edit tool.
 
 - 2026-12-02 py2rust: 文字列リスト対応(`SLISTS`)。次=dict・クラス・例外。/ py2rust: string lists done (`SLISTS`); next: dict, classes, exceptions.
+
+- 2026-12-02 py2rust: dict対応(`DICTS`、Vec<(String,i64)>)。次=クラス・例外。/ dict done; next: classes, exceptions.
