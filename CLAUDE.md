@@ -660,3 +660,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - 2026-12-02 f2rust: 2次元where/全配列代入(`ARR2`分岐)。次=3次元where・c2rust vprintf/va_copy。/ 2-D where done; next: 3-D where, c2rust vprintf/va_copy.
 
 - c2rust: va_copy 対応(c_variadic5) / va_copy support. 未了=vprintf等へのva_list渡し / open: passing va_list to vprintf.
+
+- 2026-12-03 c2rust: vprintfラッパーの展開(c_vprintf) / vprintf wrappers inlined. 未了=vsnprintf・vfprintf / open: vsnprintf, vfprintf.
