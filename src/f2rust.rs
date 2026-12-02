@@ -1102,6 +1102,31 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = Regex::new(r"(?i)^where\s*\(\s*([A-Za-z_]\w*)\s*(>=|<=|==|/=|>|<)\s*([^()]+?)\s*\)\s*([A-Za-z_]\w*)\s*=\s*([^=].*?)(?:\s+else\s*where\s+([A-Za-z_]\w*)\s*=\s*([^=].*))?$")
             .unwrap()
             .captures(l)
+            .filter(|c| ARR2.with(|a| a.borrow().contains(&c[1])) && ARR2.with(|a| a.borrow().contains(&c[4])) && c.get(6).map_or(true, |e| e.as_str() == &c[4]))
+        {
+            // 2次元配列の where: 要素ごとの条件つき代入(配列名は a[i][j] に置き換える)
+            let op = if &c[2] == "/=" { "!=" } else { &c[2] };
+            let names: Vec<String> = ARR2.with(|a| a.borrow().iter().cloned().collect());
+            let sub = |e: &str| -> String {
+                let mut r = e.trim().to_string();
+                for n in &names {
+                    r = Regex::new(&format!(r"\b{}\b", regex::escape(n))).unwrap().replace_all(&r, format!("{n}[__i][__j]").as_str()).into_owned();
+                }
+                ops(&r)
+            };
+            let el = c.get(7).map_or(String::new(), |e| format!(" else {{ {}[__i][__j] = {}; }}", &c[4], sub(e.as_str())));
+            out.push_str(&format!("{ind}for __i in 1..{}.len() {{ for __j in 1..{}[__i].len() {{ if {}[__i][__j] {} {} {{ {}[__i][__j] = {}; }}{} }} }}\n", &c[1], &c[1], &c[1], op, sub(&c[3]), &c[4], sub(&c[5]), el));
+        } else if let Some(c) = Regex::new(r"(?i)^([A-Za-z_]\w*)\s*=\s*([^=(/][^()]*|\d[^()]*)$")
+            .unwrap()
+            .captures(l)
+            .filter(|c| ARR2.with(|a| a.borrow().contains(&c[1])) && ARR2.with(|a| a.borrow().iter().all(|n| *n == c[1] || !Regex::new(&format!(r"\b{}\b", regex::escape(n))).unwrap().is_match(&c[2]))))
+        {
+            // 2次元配列全体へのスカラー(または同じ配列の要素ごとの式)代入: b = 7 / a = a + 1
+            let rhs = Regex::new(&format!(r"\b{}\b", regex::escape(&c[1]))).unwrap().replace_all(c[2].trim(), "(*__v)").into_owned();
+            out.push_str(&format!("{ind}for __r in {}[1..].iter_mut() {{ for __v in __r[1..].iter_mut() {{ *__v = {}; }} }}\n", &c[1], ops(&rhs)));
+        } else if let Some(c) = Regex::new(r"(?i)^where\s*\(\s*([A-Za-z_]\w*)\s*(>=|<=|==|/=|>|<)\s*([^()]+?)\s*\)\s*([A-Za-z_]\w*)\s*=\s*([^=].*?)(?:\s+else\s*where\s+([A-Za-z_]\w*)\s*=\s*([^=].*))?$")
+            .unwrap()
+            .captures(l)
             .filter(|c| (c[1] == c[4] || ARRS.with(|a| a.borrow().contains(&c[4])) && !ARR2.with(|a| a.borrow().contains(&c[4])) && !ARR3.with(|a| a.borrow().contains(&c[4]))) && c.get(6).map_or(true, |e| e.as_str() == &c[4]) && ARRS.with(|a| a.borrow().contains(&c[1])) && !ARR2.with(|a| a.borrow().contains(&c[1])) && !ARR3.with(|a| a.borrow().contains(&c[1])))
         {
             // where (a op x) a = v: 同じ1次元配列の要素ごとの条件つき代入
