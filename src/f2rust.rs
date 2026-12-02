@@ -371,6 +371,23 @@ fn arr_list(t: &str, zero: &str, items: &[String], e: usize) -> String {
     format!("[{}]", v.join(", "))
 }
 
+/// 暗黙 DO `(式, v = 1, 3)` を、整数の範囲が分かるときだけ項目の並びに展開する(print 用)。
+fn expand_implied(it: &str) -> Vec<String> {
+    let it = it.trim();
+    if let Some(c) = Regex::new(r"^\((.+),\s*(\w+)\s*=\s*(-?\d+)\s*,\s*(-?\d+)\s*\)$").unwrap().captures(it) {
+        let (a, b): (i64, i64) = (c[3].parse().unwrap_or(1), c[4].parse().unwrap_or(0));
+        let re = Regex::new(&format!(r"\b{}\b", regex::escape(&c[2]))).unwrap();
+        let mut v = vec![];
+        for k in a..=b {
+            for x in split_commas(&c[1]) {
+                v.push(re.replace_all(x.trim(), k.to_string().as_str()).to_string());
+            }
+        }
+        return v;
+    }
+    vec![it.to_string()]
+}
+
 pub(crate) fn split_commas(s: &str) -> Vec<String> {
     let (mut v, mut d, mut q, mut cur) = (vec![], 0, None::<char>, String::new());
     for c in s.chars() {
@@ -1022,7 +1039,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             // gfortran の `print *`: 各項目の前に空白 1 個、整数は幅 11、文字列はそのまま(実機 gfortran 16 で確認)
             let (mut f, mut a) = (String::new(), vec![]);
             let mut prev_chr = false; // gfortran は文字どうしが続くとき区切りの空白を入れない
-            for it in split_commas(c.get(1).map(|x| x.as_str()).unwrap_or("")) {
+            for it in split_commas(c.get(1).map(|x| x.as_str()).unwrap_or("")).into_iter().flat_map(|x| expand_implied(&x)) {
                 let it = it.trim();
                 let was_chr = prev_chr;
                 prev_chr = false;
@@ -1084,6 +1101,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
         } else if let Some(c) = Regex::new(r"(?i)^deallocate\s*\(\s*(\w+)\s*\)$").unwrap().captures(l) {
             out.push_str(&format!("{ind}{}.clear();\n", &c[1]));
+        } else if let Some(c) = Regex::new(r"(?i)^(\w+)\s*=\s*reshape\s*\(\s*(?:\(/(.*?)/\)|\[(.*?)\])\s*,\s*(?:\(/(.*?)/\)|\[(.*?)\])\s*\)$").unwrap().captures(l).filter(|c| ARRS.with(|a| a.borrow().contains(&c[1]))) {
+            let items: Vec<String> = split_commas(c.get(2).or(c.get(3)).map(|m| m.as_str()).unwrap_or("")).iter().map(|x| ops(x.trim())).collect();
+            let sh: Vec<String> = split_commas(c.get(4).or(c.get(5)).map(|m| m.as_str()).unwrap_or("")).iter().map(|x| ops(x.trim())).collect();
+            if sh.len() == 2 {
+                out.push_str(&format!("{ind}{{ let __l = [{}]; let __r = ({}) as usize; for __k in 0..__l.len() {{ {}[__k % __r + 1][__k / __r + 1] = __l[__k]; }} }}\n", items.join(", "), sh[0], &c[1]));
+            } else {
+                out.push_str(&format!("{ind}// TODO(f2rust): reshape は2次元のみ対応: {l}\n"));
+            }
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\(/.*/\)|\[.*\])$").unwrap().captures(l).filter(|c| ARRS.with(|a| a.borrow().contains(&c[1]))) {
             let body = c[2].trim_start_matches("(/").trim_end_matches("/)").trim_start_matches('[').trim_end_matches(']').to_string();
             let items: Vec<String> = split_commas(&body).iter().map(|x| ops(x.trim())).collect();
