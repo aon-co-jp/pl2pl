@@ -47,6 +47,9 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     s = Regex::new(r"math\.sqrt\(([^()]*)\)").unwrap().replace_all(&s, "f64::sqrt($1)").into_owned();
     s = Regex::new(r"math\.pi\b").unwrap().replace_all(&s, "std::f64::consts::PI").into_owned();
     s = Regex::new(r"\babs\(([^()]*)\)").unwrap().replace_all(&s, "i64::abs($1)").into_owned();
+    if want != T::F {
+        s = Regex::new(r"(-?\w+|\([^()]*\))\s*//\s*(\w+)").unwrap().replace_all(&s, "i64::div_euclid($1, $2)").into_owned();
+    }
     s = s.replace("//", "/");
     s = Regex::new(r"\bTrue\b").unwrap().replace_all(&s, "true").into_owned();
     s = Regex::new(r"\bFalse\b").unwrap().replace_all(&s, "false").into_owned();
@@ -65,7 +68,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     s = Regex::new(r"(\w+|\([^()]*\))\s*\*\*\s*(\w+)").unwrap().replace_all(&s, |c: &regex::Captures| {
         if want == T::F { format!("f64::powf({}, {} as f64)", &c[1], &c[2]) } else { format!("i64::pow({}, {} as u32)", &c[1], &c[2]) }
     }).into_owned();
-    s = Regex::new(r"(\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "($1).rem_euclid($2)").into_owned();
+    s = Regex::new(r"(-?\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "i64::rem_euclid($1, $2)").into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
     list_fix(&s)
 }
