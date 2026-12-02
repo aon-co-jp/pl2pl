@@ -45,6 +45,10 @@ fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> boo
 }
 
 fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
+    if let Some(c) = Regex::new(r"^(.+?)\s+if\s+(.+?)\s+else\s+(.+)$").unwrap().captures(e.trim()) {
+        let cf = if Regex::new(r"\d\.\d|/").unwrap().is_match(&c[2]) { T::F } else { T::I };
+        return format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&c[2], cf, vars), conv_expr(&c[1], want, vars), conv_expr(&c[3], want, vars));
+    }
     let mut s = e.trim().to_string();
     s = Regex::new(r"math\.sqrt\(([^()]*)\)").unwrap().replace_all(&s, "f64::sqrt($1)").into_owned();
     s = Regex::new(r"math\.pi\b").unwrap().replace_all(&s, "std::f64::consts::PI").into_owned();
@@ -223,8 +227,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = prt.captures(t) {
             let mut f = vec![];
             let mut a = vec![];
+            let mut sep = " ".to_string();
+            let mut endc = "\n".to_string();
+            let mut pargs: Vec<String> = vec![];
             for x in split_args(&c[1]) {
-                if Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) && !x.starts_with('"') {
+                if let Some(v) = x.strip_prefix("sep=") { sep = v.trim().trim_matches(|ch| ch == '"' || ch == '\'').to_string(); }
+                else if let Some(v) = x.strip_prefix("end=") { endc = v.trim().trim_matches(|ch| ch == '"' || ch == '\'').replace("\n", "\n"); }
+                else { pargs.push(x); }
+            }
+            for x in pargs {
+                if Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, ftype(&x, &vars), &vars)));
                 } else
@@ -255,7 +267,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     a.push(conv_expr(&x, T::I, &vars));
                 }
             }
-            sink.push_str(&format!("{pad}println!(\"{}\"{}{});\n", f.join(" "), if a.is_empty() { "" } else { ", " }, a.join(", ")));
+            let fmt = format!("{}{}", f.join(&sep.replace('{', "{{").replace('}', "}}")), endc.replace('{', "{{").replace('}', "}}").replace('\n', "\n"));
+            sink.push_str(&format!("{pad}print!(\"{}\"{}{});\n", fmt, if a.is_empty() { "" } else { ", " }, a.join(", ")));
         } else if let Some(r) = t.strip_prefix("return ") {
             sink.push_str(&format!("{pad}return {};\n", fix_calls(&conv_expr(r, ret_t, &vars), &fns)));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*=\s*(.+?)\s*,\s*(.+)$").unwrap().captures(t) {
