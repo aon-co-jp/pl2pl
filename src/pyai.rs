@@ -191,6 +191,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
         }
     }
+    if !seen_v.is_empty() {
+        rep.push(format!("{name}: 自作する場合の届け方: Rust で作り、RPoRea の C ABI(検証済み: Python・Mojo・Android)を通して Rust・Python(ctypes)・Mojo/RMojo のどこからも同じ部品を呼べるようにする(サーバー機能は RPoem、画面・連携は RPoRea を併用)"));
+    }
     if score == 0 {
         rep.push(format!("{name}: Python 3(変更なし)"));
         return out_files;
