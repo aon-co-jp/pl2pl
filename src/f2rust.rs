@@ -1132,8 +1132,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             // where (a op x) a = v: 同じ1次元配列の要素ごとの条件つき代入
             let op = if &c[2] == "/=" { "!=" } else { &c[2] };
             if c[1] != c[4] {
-                let el = c.get(7).map_or(String::new(), |e| format!(" else {{ {}[__k] = {}; }}", &c[4], ops(e.as_str().trim())));
-                out.push_str(&format!("{ind}for __k in 1..{}.len() {{ if {}[__k] {} {} {{ {}[__k] = {}; }}{} }}\n", &c[1], &c[1], op, ops(c[3].trim()), &c[4], ops(c[5].trim()), el));
+                // 右辺の配列名(添字なし)は同じ添字の要素にする
+                let names: Vec<String> = ARRS.with(|a| a.borrow().iter().cloned().collect());
+                let sub = |e: &str| -> String {
+                    let mut r = e.trim().to_string();
+                    for n in &names {
+                        let re = Regex::new(&format!(r"\b{}\b(\s*[(\[])?", regex::escape(n))).unwrap();
+                        r = re.replace_all(&r, |m: &regex::Captures| if m.get(1).is_some() { m[0].to_string() } else { format!("{n}[__k]") }).into_owned();
+                    }
+                    ops(&r)
+                };
+                let el = c.get(7).map_or(String::new(), |e| format!(" else {{ {}[__k] = {}; }}", &c[4], sub(e.as_str())));
+                out.push_str(&format!("{ind}for __k in 1..{}.len() {{ if {}[__k] {} {} {{ {}[__k] = {}; }}{} }}\n", &c[1], &c[1], op, sub(&c[3]), &c[4], sub(&c[5]), el));
             } else {
             out.push_str(&format!("{ind}for __v in {}[1..].iter_mut() {{ if *__v {} {} {{ *__v = {}; }}{} }}
 ", &c[1], op, ops(c[3].trim()), ops(c[5].trim()), c.get(7).map_or(String::new(), |e| format!(" else {{ *__v = {}; }}", ops(e.as_str().trim())))));
