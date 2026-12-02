@@ -188,6 +188,29 @@ pub(crate) fn ops(e: &str) -> String {
     s
 }
 
+/// 配列の初期値リスト `(/ 1, 2, 3 /)` または `[1, 2, 3]` の要素(なければ None)。
+fn init_list(init: &str) -> Option<Vec<String>> {
+    let t = init.trim();
+    let inner = if t.starts_with("(/") && t.ends_with("/)") {
+        &t[2..t.len() - 2]
+    } else if t.starts_with('[') && t.ends_with(']') {
+        &t[1..t.len() - 1]
+    } else {
+        return None;
+    };
+    Some(split_commas(inner).into_iter().map(|x| x.trim().to_string()).collect())
+}
+
+/// 数値配列の初期値(添字 1 始まりなので先頭は未使用の 0 番)。e は要素数+1。
+fn arr_list(t: &str, zero: &str, items: &[String], e: usize) -> String {
+    let mut v = vec![zero.to_string()];
+    for x in items {
+        v.push(format!("({}) as {t}", ops(x)));
+    }
+    v.resize(e.max(v.len()), zero.to_string());
+    format!("[{}]", v.join(", "))
+}
+
 pub(crate) fn split_commas(s: &str) -> Vec<String> {
     let (mut v, mut d, mut q, mut cur) = (vec![], 0, None::<char>, String::new());
     for c in s.chars() {
@@ -271,11 +294,13 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String, String)>) {
                             continue;
                         }
                         let ds: Vec<&str> = d.split(',').collect();
-                        let init = init.as_deref().map(ops).unwrap_or_else(|| zero.to_string());
+                        let init0 = init.clone();
+                        let init = init.as_deref().filter(|b| init_list(b).is_none()).map(ops).unwrap_or_else(|| zero.to_string());
                         match ds.len() {
                             1 => {
                                 if let Some(e) = size(ds[0]) {
-                                    vars.push((bn, format!("[{t}; {e}]"), format!("[{init}; {e}]"), format!("arr:{t}")));
+                                    let lst = init0.as_deref().and_then(init_list).map(|it| arr_list(t, zero, &it, e));
+                                    vars.push((bn, format!("[{t}; {e}]"), lst.unwrap_or_else(|| format!("[{init}; {e}]")), format!("arr:{t}")));
                                 }
                             }
                             2 => {
@@ -607,8 +632,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                                     STRS.with(|x| x.borrow_mut().insert(an.clone()));
                                     STRARR.with(|x| x.borrow_mut().insert(an.clone()));
                                     STRLEN.with(|x| x.borrow_mut().insert(an.clone(), k));
-                                    out.push_str(&format!("{ind}let mut {an}: Vec<String> = vec![\" \".repeat({k}); {}];
-", m + 1));
+                                    if let Some(it) = init_raw.as_deref().and_then(init_list) {
+                                        let mut v = vec![format!("\" \".repeat({k})")];
+                                        for x in &it {
+                                            v.push(format!("__pad(&({}), {k})", sx(x)));
+                                        }
+                                        v.resize(m + 1, format!("\" \".repeat({k})"));
+                                        out.push_str(&format!("{ind}let mut {an}: Vec<String> = vec![{}];\n", v.join(", ")));
+                                    } else {
+                                        out.push_str(&format!("{ind}let mut {an}: Vec<String> = vec![\" \".repeat({k}); {}];\n", m + 1));
+                                    }
                                 }
                                 _ => {
                                     todo += 1;
@@ -641,6 +674,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         break 'one;
                     }
                     let init = match &init_raw {
+                        Some(b) if init_list(b).is_some() => "0".to_string(),
                         Some(b) => ops(b),
                         None => if t == "bool" { "false".into() } else if t == "i32" { "0".into() } else { "0.0".into() },
                     };
@@ -670,7 +704,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                                 }
                             }
                             None => {
-                                if e1.is_some() {
+                                if let (Some(k), Some(it)) = (size(&d2), init_raw.as_deref().and_then(init_list)) {
+                                    out.push_str(&format!("{ind}let mut {an}: [{t}; {e1v}] = {};\n", arr_list(t, z, &it, k)));
+                                } else if e1.is_some() {
                                     out.push_str(&format!("{ind}let mut {an}: [{t}; {e1v}] = [{z}; {e1v}];\n"));
                                 } else {
                                     out.push_str(&format!("{ind}let mut {an}: Vec<{t}> = vec![{z}; {e1v}];\n"));
