@@ -666,3 +666,7 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - 2026-12-03 f2rust: 複数文のwhereブロックと右辺の配列名置換(f64、f1〜f64一致) / multi-statement where blocks and rhs array substitution (f1-f64 match). 未了=3次元where / open: 3-D where.
 
 - 2026-12-03 f2rust: 3次元whereと3次元全配列代入(f65) / 3-D where and whole-array assignment (f65). 未了=3次元の要素ごとの組込み関数・vsnprintf / open: 3-D intrinsics, vsnprintf.
+
+## 2026-12-03 c2rust: vfprintf
+日本語: `vfprintf(stdout/stderr, fmt, ap)` を使う可変長ラッパーを呼び出し側へ展開(c_vfprintf.c が gcc と標準出力・標準エラーとも一致、cargo test 全件成功)。未対応: vsnprintf ラッパー、書式が文字列リテラルでない呼び出し。
+English: variadic wrappers using `vfprintf(stdout/stderr, fmt, ap)` are inlined at call sites (c_vfprintf.c matches gcc on stdout and stderr; all cargo tests pass). Not yet: vsnprintf wrappers, non-literal formats.
