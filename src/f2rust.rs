@@ -8,6 +8,7 @@ include!("f2rust_ext.rs");
 
 thread_local! { static INTS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static DBLS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
+thread_local! { static ARR3: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static ARR2: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static ARRS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static LOGS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
@@ -175,7 +176,7 @@ for (nm, op) in [("maxloc", ">"), ("minloc", "<")] {
     }
     // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
     // size(a) / size(a, 1) / size(a, 2)(確保は 0..=N なので長さ-1)。
-    s = Regex::new(r"(?i)\bsize\s*\(\s*([A-Za-z_]\w*)\s*(?:,\s*([12])(?:\.0+)?\s*)?\)")
+    s = Regex::new(r"(?i)\bsize\s*\(\s*([A-Za-z_]\w*)\s*(?:,\s*([123])(?:\.0+)?\s*)?\)")
         .unwrap()
         .replace_all(&s, |c: &regex::Captures| {
             if !ARRS.with(|a| a.borrow().contains(&c[1])) {
@@ -183,6 +184,8 @@ for (nm, op) in [("maxloc", ">"), ("minloc", "<")] {
             }
             let a = &c[1];
             match c.get(2).map(|m| m.as_str()) {
+                Some("3") if ARR3.with(|x| x.borrow().contains(a)) => format!("(({a}[0][0].len() - 1) as i32)"),
+                None if ARR3.with(|x| x.borrow().contains(a)) => format!("((({a}.len() - 1) * ({a}[0].len() - 1) * ({a}[0][0].len() - 1)) as i32)"),
                 Some("2") => format!("(({a}[0].len() - 1) as i32)"),
                 None if ARR2.with(|x| x.borrow().contains(a)) => format!("((({a}.len() - 1) * ({a}[0].len() - 1)) as i32)"),
                 _ => format!("(({a}.len() - 1) as i32)"),
@@ -232,6 +235,14 @@ for (nm, op) in [("maxloc", ">"), ("minloc", "<")] {
             }
             let a = &c[2];
             let z = if INTS.with(|s| s.borrow().contains(a)) { "0i32" } else if REALS.with(|s| s.borrow().contains(a)) { "0f32" } else { "0f64" };
+            if ARR3.with(|s| s.borrow().contains(a)) {
+                let it = format!("{a}[1..].iter().flat_map(|p| p[1..].iter()).flat_map(|r| r[1..].iter())");
+                return match c[1].to_lowercase().as_str() {
+                    "sum" => format!("{it}.fold({z}, |x, y| x + *y)"),
+                    "maxval" => format!("{it}.fold({a}[1][1][1], |x, y| if *y > x {{ *y }} else {{ x }})"),
+                    _ => format!("{it}.fold({a}[1][1][1], |x, y| if *y < x {{ *y }} else {{ x }})"),
+                };
+            }
             if ARR2.with(|s| s.borrow().contains(a)) {
                 let it = format!("{a}[1..].iter().flat_map(|r| r[1..].iter())");
                 return match c[1].to_lowercase().as_str() {
@@ -971,6 +982,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     let dim = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*(?:,\s*(\w+)\s*)?\)$").unwrap();
                     if let Some(d3c) = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\)$").unwrap().captures(&n) {
                         let an = d3c[1].to_string();
+                        ARR3.with(|a| a.borrow_mut().insert(an.clone()));
                         ARRS.with(|a| a.borrow_mut().insert(an.clone()));
                         match t {
                             "i32" => INTS.with(|s| s.borrow_mut().insert(an.clone())),
