@@ -8,6 +8,7 @@ include!("f2rust_ext.rs");
 
 thread_local! { static INTS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static DBLS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
+thread_local! { static ARR2: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static ARRS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static LOGS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static REALS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
@@ -230,6 +231,14 @@ for (nm, op) in [("maxloc", ">"), ("minloc", "<")] {
             }
             let a = &c[2];
             let z = if INTS.with(|s| s.borrow().contains(a)) { "0i32" } else if REALS.with(|s| s.borrow().contains(a)) { "0f32" } else { "0f64" };
+            if ARR2.with(|s| s.borrow().contains(a)) {
+                let it = format!("{a}[1..].iter().flat_map(|r| r[1..].iter())");
+                return match c[1].to_lowercase().as_str() {
+                    "sum" => format!("{it}.fold({z}, |x, y| x + *y)"),
+                    "maxval" => format!("{it}.fold({a}[1][1], |x, y| if *y > x {{ *y }} else {{ x }})"),
+                    _ => format!("{it}.fold({a}[1][1], |x, y| if *y < x {{ *y }} else {{ x }})"),
+                };
+            }
             match c[1].to_lowercase().as_str() {
                 "sum" => format!("{a}[1..].iter().fold({z}, |x, y| x + *y)"),
                 "maxval" => format!("{a}[1..].iter().fold({a}[1], |x, y| if *y > x {{ *y }} else {{ x }})"),
@@ -975,6 +984,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         let e1v = e1.clone().unwrap_or_else(|| format!("(({}) as usize + 1)", ops(&d2)));
                         match &d3 {
                             Some(d3) => {
+                                ARR2.with(|a| a.borrow_mut().insert(an.clone()));
                                 let e2 = size(d3).map(|k| k.to_string());
                                 let e2v = e2.clone().unwrap_or_else(|| format!("(({}) as usize + 1)", ops(d3)));
                                 if let (Some(k1), Some(k2), Some((it, r, c))) = (size(&d2), size(d3), init_raw.as_deref().and_then(reshape_init)) {
