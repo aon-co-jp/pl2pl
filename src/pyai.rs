@@ -64,6 +64,15 @@ fn fix_line(l: &str) -> (String, usize) {
     sub!(&mut s, r"\.iterkeys\s*\(\s*\)", ".keys()");
     sub!(&mut s, r"([\w.\]\)]+)\.has_key\(\s*([^()]+?)\s*\)", "($2 in $1)");
     sub!(&mut s, r"^(\s*)except\s+([\w.()]+)\s*,\s*(\w+)\s*:", "${1}except $2 as $3:");
+    for (old, new) in STDLIB_RENAMES {
+        let re = format!(r"^(\s*)import\s+{old}\b(\s+as\s+\w+)?\s*$");
+        let r = Regex::new(&re).unwrap();
+        if let Some(c) = r.captures(&s.clone()) {
+            let alias = c.get(2).map(|m| m.as_str().to_string()).unwrap_or_else(|| format!(" as {old}"));
+            s = format!("{}import {new}{alias}", &c[1]);
+            n += 1;
+        }
+    }
     sub!(&mut s, r"<>", "!=");
     sub!(&mut s, r"^(\s*)raise\s+(\w+)\s*,\s*(.+?)\s*$", "${1}raise $2($3)");
     (s, n)
@@ -90,6 +99,38 @@ fn leftovers(src: &str) -> Vec<String> {
     }
     v
 }
+
+/// Python 2 → 3 で名前だけ変わった標準ライブラリ(`import 旧 [as x]` を安全に直せるもの)。
+/// 別名が無い場合は `as 旧` を付けて、以降の `旧.関数()` をそのまま動かす。
+const STDLIB_RENAMES: &[(&str, &str)] = &[
+    ("ConfigParser", "configparser"),
+    ("Queue", "queue"),
+    ("cPickle", "pickle"),
+    ("Tkinter", "tkinter"),
+    ("httplib", "http.client"),
+    ("urlparse", "urllib.parse"),
+    ("SocketServer", "socketserver"),
+    ("cookielib", "http.cookiejar"),
+    ("commands", "subprocess"),
+];
+
+/// Python の片方の版でしか動かない第三者ライブラリ → 代わりの道。
+/// どちらの版にも代替が無い場合は、Rust(必要なら RPoem / RPoRea を組み合わせて)自作する候補として報告する。
+const VERSION_ONLY: &[(&str, &str)] = &[
+    ("MySQLdb", "Python 2 専用。mysqlclient か PyMySQL(Python 3)へ。Rust なら sqlx(RPoem の DB 層)"),
+    ("urllib2", "Python 2 専用。urllib.request / requests へ。Rust なら reqwest"),
+    ("PIL", "Pillow(Python 3)へ。Rust なら image クレート"),
+    ("mechanize", "Python 2 専用で後継なし。Rust(reqwest + scraper)で自作、画面付きは RPoRea"),
+    ("twisted", "古い版は Python 2 専用。新しい版は Python 3。Rust なら tokio(+ RPoem)"),
+    ("gevent", "Python 3 版あり。Rust なら tokio"),
+    ("asyncio", "Python 3 専用(3.4+)。Python 2 側へは戻せないので Rust(tokio)側へ寄せる"),
+    ("dataclasses", "Python 3.7+ 専用。Rust の struct + serde へ"),
+    ("typing", "Python 3 専用の型ヒント。Rust の型へそのまま写せる"),
+    ("pathlib", "Python 3 専用。Rust の std::path"),
+    ("fastapi", "Python 3 専用。RFastAPI(自前、Rust 実装)へ"),
+    ("flask", "Python 3 でも動く。RPoem / RPoRea へ 2poem・2RPoRea で変換"),
+    ("django", "Python 3 でも動く。RPoem / RPoRea へ 2poem・2RPoRea で変換"),
+];
 
 /// import 名 → (Rust 側の対応先, 自前の部品や補足)。
 const AI_LIBS: &[(&str, &str, &str)] = &[
@@ -139,6 +180,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     for (lib, rust, note) in &libs {
         rep.push(format!("{name}: AI/数値ライブラリ {lib} → Rust: {rust}{}", if note.is_empty() { String::new() } else { format!("({note})") }));
     }
+    let imp = Regex::new(r"(?m)^\s*(?:import|from)\s+([A-Za-z_]\w*)").unwrap();
+    let mut seen_v: Vec<String> = vec![];
+    for c in imp.captures_iter(src) {
+        let m = c[1].to_string();
+        if let Some((_, how)) = VERSION_ONLY.iter().find(|e| e.0 == m) {
+            if !seen_v.contains(&m) {
+                rep.push(format!("{name}: 版に依存するライブラリ {m} → {how}"));
+                seen_v.push(m);
+            }
+        }
+    }
     if score == 0 {
         rep.push(format!("{name}: Python 3(変更なし)"));
         return out_files;
@@ -169,6 +221,14 @@ mod tests {
         let t = &o[0].1;
         assert!(t.contains("range(3)") && t.contains("print(i, (i in d))") && t.contains("input()") && t.contains("except ValueError as e:") && t.contains("raise ValueError(\"bad\")") && t.contains("1 != 2") && t.contains("print()"), "{t}");
         assert!(r.iter().any(|x| x.contains("numpy") && x.contains("ndarray")), "{r:?}");
+    }
+    #[test]
+    fn renames_and_version_only() {
+        let mut r = vec![];
+        let o = convert("import ConfigParser\nimport urllib2\nimport Queue as q\nprint 1\n", "c.py", &mut r);
+        let t = &o[0].1;
+        assert!(t.contains("import configparser as ConfigParser") && t.contains("import queue as q"), "{t}");
+        assert!(r.iter().any(|x| x.contains("urllib2") && x.contains("reqwest")), "{r:?}");
     }
     #[test]
     fn py3_untouched() {
