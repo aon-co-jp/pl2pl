@@ -645,3 +645,8 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 
 - **2026-12-02 f39**: 日本語: 文字列の連結 //・	rim・len_trim・論理型(.and./.not.)の試験(f39)が gfortran と出力一致(実測)。English: the string/logical sample (f39: //, 	rim, len_trim, .and./.not.) matches gfortran (measured).
 
+
+
+## 2026-12-02 自作部品の届け先に JavaScript・TypeScript 系を追加 / JS and TS family added as delivery targets
+**日本語**: 自作部品の届け先に、JavaScript・TypeScript・RS-TypeScript(RTypeScript)・RHTML・RCSS を追加した。経路は2つ: (1)RPoRea / RPoem のサーバー越しの Connect 呼び出し(ブラウザの `fetch`、新しい REST は作らない)、(2)画面側で使う部品は WASM。Rust・Python・Mojo / RMojo は RPoRea の C ABI(検証済み)。**未検証**: JavaScript・TypeScript・RS-TypeScript・RHTML・RCSS からの実呼び出しはまだ試していない(設計のみ)。pyai は版専用ライブラリを見つけると、この届け方を報告に出す。実測: f2rust の実数出力(`sqrt`・`real()` が単精度 9 桁になる修正、f40)を含め f1〜f40 の40件が gfortran と出力一致、cargo test 全件成功。
+**English**: JavaScript, TypeScript, RS-TypeScript (RTypeScript), RHTML and RCSS are added as delivery targets for self-built components. Two routes: (1) Connect calls through an RPoRea / RPoem server (browser `fetch`; no new REST), and (2) WASM for parts used on the page. Rust, Python and Mojo / RMojo use RPoRea's C ABI (verified). **Unverified**: real calls from JavaScript, TypeScript, RS-TypeScript, RHTML and RCSS have not been tried (design only). pyai prints this route when it finds a version-tied library. Measured: all 40 f2rust samples (f1 to f40) match gfortran, including the real-number print fix for `sqrt` and `real()` (single precision, 9 digits; f40), and all cargo tests pass.

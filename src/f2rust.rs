@@ -15,7 +15,12 @@ thread_local! { static REALS: std::cell::RefCell<std::collections::HashSet<Strin
 /// 単精度(real)だけの式か。gfortran の `print *` は real を有効数字 9 桁、double を 17 桁で出す。
 fn is_real_expr(e: &str) -> bool {
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
-    ids.iter().any(|i| REALS.with(|s| s.borrow().contains(i))) && ids.iter().all(|i| REALS.with(|s| s.borrow().contains(i)) || INTS.with(|s| s.borrow().contains(i)))
+    // 組み込み関数名(sqrt など)は型を持たないので無視する。real(...) は単精度の実数の印にする。
+    const FUNCS: &[&str] = &["sqrt", "sin", "cos", "exp", "log", "abs", "max", "min", "mod", "real", "int"];
+    let vars: Vec<&String> = ids.iter().filter(|i| !FUNCS.contains(&i.to_lowercase().as_str())).collect();
+    let real_mark = ids.iter().any(|i| i.eq_ignore_ascii_case("real") || i.eq_ignore_ascii_case("sqrt"));
+    (vars.iter().any(|i| REALS.with(|s| s.borrow().contains(*i))) || (real_mark && !vars.is_empty()))
+        && vars.iter().all(|i| REALS.with(|s| s.borrow().contains(*i)) || INTS.with(|s| s.borrow().contains(*i)))
 }
 
 /// gfortran の list-directed 出力(G 形式)を再現する補助関数。生成する Rust に入れる。
