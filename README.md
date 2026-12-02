@@ -518,3 +518,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - py2rust: 文字列リスト対応(p17) / string lists supported (p17). 未了=dict・クラス・例外 / open: dict, classes, exceptions.
 
 - py2rust: dict対応(p18、値は整数のみ) / dict supported (p18, integer values only). 未了=クラス・例外 / open: classes, exceptions.
+
+- py2rust: 例外対応(p19) / exceptions supported (p19). 未了=クラス / open: classes.
