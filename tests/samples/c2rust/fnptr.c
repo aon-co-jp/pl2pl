@@ -1,9 +1,14 @@
 #include <stdio.h>
-int twice(int x) { return x * 2; }
-int sq(int x) { return x * x; }
-int apply(int (*f)(int), int v) { return f(v); }
+
+int add(int a, int b) { return a + b; }
+int mul(int a, int b) { return a * b; }
+
+int apply(int (*f)(int, int), int x, int y) {
+    return f(x, y);
+}
+
 int main(void) {
-  int (*g)(int) = sq;
-  printf("%d %d %d\n", apply(twice, 4), apply(sq, 5), g(3));
-  return 0;
+    printf("%d\n", apply(add, 3, 4));
+    printf("%d\n", apply(mul, 3, 4));
+    return 0;
 }
