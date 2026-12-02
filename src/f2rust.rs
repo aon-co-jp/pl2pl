@@ -664,6 +664,8 @@ fn mod_prelude(out: &mut String, vars: &[(String, String, String, String)], shad
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    ARR3.with(|x| x.borrow_mut().clear());
+    ARR2.with(|x| x.borrow_mut().clear());
     let expanded = expand_oneline_if(&expand_select_case(&expand_data(src)));
     let (stripped, modvars) = strip_modules(&expanded);
     let src = stripped.as_str();
@@ -1144,6 +1146,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let sh: Vec<String> = split_commas(c.get(4).or(c.get(5)).map(|m| m.as_str()).unwrap_or("")).iter().map(|x| ops(x.trim())).collect();
             if sh.len() == 2 {
                 out.push_str(&format!("{ind}{{ let __l = [{}]; let __r = ({}) as usize; for __k in 0..__l.len() {{ {}[__k % __r + 1][__k / __r + 1] = __l[__k]; }} }}\n", items.join(", "), sh[0], &c[1]));
+            } else if sh.len() == 3 {
+                out.push_str(&format!("{ind}{{ let __l = [{}]; let __r = ({}) as usize; let __c = ({}) as usize; for __k in 0..__l.len() {{ {}[__k % __r + 1][(__k / __r) % __c + 1][__k / (__r * __c) + 1] = __l[__k]; }} }}
+", items.join(", "), sh[0], sh[1], &c[1]));
             } else {
                 out.push_str(&format!("{ind}// TODO(f2rust): reshape は2次元のみ対応: {l}\n"));
             }
