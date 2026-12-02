@@ -97,5 +97,13 @@ RFastAPI garde la **spécification d'être utilisable depuis Mojo** (syntaxe Pyt
 - `f2rust` gère maintenant DO avec un pas, les boucles imbriquées ou exécutées zéro fois, l'affichage de `real` / `double precision`, `**`, les tableaux à une et deux dimensions, `parameter`, les expressions mêlant réels et entiers, les fonctions intrinsèques, `do while`, `exit` / `cycle` et `logical`. Les exemples f1 à f17 correspondent à gfortran. Pas encore : `character`, les sous-programmes et fonctions, la sortie formatée.
 - 88 tests unitaires réussissent. Reste à faire : la lecture des fichiers N88-BASIC en code intermédiaire (il faut une table des jetons et de vrais fichiers enregistrés).
 
+
+## 2026-12-02 py2rust (Python vers Rust)
+
+- Ajout de `pl2pl py2rust <dir> --out <dir>` : il convertit du Python simple en Rust (int/float/str, calculs, print et f-strings, if/elif/else, while/break/continue, `for … in range`, fonctions et récursion, listes, listes de chaînes, dict à valeurs entières, exceptions avec try/except/finally/raise, classes, listes en paramètre et en valeur de retour, arguments nommés, contournement des mots réservés de Rust, `math.sqrt/pi`). Les exemples p1 à p23 donnent la même sortie que python3. Pas encore : l'héritage et les méthodes de chaînes (laissés en lignes TODO).
+- Limite : les entiers Python n'ont pas de taille maximale, mais le code converti utilise `i64` (jusqu'à environ 9,2×10^18) ; les très grandes valeurs, comme de grandes factorielles, débordent donc (`i128` ou grands entiers plus tard).
+- `f2rust` : le `where` à 2 dimensions et l'affectation d'un tableau entier (f63) fonctionnent maintenant. Reste à faire : le `where` à 3 dimensions.
+- `c2rust` : `va_copy` fonctionne maintenant (c_variadic5). Reste à faire : passer une `va_list` à `vprintf` et aux fonctions semblables.
+
 ## En savoir plus
 [LANGUAGES.md](../../LANGUAGES.md) (liste des langages) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinaisons) / [DESIGN.md](../../DESIGN.md) (la conception, écrite par le propriétaire) / [components/README.md](../../../components/README.md) (éléments fournis avec l'outil). Ces fichiers sont en japonais.

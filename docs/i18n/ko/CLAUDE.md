@@ -64,3 +64,9 @@ RFastAPI는 **Mojo에서 사용할 수 있는 사양**을 유지합니다(Python
 - s390x(IBM Z, 빅 엔디언)를 QEMU에서 확인했습니다. `c2rust` 샘플 45개, `basic2rust` 출력, `f2rust`(17개 중 17개), COBOL 크로스 빌드(`CROSS=s390x-linux-gnu bash build.sh`, 샘플 9개)의 결과가 모두 x86_64와 일치했습니다. 실제 IBM Z 기기와 z/OS는 확인하지 못했습니다.
 - `f2rust`는 이제 증분이 있는 DO, 중첩 및 0회 반복, `real` / `double precision` 출력, `**`, 1차원·2차원 배열, `parameter`, 실수와 정수가 섞인 식, 내장 함수, `do while`, `exit` / `cycle`, `logical`을 다룹니다. 샘플 f1~f17이 gfortran과 일치합니다. 아직 안 되는 것: `character`, 서브루틴과 함수, 서식이 있는 출력.
 - 단위 테스트 88개가 통과합니다. 아직 남은 일: N88-BASIC 중간 코드 파일 읽기(토큰 표와 실제로 저장된 파일이 필요합니다).
+
+## 2026-12-02 py2rust(Python → Rust)
+
+- `src/py2rust.rs`는 한 줄씩 변환하며, 들여쓰기로 `{}` 위치를 정합니다. 샘플은 `tests/samples/py2rust/`에 있고 python3와 rustc의 출력을 비교해 확인합니다(WSL Ubuntu-24.04).
+- 함정: sed나 perl로 정규식을 쓰면 역슬래시가 사라집니다. 이런 줄은 Edit 도구로 고치세요.
+- 오늘 함께 끝낸 것: `f2rust`의 2차원 `where`(f63)와 `c2rust`의 `va_copy`(c_variadic5). 남은 일: 3차원 `where`, `va_list`를 `vprintf`에 넘기기, py2rust의 상속.

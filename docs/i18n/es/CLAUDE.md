@@ -64,3 +64,9 @@ Este repositorio **no crea nuevas API REST**. Las API que se llaman desde el nav
 - Se comprobó s390x (IBM Z, big-endian) con QEMU: 45 ejemplos de `c2rust`, las salidas de `basic2rust`, `f2rust` (17 de 17) y la compilación cruzada de COBOL (`CROSS=s390x-linux-gnu bash build.sh`, 9 ejemplos) coinciden con los resultados de x86_64. No se han comprobado el hardware IBM Z real ni z/OS.
 - `f2rust` ahora admite DO con paso, bucles anidados y de cero vueltas, la salida de `real` / `double precision`, `**`, matrices de una y dos dimensiones, `parameter`, expresiones que mezclan reales y enteros, funciones intrínsecas, `do while`, `exit` / `cycle` y `logical`. Los ejemplos f1 a f17 coinciden con gfortran. Todavía no: `character`, subrutinas y funciones, salida con formato.
 - Pasan 88 pruebas unitarias. Sigue pendiente: leer archivos N88-BASIC en código intermedio (hace falta una tabla de tokens y archivos guardados reales).
+
+## 2026-12-02 py2rust (Python a Rust)
+
+- `src/py2rust.rs` trabaja línea por línea, y la sangría decide dónde van los `{}`. Los ejemplos están en `tests/samples/py2rust/` y se comprueban comparando la salida de python3 y de rustc (WSL Ubuntu-24.04).
+- Trampa: si se escribe una expresión regular con sed o perl, se pierden las barras invertidas. Corrige esas líneas con la herramienta Edit.
+- También hecho hoy: `where` de 2 dimensiones en `f2rust` (f63) y `va_copy` en `c2rust` (c_variadic5). Pendiente: `where` de 3 dimensiones, pasar una `va_list` a `vprintf`, herencia en py2rust.

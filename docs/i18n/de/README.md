@@ -97,5 +97,13 @@ RFastAPI behält die **Vorgabe, aus Mojo nutzbar zu sein** (Python-Syntax, Rust-
 - `f2rust` kann jetzt DO mit Schrittweite, verschachtelte Schleifen und Schleifen ohne Durchlauf, die Ausgabe von `real` / `double precision`, `**`, ein- und zweidimensionale Felder, `parameter`, gemischte Ausdrücke aus real und integer, eingebaute Funktionen, `do while`, `exit` / `cycle` und `logical`. Die Beispiele f1 bis f17 stimmen mit gfortran überein. Noch nicht: `character`, Unterprogramme und Funktionen, formatierte Ausgabe.
 - 88 Unit-Tests laufen durch. Noch offen: das Lesen von N88-BASIC-Dateien im Zwischencode (dafür braucht es eine Token-Tabelle und echte gespeicherte Dateien).
 
+
+## 2026-12-02 py2rust (Python nach Rust)
+
+- `pl2pl py2rust <dir> --out <dir>` ist neu: Es wandelt einfaches Python in Rust um (int/float/str, Rechnen, print und f-Strings, if/elif/else, while/break/continue, `for … in range`, Funktionen und Rekursion, Listen, Stringlisten, Dicts mit ganzzahligen Werten, Ausnahmen mit try/except/finally/raise, Klassen, Listen als Parameter und Rückgabewerte, Schlüsselwortargumente, Umgehung reservierter Rust-Wörter, `math.sqrt/pi`). Die Beispiele p1 bis p23 stimmen mit der Ausgabe von python3 überein. Noch nicht: Vererbung und String-Methoden (bleiben als TODO-Zeilen).
+- Grenze: Python-Ganzzahlen haben keine Größenbeschränkung, der umgewandelte Code nutzt aber `i64` (bis etwa 9,2×10^18). Sehr große Werte wie große Fakultäten laufen daher über (`i128` oder Bignums später).
+- `f2rust`: Zweidimensionales `where` und Zuweisung an ganze Arrays (f63) funktionieren jetzt. Noch offen: dreidimensionales `where`.
+- `c2rust`: `va_copy` funktioniert jetzt (c_variadic5). Noch offen: eine `va_list` an `vprintf` und ähnliche Funktionen weitergeben.
+
 ## Mehr erfahren
 [LANGUAGES.md](../../LANGUAGES.md) (Liste der Sprachen) / [COMBINATIONS.md](../../COMBINATIONS.md) (Kombinationen) / [DESIGN.md](../../DESIGN.md) (der Entwurf, vom Eigentümer geschrieben) / [components/README.md](../../../components/README.md) (mitgelieferte Teile). Diese Dateien sind auf Japanisch.

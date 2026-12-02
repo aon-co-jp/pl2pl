@@ -71,3 +71,9 @@ This repository **does not add new REST APIs**. An API called from a browser or 
 - s390x (IBM Z, big-endian) was checked under QEMU: 45 `c2rust` samples, `basic2rust` outputs, `f2rust` (17 of 17) and the COBOL cross-build (`CROSS=s390x-linux-gnu bash build.sh`, 9 samples) all match the x86_64 results. Real IBM Z hardware and z/OS are not checked.
 - `f2rust` now handles DO with a step, nested and zero-trip loops, `real` / `double precision` output, `**`, 1-D and 2-D arrays, `parameter`, mixed real / integer expressions, intrinsic functions, `do while`, `exit` / `cycle` and `logical`. Samples f1 to f17 match gfortran. Not yet: `character`, subroutines and functions, formatted output.
 - 88 unit tests pass. Still open: the N88-BASIC tokenized-file reader (needs a token table and real saved files).
+
+## 2026-12-02 py2rust (Python to Rust)
+
+- `src/py2rust.rs` works line by line, and the indentation decides where the `{}` go. Samples are in `tests/samples/py2rust/` and are checked by comparing python3 and rustc output (WSL Ubuntu-24.04).
+- Trap: writing a regex through sed or perl drops the backslashes. Fix such lines with the Edit tool.
+- Also done today: `f2rust` 2-D `where` (f63) and `c2rust` `va_copy` (c_variadic5). Open: 3-D `where`, passing a `va_list` to `vprintf`, py2rust inheritance.

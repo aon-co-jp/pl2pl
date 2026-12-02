@@ -98,5 +98,13 @@ RFastAPI mantiene la **especificación de poder usarse desde Mojo** (sintaxis de
 - `f2rust` ahora admite DO con paso, bucles anidados y de cero vueltas, la salida de `real` / `double precision`, `**`, matrices de una y dos dimensiones, `parameter`, expresiones que mezclan reales y enteros, funciones intrínsecas, `do while`, `exit` / `cycle` y `logical`. Los ejemplos f1 a f17 coinciden con gfortran. Todavía no: `character`, subrutinas y funciones, salida con formato.
 - Pasan 88 pruebas unitarias. Sigue pendiente: leer archivos N88-BASIC en código intermedio (hace falta una tabla de tokens y archivos guardados reales).
 
+
+## 2026-12-02 py2rust (Python a Rust)
+
+- Se añadió `pl2pl py2rust <dir> --out <dir>`: convierte Python sencillo a Rust (int/float/str, aritmética, print y f-strings, if/elif/else, while/break/continue, `for … in range`, funciones y recursión, listas, listas de cadenas, dict con valores enteros, excepciones con try/except/finally/raise, clases, listas como parámetros y valores de retorno, argumentos con nombre, evitar las palabras reservadas de Rust, `math.sqrt/pi`). Los ejemplos p1 a p23 dan la misma salida que python3. Aún no: herencia y métodos de cadenas (quedan como líneas TODO).
+- Límite: los enteros de Python no tienen tamaño máximo, pero el código convertido usa `i64` (hasta unos 9,2×10^18), así que valores muy grandes, como factoriales grandes, se desbordan (`i128` o enteros enormes más adelante).
+- `f2rust`: ahora funcionan `where` de 2 dimensiones y la asignación de un arreglo completo (f63). Sigue pendiente: `where` de 3 dimensiones.
+- `c2rust`: ahora funciona `va_copy` (c_variadic5). Sigue pendiente: pasar una `va_list` a `vprintf` y funciones parecidas.
+
 ## Más información
 [LANGUAGES.md](../../LANGUAGES.md) (lista de lenguajes) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinaciones) / [DESIGN.md](../../DESIGN.md) (el diseño, escrito por el propietario) / [components/README.md](../../../components/README.md) (piezas que vienen con la herramienta). Estos archivos están en japonés.

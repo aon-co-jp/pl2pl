@@ -99,5 +99,13 @@ RFastAPI 要維持**可從 Mojo 使用的規格**（Python 語法、Rust 實作�
 - `f2rust` 現在支援帶步長的 DO、巢狀與零次迴圈、`real` / `double precision` 的輸出、`**`、一維與二維陣列、`parameter`、實數與整數混合的運算式、內建函式、`do while`、`exit` / `cycle` 以及 `logical`。範例 f1 到 f17 與 gfortran 一致。尚未支援：`character`、副程式與函式、帶格式的輸出。
 - 88 項單元測試通過。仍未完成：N88-BASIC 中間碼檔案的讀取（需要記號表與真實儲存的檔案）。
 
+
+## 2026-12-02 py2rust（Python 轉 Rust）
+
+- 新增 `pl2pl py2rust <dir> --out <dir>`：把簡單的 Python 轉換為 Rust（int/float/str、算術、print 與 f 字串、if/elif/else、while/break/continue、`for … in range`、函式與遞迴、串列、字串串列、值為整數的 dict、try/except/finally/raise 例外、類別、串列作為參數與回傳值、關鍵字參數、Rust 保留字的迴避、`math.sqrt/pi`）。範例 p1 至 p23 與 python3 的輸出一致。尚未支援：繼承與字串方法（保留為 TODO 行）。
+- 限制：Python 的整數沒有大小上限，但轉換後的程式碼使用 `i64`（最大約 9.2×10^18），因此階乘等很大的值會溢位（`i128` 與大整數之後再做）。
+- `f2rust`：現已支援二維 `where` 與整個陣列的賦值（f63）。仍未完成：三維 `where`。
+- `c2rust`：現已支援 `va_copy`（c_variadic5）。仍未完成：把 `va_list` 傳給 `vprintf` 等函式。
+
 ## 了解更多
 [LANGUAGES.md](../../LANGUAGES.md)(語言清單) / [COMBINATIONS.md](../../COMBINATIONS.md)(組合) / [DESIGN.md](../../DESIGN.md)(設計，由擁有者撰寫) / [components/README.md](../../../components/README.md)(附帶的元件)。這些檔案為日文。
