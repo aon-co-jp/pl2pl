@@ -79,7 +79,10 @@ fn leftovers(src: &str) -> Vec<String> {
         (r"\bimport\s+(urllib2|urlparse|ConfigParser|Queue|cPickle|StringIO)\b", "標準ライブラリの改名(urllib2→urllib.request、ConfigParser→configparser、Queue→queue、cPickle→pickle、StringIO→io)を手で直してください"),
         (r#"\bur["']"#,"ur\"..\" の文字列は Python 3 に無いので直してください"),
         (r"\b0[0-7]+\b", "0777 形式の 8 進数は 0o777 へ直してください(該当しない場合は無視)"),
-        (r"`[^`\n]+`", "バッククォートの repr は repr(...) へ直してください"),
+        (r"\.(keys|values|items)\(\)\s*(\[|\.sort|\+)", "keys()/values()/items() はリストでなくなりました。list(...) で包んでください"),
+        (r"\b(map|filter|zip)\s*\([^)]*\)\s*(\[|\+|\.sort)", "map/filter/zip はイテレーターになりました。list(...) で包んでください"),
+        (r"(?m)^(?:[^#\n]*\b\w+\s*/\s*\w+)", "整数どうしの / は Python 3 で小数になります。切り捨てが要る所は // へ(該当しない場合は無視)"),
+        (r"`[^`\n]+`","バッククォートの repr は repr(...) へ直してください"),
     ] {
         if Regex::new(re).unwrap().is_match(src) {
             v.push(msg.to_string());
