@@ -2009,19 +2009,21 @@ fn inline_vprintf_wrappers(src: &str) -> String {
     let mut out = src.to_string();
     'wrapper: for c in def.captures_iter(src) {
         let (name, fmt) = (&c[1], &c[2]);
-        let forward = Regex::new(&format!(r"^vprintf\s*\(\s*{fmt}\s*,\s*\w+\s*\)\s*;$")).unwrap();
+        let forward = Regex::new(&format!(r"^(?:vprintf\s*\(|vfprintf\s*\(\s*(stdout|stderr)\s*,)\s*{fmt}\s*,\s*\w+\s*\)\s*;$")).unwrap();
+        let mut err = false;
         let (mut pre, mut post, mut seen) = (String::new(), String::new(), false);
         for l in c[3].lines() {
             let t = l.trim();
             if t.is_empty() || t.starts_with("va_list ") || t.starts_with("va_start") || t.starts_with("va_end") {
                 continue;
             }
-            if forward.is_match(t) && !seen {
+            if let Some(f) = forward.captures(t).filter(|_| !seen) {
                 seen = true;
-            } else if t.starts_with("printf(") && t.ends_with(");") {
+                err = f.get(1).is_some_and(|s| s.as_str() == "stderr");
+            } else if (t.starts_with("printf(") || t.starts_with("fprintf(stdout,") || t.starts_with("fprintf(stderr,")) && t.ends_with(");") {
                 let dst = if seen { &mut post } else { &mut pre };
                 dst.push_str(t);
-                dst.push(' ');
+                dst.push('\n');
             } else {
                 continue 'wrapper;
             }
@@ -2037,7 +2039,10 @@ fn inline_vprintf_wrappers(src: &str) -> String {
             continue;
         }
         out = call
-            .replace_all(&rest, |m: &regex::Captures| format!("{}{}printf({}); {}", &m[1], pre, &m[2], post))
+            .replace_all(&rest, |m: &regex::Captures| {
+                let head = if err { "fprintf(stderr, " } else { "printf(" };
+                format!("{}{pre}{head}{});\n{post}", &m[1], &m[2])
+            })
             .into_owned();
     }
     out
