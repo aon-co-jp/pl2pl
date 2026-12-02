@@ -152,7 +152,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = def.captures(t) {
             main_vars = vars.clone();
             vars.clear();
-            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).map(|p| { vars.insert(p.to_string(), T::I); format!("{p}: i64") }).collect();
+            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).map(|p| { vars.insert(p.to_string(), T::I); format!("mut {p}: i64") }).collect();
             ret_t = fns[&c[1]];
             fn_out.push_str(&format!("fn {}({}) -> {} {{\n", &c[1], params.join(", "), tname(ret_t)));
             stack.push((ind, true));
