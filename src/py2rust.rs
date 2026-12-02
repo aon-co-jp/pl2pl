@@ -127,18 +127,51 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             DEFAULTS.with(|m| m.borrow_mut().insert(c[1].to_string(), dl));
             let base = indent_of(l);
             let mut t = T::I;
+            let mut has_ret = false;
             for l2 in &lines[i + 1..] {
                 if !l2.trim().is_empty() && indent_of(l2) <= base { break; }
                 if let Some(r) = l2.trim().strip_prefix("return ") {
+                    has_ret = true;
                     if is_float(r, &vars, &fns) { t = T::F; }
                     let rt = r.trim();
                     if rt == "True" || rt == "False" || Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(rt) { t = T::B; }
                     break;
                 }
             }
+            if !has_ret { NORET.with(|n| n.borrow_mut().push(c[1].to_string())); }
             fns.insert(c[1].to_string(), t);
         }
     }
+    // クラスの先読み: 名前 -> (__init__ の引数, [(フィールド, 式)])
+    let mut classes: HashMap<String, (Vec<String>, Vec<(String, String)>)> = HashMap::new();
+    let clsre = Regex::new(r"^class\s+(\w+)\s*(\([^)]*\))?\s*:\s*$").unwrap();
+    let selfasg = Regex::new(r"^self\.(\w+)\s*=\s*(.+)$").unwrap();
+    for (i, l) in lines.iter().enumerate() {
+        if let Some(c) = clsre.captures(l.trim_end()) {
+            let base = indent_of(l);
+            let mut params = vec![];
+            let mut fields = vec![];
+            let mut j = i + 1;
+            while j < lines.len() {
+                let l2 = lines[j];
+                if !l2.trim().is_empty() && indent_of(l2) <= base { break; }
+                if let Some(d) = def.captures(l2) {
+                    if &d[1] == "__init__" {
+                        params = d[2].split(',').map(|x| x.trim().split('=').next().unwrap().trim().to_string()).filter(|x| !x.is_empty() && x != "self").collect();
+                        let ib = indent_of(l2);
+                        let mut k = j + 1;
+                        while k < lines.len() && (lines[k].trim().is_empty() || indent_of(lines[k]) > ib) {
+                            if let Some(m) = selfasg.captures(lines[k].trim()) { fields.push((m[1].to_string(), m[2].trim().to_string())); }
+                            k += 1;
+                        }
+                    }
+                }
+                j += 1;
+            }
+            classes.insert(c[1].to_string(), (params, fields));
+        }
+    }
+    let mut skip_ind: Option<usize> = None;
     let mut fn_out = String::new();
     let mut main_out = String::new();
     let mut vars: HashMap<String, T> = HashMap::new();
@@ -156,6 +189,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         let t = l.trim();
         if t.is_empty() { continue; }
         let ind = indent_of(l);
+        if let Some(si) = skip_ind { if ind > si { continue; } else { skip_ind = None; } }
         let is_else = t == "else:" || elif.is_match(t);
         // 現在より深い/同じインデントのブロックを閉じる
         let mut joined = false;
@@ -184,6 +218,43 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if joined { stack.pop(); }
         let pad = if joined { String::new() } else { "    ".repeat(depth + if infn { 0 } else { 1 }) };
         let pad = if joined { pad } else { pad };
+        if let Some(c) = clsre.captures(t) {
+            let (_, fields) = &classes[&c[1].to_string()];
+            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') { "String" } else { "i64" })).collect();
+            fn_out.push_str(&format!("#[derive(Clone)]
+struct {} {{ {} }}
+impl {} {{
+", &c[1], fl.join(", "), &c[1]));
+            stack.push((ind, true));
+            continue;
+        }
+        if let Some(c) = def.captures(t).filter(|c| c[2].trim_start().starts_with("self")) {
+            let cname = stack.iter().rev().next().map(|_| ()).map(|_| classes.keys().next().cloned()).flatten();
+            let _ = cname;
+            let ps: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && *x != "self").map(|x| x.split('=').next().unwrap().trim().to_string()).collect();
+            if &c[1] == "__init__" {
+                // 直前の class の new を作る
+                let (cn, (_, fields)) = classes.iter().find(|(_, (p, _))| *p == ps).map(|(k, v)| (k.clone(), v.clone())).unwrap();
+                let _ = cn;
+                let plist: Vec<String> = ps.iter().map(|p| format!("{p}: i64")).collect();
+                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else { format!("{f}: {e}") }).collect();
+                fn_out.push_str(&format!("fn new({}) -> Self {{ Self {{ {} }} }}
+", plist.join(", "), init.join(", ")));
+                skip_ind = Some(ind);
+                continue;
+            }
+            main_vars = vars.clone();
+            vars.clear();
+            for p in &ps { vars.insert(p.clone(), T::I); }
+            ret_t = fns[&c[1]];
+            let mut plist = vec!["&mut self".to_string()];
+            plist.extend(ps.iter().map(|p| format!("mut {p}: i64")));
+            let rt = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else { format!(" -> {}", tname(ret_t)) };
+            fn_out.push_str(&format!("fn {}({}){} {{
+", &c[1], plist.join(", "), rt));
+            stack.push((ind, true));
+            continue;
+        }
         if let Some(c) = def.captures(t) {
             main_vars = vars.clone();
             vars.clear();
@@ -205,6 +276,21 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if t == "else:" {
             sink.push_str(&format!("{pad}else {{\n"));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\((.*)\)$").unwrap().captures(t).filter(|c| classes.contains_key(&c[2].to_string())) {
+            let args: Vec<String> = split_args(&c[3]).iter().map(|x| conv_expr(x, T::I, &vars)).collect();
+            OBJS.with(|o| o.borrow_mut().push(c[1].to_string()));
+            sink.push_str(&format!("{pad}let mut {} = {}::new({});
+", &c[1], &c[2], args.join(", ")));
+        } else if let Some(c) = Regex::new(r"^(\w+\.\w+)\s*(\+|-|\*|//|/|%)?=\s*(.+)$").unwrap().captures(t).filter(|c| c[1].starts_with("self.") || OBJS.with(|o| o.borrow().contains(&c[1].split('.').next().unwrap().to_string()))) {
+            let op = c.get(2).map(|m| m.as_str()).unwrap_or("");
+            let o = if op == "//" { "/" } else { op };
+            let rhs = c[3].trim();
+            let e = if rhs.starts_with('"') { format!("\"{}\".to_string()", &rhs[1..rhs.len() - 1]) } else { fix_calls(&conv_expr(rhs, T::I, &vars), &fns) };
+            sink.push_str(&format!("{pad}{} {o}= {e};
+", &c[1]));
+        } else if let Some(c) = Regex::new(r"^(\w+)\.\w+\(.*\)$").unwrap().captures(t).filter(|c| &c[1] == "self" || OBJS.with(|o| o.borrow().contains(&c[1].to_string()))) {
+            sink.push_str(&format!("{pad}{};
+", conv_expr(t, T::I, &vars)));
         } else if t == "try:" {
             sink.push_str(&format!("{pad}std::panic::set_hook(Box::new(|_| {{}}));\n{pad}let __r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {{\n"));
             TRIES.with(|v| v.borrow_mut().push(ind));
@@ -521,3 +607,7 @@ fn dict_fix(s: &str) -> String {
 }
 
 thread_local! { static TRIES: std::cell::RefCell<Vec<usize>> = std::cell::RefCell::new(vec![]); }
+
+thread_local! { static OBJS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
+
+thread_local! { static NORET: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
