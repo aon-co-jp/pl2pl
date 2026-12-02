@@ -518,3 +518,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **py2rust の制限 / py2rust limits (2026-12-02)**: **日本語**: Python の整数は無限桁だが、変換後は `i64`(約9.2×10^18 まで)。階乗など大きな値は桁あふれする(未対応。`i128` や多倍長は今後)。リストを関数へ渡す・関数がリストを返す・キーワード引数は未対応。 **English**: Python integers are unbounded, but converted code uses `i64` (up to about 9.2×10^18), so large values such as big factorials overflow (unsupported; `i128` or bignums later). Passing lists to functions, returning lists, and keyword arguments are unsupported.
 
 - py2rust: 文字列リスト対応(p17) / string lists supported (p17). 未了=dict・クラス・例外 / open: dict, classes, exceptions.
+
+- py2rust: dict対応(p18、値は整数のみ) / dict supported (p18, integer values only). 未了=クラス・例外 / open: classes, exceptions.
