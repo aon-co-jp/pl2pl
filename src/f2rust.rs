@@ -1203,6 +1203,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let body = c[2].trim_start_matches("(/").trim_end_matches("/)").trim_start_matches('[').trim_end_matches(']').to_string();
             let items: Vec<String> = split_commas(&body).iter().map(|x| ops(x.trim())).collect();
             out.push_str(&format!("{ind}{{ let __l = [{}]; for __j in 0..__l.len() {{ {}[__j + 1] = __l[__j]; }} }}\n", items.join(", "), &c[1]));
+        } else if let Some(c) = Regex::new(r"(?i)^([A-Za-z_]\w*)\s*=\s*([^=(/][^()]*|\d[^()]*)$")
+            .unwrap()
+            .captures(l)
+            .filter(|c| ARRS.with(|a| a.borrow().contains(&c[1])) && !ARR2.with(|a| a.borrow().contains(&c[1])) && !ARR3.with(|a| a.borrow().contains(&c[1])) && ARRS.with(|a| a.borrow().iter().all(|n| *n == c[1] || !Regex::new(&format!(r"\b{}\b", regex::escape(n))).unwrap().is_match(&c[2]))))
+        {
+            // 配列全体へのスカラー(または同じ配列の要素ごとの式)代入: b = 7 / a = a + 1
+            let rhs = Regex::new(&format!(r"\b{}\b", regex::escape(&c[1]))).unwrap().replace_all(c[2].trim(), "(*__v)").into_owned();
+            out.push_str(&format!("{ind}for __v in {}[1..].iter_mut() {{ *__v = {}; }}\n", &c[1], ops(&rhs)));
         } else if assign.is_match(l) {
             // 代入: 右辺の型(double を含むか)と左辺の型が違えば Fortran と同じく変換する。
             let (lhs, rhs) = l.split_once('=').unwrap();
