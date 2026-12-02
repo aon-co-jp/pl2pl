@@ -67,3 +67,9 @@ Dieses Repository legt **keine neuen REST-APIs** an. APIs, die vom Browser oder 
 - s390x (IBM Z, Big-Endian) wurde unter QEMU geprüft: 45 `c2rust`-Beispiele, die Ausgaben von `basic2rust`, `f2rust` (17 von 17) und der COBOL-Cross-Build (`CROSS=s390x-linux-gnu bash build.sh`, 9 Beispiele) stimmen alle mit den x86_64-Ergebnissen überein. Echte IBM-Z-Hardware und z/OS sind nicht geprüft.
 - `f2rust` kann jetzt DO mit Schrittweite, verschachtelte Schleifen und Schleifen ohne Durchlauf, die Ausgabe von `real` / `double precision`, `**`, ein- und zweidimensionale Felder, `parameter`, gemischte Ausdrücke aus real und integer, eingebaute Funktionen, `do while`, `exit` / `cycle` und `logical`. Die Beispiele f1 bis f17 stimmen mit gfortran überein. Noch nicht: `character`, Unterprogramme und Funktionen, formatierte Ausgabe.
 - 88 Unit-Tests laufen durch. Noch offen: das Lesen von N88-BASIC-Dateien im Zwischencode (dafür braucht es eine Token-Tabelle und echte gespeicherte Dateien).
+
+## 2026-12-02 py2rust (Python nach Rust)
+
+- `src/py2rust.rs` arbeitet Zeile für Zeile; die Einrückung bestimmt, wo die `{}` stehen. Die Beispiele liegen in `tests/samples/py2rust/` und werden durch Vergleich der Ausgabe von python3 und rustc geprüft (WSL Ubuntu-24.04).
+- Falle: Schreibt man einen regulären Ausdruck über sed oder perl, gehen die Backslashes verloren. Solche Zeilen mit dem Edit-Werkzeug korrigieren.
+- Heute außerdem fertig: zweidimensionales `where` in `f2rust` (f63) und `va_copy` in `c2rust` (c_variadic5). Offen: dreidimensionales `where`, `va_list` an `vprintf` weitergeben, Vererbung in py2rust.

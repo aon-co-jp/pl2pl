@@ -67,3 +67,9 @@ Ce dépôt **ne crée aucune nouvelle API REST**. Les API appelées depuis un na
 - s390x (IBM Z, gros-boutiste) a été vérifié sous QEMU : 45 exemples `c2rust`, les sorties de `basic2rust`, `f2rust` (17 sur 17) et la compilation croisée COBOL (`CROSS=s390x-linux-gnu bash build.sh`, 9 exemples) donnent tous les mêmes résultats que x86_64. Le vrai matériel IBM Z et z/OS ne sont pas vérifiés.
 - `f2rust` gère maintenant DO avec un pas, les boucles imbriquées ou exécutées zéro fois, l'affichage de `real` / `double precision`, `**`, les tableaux à une et deux dimensions, `parameter`, les expressions mêlant réels et entiers, les fonctions intrinsèques, `do while`, `exit` / `cycle` et `logical`. Les exemples f1 à f17 correspondent à gfortran. Pas encore : `character`, les sous-programmes et fonctions, la sortie formatée.
 - 88 tests unitaires réussissent. Reste à faire : la lecture des fichiers N88-BASIC en code intermédiaire (il faut une table des jetons et de vrais fichiers enregistrés).
+
+## 2026-12-02 py2rust (Python vers Rust)
+
+- `src/py2rust.rs` travaille ligne par ligne, et c'est l'indentation qui décide où vont les `{}`. Les exemples sont dans `tests/samples/py2rust/` et se vérifient en comparant les sorties de python3 et de rustc (WSL Ubuntu-24.04).
+- Piège : écrire une expression régulière avec sed ou perl fait disparaître les antislashs. Corrigez ces lignes avec l'outil Edit.
+- Aussi terminé aujourd'hui : le `where` à 2 dimensions de `f2rust` (f63) et `va_copy` de `c2rust` (c_variadic5). Reste à faire : `where` à 3 dimensions, passer une `va_list` à `vprintf`, l'héritage dans py2rust.

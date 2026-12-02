@@ -99,5 +99,13 @@ RFastAPI는 **Mojo에서 사용할 수 있는 사양**을 유지합니다(Python
 - `f2rust`는 이제 증분이 있는 DO, 중첩 및 0회 반복, `real` / `double precision` 출력, `**`, 1차원·2차원 배열, `parameter`, 실수와 정수가 섞인 식, 내장 함수, `do while`, `exit` / `cycle`, `logical`을 다룹니다. 샘플 f1~f17이 gfortran과 일치합니다. 아직 안 되는 것: `character`, 서브루틴과 함수, 서식이 있는 출력.
 - 단위 테스트 88개가 통과합니다. 아직 남은 일: N88-BASIC 중간 코드 파일 읽기(토큰 표와 실제로 저장된 파일이 필요합니다).
 
+
+## 2026-12-02 py2rust(Python → Rust)
+
+- `pl2pl py2rust <dir> --out <dir>`를 추가했습니다. 간단한 Python을 Rust로 바꿉니다(int/float/str, 산술, print와 f-문자열, if/elif/else, while/break/continue, `for … in range`, 함수와 재귀, 리스트, 문자열 리스트, 값이 정수인 dict, try/except/finally/raise 예외, 클래스, 리스트 인자와 반환값, 키워드 인자, Rust 예약어 피하기, `math.sqrt/pi`). 샘플 p1~p23은 python3의 출력과 같습니다. 아직 안 되는 것: 상속과 문자열 메서드(TODO 줄로 남깁니다).
+- 한계: Python의 정수에는 크기 제한이 없지만 변환된 코드는 `i64`(약 9.2×10^18까지)를 쓰므로 큰 팩토리얼 같은 큰 값은 넘칩니다(`i128`이나 다중 정밀도는 나중에).
+- `f2rust`: 2차원 `where`와 배열 전체 대입(f63)이 이제 됩니다. 아직 남은 일: 3차원 `where`.
+- `c2rust`: `va_copy`가 이제 됩니다(c_variadic5). 아직 남은 일: `va_list`를 `vprintf` 등에 넘기기.
+
 ## 더 알아보기
 [LANGUAGES.md](../../LANGUAGES.md)(언어 목록) / [COMBINATIONS.md](../../COMBINATIONS.md)(조합) / [DESIGN.md](../../DESIGN.md)(설계, 소유자가 작성 중) / [components/README.md](../../../components/README.md)(함께 설치되는 부품). 이 파일들은 일본어입니다.

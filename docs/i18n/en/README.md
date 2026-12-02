@@ -99,5 +99,13 @@ RFastAPI keeps the **specification of being usable from Mojo** (Python syntax, R
 - `f2rust` now handles DO with a step, nested and zero-trip loops, `real` / `double precision` output, `**`, 1-D and 2-D arrays, `parameter`, mixed real / integer expressions, intrinsic functions, `do while`, `exit` / `cycle` and `logical`. Samples f1 to f17 match gfortran. Not yet: `character`, subroutines and functions, formatted output.
 - 88 unit tests pass. Still open: the N88-BASIC tokenized-file reader (needs a token table and real saved files).
 
+
+## 2026-12-02 py2rust (Python to Rust)
+
+- Added `pl2pl py2rust <dir> --out <dir>`: simple Python to Rust (int/float/str, arithmetic, print and f-strings, if/elif/else, while/break/continue, `for … in range`, functions and recursion, lists, string lists, dicts with integer values, exceptions with try/except/finally/raise, classes, lists as parameters and return values, keyword arguments, escaping of Rust reserved words, `math.sqrt/pi`). Samples p1 to p23 match the python3 output. Not yet: inheritance and string methods (left as TODO lines).
+- Limit: Python integers have no size limit, but the converted code uses `i64` (up to about 9.2×10^18), so large values such as big factorials overflow (`i128` or bignums later).
+- `f2rust`: 2-D `where` and whole-array assignment (f63) now work. Still open: 3-D `where`.
+- `c2rust`: `va_copy` now works (c_variadic5). Still open: passing a `va_list` to `vprintf` and similar functions.
+
 ## Learn more
 [LANGUAGES.md](../../LANGUAGES.md) (list of languages) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinations) / [DESIGN.md](../../DESIGN.md) (the design, written by the owner) / [components/README.md](../../../components/README.md) (parts that come with it). These files are in Japanese.

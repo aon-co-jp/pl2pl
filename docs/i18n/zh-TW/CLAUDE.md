@@ -75,3 +75,9 @@ RFastAPI 要維持**可從 Mojo 使用的規格**（Python 語法、Rust 實作�
 - 已在 QEMU 下確認 s390x（IBM Z，大端序）：45 個 `c2rust` 範例、`basic2rust` 輸出、`f2rust`（17 個中的 17 個）以及 COBOL 交叉建置（`CROSS=s390x-linux-gnu bash build.sh`，9 個範例）的結果都與 x86_64 一致。真實的 IBM Z 機器與 z/OS 尚未確認。
 - `f2rust` 現在支援帶步長的 DO、巢狀與零次迴圈、`real` / `double precision` 的輸出、`**`、一維與二維陣列、`parameter`、實數與整數混合的運算式、內建函式、`do while`、`exit` / `cycle` 以及 `logical`。範例 f1 到 f17 與 gfortran 一致。尚未支援：`character`、副程式與函式、帶格式的輸出。
 - 88 項單元測試通過。仍未完成：N88-BASIC 中間碼檔案的讀取（需要記號表與真實儲存的檔案）。
+
+## 2026-12-02 py2rust（Python 轉 Rust）
+
+- `src/py2rust.rs` 逐行轉換，由縮排決定 `{}` 的位置。範例在 `tests/samples/py2rust/`，透過比較 python3 與 rustc 的輸出來確認（WSL Ubuntu-24.04）。
+- 陷阱：用 sed 或 perl 撰寫正規表示式時反斜線會消失。請用 Edit 工具修改這類行。
+- 今天還完成了：`f2rust` 的二維 `where`（f63）與 `c2rust` 的 `va_copy`（c_variadic5）。未完成：三維 `where`、把 `va_list` 傳給 `vprintf`、py2rust 的繼承。

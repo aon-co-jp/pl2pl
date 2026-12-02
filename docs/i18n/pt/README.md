@@ -98,5 +98,13 @@ O `pl2pl c2rust` agora entende arrays de tamanho fixo (`int a[8] = {...};`, `dou
 - O `f2rust` agora aceita DO com passo, laços aninhados e de zero voltas, a saída de `real` / `double precision`, `**`, matrizes de uma e duas dimensões, `parameter`, expressões que misturam reais e inteiros, funções intrínsecas, `do while`, `exit` / `cycle` e `logical`. Os exemplos f1 a f17 coincidem com o gfortran. Ainda não: `character`, sub-rotinas e funções, saída formatada.
 - 88 testes unitários passam. Ainda em aberto: a leitura de arquivos N88-BASIC em código intermediário (é preciso uma tabela de tokens e arquivos salvos reais).
 
+
+## 2026-12-02 py2rust (Python para Rust)
+
+- Foi adicionado `pl2pl py2rust <dir> --out <dir>`: converte Python simples em Rust (int/float/str, aritmética, print e f-strings, if/elif/else, while/break/continue, `for … in range`, funções e recursão, listas, listas de strings, dict com valores inteiros, exceções com try/except/finally/raise, classes, listas como parâmetros e valores de retorno, argumentos nomeados, desvio das palavras reservadas do Rust, `math.sqrt/pi`). Os exemplos p1 a p23 dão a mesma saída que o python3. Ainda não: herança e métodos de string (ficam como linhas TODO).
+- Limite: os inteiros do Python não têm tamanho máximo, mas o código convertido usa `i64` (até cerca de 9,2×10^18); por isso valores muito grandes, como fatoriais grandes, estouram (`i128` ou inteiros enormes mais tarde).
+- `f2rust`: agora funcionam `where` de 2 dimensões e a atribuição de um array inteiro (f63). Ainda em aberto: `where` de 3 dimensões.
+- `c2rust`: agora funciona `va_copy` (c_variadic5). Ainda em aberto: passar uma `va_list` para `vprintf` e funções parecidas.
+
 ## Saiba mais
 [LANGUAGES.md](../../LANGUAGES.md) (lista de linguagens) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinações) / [DESIGN.md](../../DESIGN.md) (o projeto, escrito pelo proprietário) / [components/README.md](../../../components/README.md) (peças que vêm junto). Estes arquivos estão em japonês.
