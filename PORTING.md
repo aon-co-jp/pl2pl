@@ -655,3 +655,8 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 ## 用語 / Terms: RHTML・RCSS・RTypeScript
 **日本語**: RHTML は Rust 版の HTML5、RCSS は Rust 版の CSS3、RTypeScript(RS-TypeScript)は Rust 版の TypeScript。自作部品の届け先(JavaScript・TypeScript 系)では、これらを画面側の部品として扱う。名称は利用者の指示による定義で、各リポジトリの実装状況は個別に確認すること(RS-TypeScript は姉妹リポジトリとして存在、RHTML・RCSS の実装は未確認)。
 **English**: RHTML is the Rust edition of HTML5, RCSS the Rust edition of CSS3, and RTypeScript (RS-TypeScript) the Rust edition of TypeScript. In the delivery targets for self-built components (the JavaScript/TypeScript family) they serve as the page-side parts. These names are definitions given by the owner; check each repository's real state separately (RS-TypeScript exists as a sister repository; the RHTML and RCSS implementations are unverified).
+
+
+## 2026-12-02 f2rust: size() 対応 / size() support
+**日本語**: 配列の `size(a)`・`size(a, 1)`・`size(a, 2)` を Rust の長さ(確保は 0..=N なので長さ-1)へ変換するようにした。2次元配列の行列積と `size` の試験(f41)を追加。実測: f1〜f41 の41件が gfortran と出力一致、cargo test 全件成功。未了: 3次元以上の `reshape`、2次元の `(/ /)`、`size` の第2引数が 3 以上の場合。
+**English**: Array `size(a)`, `size(a, 1)` and `size(a, 2)` now convert to Rust lengths (arrays are allocated 0..=N, so length minus 1). Added a 2-D matrix-multiply sample with `size` (f41). Measured: all 41 samples (f1 to f41) match gfortran and all cargo tests pass. Open: `reshape` of 3 or more dimensions, 2-D `(/ /)`, and `size` with a dimension of 3 or more.
