@@ -610,3 +610,8 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 ## 2026-12-02 追記: f2rust contains 内から親の配列を使う(解決) / f2rust host arrays in contains (fixed)
 **日本語**: `contains` を持つ `program` の配列のうち、contains 内の手続きが使うものを module 変数と同じく共有(static)にした。`tests/samples/xlang/f34_host_vars.f90` が gfortran と一致(`5 8`)。f1〜f34 の34本すべて gfortran と出力一致、cargo test 全件成功。**限界**: スカラー変数の共有は未対応(ループ変数が `&mut` になり f18 が壊れたため、配列だけに限定)。
 **English**: Arrays of a `program` with `contains` that the contained procedures use are now shared like module variables (static). `tests/samples/xlang/f34_host_vars.f90` matches gfortran (`5 8`); all 34 samples f1 to f34 match gfortran and cargo test passes. **Limit**: sharing host scalars is not supported (making loop variables `&mut` broke f18, so only arrays are shared).
+
+
+## 2026-12-02 追記: f2rust contains から親のスカラー変数(解決) / host scalars in contains (fixed)
+**日本語**: `contains` 内の手続きが使う親プログラムのスカラー変数も共有(static)にした。ただし `do` 変数は `&mut` の別名にすると壊れるため局所のまま。`f35_host_scalar.f90` を追加。f1〜f35 すべて gfortran と出力一致、cargo test 全件成功。**環境メモ**: Git Bash の PATH に python3 は無い。Windows は `python`(3.14)/`py`、WSL は `python3`(3.12.3)を使う。
+**English**: Host program scalars used by contained procedures are now shared (static) too; `do` variables stay local because a `&mut` alias breaks them. Added `f35_host_scalar.f90`; f1 to f35 all match gfortran and cargo test passes. **Env note**: Git Bash has no python3 on PATH; use `python` (3.14) or `py` on Windows and `python3` (3.12.3) in WSL.
