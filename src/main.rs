@@ -1,3 +1,4 @@
+mod py2rust;
 mod c2rust;
 mod basic2rust;
 mod wp;
@@ -329,6 +330,7 @@ fn main() {
         "f2rust" => run(&input, &out, &["f90", "f95", "f03", "f08", "f", "for"], &mut rep, f2rust::convert),
         "cport" => run(&input, &out, &["c", "h"], &mut rep, cport::convert),
         "kokkos" => run(&input, &out, &["cc", "cpp", "cxx", "hpp"], &mut rep, kokkos::convert),
+        "py2rust" => run(&input, &out, &["py"], &mut rep, py2rust::convert),
         "pyai" => run(&input, &out, &["py"], &mut rep, pyai::convert),
         "pyhpc" => {
             let mpi = a.iter().any(|x| x == "--mpi");

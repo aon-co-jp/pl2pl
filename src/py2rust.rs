@@ -1,0 +1,261 @@
+//! `pl2pl py2rust`: 簡単な Python 3 スクリプト(int/float/str の変数、算術、print、if/elif/else、while、
+//! `for i in range(...)`、`def f(a, b): return ...`)を Rust へ変換する最初の一歩。
+//! 型は最初の代入から推定(`/` か小数点があれば f64、なければ i64、文字列リテラルは &str)。
+//! 負数の `//` と `%` は Python と違う向き(床/切り捨て)になり得るので、`%` は rem_euclid、`//` は `/` にする
+//! (どちらも非負の値では Python と一致)。変換できない行は TODO として残しレポートに載せる。
+use regex::Regex;
+use std::collections::HashMap;
+
+#[derive(Clone, Copy, PartialEq)]
+enum T {
+    I,
+    F,
+    S,
+}
+
+fn tname(t: T) -> &'static str {
+    match t {
+        T::I => "i64",
+        T::F => "f64",
+        T::S => "&str",
+    }
+}
+
+fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> bool {
+    let s = e.replace("//", "  ");
+    if Regex::new(r"\d\.\d|\d\.|\.\d").unwrap().is_match(&s) || s.contains('/') {
+        return true;
+    }
+    for m in Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(&s) {
+        if vars.get(m.as_str()) == Some(&T::F) {
+            return true;
+        }
+        if fns.get(m.as_str()) == Some(&T::F) {
+            return true;
+        }
+    }
+    false
+}
+
+fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
+    let mut s = e.trim().to_string();
+    s = s.replace("//", "/");
+    s = Regex::new(r"\bTrue\b").unwrap().replace_all(&s, "true").into_owned();
+    s = Regex::new(r"\bFalse\b").unwrap().replace_all(&s, "false").into_owned();
+    s = Regex::new(r"\band\b").unwrap().replace_all(&s, "&&").into_owned();
+    s = Regex::new(r"\bor\b").unwrap().replace_all(&s, "||").into_owned();
+    s = Regex::new(r"\bnot\s+").unwrap().replace_all(&s, "!").into_owned();
+    if want == T::F {
+        // 整数リテラルは小数に、整数変数は as f64 で包む
+        s = Regex::new(r"\b(\d+)\b(\.\d)?").unwrap().replace_all(&s, |c: &regex::Captures| {
+            if c.get(2).is_some() { c[0].to_string() } else { format!("{}.0", &c[1]) }
+        }).into_owned();
+        s = Regex::new(r"\b[A-Za-z_]\w*\b").unwrap().replace_all(&s, |c: &regex::Captures| {
+            if vars.get(&c[0]) == Some(&T::I) { format!("({} as f64)", &c[0]) } else { c[0].to_string() }
+        }).into_owned();
+    }
+    s = Regex::new(r"(\w+|\([^()]*\))\s*\*\*\s*(\w+)").unwrap().replace_all(&s, |c: &regex::Captures| {
+        if want == T::F { format!("f64::powf({}, {} as f64)", &c[1], &c[2]) } else { format!("i64::pow({}, {} as u32)", &c[1], &c[2]) }
+    }).into_owned();
+    s = Regex::new(r"(\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "($1).rem_euclid($2)").into_owned();
+    s
+}
+
+fn split_args(s: &str) -> Vec<String> {
+    let (mut v, mut cur, mut d) = (vec![], String::new(), 0i32);
+    let mut q = ' ';
+    for ch in s.chars() {
+        if q != ' ' {
+            cur.push(ch);
+            if ch == q { q = ' '; }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => { q = ch; cur.push(ch); }
+            '(' | '[' => { d += 1; cur.push(ch); }
+            ')' | ']' => { d -= 1; cur.push(ch); }
+            ',' if d == 0 => { v.push(cur.trim().to_string()); cur.clear(); }
+            _ => cur.push(ch),
+        }
+    }
+    if !cur.trim().is_empty() { v.push(cur.trim().to_string()); }
+    v
+}
+
+fn indent_of(l: &str) -> usize {
+    l.len() - l.trim_start().len()
+}
+
+pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let lines: Vec<&str> = src.lines().collect();
+    let mut fns: HashMap<String, T> = HashMap::new();
+    // 先に関数の戻り値型を決める(本体の最初の return から推定、引数は i64 とみなす)
+    let def = Regex::new(r"^\s*def\s+(\w+)\s*\(([^)]*)\)\s*:\s*$").unwrap();
+    for (i, l) in lines.iter().enumerate() {
+        if let Some(c) = def.captures(l) {
+            let mut vars = HashMap::new();
+            for p in c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()) {
+                vars.insert(p.to_string(), T::I);
+            }
+            let base = indent_of(l);
+            let mut t = T::I;
+            for l2 in &lines[i + 1..] {
+                if !l2.trim().is_empty() && indent_of(l2) <= base { break; }
+                if let Some(r) = l2.trim().strip_prefix("return ") {
+                    if is_float(r, &vars, &fns) { t = T::F; }
+                    break;
+                }
+            }
+            fns.insert(c[1].to_string(), t);
+        }
+    }
+    let mut fn_out = String::new();
+    let mut main_out = String::new();
+    let mut vars: HashMap<String, T> = HashMap::new();
+    let mut main_vars: HashMap<String, T> = HashMap::new();
+    // スタック: (インデント, 関数か)
+    let mut stack: Vec<(usize, bool)> = vec![];
+    let mut ret_t = T::I;
+    let ifl = Regex::new(r"^(if|while)\s+(.*):$").unwrap();
+    let elif = Regex::new(r"^elif\s+(.*):$").unwrap();
+    let forr = Regex::new(r"^for\s+(\w+)\s+in\s+range\((.*)\):$").unwrap();
+    let asg = Regex::new(r"^([A-Za-z_]\w*)\s*(\+|-|\*|//|/|%)?=\s*(.+)$").unwrap();
+    let prt = Regex::new(r"^print\((.*)\)$").unwrap();
+    let ftype = |e: &str, v: &HashMap<String, T>| if is_float(e, v, &fns) { T::F } else { T::I };
+    for l in lines.iter() {
+        let t = l.trim();
+        if t.is_empty() { continue; }
+        let ind = indent_of(l);
+        let is_else = t == "else:" || elif.is_match(t);
+        // 現在より深い/同じインデントのブロックを閉じる
+        let mut joined = false;
+        while let Some(&(top, isfn)) = stack.last() {
+            if ind > top { break; }
+            stack.pop();
+            let infn = isfn || stack.iter().any(|s| s.1);
+            let pad = "    ".repeat(stack.iter().filter(|s| !s.1).count() + if infn { 0 } else { 1 } + if isfn { 0 } else { 0 });
+            let sink = if infn { &mut fn_out } else { &mut main_out };
+            if is_else && ind == top && !isfn {
+                sink.push_str(&format!("{pad}}} "));
+                joined = true;
+                stack.push((top, false));
+                break;
+            }
+            sink.push_str(&format!("{pad}}}\n"));
+            if isfn { vars = main_vars.clone(); }
+        }
+        let infn = stack.iter().any(|s| s.1);
+        let depth = stack.iter().filter(|s| !s.1).count();
+        if joined { stack.pop(); }
+        let pad = if joined { String::new() } else { "    ".repeat(depth + if infn { 0 } else { 1 }) };
+        let pad = if joined { pad } else { pad };
+        if let Some(c) = def.captures(t) {
+            main_vars = vars.clone();
+            vars.clear();
+            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).map(|p| { vars.insert(p.to_string(), T::I); format!("{p}: i64") }).collect();
+            ret_t = fns[&c[1]];
+            fn_out.push_str(&format!("fn {}({}) -> {} {{\n", &c[1], params.join(", "), tname(ret_t)));
+            stack.push((ind, true));
+            continue;
+        }
+        let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
+        if t.starts_with('#') {
+            sink.push_str(&format!("{pad}//{}\n", &t[1..]));
+        } else if let Some(c) = ifl.captures(t) {
+            sink.push_str(&format!("{pad}{} {} {{\n", &c[1], conv_expr(&c[2], ftype(&c[2], &vars), &vars)));
+            stack.push((ind, false));
+        } else if let Some(c) = elif.captures(t) {
+            sink.push_str(&format!("{pad}else if {} {{\n", conv_expr(&c[1], ftype(&c[1], &vars), &vars)));
+            stack.push((ind, false));
+        } else if t == "else:" {
+            sink.push_str(&format!("{pad}else {{\n"));
+            stack.push((ind, false));
+        } else if let Some(c) = forr.captures(t) {
+            let a = split_args(&c[2]);
+            let v = c[1].to_string();
+            let e = |x: &str| conv_expr(x, T::I, &vars);
+            let rng = match a.len() {
+                1 => format!("0..{}", e(&a[0])),
+                2 => format!("{}..{}", e(&a[0]), e(&a[1])),
+                _ => {
+                    let st = a[2].trim();
+                    if let Some(s2) = st.strip_prefix('-') {
+                        format!("(({}+1)..({}+1)).rev().step_by({} as usize)", e(&a[1]), e(&a[0]), s2)
+                    } else {
+                        format!("({}..{}).step_by({} as usize)", e(&a[0]), e(&a[1]), st)
+                    }
+                }
+            };
+            vars.insert(v.clone(), T::I);
+            let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
+            sink.push_str(&format!("{pad}for {v} in {rng} {{\n"));
+            stack.push((ind, false));
+        } else if let Some(c) = prt.captures(t) {
+            let mut f = vec![];
+            let mut a = vec![];
+            for x in split_args(&c[1]) {
+                if x.starts_with('"') || x.starts_with('\'') {
+                    f.push(x[1..x.len() - 1].replace('{', "{{").replace('}', "}}"));
+                } else if is_float(&x, &vars, &fns) {
+                    f.push("{}".into());
+                    a.push(format!("__pf({})", fix_calls(&conv_expr(&x, T::F, &vars), &fns)));
+                } else {
+                    f.push("{}".into());
+                    a.push(conv_expr(&x, T::I, &vars));
+                }
+            }
+            sink.push_str(&format!("{pad}println!(\"{}\"{}{});\n", f.join(" "), if a.is_empty() { "" } else { ", " }, a.join(", ")));
+        } else if let Some(r) = t.strip_prefix("return ") {
+            sink.push_str(&format!("{pad}return {};\n", fix_calls(&conv_expr(r, ret_t, &vars), &fns)));
+        } else if t == "pass" {
+            sink.push_str(&format!("{pad}// pass\n"));
+        } else if t == "break" || t == "continue" {
+            sink.push_str(&format!("{pad}{t};\n"));
+        } else if let Some(c) = asg.captures(t).filter(|c| !c[3].starts_with('=')) {
+            let n = c[1].to_string();
+            let op = c.get(2).map(|m| m.as_str()).unwrap_or("");
+            let rhs = c[3].trim();
+            if let Some(&ty) = vars.get(&n) {
+                let e = fix_calls(&conv_expr(rhs, ty, &vars), &fns);
+                let o = if op == "//" { "/" } else { op };
+                sink.push_str(&format!("{pad}{n} {o}= {e};\n"));
+            } else {
+                let ty = if rhs.starts_with('"') || rhs.starts_with('\'') { T::S } else { ftype(rhs, &vars) };
+                let e = if ty == T::S { format!("\"{}\"", &rhs[1..rhs.len() - 1]) } else { fix_calls(&conv_expr(rhs, ty, &vars), &fns) };
+                vars.insert(n.clone(), ty);
+                let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
+                sink.push_str(&format!("{pad}let mut {n}: {} = {e};\n", tname(ty)));
+            }
+        } else {
+            sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n"));
+            rep.push(format!("{name}: 変換できない行 / unconverted: {t}"));
+        }
+    }
+    while let Some((_, isfn)) = stack.pop() {
+        let infn = isfn || stack.iter().any(|s| s.1);
+        let pad = "    ".repeat(stack.iter().filter(|s| !s.1).count() + if infn { 0 } else { 1 });
+        let sink = if infn { &mut fn_out } else { &mut main_out };
+        sink.push_str(&format!("{pad}}}\n"));
+    }
+    let mut s = String::from("// pl2pl py2rust で変換(最初の一歩)。TODO(py2rust) の行は手で直してください。 / Converted by pl2pl py2rust (first step).\n#![allow(unused_mut, unused_variables, unused_parens, unused_assignments)]\n\n");
+    s.push_str("fn __pf(x: f64) -> String {\n    if x.fract() == 0.0 && x.abs() < 1e16 { format!(\"{:.1}\", x) } else { format!(\"{}\", x) }\n}\n\n");
+    s.push_str(&fn_out);
+    s.push_str("\nfn main() {\n");
+    s.push_str(&main_out);
+    s.push_str("}\n");
+    vec![(format!("{}.rs", name.trim_end_matches(".py").rsplit('/').next().unwrap_or(name)), s)]
+}
+
+/// 自作関数の呼び出し引数は i64 のままにする(float 変換で入った `.0` / `as f64` を戻す)。
+fn fix_calls(s: &str, fns: &HashMap<String, T>) -> String {
+    let mut out = s.to_string();
+    for n in fns.keys() {
+        let re = Regex::new(&format!(r"\b{}\(([^()]*)\)", regex::escape(n))).unwrap();
+        out = re.replace_all(&out, |c: &regex::Captures| {
+            let a = Regex::new(r"\((\w+) as f64\)").unwrap().replace_all(&c[1], "$1").into_owned();
+            let a = Regex::new(r"\b(\d+)\.0\b").unwrap().replace_all(&a, "$1").into_owned();
+            format!("{n}({a})")
+        }).into_owned();
+    }
+    out
+}
