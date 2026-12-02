@@ -58,7 +58,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         if want == T::F { format!("f64::powf({}, {} as f64)", &c[1], &c[2]) } else { format!("i64::pow({}, {} as u32)", &c[1], &c[2]) }
     }).into_owned();
     s = Regex::new(r"(\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "($1).rem_euclid($2)").into_owned();
-    s
+    list_fix(&s)
 }
 
 fn split_args(s: &str) -> Vec<String> {
@@ -170,6 +170,19 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if t == "else:" {
             sink.push_str(&format!("{pad}else {{\n"));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r"^(\w+)\.append\((.*)\)$").unwrap().captures(t) {
+            sink.push_str(&format!("{pad}{}.push({});
+", &c[1], conv_expr(&c[2], T::I, &vars)));
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+):$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+            vars.insert(c[1].to_string(), T::I);
+            sink.push_str(&format!("{pad}for &{} in {}.iter() {{
+", &c[1], &c[2]));
+            stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*\[(.*)\]$").unwrap().captures(t) {
+            LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
+            let items: Vec<String> = split_args(&c[2]).iter().map(|x| conv_expr(x, T::I, &vars)).collect();
+            sink.push_str(&format!("{pad}let mut {}: Vec<i64> = vec![{}];
+", &c[1], items.join(", ")));
         } else if let Some(c) = forr.captures(t) {
             let a = split_args(&c[2]);
             let v = c[1].to_string();
@@ -258,4 +271,19 @@ fn fix_calls(s: &str, fns: &HashMap<String, T>) -> String {
         }).into_owned();
     }
     out
+}
+
+thread_local! { static LISTS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
+
+/// リスト(整数)に関する式の書き換え: len(a)・sum(a)・a[i]。
+fn list_fix(s: &str) -> String {
+    let names = LISTS.with(|l| l.borrow().clone());
+    let mut o = s.to_string();
+    for n in names {
+        o = o.replace(&format!("len({n})"), &format!("({n}.len() as i64)"));
+        o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<i64>()"));
+        let re = Regex::new(&format!(r"\b{}\[([^\]]+)\]", regex::escape(&n))).unwrap();
+        o = re.replace_all(&o, |c: &regex::Captures| format!("{n}[({}) as usize]", &c[1])).into_owned();
+    }
+    o
 }
