@@ -620,3 +620,9 @@ fn sidx(name: &str, idx: &str) -> String {
         _ => ops(idx),
     }
 }
+
+/// where (cond) / x = v1 / elsewhere / x = v2 / end where を1行へ畳む(マスクは要素ごとに1回だけ評価)。
+pub fn expand_where_block(src: &str) -> String {
+    let re = regex::Regex::new(r"(?im)^([ \t]*)where\s*(\([^\r\n]*\))[ \t]*\r?\n[ \t]*([^\r\n=]+?=[^\r\n]+?)[ \t]*\r?\n[ \t]*else\s*where[ \t]*\r?\n[ \t]*([^\r\n=]+?=[^\r\n]+?)[ \t]*\r?\n[ \t]*end\s*where[ \t]*$").unwrap();
+    re.replace_all(src, "${1}where $2 $3 elsewhere $4").into_owned()
+}
