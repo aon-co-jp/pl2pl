@@ -600,3 +600,8 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 ## 2026-12-02 追記: c2rust 1行関数の確認 / c2rust one-line function check
 **日本語**: 入力に**ディレクトリ**を渡せば `int add(int a,int b) { return a+b; }` は正しく `fn add` に変換され、rustc の出力 `3` が gcc と一致した(実測)。以前の「出力なし」はファイルを渡した使い方の誤りで、不具合ではない。この項目は解決。
 **English**: With a **directory** as input, `int add(int a,int b) { return a+b; }` converts to `fn add` correctly and the rustc output `3` matches gcc (measured). The earlier 'no output' was a usage error (a file was passed), not a bug. Resolved.
+
+
+## 2026-12-02 追記: f2rust の未了の整理 / f2rust open items sorted
+**日本語**: (1) 実行時サイズ配列の初期値(`integer :: b(k) = (/ .. /)`)は、gfortran が「自動配列は初期値を持てない」と拒否する**無効な Fortran**なので対象外(実測)。(2) **新しい未了**: `contains` 内のサブルーチン/関数が親(プログラム)の変数・配列を使うと、`a(4)` が配列参照でなく関数呼び出し `a(4)` として出力され、rustc が失敗する(再現: 親に `integer :: a(4) = (/5,6,7,8/)`、contains 内で `print *, a(1), a(4)`。gfortran は `5 8`)。原因は contains 内の手続きを親の外の別の Rust 関数として出しているため。直し方の候補: 親の変数を引数で渡す、またはネスト関数/クロージャで出す。
+**English**: (1) Initializers for runtime-sized arrays (`integer :: b(k) = (/ .. /)`) are out of scope: gfortran rejects them as **invalid Fortran** (automatic arrays cannot have initializers; measured). (2) **New open item**: when a procedure inside `contains` uses the host program's variables or arrays, `a(4)` is emitted as a function call instead of an array index and rustc fails (repro: host `integer :: a(4) = (/5,6,7,8/)`, contained `print *, a(1), a(4)`; gfortran prints `5 8`). Cause: contained procedures are emitted as separate Rust functions outside the host. Candidate fixes: pass host variables as arguments, or emit nested functions/closures.
