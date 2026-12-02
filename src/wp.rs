@@ -202,36 +202,294 @@ pub fn d88_to_raw(d: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 /// Shift_JIS(CR LF・末尾の 0x1A を含む)の文書を UTF-8(LF)に変換する。
-/// 読めないバイトがあれば置換文字になり、その数を返す。
+/// 利用者定義領域(0xF040〜0xF9FC=外字)は私用領域 U+E000〜 に写して保持する(`gaiji_codes` で元のコードを列挙)。
+/// 読めないバイトは置換文字にせず、元のコードを `〔SJIS:8F40〕` と注記して残し、その数を返す。
 pub fn sjis_to_utf8(b: &[u8]) -> (String, usize) {
     let b = match b.iter().position(|&x| x == 0x1A) { Some(i) => &b[..i], None => b };
-    let (t, _, _) = encoding_rs::SHIFT_JIS.decode(b);
-    let bad = t.matches('\u{FFFD}').count();
-    (t.replace("\r\n", "\n"), bad)
+    if let Some(t) = encoding_rs::SHIFT_JIS.decode_without_bom_handling_and_without_replacement(b) {
+        return (t.replace("\r\n", "\n"), 0);
+    }
+    let (mut o, mut bad, mut i) = (String::new(), 0usize, 0usize);
+    while i < b.len() {
+        let c = b[i];
+        let two = (0x81..=0x9F).contains(&c) || (0xE0..=0xFC).contains(&c);
+        if two && i + 1 < b.len() {
+            if let Some(t) = encoding_rs::SHIFT_JIS.decode_without_bom_handling_and_without_replacement(&b[i..i + 2]) { o.push_str(&t); i += 2; continue; }
+            o.push_str(&format!("〔SJIS:{:02X}{:02X}〕", c, b[i + 1])); bad += 1; i += 2; continue;
+        }
+        if let Some(t) = encoding_rs::SHIFT_JIS.decode_without_bom_handling_and_without_replacement(&b[i..i + 1]) { o.push_str(&t); }
+        else { o.push_str(&format!("〔SJIS:{:02X}〕", c)); bad += 1; }
+        i += 1;
+    }
+    (o.replace("\r\n", "\n"), bad)
 }
 
-/// UTF-8 の文章を RTF に書き出す。ASCII 以外は \uN? (符号付き16ビット、補助面はサロゲート対)で表す。
-/// 段落は改行ごとに \par。書式(罫線・ルビ・外字)はまだ扱わない。
-pub fn to_rtf(text: &str) -> String {
-    let mut o = String::from(r"{\rtf1\ansi\ansicpg932\deff0{\fonttbl{\f0 MS Mincho;}}\uc1");
-    o.push('\n');
-    for line in text.split('\n') {
-        for c in line.chars() {
-            match c {
-                '\\' | '{' | '}' => { o.push('\\'); o.push(c); }
-                '\t' => o.push_str(r"\tab "),
-                c if (c as u32) < 0x80 => o.push(c),
-                c => {
-                    let mut b = [0u16; 2];
-                    for u in c.encode_utf16(&mut b) { o.push_str(&format!(r"\u{}?", *u as i16)); }
+/// 文中の私用領域の文字(外字)を (U+E000形式, 元の Shift_JIS コード) で列挙する(重複なし)。
+pub fn gaiji_codes(t: &str) -> Vec<(u32, u16)> {
+    let mut v: Vec<(u32, u16)> = Vec::new();
+    for c in t.chars() {
+        let u = c as u32;
+        if (0xE000..=0xE757).contains(&u) && !v.iter().any(|x| x.0 == u) {
+            let idx = u - 0xE000;
+            let (lead, r) = (0xF0 + idx / 188, idx % 188);
+            let trail = 0x40 + r + if r >= 0x3F { 1 } else { 0 };
+            v.push((u, ((lead << 8) | trail) as u16));
+        }
+    }
+    v
+}
+
+// ---- ルビ・字下げ ----
+#[derive(Clone, Debug, PartialEq)]
+pub enum Seg { Text(String), Ruby(String, String) }
+fn is_kanji(c: char) -> bool { matches!(c as u32, 0x4E00..=0x9FFF | 0x3400..=0x4DBF | 0xF900..=0xFAFF) || c == '々' || c == '〆' }
+
+/// 青空文庫風のルビ表記を取り出す: `｜親文字《ルビ》`、または直前の漢字の連続に付く `漢字《かんじ》`。
+/// 機種・ソフト固有の記法(各社ワープロ専用機のルビ制御コード)は未調査のため対応していない。
+pub fn segs(s: &str) -> Vec<Seg> {
+    let cs: Vec<char> = s.chars().collect();
+    let (mut out, mut buf, mut i) = (Vec::new(), String::new(), 0usize);
+    let find = |from: usize, ch: char| cs[from..].iter().position(|&c| c == ch).map(|p| p + from);
+    while i < cs.len() {
+        let c = cs[i];
+        if c == '｜' {
+            if let (Some(j), true) = (find(i + 1, '《'), true) {
+                if let Some(k) = find(j + 1, '》') {
+                    if j > i + 1 && k > j + 1 && !cs[i + 1..j].contains(&'｜') {
+                        if !buf.is_empty() { out.push(Seg::Text(std::mem::take(&mut buf))); }
+                        out.push(Seg::Ruby(cs[i + 1..j].iter().collect(), cs[j + 1..k].iter().collect()));
+                        i = k + 1; continue;
+                    }
                 }
             }
         }
-        o.push_str(r"\par");
-        o.push('\n');
+        if c == '《' {
+            if let Some(k) = find(i + 1, '》') {
+                let n = buf.chars().rev().take_while(|&x| is_kanji(x)).count();
+                if n > 0 && k > i + 1 {
+                    let cut = buf.char_indices().rev().nth(n - 1).map(|x| x.0).unwrap_or(0);
+                    let base = buf.split_off(cut);
+                    if !buf.is_empty() { out.push(Seg::Text(std::mem::take(&mut buf))); }
+                    out.push(Seg::Ruby(base, cs[i + 1..k].iter().collect()));
+                    i = k + 1; continue;
+                }
+            }
+        }
+        buf.push(c); i += 1;
+    }
+    if !buf.is_empty() { out.push(Seg::Text(buf)); }
+    out
+}
+
+/// 行頭の全角空白(1個=210twip=10.5pt)とタブ(1個=全角4個分)を字下げ(twip)に直し、残りの文を返す。
+pub fn split_indent(s: &str) -> (u32, &str) {
+    let mut n = 0u32;
+    let mut rest = s;
+    for (i, c) in s.char_indices() {
+        match c { '　' => n += 210, '\t' => n += 840, _ => { rest = &s[i..]; return (n, rest); } }
+    }
+    rest = &s[s.len()..];
+    (n, rest)
+}
+
+/// UTF-8 の文章を RTF に書き出す。ASCII 以外は \uN? (符号付き16ビット、補助面はサロゲート対)で表す。
+/// 段落は改行ごとに \par。罫線文字で囲まれた表は \trowd \clbrdr* の表、独立した罫線行は段落罫線 \brdrb にする。ルビ・字下げ・外字は扱わない。
+pub fn to_rtf(text: &str) -> String {
+    let mut o = String::from(r"{\rtf1\ansi\ansicpg932\deff0{\fonttbl{\f0 MS Mincho;}}\uc1");
+    o.push('\n');
+    let lines: Vec<&str> = text.split('\n').collect();
+    for b in parse_blocks(&lines) {
+        match b {
+            Block::Para(l) => para_rtf(&l, &mut o),
+            Block::Rule(s) => { o.push_str(&format!("\\pard\\brdrb{}\\brsp20\\par\n\\pard\n", rtf_brd(s))); }
+            Block::Table { rows, style } => {
+                let nc = rows.first().map(|r| r.len()).unwrap_or(0).max(1);
+                let cw = 9000 / nc as i32;
+                let brd = rtf_brd(style);
+                for r in &rows {
+                    o.push_str("\\trowd\\trgaph108");
+                    for c in 0..nc {
+                        o.push_str(&format!("\\clbrdrt{brd}\\clbrdrl{brd}\\clbrdrb{brd}\\clbrdrr{brd}\\cellx{}", cw * (c as i32 + 1)));
+                    }
+                    o.push('\n');
+                    for c in r {
+                        o.push_str("\\intbl ");
+                        for (k, l) in c.split('\n').enumerate() { if k > 0 { o.push_str("\\par "); } rtf_esc(l, &mut o); }
+                        o.push_str("\\cell");
+                    }
+                    o.push_str("\\row\n");
+                }
+                o.push_str("\\pard\n");
+            }
+        }
     }
     o.push('}');
     o
+}
+
+// ---- 罫線・表 ----
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BStyle { Single, Thick, Double }
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Block { Para(String), Rule(BStyle), Table { rows: Vec<Vec<String>>, style: BStyle } }
+
+fn is_vert(c: char) -> bool { "│┃║｜┆┇┊┋".contains(c) }
+fn is_rule_ch(c: char) -> bool { (('\u{2500}'..='\u{257F}').contains(&c) && !is_vert(c)) || "＋ー―－＿".contains(c) }
+fn is_rule_line(l: &str) -> bool {
+    let t = l.trim_matches(|c: char| c == ' ' || c == '　');
+    !t.is_empty() && t.chars().all(|c| is_rule_ch(c) || c == ' ' || c == '　')
+}
+fn is_content_line(l: &str) -> bool {
+    let t = l.trim_matches(|c: char| c == ' ' || c == '　');
+    let mut it = t.chars();
+    match (it.next(), t.chars().last()) { (Some(a), Some(b)) => t.chars().count() >= 2 && is_vert(a) && is_vert(b), _ => false }
+}
+fn region_style(lines: &[&str]) -> BStyle {
+    let s: String = lines.concat();
+    if s.chars().any(|c| ('\u{2550}'..='\u{256C}').contains(&c)) { BStyle::Double }
+    else if s.chars().any(|c| "━┃┏┓┗┛┣┫┳┻╋".contains(c)) { BStyle::Thick }
+    else { BStyle::Single }
+}
+fn split_cells(l: &str) -> Vec<String> {
+    let t = l.trim_matches(|c: char| c == ' ' || c == '　');
+    let mut cs: Vec<char> = t.chars().collect();
+    cs.remove(0);
+    cs.pop();
+    let s: String = cs.into_iter().collect();
+    s.split(is_vert).map(|x| x.trim_matches(|c: char| c == ' ' || c == '　').to_string()).collect()
+}
+
+/// 行の並びを、通常の段落・独立した罫線・罫線で囲まれた表に分ける。
+/// 表の検出: 先頭と末尾が縦線の行(│┃║｜)と、罫線だけの行(─┌┬┐├┼┤└┴┘ や ＋ー)が続く範囲。
+/// 罫線の間に区切りの罫線があれば、その間の行を1行(セル内は複数行)とし、無ければ1行ずつを1行とする。
+/// 結合セル・斜線・色・字下げ・ルビ・外字は扱わない。
+pub fn parse_blocks(lines: &[&str]) -> Vec<Block> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let l = lines[i];
+        if is_rule_line(l) || is_content_line(l) {
+            let mut j = i;
+            while j < lines.len() && (is_rule_line(lines[j]) || is_content_line(lines[j])) { j += 1; }
+            let reg = &lines[i..j];
+            let nc = reg.iter().filter(|x| is_content_line(x)).count();
+            let nr = reg.len() - nc;
+            if nc >= 1 && (nr >= 1 || nc >= 2) {
+                let first = reg.iter().position(|x| is_content_line(x)).unwrap();
+                let last = reg.iter().rposition(|x| is_content_line(x)).unwrap();
+                // 先頭・末尾の罫線行は枠。内側の罫線行があるか
+                let inner = reg[first..=last].iter().any(|x| is_rule_line(x));
+                let mut rows: Vec<Vec<String>> = Vec::new();
+                if inner {
+                    let mut grp: Vec<Vec<String>> = Vec::new();
+                    for x in &reg[first..=last] {
+                        if is_rule_line(x) { if !grp.is_empty() { rows.push(merge_group(&grp)); grp.clear(); } }
+                        else { grp.push(split_cells(x)); }
+                    }
+                    if !grp.is_empty() { rows.push(merge_group(&grp)); }
+                } else {
+                    for x in &reg[first..=last] { rows.push(split_cells(x)); }
+                }
+                let mc = rows.iter().map(|r| r.len()).max().unwrap_or(0);
+                for r in rows.iter_mut() { r.resize(mc, String::new()); }
+                out.push(Block::Table { rows, style: region_style(reg) });
+            } else {
+                for x in reg { out.push(rule_or_para(x, reg)); }
+            }
+            i = j;
+        } else { out.push(Block::Para(l.to_string())); i += 1; }
+    }
+    out
+}
+fn rule_or_para(l: &str, ctx: &[&str]) -> Block {
+    let t = l.trim_matches(|c: char| c == ' ' || c == '　');
+    if t.chars().count() >= 3 && is_rule_line(l) { Block::Rule(region_style(&[l])) } else { let _ = ctx; Block::Para(l.to_string()) }
+}
+fn merge_group(g: &[Vec<String>]) -> Vec<String> {
+    let mc = g.iter().map(|r| r.len()).max().unwrap_or(0);
+    (0..mc).map(|c| g.iter().filter_map(|r| r.get(c)).filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join("\n")).collect()
+}
+
+fn dw(c: char) -> usize { let u = c as u32; if u < 0x80 || (0xFF61..=0xFF9F).contains(&u) { 1 } else { 2 } }
+fn sw(s: &str) -> usize { s.chars().map(dw).sum() }
+
+/// 表を罫線文字のテキスト(┌─┬─┐ │a│b│ ├─┼─┤ └─┴─┘)に戻す。常に細線。
+pub fn table_to_text(rows: &[Vec<String>]) -> String {
+    let nc = rows.iter().map(|r| r.len()).max().unwrap_or(0);
+    if nc == 0 { return String::new(); }
+    let mut w = vec![0usize; nc];
+    for r in rows { for (c, s) in r.iter().enumerate() { for l in s.split('\n') { w[c] = w[c].max(sw(l)); } } }
+    let rule = |l: char, m: char, r: char| -> String {
+        let mut s = String::new(); s.push(l);
+        for (c, x) in w.iter().enumerate() { s.push_str(&"─".repeat(*x)); s.push(if c + 1 == nc { r } else { m }); }
+        s
+    };
+    let mut o = rule('┌', '┬', '┐'); o.push('\n');
+    for (ri, r) in rows.iter().enumerate() {
+        let h = r.iter().map(|s| s.split('\n').count()).max().unwrap_or(1);
+        for k in 0..h {
+            o.push('│');
+            for c in 0..nc {
+                let t = r.get(c).and_then(|s| s.split('\n').nth(k)).unwrap_or("");
+                o.push_str(t); o.push_str(&" ".repeat(w[c] - sw(t))); o.push('│');
+            }
+            o.push('\n');
+        }
+        o.push_str(&if ri + 1 == rows.len() { rule('└', '┴', '┘') } else { rule('├', '┼', '┤') });
+        o.push('\n');
+    }
+    o
+}
+
+fn rtf_esc(line: &str, o: &mut String) {
+    for c in line.chars() {
+        match c {
+            '\\' | '{' | '}' => { o.push('\\'); o.push(c); }
+            '\t' => o.push_str(r"\tab "),
+            c if (c as u32) < 0x80 => o.push(c),
+            c => {
+                let mut b = [0u16; 2];
+                for u in c.encode_utf16(&mut b) { o.push_str(&format!(r"\u{}?", *u as i16)); }
+            }
+        }
+    }
+}
+fn rtf_brd(s: BStyle) -> &'static str { match s { BStyle::Single => r"\brdrs\brdrw10", BStyle::Thick => r"\brdrth\brdrw30", BStyle::Double => r"\brdrdb\brdrw10" } }
+fn docx_brd(s: BStyle) -> (&'static str, u32) { match s { BStyle::Single => ("single", 4), BStyle::Thick => ("single", 12), BStyle::Double => ("double", 4) } }
+fn xml_esc(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") }
+
+fn blocks_docx(blocks: &[Block]) -> String {
+    let mut body = String::new();
+    for b in blocks {
+        match b {
+            Block::Para(l) => body.push_str(&para_docx(l)),
+            Block::Rule(s) => { let (v, z) = docx_brd(*s); body.push_str(&format!(r#"<w:p><w:pPr><w:pBdr><w:bottom w:val="{v}" w:sz="{z}" w:space="1" w:color="auto"/></w:pBdr></w:pPr></w:p>"#)); }
+            Block::Table { rows, style } => {
+                let nc = rows.first().map(|r| r.len()).unwrap_or(0).max(1);
+                let cw = 9000 / nc;
+                let (v, z) = docx_brd(*style);
+                let side = |n: &str| format!(r#"<w:{n} w:val="{v}" w:sz="{z}" w:space="0" w:color="auto"/>"#);
+                body.push_str(r#"<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>"#);
+                for n in ["top", "left", "bottom", "right", "insideH", "insideV"] { body.push_str(&side(n)); }
+                body.push_str("</w:tblBorders></w:tblPr><w:tblGrid>");
+                for _ in 0..nc { body.push_str(&format!(r#"<w:gridCol w:w="{cw}"/>"#)); }
+                body.push_str("</w:tblGrid>");
+                for r in rows {
+                    body.push_str("<w:tr>");
+                    for c in r {
+                        body.push_str(&format!(r#"<w:tc><w:tcPr><w:tcW w:w="{cw}" w:type="dxa"/></w:tcPr>"#));
+                        for l in c.split('\n') { body.push_str(&format!(r#"<w:p><w:r><w:t xml:space="preserve">{}</w:t></w:r></w:p>"#, xml_esc(l))); }
+                        body.push_str("</w:tc>");
+                    }
+                    body.push_str("</w:tr>");
+                }
+                body.push_str("</w:tbl>");
+            }
+        }
+    }
+    if matches!(blocks.last(), Some(Block::Table { .. })) { body.push_str("<w:p/>"); }
+    body
 }
 
 fn crc32(d: &[u8]) -> u32 {
@@ -245,11 +503,8 @@ fn crc32(d: &[u8]) -> u32 {
 
 /// 最小の docx(無圧縮 zip、段落=1行)。
 pub fn to_docx(text: &str) -> Vec<u8> {
-    let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-    let mut body = String::new();
-    for l in text.lines() {
-        body.push_str(&format!(r#"<w:p><w:r><w:t xml:space="preserve">{}</w:t></w:r></w:p>"#, esc(l)));
-    }
+    let lines: Vec<&str> = text.lines().collect();
+    let body = blocks_docx(&parse_blocks(&lines));
     let files: Vec<(&str, String)> = vec![
         ("[Content_Types].xml", r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#.into()),
         ("_rels/.rels", r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#.into()),
@@ -322,6 +577,9 @@ pub fn from_rtf(s: &str) -> String {
                     "fonttbl" | "colortbl" | "stylesheet" | "info" | "pict" | "*" => skip_depth = depth,
                     "par" | "line" => { flush(&mut pend, &mut out); out.push('\n'); }
                     "tab" => { flush(&mut pend, &mut out); out.push('\t'); }
+                    "cell" => { flush(&mut pend, &mut out); out.push('\t'); }
+                    "fi" if num > 0 => { flush(&mut pend, &mut out); for _ in 0..(num + 105) / 210 { out.push('　'); } }
+                    "row" => { flush(&mut pend, &mut out); if out.ends_with('\t') { out.pop(); } out.push('\n'); }
                     "u" => {
                         flush(&mut pend, &mut out);
                         let u = (num as i16) as u16;
@@ -382,6 +640,10 @@ pub fn from_docx(z: &[u8]) -> Option<String> {
     let x = String::from_utf8(zip_entry(z, "word/document.xml")?).ok()?;
     let (mut out, mut i) = (String::new(), 0usize);
     let mut in_t = false;
+    // 表: セルの文字を集めて、</w:tbl> で罫線文字の表(table_to_text)にして出す
+    let (mut tdepth, mut rows, mut row, mut cell_start): (usize, Vec<Vec<String>>, Vec<String>, usize) = (0, Vec::new(), Vec::new(), 0);
+    let (mut para_start, mut bdr) = (0usize, false);
+    let (mut ruby_start, mut rt_start, mut rt_text) = (0usize, 0usize, String::new());
     while let Some(lt) = x[i..].find('<') {
         let text = &x[i..i + lt];
         if in_t {
@@ -395,10 +657,35 @@ pub fn from_docx(z: &[u8]) -> Option<String> {
             "" if tag.starts_with("/w:t") && tag.len() == 4 => in_t = false,
             "w:tab" => out.push('\t'),
             "w:br" | "w:cr" => out.push('\n'),
+            "w:p" => { para_start = out.len(); bdr = false; }
+            "w:pBdr" => bdr = true,
+            "w:ruby" => ruby_start = out.len(),
+            "w:rt" => rt_start = out.len(),
+            "w:ind" => {
+                let n: usize = tag.split("w:firstLine=\"").nth(1).and_then(|s| s.split('"').next()).and_then(|s| s.parse().ok()).unwrap_or(0);
+                for _ in 0..(n + 105) / 210 { out.push('　'); }
+            }
+            "w:tbl" => { tdepth += 1; if tdepth == 1 { rows.clear(); } }
+            "w:tr" if tdepth == 1 => row.clear(),
+            "w:tc" if tdepth == 1 => cell_start = out.len(),
             _ => {}
         }
         if tag == "/w:t" { in_t = false; }
-        if tag == "/w:p" { out.push('\n'); }
+        if tag == "/w:p" {
+            if bdr && out.len() == para_start { out.push_str(&"─".repeat(20)); }
+            out.push('\n');
+        }
+        if tag == "/w:rt" { rt_text = out.split_off(rt_start); }
+        if tag == "/w:ruby" { let b = out.split_off(ruby_start); out.push_str(&format!("｜{b}《{rt_text}》")); }
+        if tag == "/w:tc" && tdepth == 1 {
+            let c = out.split_off(cell_start);
+            row.push(c.trim_end_matches('\n').to_string());
+        }
+        if tag == "/w:tr" && tdepth == 1 { rows.push(std::mem::take(&mut row)); }
+        if tag == "/w:tbl" {
+            tdepth = tdepth.saturating_sub(1);
+            if tdepth == 0 { out.push_str(&table_to_text(&rows)); }
+        }
         i = gt + 1;
     }
     Some(out)
@@ -571,5 +858,99 @@ mod detok_tests {
         p.extend([0, 0]);
         assert_eq!(super::fbasic_detokenize(&p).unwrap(), "10 PRINT\"A\";12\n20 ' x\n");
         assert!(super::fb_float(&[0x81, 0x00, 0x00, 0x00]) == 1.0);
+    }
+}
+
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+    const T: &str = "前置き\n┌──┬────┐\n│名前│値段│\n├──┼────┤\n│りんご│百円│\n├──┼────┤\n│みかん│二百円│\n└──┴────┘\n後書き\n";
+    fn tables(t: &str) -> Vec<Vec<Vec<String>>> {
+        let ls: Vec<&str> = t.lines().collect();
+        parse_blocks(&ls).into_iter().filter_map(|b| if let Block::Table { rows, .. } = b { Some(rows) } else { None }).collect()
+    }
+    #[test]
+    fn detect_single_and_double_and_simple() {
+        let t = tables(T);
+        assert_eq!(t.len(), 1);
+        assert_eq!(t[0], vec![vec!["名前", "値段"], vec!["りんご", "百円"], vec!["みかん", "二百円"]]);
+        let s = "＋ーー＋ーー＋\n｜あ　｜い　｜\n＋ーー＋ーー＋\n｜う　｜え　｜\n＋ーー＋ーー＋\n";
+        assert_eq!(tables(s)[0], vec![vec!["あ", "い"], vec!["う", "え"]]);
+        let d = "╔═╦═╗\n║a║b║\n╚═╩═╝\n";
+        let ls: Vec<&str> = d.lines().collect();
+        assert!(matches!(parse_blocks(&ls)[0], Block::Table { style: BStyle::Double, .. }));
+    }
+    #[test]
+    fn plain_text_untouched_and_lone_rule() {
+        let ls = ["ふつうの文", "───────", "コーヒー"];
+        let b = parse_blocks(&ls);
+        assert_eq!(b[0], Block::Para("ふつうの文".into()));
+        assert_eq!(b[1], Block::Rule(BStyle::Single));
+        assert_eq!(b[2], Block::Para("コーヒー".into()));
+    }
+    #[test]
+    fn docx_and_rtf_roundtrip() {
+        let want = tables(T);
+        let back = from_docx(&to_docx(T)).unwrap();
+        assert!(back.contains("前置き") && back.contains("後書き"));
+        assert_eq!(tables(&back), want);
+        let rtf = to_rtf(T);
+        assert!(rtf.contains(r"\trowd") && rtf.contains(r"\clbrdrt") && rtf.contains(r"\cell"));
+        assert!(from_rtf(&rtf).contains("りんご\t百円"));
+        assert!(to_docx(T).windows(7).any(|w| w == b"<w:tbl>"));
+    }
+}
+fn para_docx(l: &str) -> String {
+    let (ind, rest) = split_indent(l);
+    let mut s = String::from("<w:p>");
+    if ind > 0 { s.push_str(&format!(r#"<w:pPr><w:ind w:firstLine="{ind}"/></w:pPr>"#)); }
+    for g in segs(rest) {
+        match g {
+            Seg::Text(t) => s.push_str(&format!(r#"<w:r><w:t xml:space="preserve">{}</w:t></w:r>"#, xml_esc(&t))),
+            Seg::Ruby(b, r) => s.push_str(&format!(r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="distributeSpace"/><w:hps w:val="10"/><w:hpsRaise w:val="18"/><w:hpsBaseText w:val="21"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>{}</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>{}</w:t></w:r></w:rubyBase></w:ruby></w:r>"#, xml_esc(&r), xml_esc(&b))),
+        }
+    }
+    s.push_str("</w:p>");
+    s
+}
+fn para_rtf(l: &str, o: &mut String) {
+    let (ind, rest) = split_indent(l);
+    if ind > 0 { o.push_str(&format!(r"\pard\fi{ind} ")); }
+    for g in segs(rest) {
+        match g {
+            Seg::Text(t) => rtf_esc(&t, o),
+            Seg::Ruby(b, r) => {
+                o.push_str(r"{\field{\*\fldinst EQ \\* jc2 \\* hps10 \\o\\ad(\\s\\up 9(");
+                rtf_esc(&r, o); o.push(','); rtf_esc(&b, o);
+                o.push_str(r")}{\fldrslt "); rtf_esc(&b, o); o.push_str("}}");
+            }
+        }
+    }
+    o.push_str(r"\par");
+    o.push('\n');
+    if ind > 0 { o.push_str(r"\pard"); o.push('\n'); }
+}
+
+#[cfg(test)]
+mod inline_tests {
+    use super::*;
+    #[test]
+    fn ruby_indent_gaiji() {
+        assert_eq!(segs("彼は｜魑魅魍魎《ちみもうりょう》と漢字《かんじ》"), vec![
+            Seg::Text("彼は".into()), Seg::Ruby("魑魅魍魎".into(), "ちみもうりょう".into()), Seg::Text("と".into()), Seg::Ruby("漢字".into(), "かんじ".into())]);
+        assert_eq!(segs("《ない》"), vec![Seg::Text("《ない》".into())]);
+        assert_eq!(split_indent("　　本文"), (420, "本文"));
+        let t = "　漢字《かんじ》の本\nふつう\n";
+        let d = from_docx(&to_docx(t)).unwrap();
+        assert_eq!(d, "　｜漢字《かんじ》の本\nふつう\n");
+        let r = to_rtf(t);
+        assert!(r.contains(r"\fi210") && r.contains(r"\fldinst") && from_rtf(&r).starts_with("　漢字の本"));
+        // 外字: F040 -> U+E000、F9FC -> U+E757。読めないバイトは注記して保持
+        let (s, bad) = sjis_to_utf8(&[0xF0, 0x40, 0xF9, 0xFC, 0x41]);
+        assert_eq!((s.as_str(), bad), ("\u{E000}\u{E757}A", 0));
+        assert_eq!(gaiji_codes(&s), vec![(0xE000, 0xF040), (0xE757, 0xF9FC)]);
+        let (s, bad) = sjis_to_utf8(&[0x41, 0xFD, 0x81, 0x20]);
+        assert_eq!(bad, 2);
+        assert!(s.contains("〔SJIS:FD〕") && s.contains("〔SJIS:8120〕"));
     }
 }

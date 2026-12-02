@@ -268,7 +268,8 @@ fn main() {
             } else {
                 let _ = util::write(&out, &rel, &t);
             }
-            println!("  {}\t{} 文字{}", rel.display(), t.chars().count(), if bad > 0 { format!("\t読めないバイト {bad} 個 / {bad} undecodable") } else { String::new() });
+            { let g = wp::gaiji_codes(&t); if !g.is_empty() { println!("  {}\t外字(私用領域に保持) / gaiji kept in PUA: {}", rel.display(), g.iter().map(|(u, s)| format!("U+{u:04X}=SJIS {s:04X}")).collect::<Vec<_>>().join(" ")); } }
+            println!("  {}\t{} 文字{}", rel.display(), t.chars().count(), if bad > 0 { format!("\t注記したバイト {bad} 個(〔SJIS:..〕) / {bad} annotated") } else { String::new() });
             n += 1;
         }
         println!("pl2pl wp-text: {n} ファイル → {}", out.display());
