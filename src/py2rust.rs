@@ -77,7 +77,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
             if vars.get(&c[0]) == Some(&T::I) { format!("({} as f64)", &c[0]) } else { c[0].to_string() }
         }).into_owned();
     }
-    s = Regex::new(r"(\w+|\([^()]*\))\s*\*\*\s*(\w+)").unwrap().replace_all(&s, |c: &regex::Captures| {
+    s = Regex::new(r"(\d+\.\d+|\w+|\([^()]*\))\s*\*\*\s*(\d+\.\d+|\w+)").unwrap().replace_all(&s, |c: &regex::Captures| {
         if want == T::F { format!("f64::powf({}, {} as f64)", &c[1], &c[2]) } else { format!("i64::pow({}, {} as u32)", &c[1], &c[2]) }
     }).into_owned();
     s = Regex::new(r"(-?\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "i64::rem_euclid($1, $2)").into_owned();
