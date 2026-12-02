@@ -2001,6 +2001,48 @@ fn rewrite_ptr_params(src: &str) -> String {
     out.join("\n")
 }
 
+/// `void f(const char *fmt, ...)` が `va_start` / `vprintf(fmt, ap)` / `va_end` と、`fmt` を使わない `printf` 文だけの
+/// ラッパーのとき、書式が文字列リテラルの呼び出し `f("..", a)` を `printf("..", a)` に展開して関数を消す。
+/// 条件に合わない呼び出しが1つでもあれば何も変えない。
+fn inline_vprintf_wrappers(src: &str) -> String {
+    let def = Regex::new(r"(?m)^void\s+(\w+)\s*\(\s*(?:const\s+)?char\s*\*\s*(\w+)\s*,\s*\.\.\.\s*\)\s*\{[ \t]*\r?\n((?:[^}\n][^\n]*\n|\n)*)\}[ \t]*(?:\r?\n|$)").unwrap();
+    let mut out = src.to_string();
+    'wrapper: for c in def.captures_iter(src) {
+        let (name, fmt) = (&c[1], &c[2]);
+        let forward = Regex::new(&format!(r"^vprintf\s*\(\s*{fmt}\s*,\s*\w+\s*\)\s*;$")).unwrap();
+        let (mut pre, mut post, mut seen) = (String::new(), String::new(), false);
+        for l in c[3].lines() {
+            let t = l.trim();
+            if t.is_empty() || t.starts_with("va_list ") || t.starts_with("va_start") || t.starts_with("va_end") {
+                continue;
+            }
+            if forward.is_match(t) && !seen {
+                seen = true;
+            } else if t.starts_with("printf(") && t.ends_with(");") {
+                let dst = if seen { &mut post } else { &mut pre };
+                dst.push_str(t);
+                dst.push(' ');
+            } else {
+                continue 'wrapper;
+            }
+        }
+        if !seen {
+            continue;
+        }
+        let rest = out.replacen(&c[0], "", 1);
+        let call = Regex::new(&format!(r#"(?m)^([ \t]*){name}\s*\(\s*("(?:[^"\\\n]|\\.)*"[^\n]*)\)\s*;"#)).unwrap();
+        let uses = Regex::new(&format!(r"\b{name}\s*\(")).unwrap();
+        // 先行宣言や式中の呼び出しが残る形は対象外
+        if uses.find_iter(&rest).count() != call.find_iter(&rest).count() {
+            continue;
+        }
+        out = call
+            .replace_all(&rest, |m: &regex::Captures| format!("{}{}printf({}); {}", &m[1], pre, &m[2], post))
+            .into_owned();
+    }
+    out
+}
+
 /// 可変長引数の関数 `T f(int n, ...)`(`va_list`/`va_start`/`va_arg`/`va_end`)を、
 /// 末尾の引数を配列 `T *__va` にまとめる形へ書き換える。呼び出し側は、余分な引数を直前の行の配列 `__vaN` に集める。
 /// 要素の型は関数内の最初の `va_arg(ap, T)` から決める(1つの関数で1種類の型だけ)。
@@ -2148,7 +2190,7 @@ fn rewrite_variadic(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src)))))))))))))));
+    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&inline_vprintf_wrappers(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))))))));
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
     let multi = Regex::new(&format!(r"^({TYPES})\s+(.+);$")).unwrap();
