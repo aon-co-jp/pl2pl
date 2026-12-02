@@ -171,7 +171,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 stack.push((top, false));
                 break;
             }
-            sink.push_str(&format!("{pad}}}\n"));
+            if !isfn && TRIES.with(|v| v.borrow().last() == Some(&top)) {
+                TRIES.with(|v| v.borrow_mut().pop());
+                sink.push_str(&format!("{pad}}}));\n"));
+            } else {
+                sink.push_str(&format!("{pad}}}\n"));
+            }
             if isfn { vars = main_vars.clone(); }
         }
         let infn = stack.iter().any(|s| s.1);
@@ -200,6 +205,19 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if t == "else:" {
             sink.push_str(&format!("{pad}else {{\n"));
             stack.push((ind, false));
+        } else if t == "try:" {
+            sink.push_str(&format!("{pad}std::panic::set_hook(Box::new(|_| {{}}));\n{pad}let __r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {{\n"));
+            TRIES.with(|v| v.borrow_mut().push(ind));
+            stack.push((ind, false));
+        } else if Regex::new(r"^except(\s+[\w.]+(\s+as\s+\w+)?)?:$").unwrap().is_match(t) {
+            sink.push_str(&format!("{pad}if __r.is_err() {{\n"));
+            stack.push((ind, false));
+        } else if t == "finally:" {
+            sink.push_str(&format!("{pad}{{\n"));
+            stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r#"^raise\s+\w+\((.*)\)$"#).unwrap().captures(t) {
+            let m = c[1].trim();
+            if m.is_empty() { sink.push_str(&format!("{pad}panic!(\"error\");\n")); } else { sink.push_str(&format!("{pad}panic!(\"{{}}\", {});\n", conv_str(m, &vars))); }
         } else if let Some(c) = Regex::new(r"^(\w+)\.append\((.*)\)$").unwrap().captures(t).filter(|c| SLISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
             sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_str(&c[2], &vars)));
         } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+):$").unwrap().captures(t).filter(|c| SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
@@ -501,3 +519,5 @@ fn dict_fix(s: &str) -> String {
     }
     o
 }
+
+thread_local! { static TRIES: std::cell::RefCell<Vec<usize>> = std::cell::RefCell::new(vec![]); }
