@@ -1102,12 +1102,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = Regex::new(r"(?i)^where\s*\(\s*([A-Za-z_]\w*)\s*(>=|<=|==|/=|>|<)\s*([^()]+?)\s*\)\s*([A-Za-z_]\w*)\s*=\s*([^=].*?)(?:\s+else\s*where\s+([A-Za-z_]\w*)\s*=\s*([^=].*))?$")
             .unwrap()
             .captures(l)
-            .filter(|c| c[1] == c[4] && c.get(6).map_or(true, |e| e.as_str() == &c[1]) && ARRS.with(|a| a.borrow().contains(&c[1])) && !ARR2.with(|a| a.borrow().contains(&c[1])) && !ARR3.with(|a| a.borrow().contains(&c[1])))
+            .filter(|c| (c[1] == c[4] || ARRS.with(|a| a.borrow().contains(&c[4])) && !ARR2.with(|a| a.borrow().contains(&c[4])) && !ARR3.with(|a| a.borrow().contains(&c[4]))) && c.get(6).map_or(true, |e| e.as_str() == &c[4]) && ARRS.with(|a| a.borrow().contains(&c[1])) && !ARR2.with(|a| a.borrow().contains(&c[1])) && !ARR3.with(|a| a.borrow().contains(&c[1])))
         {
             // where (a op x) a = v: 同じ1次元配列の要素ごとの条件つき代入
             let op = if &c[2] == "/=" { "!=" } else { &c[2] };
+            if c[1] != c[4] {
+                let el = c.get(7).map_or(String::new(), |e| format!(" else {{ {}[__k] = {}; }}", &c[4], ops(e.as_str().trim())));
+                out.push_str(&format!("{ind}for __k in 1..{}.len() {{ if {}[__k] {} {} {{ {}[__k] = {}; }}{} }}\n", &c[1], &c[1], op, ops(c[3].trim()), &c[4], ops(c[5].trim()), el));
+            } else {
             out.push_str(&format!("{ind}for __v in {}[1..].iter_mut() {{ if *__v {} {} {{ *__v = {}; }}{} }}
 ", &c[1], op, ops(c[3].trim()), ops(c[5].trim()), c.get(7).map_or(String::new(), |e| format!(" else {{ *__v = {}; }}", ops(e.as_str().trim())))));
+            }
         } else if let Some(c) = print.captures(l) {
             // gfortran の `print *`: 各項目の前に空白 1 個、整数は幅 11、文字列はそのまま(実機 gfortran 16 で確認)
             let (mut f, mut a) = (String::new(), vec![]);
