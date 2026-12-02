@@ -70,13 +70,17 @@ fn is_int_expr(e: &str) -> bool {
     }
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
     // mod・abs・max・min は引数が整数なら整数、int は常に整数を返すので名前を除いて判定する。
-    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim", "sum", "maxval", "minval", "size", "count"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
+    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim", "sum", "maxval", "minval", "size", "count", "merge", "maxloc", "minloc"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
     !e.contains('.') && INTS.with(|s| ids.iter().all(|i| s.borrow().contains(i)))
 }
 
 pub(crate) fn ops(e: &str) -> String {
     let mut s = e.to_string();
     s = Regex::new(r"(?i)\ballocated\s*\(\s*(\w+)\s*\)").unwrap().replace_all(&s, "(!$1.is_empty())").to_string();
+        s = Regex::new(r"(?i)\bmerge\s*\(((?:[^()]|\([^()]*\))*)\)").unwrap().replace_all(&s, |c: &regex::Captures| { let p = split_commas(&c[1]); if p.len() == 3 { format!("(if {} {{ {} }} else {{ {} }})", ops(p[2].trim()), ops(p[0].trim()), ops(p[1].trim())) } else { c[0].to_string() } }).to_string();
+for (nm, op) in [("maxloc", ">"), ("minloc", "<")] {
+        s = Regex::new(&format!(r"(?i)\b{nm}\s*\(\s*(\w+)\s*(?:,\s*1\s*)?\)")).unwrap().replace_all(&s, |c: &regex::Captures| format!("((({a}[1..].iter().enumerate().fold((0usize, &{a}[1]), |b, (i, x)| if x {op} b.1 {{ (i, x) }} else {{ b }}).0) + 1) as i32)", a = &c[1])).to_string();
+    }
     if s.contains('\'') || s.contains('"') || STRS.with(|x| !x.borrow().is_empty()) {
         // 文字列の比較 `a == 'abc'` → __seq(a, "abc")。長さの違いは空白埋めとして比較する。
         let opnd = r#"(?:'(?:[^']|'')*'|"[^"]*"|\b[A-Za-z_]\w*\b(?:\s*\([^()]*:[^()]*\))?)"#;
@@ -1078,6 +1082,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
         } else if let Some(c) = Regex::new(r"(?i)^deallocate\s*\(\s*(\w+)\s*\)$").unwrap().captures(l) {
             out.push_str(&format!("{ind}{}.clear();\n", &c[1]));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\(/.*/\)|\[.*\])$").unwrap().captures(l).filter(|c| ARRS.with(|a| a.borrow().contains(&c[1]))) {
+            let body = c[2].trim_start_matches("(/").trim_end_matches("/)").trim_start_matches('[').trim_end_matches(']').to_string();
+            let items: Vec<String> = split_commas(&body).iter().map(|x| ops(x.trim())).collect();
+            out.push_str(&format!("{ind}{{ let __l = [{}]; for __j in 0..__l.len() {{ {}[__j + 1] = __l[__j]; }} }}\n", items.join(", "), &c[1]));
         } else if assign.is_match(l) {
             // 代入: 右辺の型(double を含むか)と左辺の型が違えば Fortran と同じく変換する。
             let (lhs, rhs) = l.split_once('=').unwrap();
