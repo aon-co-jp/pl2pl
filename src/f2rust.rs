@@ -184,6 +184,7 @@ for (nm, op) in [("maxloc", ">"), ("minloc", "<")] {
             let a = &c[1];
             match c.get(2).map(|m| m.as_str()) {
                 Some("2") => format!("(({a}[0].len() - 1) as i32)"),
+                None if ARR2.with(|x| x.borrow().contains(a)) => format!("((({a}.len() - 1) * ({a}[0].len() - 1)) as i32)"),
                 _ => format!("(({a}.len() - 1) as i32)"),
             }
         })
@@ -676,7 +677,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut skip: HashSet<String> = HashSet::new();
     let mut use_fmt = false;
     let mut params: std::collections::HashMap<String, usize> = Default::default();
-    let dol = Regex::new(r"(?i)^do\s+(\w+)\s*=\s*([^,]+),\s*([^,]+)(?:,\s*([^,]+))?$").unwrap();
+    let dol = Regex::new(r"(?i)^do\s+(\w+)\s*=\s*((?:[^,()]|\([^()]*\))+),\s*((?:[^,()]|\([^()]*\))+)(?:,\s*((?:[^,()]|\([^()]*\))+))?$").unwrap();
     // Fortran の DO は終了後も変数が残る(例: do i=1,3 の後 i=4)ので while で書き、増分は end do で足す。
     let mut dos: Vec<(String, usize)> = vec![];
     let enddo = Regex::new(r"(?i)^end\s*do$").unwrap();
