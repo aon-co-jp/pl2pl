@@ -18,7 +18,7 @@ fn tname(t: T) -> &'static str {
     match t {
         T::I => "i64",
         T::F => "f64",
-        T::S => "&str",
+        T::S => "String",
         T::B => "bool",
     }
 }
@@ -303,6 +303,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let n = c[1].to_string();
             let op = c.get(2).map(|m| m.as_str()).unwrap_or("");
             let rhs = c[3].trim();
+            if vars.get(&n) == Some(&T::S) && op == "+" {
+                sink.push_str(&format!("{pad}{n}.push_str(&({}));\n", conv_str(rhs, &vars)));
+            } else if vars.get(&n).is_none() && is_strexpr(rhs, &vars) {
+                vars.insert(n.clone(), T::S);
+                sink.push_str(&format!("{pad}let mut {n}: String = {};\n", conv_str(rhs, &vars)));
+            } else if vars.get(&n) == Some(&T::S) {
+                sink.push_str(&format!("{pad}{n} = {};\n", conv_str(rhs, &vars)));
+            } else
             if let Some(&ty) = vars.get(&n) {
                 let e = fix_calls(&conv_expr(rhs, ty, &vars), &fns);
                 let o = if op == "//" { "/" } else { op };
@@ -365,3 +373,37 @@ fn list_fix(s: &str) -> String {
 }
 
 thread_local! { static FLISTS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
+
+/// 文字列式か(引用符つきリテラル・文字列変数・str() を含む)。
+fn is_strexpr(e: &str, vars: &HashMap<String, T>) -> bool {
+    let t = e.trim();
+    if t.starts_with('"') || t.starts_with('\'') || t.starts_with("str(") { return true; }
+    split_plus(t).iter().any(|p| { let p = p.trim(); p.starts_with('"') || p.starts_with('\'') || p.starts_with("str(") || vars.get(p) == Some(&T::S) })
+}
+
+fn split_plus(s: &str) -> Vec<String> {
+    let (mut v, mut cur, mut q, mut d) = (vec![], String::new(), ' ', 0i32);
+    for ch in s.chars() {
+        if q != ' ' { cur.push(ch); if ch == q { q = ' '; } continue; }
+        match ch {
+            '"' | '\'' => { q = ch; cur.push(ch); }
+            '(' => { d += 1; cur.push(ch); }
+            ')' => { d -= 1; cur.push(ch); }
+            '+' if d == 0 => { v.push(cur.trim().to_string()); cur.clear(); }
+            _ => cur.push(ch),
+        }
+    }
+    v.push(cur.trim().to_string());
+    v
+}
+
+fn conv_str(e: &str, vars: &HashMap<String, T>) -> String {
+    let parts = split_plus(e);
+    let one = |p: &str, first: bool| -> String {
+        let lit = |s: &str| format!("\"{}\"", &s[1..s.len() - 1]);
+        if p.starts_with('"') || p.starts_with('\'') { if first { format!("{}.to_string()", lit(p)) } else { lit(p) } }
+        else if let Some(i) = p.strip_prefix("str(").and_then(|x| x.strip_suffix(')')) { let inner = conv_expr(i, T::I, vars); if first { format!("({inner}).to_string()") } else { format!("&({inner}).to_string()") } }
+        else if first { format!("{p}.clone()") } else { format!("&{p}") }
+    };
+    parts.iter().enumerate().map(|(i, p)| one(p, i == 0)).collect::<Vec<_>>().join(" + ")
+}
