@@ -25,6 +25,8 @@ fn tname(t: T) -> &'static str {
 
 fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> bool {
     let s = e.replace("//", "  ");
+    let s = Regex::new(r"\bint\([^()]*\)").unwrap().replace_all(&s, "0").into_owned();
+    if s.contains("float(") { return true; }
     if s.contains("math.") { return true; }
     let s = Regex::new(r"\blen\(\w+\)").unwrap().replace_all(&s, "0").into_owned();
     if FLISTS.with(|l| l.borrow().iter().any(|n| Regex::new(&format!(r"\b{}\b", regex::escape(n))).unwrap().is_match(&s))) { return true; }
@@ -50,6 +52,10 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         return format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&c[2], cf, vars), conv_expr(&c[1], want, vars), conv_expr(&c[3], want, vars));
     }
     let mut s = e.trim().to_string();
+    s = Regex::new(r"\bmax\(([^(),]*),([^()]*)\)").unwrap().replace_all(&s, if want == T::F { "f64::max($1, $2)" } else { "i64::max($1, $2)" }).into_owned();
+    s = Regex::new(r"\bmin\(([^(),]*),([^()]*)\)").unwrap().replace_all(&s, if want == T::F { "f64::min($1, $2)" } else { "i64::min($1, $2)" }).into_owned();
+    s = Regex::new(r"\bint\(([^()]*)\)").unwrap().replace_all(&s, "(($1) as i64)").into_owned();
+    s = Regex::new(r"\bfloat\(([^()]*)\)").unwrap().replace_all(&s, "(($1) as f64)").into_owned();
     s = Regex::new(r"math\.sqrt\(([^()]*)\)").unwrap().replace_all(&s, "f64::sqrt($1)").into_owned();
     s = Regex::new(r"math\.pi\b").unwrap().replace_all(&s, "std::f64::consts::PI").into_owned();
     s = Regex::new(r"\babs\(([^()]*)\)").unwrap().replace_all(&s, "i64::abs($1)").into_owned();
