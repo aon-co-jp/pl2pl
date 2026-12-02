@@ -201,6 +201,86 @@ fn init_list(init: &str) -> Option<Vec<String>> {
     Some(split_commas(inner).into_iter().map(|x| x.trim().to_string()).collect())
 }
 
+/// `data a /3*0, 7, 8/`(繰り返し指定 `n*値` は data 文の記法。`(/ 3*0 /)` の `3*0` は掛け算)を、
+/// 宣言側の初期値 `a(5) = (/ 0, 0, 0, 7, 8 /)` に書き換える。
+fn expand_data(src: &str) -> String {
+    let data = Regex::new(r"(?i)^\s*data\s+(\w+)\s*/(.*)/\s*$").unwrap();
+    let rep = Regex::new(r"^(\d+)\s*\*\s*(.+)$").unwrap();
+    let mut lines: Vec<String> = src.lines().map(|l| l.to_string()).collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let cur = lines[i].clone();
+        let Some(c) = data.captures(&cur) else {
+            i += 1;
+            continue;
+        };
+        let (name, body) = (c[1].to_string(), c[2].to_string());
+        let mut items = vec![];
+        for x in split_commas(&body) {
+            let x = x.trim().to_string();
+            match rep.captures(&x) {
+                Some(r) => (0..r[1].parse::<usize>().unwrap_or(0)).for_each(|_| items.push(r[2].trim().to_string())),
+                None => items.push(x),
+            }
+        }
+        let dre = Regex::new(&format!(r"(?i)\b{}\s*\(([^()]*)\)", regex::escape(&name))).unwrap();
+        let mut done = false;
+        for j in 0..lines.len() {
+            if j != i && lines[j].contains("::") && !lines[j].contains('=') {
+                if let Some(m) = dre.find(&lines[j].clone()) {
+                    let l = lines[j].clone();
+                    lines[j] = format!("{}{} = (/ {} /){}", &l[..m.start()], m.as_str(), items.join(", "), &l[m.end()..]);
+                    done = true;
+                    break;
+                }
+            }
+        }
+        if done {
+            lines.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    lines.join("
+") + "
+"
+}
+
+/// `reshape((/ ... /), (/ r, c /))` の要素列と形(r, c)。Fortran は列優先で並べる。
+fn reshape_init(init: &str) -> Option<(Vec<String>, usize, usize)> {
+    let t = init.trim();
+    if !t.to_lowercase().starts_with("reshape") {
+        return None;
+    }
+    let inner = t[t.find('(')? + 1..t.rfind(')')?].to_string();
+    let parts = split_commas(&inner);
+    if parts.len() < 2 {
+        return None;
+    }
+    let items = init_list(&parts[0])?;
+    let shape = init_list(&parts[1])?;
+    if shape.len() != 2 {
+        return None;
+    }
+    Some((items, shape[0].trim().parse().ok()?, shape[1].trim().parse().ok()?))
+}
+
+/// 2 次元の初期値(添字 1 始まり、0 行・0 列は未使用)。
+fn arr2_list(t: &str, zero: &str, items: &[String], r: usize, c: usize) -> String {
+    let mut rows = vec![format!("[{zero}; {}]", c + 1)];
+    for i in 0..r {
+        let mut row = vec![zero.to_string()];
+        for j in 0..c {
+            row.push(match items.get(j * r + i) {
+                Some(x) => format!("({}) as {t}", ops(x)),
+                None => zero.to_string(),
+            });
+        }
+        rows.push(format!("[{}]", row.join(", ")));
+    }
+    format!("[{}]", rows.join(", "))
+}
+
 /// 数値配列の初期値(添字 1 始まりなので先頭は未使用の 0 番)。e は要素数+1。
 fn arr_list(t: &str, zero: &str, items: &[String], e: usize) -> String {
     let mut v = vec![zero.to_string()];
@@ -291,11 +371,23 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String, String)>) {
                     let size = |w: &str| w.trim().parse::<usize>().ok().or_else(|| mparams.get(w.trim()).copied()).map(|z| z + 1);
                     if let Some(d) = dims {
                         if is_char {
+                            if let Some(m) = size(d.trim()) {
+                                let k = clen;
+                                let pad = format!("\" \".repeat({k})");
+                                let mut v = vec![pad.clone()];
+                                if let Some(it) = init.as_deref().and_then(init_list) {
+                                    for x in &it {
+                                        v.push(format!("__pad(&({}), {k})", sx(x)));
+                                    }
+                                }
+                                v.resize(m.max(v.len()), pad);
+                                vars.push((bn, "Vec<String>".into(), format!("vec![{}]", v.join(", ")), format!("strarr:{k}")));
+                            }
                             continue;
                         }
                         let ds: Vec<&str> = d.split(',').collect();
                         let init0 = init.clone();
-                        let init = init.as_deref().filter(|b| init_list(b).is_none()).map(ops).unwrap_or_else(|| zero.to_string());
+                        let init = init.as_deref().filter(|b| init_list(b).is_none() && reshape_init(b).is_none()).map(ops).unwrap_or_else(|| zero.to_string());
                         match ds.len() {
                             1 => {
                                 if let Some(e) = size(ds[0]) {
@@ -305,7 +397,8 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String, String)>) {
                             }
                             2 => {
                                 if let (Some(e1), Some(e2)) = (size(ds[0]), size(ds[1])) {
-                                    vars.push((bn, format!("[[{t}; {e2}]; {e1}]"), format!("[[{init}; {e2}]; {e1}]"), format!("arr:{t}")));
+                                    let lst = init0.as_deref().and_then(reshape_init).filter(|(_, r, c)| r + 1 == e1 && c + 1 == e2).map(|(it, r, c)| arr2_list(t, zero, &it, r, c));
+                                    vars.push((bn, format!("[[{t}; {e2}]; {e1}]"), lst.unwrap_or_else(|| format!("[[{init}; {e2}]; {e1}]")), format!("arr:{t}")));
                                 }
                             }
                             _ => {}
@@ -348,6 +441,15 @@ fn mod_prelude(out: &mut String, vars: &[(String, String, String, String)], shad
             ARRS.with(|x| x.borrow_mut().insert(n.clone()));
             reg_ty(et, n);
             out.push_str(&format!("    let {n}: &mut {t} = unsafe {{ &mut *std::ptr::addr_of_mut!(__M_{up}) }};\n"));
+        } else if let Some(k) = kind.strip_prefix("strarr:") {
+            let k: usize = k.parse().unwrap_or(1);
+            STRS.with(|x| x.borrow_mut().insert(n.clone()));
+            STRARR.with(|x| x.borrow_mut().insert(n.clone()));
+            STRLEN.with(|m| m.borrow_mut().insert(n.clone(), k));
+            out.push_str(&format!("    let {n}: &mut Vec<String> = unsafe {{ &mut *std::ptr::addr_of_mut!(__M_{up}) }};\n"));
+            if first {
+                out.push_str(&format!("    *{n} = {init};\n"));
+            }
         } else if let Some(k) = kind.strip_prefix("str:") {
             reg_ty("str", n);
             STRLEN.with(|m| m.borrow_mut().insert(n.clone(), k.parse().unwrap_or(1)));
@@ -365,7 +467,7 @@ fn mod_prelude(out: &mut String, vars: &[(String, String, String, String)], shad
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let expanded = expand_oneline_if(&expand_select_case(src));
+    let expanded = expand_oneline_if(&expand_select_case(&expand_data(src)));
     let (stripped, modvars) = strip_modules(&expanded);
     let src = stripped.as_str();
     let prog = Regex::new(r"(?i)^program\s+\w+$").unwrap();
@@ -401,7 +503,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let assign = Regex::new(r"^\w+(\([^()]*\))?\s*=\s*[^=].*$").unwrap();
     let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n", crate::i18n::cm("hdr", &[("tool", "f2rust")]));
     for (n, t, init, kind) in &modvars {
-        let init = if kind.starts_with("str:") { "String::new()" } else { init.as_str() };
+        let init = if kind.starts_with("strarr:") { "Vec::new()" } else if kind.starts_with("str:") { "String::new()" } else { init.as_str() };
         out.push_str(&format!("static mut __M_{}: {t} = {init};
 ", n.to_uppercase()));
     }
@@ -674,7 +776,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         break 'one;
                     }
                     let init = match &init_raw {
-                        Some(b) if init_list(b).is_some() => "0".to_string(),
+                        Some(b) if init_list(b).is_some() || reshape_init(b).is_some() => "0".to_string(),
                         Some(b) => ops(b),
                         None => if t == "bool" { "false".into() } else if t == "i32" { "0".into() } else { "0.0".into() },
                     };
@@ -697,7 +799,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                             Some(d3) => {
                                 let e2 = size(d3).map(|k| k.to_string());
                                 let e2v = e2.clone().unwrap_or_else(|| format!("(({}) as usize + 1)", ops(d3)));
-                                if e1.is_some() && e2.is_some() {
+                                if let (Some(k1), Some(k2), Some((it, r, c))) = (size(&d2), size(d3), init_raw.as_deref().and_then(reshape_init)) {
+                                    if r + 1 == k1 && c + 1 == k2 {
+                                        out.push_str(&format!("{ind}let mut {an}: [[{t}; {e2v}]; {e1v}] = {};\n", arr2_list(t, z, &it, r, c)));
+                                    } else {
+                                        out.push_str(&format!("{ind}let mut {an}: [[{t}; {e2v}]; {e1v}] = [[{z}; {e2v}]; {e1v}];\n"));
+                                    }
+                                } else if e1.is_some() && e2.is_some() {
                                     out.push_str(&format!("{ind}let mut {an}: [[{t}; {e2v}]; {e1v}] = [[{z}; {e2v}]; {e1v}];\n"));
                                 } else {
                                     out.push_str(&format!("{ind}let mut {an}: Vec<Vec<{t}>> = vec![vec![{z}; {e2v}]; {e1v}];\n"));
