@@ -70,7 +70,7 @@ fn is_int_expr(e: &str) -> bool {
     }
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
     // mod・abs・max・min は引数が整数なら整数、int は常に整数を返すので名前を除いて判定する。
-    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim", "sum", "maxval", "minval", "size"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
+    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim", "sum", "maxval", "minval", "size", "count"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
     !e.contains('.') && INTS.with(|s| ids.iter().all(|i| s.borrow().contains(i)))
 }
 
@@ -179,6 +179,40 @@ pub(crate) fn ops(e: &str) -> String {
             match c.get(2).map(|m| m.as_str()) {
                 Some("2") => format!("(({a}[0].len() - 1) as i32)"),
                 _ => format!("(({a}.len() - 1) as i32)"),
+            }
+        })
+        .to_string();
+    // any / all / count(a 比較 値): 全要素(1..=N)に条件を当てる。
+    s = Regex::new(r"(?i)\b(any|all|count)\s*\(\s*([A-Za-z_]\w*)\s*(>=|<=|==|/=|>|<)\s*([^()]+?)\s*\)")
+        .unwrap()
+        .replace_all(&s, |c: &regex::Captures| {
+            if !ARRS.with(|a| a.borrow().contains(&c[2])) {
+                return c[0].to_string();
+            }
+            let op = if &c[3] == "/=" { "!=" } else { &c[3] };
+            let a = &c[2];
+            let cond = format!("|v| *v {op} ({})", &c[4]);
+            match c[1].to_lowercase().as_str() {
+                "any" => format!("{a}[1..].iter().any({cond})"),
+                "all" => format!("{a}[1..].iter().all({cond})"),
+                _ => format!("({a}[1..].iter().filter(|v| **v {op} ({})).count() as i32)", &c[4]),
+            }
+        })
+        .to_string();
+    // 部分範囲の縮約 sum / maxval / minval(a(lo:hi))。
+    s = Regex::new(r"(?i)\b(sum|maxval|minval)\s*\(\s*([A-Za-z_]\w*)\s*\(\s*([^():,]+?)\s*:\s*([^():,]+?)\s*\)\s*\)")
+        .unwrap()
+        .replace_all(&s, |c: &regex::Captures| {
+            if !ARRS.with(|a| a.borrow().contains(&c[2])) {
+                return c[0].to_string();
+            }
+            let a = &c[2];
+            let sl = format!("{a}[({}) as usize..=({}) as usize]", &c[3], &c[4]);
+            let z = if INTS.with(|s| s.borrow().contains(a)) { "0i32" } else if REALS.with(|s| s.borrow().contains(a)) { "0f32" } else { "0f64" };
+            match c[1].to_lowercase().as_str() {
+                "sum" => format!("{sl}.iter().fold({z}, |x, y| x + *y)"),
+                "maxval" => format!("{sl}.iter().fold({sl}[0], |x, y| if *y > x {{ *y }} else {{ x }})"),
+                _ => format!("{sl}.iter().fold({sl}[0], |x, y| if *y < x {{ *y }} else {{ x }})"),
             }
         })
         .to_string();
@@ -1001,6 +1035,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     // 論理値は gfortran と同じく T / F
                     f.push_str(" {}");
                     a.push(format!("if {it} {{ \"T\" }} else {{ \"F\" }}"));
+                } else if Regex::new(r"(?i)^(any|all)\s*\(").unwrap().is_match(it) {
+                    // any(...) / all(...) は論理値(T / F)
+                    f.push_str(" {}");
+                    a.push(format!("if {} {{ \"T\" }} else {{ \"F\" }}", ops(it)));
                 } else if is_int_expr(it) {
                     f.push_str(" {:>11}");
                     a.push(ops(it));
