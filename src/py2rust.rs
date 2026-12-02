@@ -111,7 +111,8 @@ fn indent_of(l: &str) -> usize {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let lines: Vec<&str> = src.lines().collect();
+    let src_owned = escape_kw(src);
+    let lines: Vec<&str> = src_owned.lines().collect();
     for c in [&LISTS, &FLISTS, &SLISTS, &DICTS, &OBJS, &NORET, &RETLIST, &LPARAMS] { c.with(|v| v.borrow_mut().clear()); }
     TRIES.with(|v| v.borrow_mut().clear());
     LISTPARAMS.with(|m| m.borrow_mut().clear());
@@ -683,3 +684,23 @@ thread_local! {
 }
 
 thread_local! { static PNAMES: std::cell::RefCell<HashMap<String, Vec<String>>> = std::cell::RefCell::new(HashMap::new()); }
+
+/// Python では普通の名前だが Rust の予約語である識別子(`box`・`fn`・`match` など)を `名前_` にずらす。文字列リテラルの中は触らない。
+fn escape_kw(src: &str) -> String {
+    const KW: &[&str] = &["box", "fn", "let", "mut", "match", "loop", "impl", "struct", "enum", "trait", "type", "use", "mod", "pub", "ref", "move", "static", "const", "unsafe", "where", "dyn", "async", "crate", "extern", "final", "macro", "override", "priv", "typeof", "unsized", "virtual", "yield", "become", "do", "abstract", "as_", "in_"];
+    let ident = Regex::new(r"[A-Za-z_]\w*").unwrap();
+    let strre = Regex::new(r#""[^"]*"|'[^']*'"#).unwrap();
+    src.lines().map(|l| {
+        let (code, comment) = match l.find('#') { Some(i) if !strre.find_iter(l).any(|m| m.start() < i && i < m.end()) => (&l[..i], &l[i..]), _ => (l, "") };
+        let mut out = String::new();
+        let mut last = 0;
+        for m in strre.find_iter(code) {
+            out.push_str(&ident.replace_all(&code[last..m.start()], |c: &regex::Captures| if KW.contains(&&c[0]) { format!("{}_", &c[0]) } else { c[0].to_string() }));
+            out.push_str(m.as_str());
+            last = m.end();
+        }
+        out.push_str(&ident.replace_all(&code[last..], |c: &regex::Captures| if KW.contains(&&c[0]) { format!("{}_", &c[0]) } else { c[0].to_string() }));
+        out.push_str(comment);
+        out
+    }).collect::<Vec<_>>().join("\n")
+}
