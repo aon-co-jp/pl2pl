@@ -335,6 +335,16 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String, String)>) {
     let all: Vec<&str> = src.lines().collect();
     let mut prog_with_contains: HashSet<usize> = HashSet::new();
     let mut prog_words: HashSet<String> = HashSet::new();
+    // do 変数は &mut の別名にすると壊れるので、スカラーの共有から外す
+    let mut prog_loopvars: HashSet<String> = HashSet::new();
+    {
+        let dore = Regex::new(r"(?i)^\s*(?:\w+\s*:\s*)?do\s+(?:\d+\s+)?(\w+)\s*=").unwrap();
+        for raw in src.lines() {
+            if let Some(c) = dore.captures(raw.split('!').next().unwrap_or("")) {
+                prog_loopvars.insert(c[1].to_lowercase());
+            }
+        }
+    }
     for (i, raw) in all.iter().enumerate() {
         if progre.is_match(raw.split('!').next().unwrap_or("").trim()) {
             for r2 in &all[i + 1..] {
@@ -412,7 +422,7 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String, String)>) {
                     let all_shared = split_commas(&c[7]).iter().all(|v| {
                         let n = v.split('=').next().unwrap_or("").trim().to_lowercase();
                         let base = n.split('(').next().unwrap_or("").trim().to_string();
-                        (n.contains('(') || dim_attr0) && prog_words.contains(&base)
+                        prog_words.contains(&base) && ((n.contains('(') || dim_attr0) || !prog_loopvars.contains(&base))
                     });
                     if !all_shared {
                         out.push_str(raw);
