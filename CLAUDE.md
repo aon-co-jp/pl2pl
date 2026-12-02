@@ -646,3 +646,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - 2026-12-02 py2rust: 文字列リスト対応(`SLISTS`)。次=dict・クラス・例外。/ py2rust: string lists done (`SLISTS`); next: dict, classes, exceptions.
 
 - 2026-12-02 py2rust: dict対応(`DICTS`、Vec<(String,i64)>)。次=クラス・例外。/ dict done; next: classes, exceptions.
+
+- 2026-12-02 py2rust: try/except/finally/raise(`TRIES`、catch_unwind)。次=クラス。/ exceptions done; next: classes.
