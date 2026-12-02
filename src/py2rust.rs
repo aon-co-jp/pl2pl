@@ -200,6 +200,20 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if t == "else:" {
             sink.push_str(&format!("{pad}else {{\n"));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r"^(\w+)\.append\((.*)\)$").unwrap().captures(t).filter(|c| SLISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
+            sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_str(&c[2], &vars)));
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+):$").unwrap().captures(t).filter(|c| SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+            vars.insert(c[1].to_string(), T::S);
+            sink.push_str(&format!("{pad}for {} in {}.iter().cloned() {{\n", &c[1], &c[2]));
+            stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*\[\s*["'](.*)\]$"#).unwrap().captures(t) {
+            LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
+            SLISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
+            let full = format!("{}\"{}", "", t.split_once('[').unwrap().1.trim_end_matches(']'));
+            let _ = full;
+            let inner = t.split_once('[').unwrap().1.trim_end_matches(']');
+            let items: Vec<String> = split_args(inner).iter().map(|x| format!("\"{}\".to_string()", &x[1..x.len() - 1])).collect();
+            sink.push_str(&format!("{pad}let mut {}: Vec<String> = vec![{}];\n", &c[1], items.join(", ")));
         } else if let Some(c) = Regex::new(r"^(\w+)\.append\((.*)\)$").unwrap().captures(t) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
             sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_expr(&c[2], if ft { T::F } else { T::I }, &vars)));
@@ -246,6 +260,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 else { pargs.push(x); }
             }
             for x in pargs {
+                if let Some(r) = list_repr(&x) {
+                    f.push("{}".into());
+                    a.push(r);
+                } else
                 if Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, ftype(&x, &vars), &vars)));
@@ -428,4 +446,19 @@ fn fill_defaults(s: &str) -> String {
         }).into_owned();
     }
     o
+}
+
+thread_local! { static SLISTS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
+
+/// print(a) でリストそのものを Python の形式 `[1, 2]`・`['a', 'b']` で出す式(リストでなければ None)。
+fn list_repr(x: &str) -> Option<String> {
+    let n = x.trim();
+    if !LISTS.with(|l| l.borrow().contains(&n.to_string())) { return None; }
+    if SLISTS.with(|l| l.borrow().contains(&n.to_string())) {
+        Some(format!("format!(\"[{{}}]\", {n}.iter().map(|v| format!(\"'{{}}'\", v)).collect::<Vec<_>>().join(\", \"))"))
+    } else if FLISTS.with(|l| l.borrow().contains(&n.to_string())) {
+        Some(format!("format!(\"[{{}}]\", {n}.iter().map(|v| __pf(*v)).collect::<Vec<_>>().join(\", \"))"))
+    } else {
+        Some(format!("format!(\"[{{}}]\", {n}.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(\", \"))"))
+    }
 }
