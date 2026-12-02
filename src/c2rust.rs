@@ -2001,8 +2001,122 @@ fn rewrite_ptr_params(src: &str) -> String {
     out.join("\n")
 }
 
+/// 可変長引数の関数 `T f(int n, ...)`(`va_list`/`va_start`/`va_arg`/`va_end`)を、
+/// 末尾の引数を配列 `T *__va` にまとめる形へ書き換える。呼び出し側は、余分な引数を直前の行の配列 `__vaN` に集める。
+/// 要素の型は関数内の最初の `va_arg(ap, T)` から決める(1つの関数で1種類の型だけ)。
+fn rewrite_variadic(src: &str) -> String {
+    let def = Regex::new(r"^(\s*)((?:[A-Za-z_]\w*[\s\*]+)+)([A-Za-z_]\w*)\s*\(([^()]*?)\s*,\s*\.\.\.\s*\)\s*\{\s*$").unwrap();
+    let vaarg = Regex::new(r"va_arg\s*\(\s*\w+\s*,\s*([A-Za-z_][\w ]*?)\s*\)").unwrap();
+    let lines: Vec<&str> = src.lines().collect();
+    let mut fns: HashMap<String, (usize, String)> = HashMap::new();
+    for (i, l) in lines.iter().enumerate() {
+        if let Some(c) = def.captures(l) {
+            let mut ty = "int".to_string();
+            for m in lines[i + 1..].iter() {
+                if def.is_match(m) {
+                    break;
+                }
+                if let Some(a) = vaarg.captures(m) {
+                    ty = a[1].to_string();
+                    break;
+                }
+            }
+            let nfixed = split_args(&c[4]).len();
+            fns.insert(c[3].to_string(), (nfixed, ty));
+        }
+    }
+    if fns.is_empty() {
+        return src.to_string();
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut cur: Option<String> = None;
+    let (mut nva, mut ncall) = (0usize, 0usize);
+    let mut depth: i32 = 0;
+    for l in lines.iter() {
+        let ind: String = l.chars().take_while(|c| c.is_whitespace()).collect();
+        if let Some(c) = def.captures(l) {
+            let name = c[3].to_string();
+            let ty = fns[&name].1.clone();
+            out.push(format!("{}{}{}({}, {} *__va) {{", &c[1], &c[2], name, &c[4], ty));
+            out.push(format!("{}    int __vi = 0;", &c[1]));
+            cur = Some(name);
+            depth = 1;
+            continue;
+        }
+        let t = l.trim();
+        if cur.is_some() {
+            depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            if depth <= 0 {
+                cur = None;
+            } else if t.starts_with("va_list ") || t.starts_with("va_start") || t.starts_with("va_end") || t.starts_with("va_copy") {
+                continue;
+            } else if let Some(a) = vaarg.captures(l) {
+                nva += 1;
+                let v = format!("__vv{nva}");
+                let ty = a[1].to_string();
+                out.push(format!("{ind}{ty} {v} = __va[__vi];"));
+                out.push(format!("{ind}__vi++;"));
+                out.push(vaarg.replace_all(l, v.as_str()).to_string());
+                continue;
+            }
+            out.push(l.to_string());
+            continue;
+        }
+        // 呼び出し側
+        let mut line = l.to_string();
+        let mut hoists: Vec<String> = Vec::new();
+        'again: loop {
+            for (name, (nf, ty)) in fns.iter() {
+                let re = Regex::new(&format!(r"\b{}\s*\(", regex::escape(name))).unwrap();
+                let mut from = 0;
+                while let Some(m) = re.find_at(&line, from) {
+                    let open = m.end() - 1;
+                    let b = line.as_bytes();
+                    let (mut d, mut j) = (0i32, open);
+                    while j < b.len() {
+                        match b[j] {
+                            b'(' => d += 1,
+                            b')' => {
+                                d -= 1;
+                                if d == 0 {
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                        j += 1;
+                    }
+                    if j >= b.len() {
+                        break;
+                    }
+                    let inner = line[open + 1..j].to_string();
+                    let args = split_args(&inner);
+                    if args.len() >= *nf && !inner.contains("__va") {
+                        ncall += 1;
+                        let extra: Vec<String> = args[*nf..].iter().map(|x| x.trim().to_string()).collect();
+                        let v = format!("__va{ncall}");
+                        let init = if extra.is_empty() { "0".to_string() } else { extra.join(", ") };
+                        hoists.push(format!("{ind}{ty} {v}[] = {{{init}}};"));
+                        let mut fixed: Vec<String> = args[..*nf].iter().map(|x| x.trim().to_string()).collect();
+                        fixed.push(v);
+                        line = format!("{}({}){}", &line[..open], fixed.join(", "), &line[j + 1..]);
+                        continue 'again;
+                    }
+                    from = j + 1;
+                }
+            }
+            break;
+        }
+        out.extend(hoists);
+        out.push(line);
+    }
+    let mut r = out.join("\n");
+    r.push('\n');
+    r
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))))));
+    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src)))))))))))))));
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
     let multi = Regex::new(&format!(r"^({TYPES})\s+(.+);$")).unwrap();
