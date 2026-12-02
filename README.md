@@ -528,3 +528,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - py2rust: リスト引数/戻り値対応(p21) / list params and returns (p21). 未了=継承・キーワード引数 / open: inheritance, kwargs.
 
 - py2rust: キーワード引数対応(p22) / keyword arguments (p22). 未了=継承・予約語の退避 / open: inheritance, reserved-word escaping.
+
+- py2rust: Rust予約語の退避(p23) / reserved-word escaping (p23). 未了=継承 / open: inheritance.
