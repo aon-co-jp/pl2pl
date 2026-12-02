@@ -242,6 +242,17 @@ for (nm, op) in [("maxloc", ">"), ("minloc", "<")] {
             }
         })
         .to_string();
+    // count(a > x): 1次元配列で条件を満たす要素の数
+    s = Regex::new(r"(?i)\bcount\s*\(\s*([A-Za-z_]\w*)\s*(>=|<=|==|/=|>|<)\s*([^()]+?)\s*\)")
+        .unwrap()
+        .replace_all(&s, |c: &regex::Captures| {
+            if !ARRS.with(|a| a.borrow().contains(&c[1])) || ARR2.with(|a| a.borrow().contains(&c[1])) || ARR3.with(|a| a.borrow().contains(&c[1])) {
+                return c[0].to_string();
+            }
+            let op = if &c[2] == "/=" { "!=" } else { &c[2] };
+            format!("({}[1..].iter().filter(|__v| **__v {} {}).count() as i32)", &c[1], op, &c[3])
+        })
+        .to_string();
     // 配列全体の縮約 sum / maxval / minval(要素は 1..=N。0 番は未使用)。
     s = Regex::new(r"(?i)\b(sum|maxval|minval)\s*\(\s*([A-Za-z_]\w*)\s*\)")
         .unwrap()
