@@ -32,8 +32,8 @@
 ## تازه‌های v0.2.1 (2026-11-20)
 - در `pl2pl web --backend` اگر `rpoem` / `rporea` را انتخاب کنید، هشدارهایی (به ژاپنی و انگلیسی) نشان می‌دهد: RPoem از پیش قابلیت‌های سازگار با Tauri و سازگار با WunderGraph Cosmo، tokio و WASM را دارد، پس آن‌ها را انتخاب نکنید؛ HTML5 و CSS3 به کار می‌روند اما کم نگه داشته می‌شوند؛ JavaScript، TypeScript، Node.js و REST طبق طراحی استفاده نمی‌شوند. چیزهایی که با `--also` افزوده شوند و از پیش در پشته باشند رد می‌شوند (کد خروج 2)؛ چیزهایی که هست اما هنوز پخته نیست، قابل انتخاب می‌مانند، همراه با یک هشدار.
 - `pl2pl maturity [--repo DIR] [--llm URL] [--apply]` پختگیِ یادشده را با اجرای آزمون‌های سنجش می‌سنجد (دفتر: `registry/maturity.toml`). نظر هوش مصنوعی از aruaru-llm هرگز به‌تنهایی حکم را عوض نمی‌کند.
-- با پشته‌هایی غیر از RPoem / RPoRea، `--also nodejs` (یا `next.js`) با یک اعلان پذیرفته می‌شود: سیاست «بدون Node.js» خود را بر کسی تحمیل نمی‌کنیم، اما توصیه‌اش هم نمی‌کنیم. جایگزین‌ها برای زبان انتخاب‌شده فهرست می‌شوند (RPoem / RPoRea + Reaxt، FastAPI + Jinja2، RS-Node.js و مواردی که خودمان بررسی نکرده‌ایم).
-- مخزن‌های خواهر که با هم توسعه می‌یابند: Reaxt، RPoRea، RPoem، RMojo، open-cosmo، RTypeScript، RJavaScript، RS-Node.js و pl2pl. وقتی یکی تغییر کند، بقیه همان روز بررسی می‌شوند.
+- با پشته‌هایی غیر از RPoem / RPoRea، `--also nodejs` (یا `next.js`) با یک اعلان پذیرفته می‌شود: سیاست «بدون Node.js» خود را بر کسی تحمیل نمی‌کنیم، اما توصیه‌اش هم نمی‌کنیم. جایگزین‌ها برای زبان انتخاب‌شده فهرست می‌شوند (RPoem / RPoRea + Reaxt، FastAPI + Jinja2، RNode.js و مواردی که خودمان بررسی نکرده‌ایم).
+- مخزن‌های خواهر که با هم توسعه می‌یابند: Reaxt، RPoRea، RPoem، RMojo، open-cosmo، RTypeScript، RJavaScript، RNode.js و pl2pl. وقتی یکی تغییر کند، بقیه همان روز بررسی می‌شوند.
 - `pl2pl info [ui|nojs|json|connect|shared] [--lang ...]` و `webpage/info.html` اصول طراحی RPoRea / RPoem را با مزایا و معایب به ۱۱ زبان توضیح می‌دهند.
 - `COBOL_to` / `Java_to` اصلی نگه داشته شده‌اند (حذف نشده‌اند)؛ نسخه‌های ادغام‌شده در `converters/` خروجی یکسان دادند.
 

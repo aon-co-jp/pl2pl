@@ -16,8 +16,8 @@
 ## الجديد في v0.2.1 (2026-11-20)
 - عند اختيار `rpoem` / `rporea` في `pl2pl web --backend` تظهر تنبيهات (باليابانية والإنجليزية): RPoem يتضمّن أصلًا ميزات متوافقة مع Tauri ومع WunderGraph Cosmo، إضافةً إلى tokio وWASM، فلا تختَرْها؛ ويُستخدم HTML5 وCSS3 لكن بأقل قدر ممكن؛ ولا تُستخدم JavaScript ولا TypeScript ولا Node.js ولا REST بحكم التصميم. وما يُضاف بـ `--also` وهو مضمَّن أصلًا يُرفض (رمز الخروج 2)؛ وما هو مضمَّن لكنه لم ينضج بعدُ يبقى قابلًا للاختيار مع تحذير.
 - يحكم `pl2pl maturity [--repo DIR] [--llm URL] [--apply]` على هذا النضج بتشغيل اختبارات فحص (السجل: `registry/maturity.toml`). ورأي الذكاء الاصطناعي من aruaru-llm لا يغيّر الحكم وحده أبدًا.
-- مع التركيبات غير RPoem / RPoRea يُقبل `--also nodejs` (أو `next.js`) مع تنبيه: نحن لا نفرض سياستنا في عدم استخدام Node.js، لكننا لا ننصح به. وتُعرض بدائل للّغة المختارة (RPoem / RPoRea + Reaxt، وFastAPI + Jinja2، وRS-Node.js، وأخرى لم نتحقق منها).
-- المستودعات الشقيقة تُطوَّر معًا: Reaxt وRPoRea وRPoem وRMojo وopen-cosmo وRTypeScript وRJavaScript وRS-Node.js وpl2pl. وعند تغيّر أحدها تُفحص البقية في اليوم نفسه.
+- مع التركيبات غير RPoem / RPoRea يُقبل `--also nodejs` (أو `next.js`) مع تنبيه: نحن لا نفرض سياستنا في عدم استخدام Node.js، لكننا لا ننصح به. وتُعرض بدائل للّغة المختارة (RPoem / RPoRea + Reaxt، وFastAPI + Jinja2، وRNode.js، وأخرى لم نتحقق منها).
+- المستودعات الشقيقة تُطوَّر معًا: Reaxt وRPoRea وRPoem وRMojo وopen-cosmo وRTypeScript وRJavaScript وRNode.js وpl2pl. وعند تغيّر أحدها تُفحص البقية في اليوم نفسه.
 - يشرح `pl2pl info [ui|nojs|json|connect|shared] [--lang ...]` و`webpage/info.html` مبادئ تصميم RPoRea / RPoem مع المزايا والعيوب بـ 11 لغة.
 - بقي `COBOL_to` / `Java_to` الأصليان (لم يُحذفا)؛ وأعطت النسخ المدمجة في `converters/` مخرجات مطابقة.
 
