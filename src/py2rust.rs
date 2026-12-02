@@ -24,6 +24,10 @@ fn tname(t: T) -> &'static str {
 fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> bool {
     let s = e.replace("//", "  ");
     if s.contains("math.") { return true; }
+    let s = Regex::new(r"\blen\(\w+\)").unwrap().replace_all(&s, "0").into_owned();
+    if FLISTS.with(|l| l.borrow().iter().any(|n| Regex::new(&format!(r"\b{}\b", regex::escape(n))).unwrap().is_match(&s))) { return true; }
+    let s = Regex::new(r"len(w+)").unwrap().replace_all(&s, "0").into_owned();
+    if FLISTS.with(|l| l.borrow().iter().any(|n| Regex::new(&format!(r"{}", regex::escape(n))).unwrap().is_match(&s))) { return true; }
     if Regex::new(r"\d\.\d|\d\.|\.\d").unwrap().is_match(&s) || s.contains('/') {
         return true;
     }
@@ -176,18 +180,19 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             sink.push_str(&format!("{pad}else {{\n"));
             stack.push((ind, false));
         } else if let Some(c) = Regex::new(r"^(\w+)\.append\((.*)\)$").unwrap().captures(t) {
-            sink.push_str(&format!("{pad}{}.push({});
-", &c[1], conv_expr(&c[2], T::I, &vars)));
+            let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
+            sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_expr(&c[2], if ft { T::F } else { T::I }, &vars)));
         } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+):$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
-            vars.insert(c[1].to_string(), T::I);
-            sink.push_str(&format!("{pad}for &{} in {}.iter() {{
-", &c[1], &c[2]));
+            let ft = FLISTS.with(|l| l.borrow().contains(&c[2].to_string()));
+            vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
+            sink.push_str(&format!("{pad}for &{} in {}.iter() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*\[(.*)\]$").unwrap().captures(t) {
             LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
-            let items: Vec<String> = split_args(&c[2]).iter().map(|x| conv_expr(x, T::I, &vars)).collect();
-            sink.push_str(&format!("{pad}let mut {}: Vec<i64> = vec![{}];
-", &c[1], items.join(", ")));
+            let isf = split_args(&c[2]).iter().any(|x| is_float(x, &vars, &fns));
+            if isf { FLISTS.with(|l| l.borrow_mut().push(c[1].to_string())); }
+            let items: Vec<String> = split_args(&c[2]).iter().map(|x| conv_expr(x, if isf { T::F } else { T::I }, &vars)).collect();
+            sink.push_str(&format!("{pad}let mut {}: Vec<{}> = vec![{}];\n", &c[1], if isf { "f64" } else { "i64" }, items.join(", ")));
         } else if let Some(c) = forr.captures(t) {
             let a = split_args(&c[2]);
             let v = c[1].to_string();
@@ -320,9 +325,12 @@ fn list_fix(s: &str) -> String {
     let mut o = s.to_string();
     for n in names {
         o = o.replace(&format!("len({n})"), &format!("({n}.len() as i64)"));
-        o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<i64>()"));
+        let ty = if FLISTS.with(|l| l.borrow().contains(&n)) { "f64" } else { "i64" };
+        o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<{ty}>()"));
         let re = Regex::new(&format!(r"\b{}\[([^\]]+)\]", regex::escape(&n))).unwrap();
         o = re.replace_all(&o, |c: &regex::Captures| format!("{n}[({}) as usize]", &c[1])).into_owned();
     }
     o
 }
+
+thread_local! { static FLISTS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
