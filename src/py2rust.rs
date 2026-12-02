@@ -82,7 +82,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     }).into_owned();
     s = Regex::new(r"(-?\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "i64::rem_euclid($1, $2)").into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
-    list_fix(&s)
+    list_fix(&fill_defaults(&s))
 }
 
 fn split_args(s: &str) -> Vec<String> {
@@ -118,9 +118,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     for (i, l) in lines.iter().enumerate() {
         if let Some(c) = def.captures(l) {
             let mut vars = HashMap::new();
+            let mut dl: Vec<Option<String>> = vec![];
             for p in c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()) {
-                vars.insert(p.to_string(), T::I);
+                let (nm, d) = match p.split_once('=') { Some((a, b)) => (a.trim(), Some(b.trim().to_string())), None => (p, None) };
+                vars.insert(nm.to_string(), T::I);
+                dl.push(d);
             }
+            DEFAULTS.with(|m| m.borrow_mut().insert(c[1].to_string(), dl));
             let base = indent_of(l);
             let mut t = T::I;
             for l2 in &lines[i + 1..] {
@@ -178,7 +182,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = def.captures(t) {
             main_vars = vars.clone();
             vars.clear();
-            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).map(|p| { vars.insert(p.to_string(), T::I); format!("mut {p}: i64") }).collect();
+            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).map(|p| { let nm = p.split('=').next().unwrap().trim(); vars.insert(nm.to_string(), T::I); format!("mut {nm}: i64") }).collect();
             ret_t = fns[&c[1]];
             fn_out.push_str(&format!("fn {}({}) -> {} {{\n", &c[1], params.join(", "), tname(ret_t)));
             stack.push((ind, true));
@@ -406,4 +410,22 @@ fn conv_str(e: &str, vars: &HashMap<String, T>) -> String {
         else if first { format!("{p}.clone()") } else { format!("&{p}") }
     };
     parts.iter().enumerate().map(|(i, p)| one(p, i == 0)).collect::<Vec<_>>().join(" + ")
+}
+
+thread_local! { static DEFAULTS: std::cell::RefCell<HashMap<String, Vec<Option<String>>>> = std::cell::RefCell::new(HashMap::new()); }
+
+/// 既定引数を呼び出し側で補う(Rust に既定引数が無いため)。
+fn fill_defaults(s: &str) -> String {
+    let defs = DEFAULTS.with(|m| m.borrow().clone());
+    let mut o = s.to_string();
+    for (n, d) in defs {
+        if d.iter().all(|x| x.is_none()) { continue; }
+        let re = Regex::new(&format!(r"\b{}\(([^()]*)\)", regex::escape(&n))).unwrap();
+        o = re.replace_all(&o, |c: &regex::Captures| {
+            let mut a = split_args(&c[1]);
+            while a.len() < d.len() { match &d[a.len()] { Some(v) => a.push(v.clone()), None => break } }
+            format!("{n}({})", a.join(", "))
+        }).into_owned();
+    }
+    o
 }
