@@ -64,7 +64,7 @@ fn __fr(x: f64, d: i32) -> String {
 fn is_int_expr(e: &str) -> bool {
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
     // mod・abs・max・min は引数が整数なら整数、int は常に整数を返すので名前を除いて判定する。
-    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim", "sum", "maxval", "minval"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
+    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim", "sum", "maxval", "minval", "size"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
     !e.contains('.') && INTS.with(|s| ids.iter().all(|i| s.borrow().contains(i)))
 }
 
@@ -162,6 +162,20 @@ pub(crate) fn ops(e: &str) -> String {
         }
     }
     // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
+    // size(a) / size(a, 1) / size(a, 2)(確保は 0..=N なので長さ-1)。
+    s = Regex::new(r"(?i)\bsize\s*\(\s*([A-Za-z_]\w*)\s*(?:,\s*([12])\s*)?\)")
+        .unwrap()
+        .replace_all(&s, |c: &regex::Captures| {
+            if !ARRS.with(|a| a.borrow().contains(&c[1])) {
+                return c[0].to_string();
+            }
+            let a = &c[1];
+            match c.get(2).map(|m| m.as_str()) {
+                Some("2") => format!("(({a}[0].len() - 1) as i32)"),
+                _ => format!("(({a}.len() - 1) as i32)"),
+            }
+        })
+        .to_string();
     // 配列全体の縮約 sum / maxval / minval(要素は 1..=N。0 番は未使用)。
     s = Regex::new(r"(?i)\b(sum|maxval|minval)\s*\(\s*([A-Za-z_]\w*)\s*\)")
         .unwrap()
