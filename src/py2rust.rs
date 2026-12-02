@@ -23,6 +23,7 @@ fn tname(t: T) -> &'static str {
 
 fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> bool {
     let s = e.replace("//", "  ");
+    if s.contains("math.") { return true; }
     if Regex::new(r"\d\.\d|\d\.|\.\d").unwrap().is_match(&s) || s.contains('/') {
         return true;
     }
@@ -39,6 +40,9 @@ fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> boo
 
 fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     let mut s = e.trim().to_string();
+    s = Regex::new(r"math\.sqrt\(([^()]*)\)").unwrap().replace_all(&s, "f64::sqrt($1)").into_owned();
+    s = Regex::new(r"math\.pi\b").unwrap().replace_all(&s, "std::f64::consts::PI").into_owned();
+    s = Regex::new(r"\babs\(([^()]*)\)").unwrap().replace_all(&s, "i64::abs($1)").into_owned();
     s = s.replace("//", "/");
     s = Regex::new(r"\bTrue\b").unwrap().replace_all(&s, "true").into_owned();
     s = Regex::new(r"\bFalse\b").unwrap().replace_all(&s, "false").into_owned();
@@ -247,6 +251,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             for (n, v) in [(n1, "__a"), (n2, "__b")] {
                 if vars.contains_key(&n) { sink.push_str(&format!("{pad}{n} = {v};\n")); } else { vars.insert(n.clone(), ty); sink.push_str(&format!("{pad}let mut {n}: {} = {v};\n", tname(ty))); }
             }
+        } else if t.starts_with("import ") {
+            sink.push_str(&format!("{pad}// {t}
+"));
         } else if t == "pass" {
             sink.push_str(&format!("{pad}// pass\n"));
         } else if t == "break" || t == "continue" {
