@@ -969,6 +969,21 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         None => if t == "bool" { "false".into() } else if t == "i32" { "0".into() } else { "0.0".into() },
                     };
                     let dim = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*(?:,\s*(\w+)\s*)?\)$").unwrap();
+                    if let Some(d3c) = Regex::new(r"^(\w+)\s*\(\s*(\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\)$").unwrap().captures(&n) {
+                        let an = d3c[1].to_string();
+                        ARRS.with(|a| a.borrow_mut().insert(an.clone()));
+                        match t {
+                            "i32" => INTS.with(|s| s.borrow_mut().insert(an.clone())),
+                            "f32" => REALS.with(|s| s.borrow_mut().insert(an.clone())),
+                            "f64" => DBLS.with(|s| s.borrow_mut().insert(an.clone())),
+                            _ => false,
+                        };
+                        let z3 = if t == "i32" { "0" } else if t == "bool" { "false" } else { "0.0" };
+                        let ex = |w: &str| w.parse::<usize>().ok().or_else(|| params.get(w).copied()).map(|z| format!("{}", z + 1)).unwrap_or_else(|| format!("(({}) as usize + 1)", ops(w)));
+                        out.push_str(&format!("{ind}let mut {an}: Vec<Vec<Vec<{t}>>> = vec![vec![vec![{z3}; {}]; {}]; {}];
+", ex(&d3c[4]), ex(&d3c[3]), ex(&d3c[2])));
+                        break 'one;
+                    }
                     let size = |w: &str| w.parse::<usize>().ok().or_else(|| params.get(w).copied()).map(|z| z + 1);
                     if let Some(d) = dim.captures(&n) {
                         let an = d[1].to_string();
