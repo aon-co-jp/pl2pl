@@ -528,3 +528,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - py2rust: キーワード引数対応(p22) / keyword arguments (p22). 未了=継承・予約語の退避 / open: inheritance, reserved-word escaping.
 
 - py2rust: Rust予約語の退避(p23) / reserved-word escaping (p23). 未了=継承 / open: inheritance.
+
+- f2rust: 2次元where・2次元全配列代入(f63) / 2-D where and whole-array assignment (f63). 未了=3次元where・vprintf/va_copy / open: 3-D where, vprintf/va_copy.
