@@ -59,7 +59,7 @@ fn __fr(x: f64, d: i32) -> String {
 fn is_int_expr(e: &str) -> bool {
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
     // mod・abs・max・min は引数が整数なら整数、int は常に整数を返すので名前を除いて判定する。
-    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
+    let ids: Vec<String> = ids.into_iter().filter(|i| !["mod", "abs", "max", "min", "int", "len", "len_trim", "sum", "maxval", "minval"].contains(&i.to_lowercase().as_str()) && !is_strname(i)).collect();
     !e.contains('.') && INTS.with(|s| ids.iter().all(|i| s.borrow().contains(i)))
 }
 
@@ -157,6 +157,22 @@ pub(crate) fn ops(e: &str) -> String {
         }
     }
     // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
+    // 配列全体の縮約 sum / maxval / minval(要素は 1..=N。0 番は未使用)。
+    s = Regex::new(r"(?i)\b(sum|maxval|minval)\s*\(\s*([A-Za-z_]\w*)\s*\)")
+        .unwrap()
+        .replace_all(&s, |c: &regex::Captures| {
+            if !ARRS.with(|a| a.borrow().contains(&c[2])) {
+                return c[0].to_string();
+            }
+            let a = &c[2];
+            let z = if INTS.with(|s| s.borrow().contains(a)) { "0i32" } else if REALS.with(|s| s.borrow().contains(a)) { "0f32" } else { "0f64" };
+            match c[1].to_lowercase().as_str() {
+                "sum" => format!("{a}[1..].iter().fold({z}, |x, y| x + *y)"),
+                "maxval" => format!("{a}[1..].iter().fold({a}[1], |x, y| if *y > x {{ *y }} else {{ x }})"),
+                _ => format!("{a}[1..].iter().fold({a}[1], |x, y| if *y < x {{ *y }} else {{ x }})"),
+            }
+        })
+        .to_string();
     let ar = Regex::new(r"\b([A-Za-z_]\w*)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
     s = ar
         .replace_all(&s, |c: &regex::Captures| if ARRS.with(|a| a.borrow().contains(&c[1])) { format!("{}{}", &c[1], c[2].split(',').map(|x| format!("[({}) as usize]", x.trim())).collect::<String>()) } else { c[0].to_string() })
