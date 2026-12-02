@@ -207,6 +207,23 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let mut f = vec![];
             let mut a = vec![];
             for x in split_args(&c[1]) {
+                if (x.starts_with("f\"") || x.starts_with("f'")) && x.len() >= 3 {
+                    let body = &x[2..x.len() - 1];
+                    let mut fs = String::new();
+                    let mut k = 0;
+                    let b: Vec<char> = body.chars().collect();
+                    while k < b.len() {
+                        if b[k] == '{' {
+                            let mut e = String::new();
+                            k += 1;
+                            while k < b.len() && b[k] != '}' { e.push(b[k]); k += 1; }
+                            fs.push_str("{}");
+                            if is_float(&e, &vars, &fns) { a.push(format!("__pf({})", fix_calls(&conv_expr(&e, T::F, &vars), &fns))); } else { a.push(conv_expr(&e, T::I, &vars)); }
+                        } else { fs.push(b[k]); }
+                        k += 1;
+                    }
+                    f.push(fs);
+                } else
                 if x.starts_with('"') || x.starts_with('\'') {
                     f.push(x[1..x.len() - 1].replace('{', "{{").replace('}', "}}"));
                 } else if is_float(&x, &vars, &fns) {
