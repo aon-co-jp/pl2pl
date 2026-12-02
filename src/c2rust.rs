@@ -2107,6 +2107,23 @@ fn rewrite_variadic(src: &str) -> String {
             }
             break;
         }
+        let tl = l.trim_start();
+        if !hoists.is_empty() && (tl.starts_with("} else") || tl.starts_with("else")) {
+            // else if の条件の中の呼び出し: 配列は連鎖の先頭の `if` の前に置く
+            let mut at = None;
+            for (k, o) in out.iter().enumerate().rev() {
+                let oi: String = o.chars().take_while(|c| c.is_whitespace()).collect();
+                if oi == ind && o.trim_start().starts_with("if") {
+                    at = Some(k);
+                    break;
+                }
+            }
+            if let Some(k) = at {
+                for (n, h) in hoists.drain(..).enumerate() {
+                    out.insert(k + n, h);
+                }
+            }
+        }
         out.extend(hoists);
         out.push(line);
     }
