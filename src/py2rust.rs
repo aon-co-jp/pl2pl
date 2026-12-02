@@ -206,6 +206,22 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             vars.insert(c[1].to_string(), T::S);
             sink.push_str(&format!("{pad}for {} in {}.iter().cloned() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*\{(.*)\}$"#).unwrap().captures(t) {
+            DICTS.with(|l| l.borrow_mut().push(c[1].to_string()));
+            let mut items = vec![];
+            for kv in split_args(&c[2]) {
+                if let Some((k, v)) = kv.split_once(':') {
+                    let k = k.trim();
+                    items.push(format!("({}.to_string(), {})", k, conv_expr(v.trim(), T::I, &vars)));
+                }
+            }
+            sink.push_str(&format!("{pad}let mut {}: Vec<(String, i64)> = vec![{}];\n", &c[1], items.join(", ")));
+        } else if let Some(c) = Regex::new(r#"^(\w+)\[(.+)\]\s*=\s*(.+)$"#).unwrap().captures(t).filter(|c| DICTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
+            sink.push_str(&format!("{pad}{{ let __v = {}; __dset(&mut {}, ({}).to_string(), __v); }}\n", conv_expr(&c[3], T::I, &vars), &c[1], &c[2]));
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+):$").unwrap().captures(t).filter(|c| DICTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+            vars.insert(c[1].to_string(), T::S);
+            sink.push_str(&format!("{pad}for {} in {}.iter().map(|p| p.0.clone()) {{\n", &c[1], &c[2]));
+            stack.push((ind, false));
         } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*\[\s*["'](.*)\]$"#).unwrap().captures(t) {
             LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
             SLISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
@@ -356,6 +372,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         sink.push_str(&format!("{pad}}}\n"));
     }
     let mut s = String::from("// pl2pl py2rust で変換(最初の一歩)。TODO(py2rust) の行は手で直してください。 / Converted by pl2pl py2rust (first step).\n#![allow(unused_mut, unused_variables, unused_parens, unused_assignments)]\n\n");
+    s.push_str("fn __dset(d: &mut Vec<(String, i64)>, k: String, v: i64) { for p in d.iter_mut() { if p.0 == k { p.1 = v; return; } } d.push((k, v)); }
+fn __dget(d: &Vec<(String, i64)>, k: &str) -> i64 { d.iter().find(|p| p.0 == k).map(|p| p.1).unwrap_or(0) }
+fn __dhas(d: &Vec<(String, i64)>, k: &str) -> bool { d.iter().any(|p| p.0 == k) }
+");
     s.push_str("fn __pf(x: f64) -> String {\n    if x.fract() == 0.0 && x.abs() < 1e16 { format!(\"{:.1}\", x) } else { format!(\"{}\", x) }\n}\n\n");
     s.push_str(&fn_out);
     s.push_str("\nfn main() {\n");
@@ -382,6 +402,7 @@ thread_local! { static LISTS: std::cell::RefCell<Vec<String>> = std::cell::RefCe
 
 /// リスト(整数)に関する式の書き換え: len(a)・sum(a)・a[i]。
 fn list_fix(s: &str) -> String {
+    let s = &dict_fix(s);
     let names = LISTS.with(|l| l.borrow().clone());
     let mut o = s.to_string();
     for n in names {
@@ -453,6 +474,9 @@ thread_local! { static SLISTS: std::cell::RefCell<Vec<String>> = std::cell::RefC
 /// print(a) でリストそのものを Python の形式 `[1, 2]`・`['a', 'b']` で出す式(リストでなければ None)。
 fn list_repr(x: &str) -> Option<String> {
     let n = x.trim();
+    if DICTS.with(|l| l.borrow().contains(&n.to_string())) {
+        return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
+    }
     if !LISTS.with(|l| l.borrow().contains(&n.to_string())) { return None; }
     if SLISTS.with(|l| l.borrow().contains(&n.to_string())) {
         Some(format!("format!(\"[{{}}]\", {n}.iter().map(|v| format!(\"'{{}}'\", v)).collect::<Vec<_>>().join(\", \"))"))
@@ -461,4 +485,19 @@ fn list_repr(x: &str) -> Option<String> {
     } else {
         Some(format!("format!(\"[{{}}]\", {n}.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(\", \"))"))
     }
+}
+
+thread_local! { static DICTS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
+
+/// dict の読み出し `d["k"]`・`"k" in d`・`len(d)` を補助関数の呼び出しへ置き換える。
+fn dict_fix(s: &str) -> String {
+    let mut o = s.to_string();
+    for n in DICTS.with(|l| l.borrow().clone()) {
+        o = o.replace(&format!("len({n})"), &format!("({n}.len() as i64)"));
+        let re = Regex::new(&format!(r"\b{}\[([^\]]+)\]", regex::escape(&n))).unwrap();
+        o = re.replace_all(&o, |c: &regex::Captures| format!("__dget(&{n}, &({}).to_string())", &c[1])).into_owned();
+        let re2 = Regex::new(&format!(r#"("[^"]*"|\w+)\s+in\s+{}\b"#, regex::escape(&n))).unwrap();
+        o = re2.replace_all(&o, |c: &regex::Captures| format!("__dhas(&{n}, &({}).to_string())", &c[1])).into_owned();
+    }
+    o
 }
