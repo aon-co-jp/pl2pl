@@ -1099,6 +1099,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     out.push_str(&format!("{ind}let mut {n}: {t} = {init};\n"));
                 }
             }
+        } else if let Some(c) = Regex::new(r"(?i)^where\s*\(\s*([A-Za-z_]\w*)\s*(>=|<=|==|/=|>|<)\s*([^()]+?)\s*\)\s*([A-Za-z_]\w*)\s*=\s*([^=].*)$")
+            .unwrap()
+            .captures(l)
+            .filter(|c| c[1] == c[4] && ARRS.with(|a| a.borrow().contains(&c[1])) && !ARR2.with(|a| a.borrow().contains(&c[1])) && !ARR3.with(|a| a.borrow().contains(&c[1])))
+        {
+            // where (a op x) a = v: 同じ1次元配列の要素ごとの条件つき代入
+            let op = if &c[2] == "/=" { "!=" } else { &c[2] };
+            out.push_str(&format!("{ind}for __v in {}[1..].iter_mut() {{ if *__v {} {} {{ *__v = {}; }} }}\n", &c[1], op, ops(c[3].trim()), ops(c[5].trim())));
         } else if let Some(c) = print.captures(l) {
             // gfortran の `print *`: 各項目の前に空白 1 個、整数は幅 11、文字列はそのまま(実機 gfortran 16 で確認)
             let (mut f, mut a) = (String::new(), vec![]);
