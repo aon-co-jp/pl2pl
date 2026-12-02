@@ -157,7 +157,7 @@ pub(crate) fn ops(e: &str) -> String {
         }
     }
     // 1 次元配列の要素 `a(i)` → `a[(i) as usize]`(配列は 0..=N を確保し、Fortran の 1 始まりの添字をそのまま使う)。
-    let ar = Regex::new(r"\b([A-Za-z_]\w*)\(([^()]*)\)").unwrap();
+    let ar = Regex::new(r"\b([A-Za-z_]\w*)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
     s = ar
         .replace_all(&s, |c: &regex::Captures| if ARRS.with(|a| a.borrow().contains(&c[1])) { format!("{}{}", &c[1], c[2].split(',').map(|x| format!("[({}) as usize]", x.trim())).collect::<String>()) } else { c[0].to_string() })
         .to_string();
@@ -215,7 +215,8 @@ pub(crate) fn split_commas(s: &str) -> Vec<String> {
 
 /// module の変数(contains より前の宣言)を取り出し、module / use / 変数宣言の行を除いたソースを返す。
 /// 変数は static mut に置き、使う手続きの先頭で &mut の別名(MUTREF)として共有する。
-fn strip_modules(src: &str) -> (String, Vec<(String, String, String)>) {
+fn strip_modules(src: &str) -> (String, Vec<(String, String, String, String)>) {
+    let mut mparams: HashMap<String, usize> = HashMap::new();
     let modre = Regex::new(r"(?i)^module\s+(\w+)$").unwrap();
     let endmod = Regex::new(r"(?i)^end\s*module(\s+\w+)?$").unwrap();
     let usere = Regex::new(r"(?i)^use\s+\w+(\s*,.*)?$").unwrap();
@@ -248,24 +249,61 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String)>) {
             }
             if let Some(c) = decl.captures(l) {
                 let lc = c[1].to_lowercase();
-                if lc != "character" {
-                    let t = if lc.starts_with("logical") { "bool" } else if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
-                    for v in split_commas(&c[7]) {
-                        let (n, init) = match v.split_once('=') {
-                            Some((a, b)) => (a.trim().to_lowercase(), Some(b.trim().to_string())),
-                            None => (v.trim().to_lowercase(), None),
-                        };
-                        if n.contains('(') {
+                let attrs = c.get(5).map(|x| x.as_str().to_lowercase()).unwrap_or_default();
+                let dim_attr = Regex::new(r"(?i)dimension\s*\(([^)]*)\)").unwrap().captures(c.get(5).map(|x| x.as_str()).unwrap_or("")).map(|d| d[1].trim().to_string());
+                let is_char = lc == "character";
+                let t = if is_char { "String" } else if lc.starts_with("logical") { "bool" } else if lc.starts_with("integer") { "i32" } else if lc.starts_with("real") { "f32" } else { "f64" };
+                let clen: usize = c.get(3).map(|x| x.as_str().to_string()).or_else(|| c.get(4).map(|x| x.as_str().to_string())).map(|w| w.parse::<usize>().ok().or_else(|| mparams.get(&w).copied()).unwrap_or(1)).unwrap_or(1);
+                let zero = if t == "bool" { "false" } else if t == "i32" { "0" } else { "0.0" };
+                for v in split_commas(&c[7]) {
+                    let (n, init) = match v.split_once('=') {
+                        Some((a, b)) => (a.trim().to_lowercase(), Some(b.trim().to_string())),
+                        None => (v.trim().to_lowercase(), None),
+                    };
+                    let n = if !n.contains('(') { dim_attr.as_ref().map(|d| format!("{n}({d})")).unwrap_or(n) } else { n };
+                    let (bn, dims) = match n.split_once('(') {
+                        Some((a, b)) => (a.trim().to_string(), Some(b.trim_end_matches(')').to_string())),
+                        None => (n.clone(), None),
+                    };
+                    let size = |w: &str| w.trim().parse::<usize>().ok().or_else(|| mparams.get(w.trim()).copied()).map(|z| z + 1);
+                    if let Some(d) = dims {
+                        if is_char {
                             continue;
                         }
-                        let init = match init {
-                            Some(b) => ops(&b),
-                            None => if t == "bool" { "false".into() } else if t == "i32" { "0".into() } else { "0.0".into() },
-                        };
-                        vars.push((n, t.to_string(), init));
+                        let ds: Vec<&str> = d.split(',').collect();
+                        let init = init.as_deref().map(ops).unwrap_or_else(|| zero.to_string());
+                        match ds.len() {
+                            1 => {
+                                if let Some(e) = size(ds[0]) {
+                                    vars.push((bn, format!("[{t}; {e}]"), format!("[{init}; {e}]"), format!("arr:{t}")));
+                                }
+                            }
+                            2 => {
+                                if let (Some(e1), Some(e2)) = (size(ds[0]), size(ds[1])) {
+                                    vars.push((bn, format!("[[{t}; {e2}]; {e1}]"), format!("[[{init}; {e2}]; {e1}]"), format!("arr:{t}")));
+                                }
+                            }
+                            _ => {}
+                        }
+                        continue;
                     }
-                    continue;
+                    if is_char {
+                        let init_s = init.as_deref().map(|b| format!("__pad(&({}), {clen})", sx(b))).unwrap_or_else(|| format!("\" \".repeat({clen})"));
+                        vars.push((bn, "String".into(), init_s, format!("str:{clen}")));
+                        continue;
+                    }
+                    let init = match init {
+                        Some(b) => ops(&b),
+                        None => zero.to_string(),
+                    };
+                    if attrs.contains("parameter") {
+                        if let Ok(k) = init.trim().parse::<usize>() {
+                            mparams.insert(bn.clone(), k);
+                        }
+                    }
+                    vars.push((bn, t.to_string(), init, String::new()));
                 }
+                continue;
             }
         }
         out.push_str(raw);
@@ -275,14 +313,29 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String)>) {
 }
 
 /// 手続きの先頭で、module 変数の &mut の別名を作る(static mut への唯一の unsafe)。
-fn mod_prelude(out: &mut String, vars: &[(String, String, String)], shadow: &HashSet<String>) {
-    for (n, t, _) in vars {
+fn mod_prelude(out: &mut String, vars: &[(String, String, String, String)], shadow: &HashSet<String>, first: bool) {
+    for (n, t, init, kind) in vars {
         if shadow.contains(n) {
             continue;
         }
-        reg_ty(t, n);
-        MUTREF.with(|x| x.borrow_mut().insert(n.clone()));
-        out.push_str(&format!("    let {n}: &mut {t} = unsafe {{ &mut *std::ptr::addr_of_mut!(__M_{}) }};\n", n.to_uppercase()));
+        let up = n.to_uppercase();
+        if let Some(et) = kind.strip_prefix("arr:") {
+            ARRS.with(|x| x.borrow_mut().insert(n.clone()));
+            reg_ty(et, n);
+            out.push_str(&format!("    let {n}: &mut {t} = unsafe {{ &mut *std::ptr::addr_of_mut!(__M_{up}) }};\n"));
+        } else if let Some(k) = kind.strip_prefix("str:") {
+            reg_ty("str", n);
+            STRLEN.with(|m| m.borrow_mut().insert(n.clone(), k.parse().unwrap_or(1)));
+            MUTREF.with(|x| x.borrow_mut().insert(n.clone()));
+            out.push_str(&format!("    let {n}: &mut String = unsafe {{ &mut *std::ptr::addr_of_mut!(__M_{up}) }};\n"));
+            if first {
+                out.push_str(&format!("    *{n} = {init};\n"));
+            }
+        } else {
+            reg_ty(t, n);
+            MUTREF.with(|x| x.borrow_mut().insert(n.clone()));
+            out.push_str(&format!("    let {n}: &mut {t} = unsafe {{ &mut *std::ptr::addr_of_mut!(__M_{up}) }};\n"));
+        }
     }
 }
 
@@ -322,8 +375,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let print = Regex::new(r"(?i)^print\s*\*\s*(?:,\s*(.+))?$").unwrap();
     let assign = Regex::new(r"^\w+(\([^()]*\))?\s*=\s*[^=].*$").unwrap();
     let mut out = format!("// {}\n#![allow(unused_mut, unused_variables, unused_parens)]\n\n", crate::i18n::cm("hdr", &[("tool", "f2rust")]));
-    for (n, t, init) in &modvars {
-        out.push_str(&format!("static mut __M_{}: {t} = {init};\n", n.to_uppercase()));
+    for (n, t, init, kind) in &modvars {
+        let init = if kind.starts_with("str:") { "String::new()" } else { init.as_str() };
+        out.push_str(&format!("static mut __M_{}: {t} = {init};
+", n.to_uppercase()));
     }
     reset_sets();
     let mut use_fr = false;
@@ -364,7 +419,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             reset_sets();
             params.clear();
             out.push_str("fn main() {\n");
-            mod_prelude(&mut out, &modvars, &HashSet::new());
+            mod_prelude(&mut out, &modvars, &HashSet::new(), true);
             depth += 1;
             main_open = true;
         } else if l.eq_ignore_ascii_case("contains") {
@@ -403,7 +458,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 out.push_str(&format!("    let mut {}: {t} = {init};\n", sig.res));
             }
             let shadow: HashSet<String> = sig.vars.keys().cloned().chain(sig.args.iter().cloned()).collect();
-            mod_prelude(&mut out, &modvars, &shadow);
+            mod_prelude(&mut out, &modvars, &shadow, false);
             cur_unit = Some((nm, sig));
         } else if endu.is_match(l) {
             if let Some((_, sig)) = cur_unit.take() {
@@ -686,6 +741,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let n = c[1].to_string();
             let k = STRLEN.with(|m| m.borrow().get(&n).copied()).unwrap_or(usize::MAX);
             let e = sx(c[2].trim());
+            let n = if MUTREF.with(|m| m.borrow().contains(&n)) { format!("*{n}") } else { n };
             if k == usize::MAX {
                 out.push_str(&format!("{ind}{n} = {e};\n"));
             } else {
