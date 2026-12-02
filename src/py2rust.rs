@@ -122,12 +122,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = def.captures(l) {
             let mut vars = HashMap::new();
             let mut dl: Vec<Option<String>> = vec![];
+            let mut pn: Vec<String> = vec![];
             for p in c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()) {
                 let (nm, d) = match p.split_once('=') { Some((a, b)) => (a.trim(), Some(b.trim().to_string())), None => (p, None) };
+                pn.push(nm.to_string());
                 vars.insert(nm.to_string(), T::I);
                 dl.push(d);
             }
             DEFAULTS.with(|m| m.borrow_mut().insert(c[1].to_string(), dl));
+            PNAMES.with(|m| m.borrow_mut().insert(c[1].to_string(), pn));
             let base = indent_of(l);
             let mut t = T::I;
             let mut has_ret = false;
@@ -608,10 +611,25 @@ fn fill_defaults(s: &str) -> String {
     let defs = DEFAULTS.with(|m| m.borrow().clone());
     let mut o = s.to_string();
     for (n, d) in defs {
-        if d.iter().all(|x| x.is_none()) { continue; }
+        let names = PNAMES.with(|m| m.borrow().get(&n).cloned().unwrap_or_default());
+        let kwre = Regex::new(r"^(\w+)\s*=\s*([^=].*)$").unwrap();
         let re = Regex::new(&format!(r"\b{}\(([^()]*)\)", regex::escape(&n))).unwrap();
         o = re.replace_all(&o, |c: &regex::Captures| {
-            let mut a = split_args(&c[1]);
+            let mut a: Vec<String> = vec![];
+            let mut kws: Vec<(String, String)> = vec![];
+            for x in split_args(&c[1]) {
+                match kwre.captures(&x).filter(|k| names.contains(&k[1].to_string())) {
+                    Some(k) => kws.push((k[1].to_string(), k[2].trim().to_string())),
+                    None => a.push(x),
+                }
+            }
+            if !kws.is_empty() {
+                for (i, nm) in names.iter().enumerate().skip(a.len()) {
+                    if let Some((_, v)) = kws.iter().find(|(k, _)| k == nm) { a.push(v.clone()); }
+                    else if let Some(Some(dv)) = d.get(i) { a.push(dv.clone()); }
+                    else { break; }
+                }
+            }
             while a.len() < d.len() { match &d[a.len()] { Some(v) => a.push(v.clone()), None => break } }
             format!("{n}({})", a.join(", "))
         }).into_owned();
@@ -663,3 +681,5 @@ thread_local! {
     static RETLIST: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]);
     static LPARAMS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]);
 }
+
+thread_local! { static PNAMES: std::cell::RefCell<HashMap<String, Vec<String>>> = std::cell::RefCell::new(HashMap::new()); }
