@@ -14,6 +14,22 @@ thread_local! { static ARRS: std::cell::RefCell<std::collections::HashSet<String
 thread_local! { static LOGS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 thread_local! { static REALS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default(); }
 
+/// 配列の添字 `a(i)` を `a[(i) as usize]` に直す(`mod(a(i), 2)` のように関数の引数の中も再帰で処理する)。
+fn index_arrays(s: &str) -> String {
+    let ar = Regex::new(r"\b([A-Za-z_]\w*)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
+    ar.replace_all(s, |c: &regex::Captures| {
+        let inner = if c[2].contains('(') { index_arrays(&c[2]) } else { c[2].to_string() };
+        if ARRS.with(|a| a.borrow().contains(&c[1])) {
+            format!("{}{}", &c[1], inner.split(',').map(|x| format!("[({}) as usize]", x.trim())).collect::<String>())
+        } else if inner != c[2] {
+            format!("{}({})", &c[1], inner)
+        } else {
+            c[0].to_string()
+        }
+    })
+    .to_string()
+}
+
 /// 単精度(real)だけの式か。gfortran の `print *` は real を有効数字 9 桁、double を 17 桁で出す。
 fn is_real_expr(e: &str) -> bool {
     let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
@@ -258,10 +274,7 @@ for (nm, op) in [("maxloc", ">"), ("minloc", "<")] {
             }
         })
         .to_string();
-    let ar = Regex::new(r"\b([A-Za-z_]\w*)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
-    s = ar
-        .replace_all(&s, |c: &regex::Captures| if ARRS.with(|a| a.borrow().contains(&c[1])) { format!("{}{}", &c[1], c[2].split(',').map(|x| format!("[({}) as usize]", x.trim())).collect::<String>()) } else { c[0].to_string() })
-        .to_string();
+    s = index_arrays(&s);
     for (a, b) in [(".eq.", "=="), (".ne.", "!="), (".gt.", ">"), (".lt.", "<"), (".ge.", ">="), (".le.", "<="), (".and.", "&&"), (".or.", "||"), (".not.", "!"), (".true.", "true"), (".false.", "false"), ("/=", "!=")] {
         let re = Regex::new(&format!("(?i){}", regex::escape(a))).unwrap();
         s = re.replace_all(&s, b).to_string();
@@ -1103,6 +1116,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     // any(...) / all(...) は論理値(T / F)
                     f.push_str(" {}");
                     a.push(format!("if {} {{ \"T\" }} else {{ \"F\" }}", ops(it)));
+                } else if ARRS.with(|g| g.borrow().contains(it)) && !ARR2.with(|g| g.borrow().contains(it)) && !ARR3.with(|g| g.borrow().contains(it)) && (INTS.with(|g| g.borrow().contains(it)) || REALS.with(|g| g.borrow().contains(it))) {
+                    // 1次元の配列全体(`print *, a`): 要素 1..=N を並べる
+                    f.push_str(" {}");
+                    if INTS.with(|g| g.borrow().contains(it)) {
+                        a.push(format!("{it}[1..].iter().map(|v| format!(\"{{:>11}}\", v)).collect::<Vec<_>>().join(\" \")"));
+                    } else {
+                        use_fr = true;
+                        a.push(format!("{it}[1..].iter().map(|v| __fr(*v as f64, 9)).collect::<Vec<_>>().join(\" \")"));
+                    }
                 } else if is_int_expr(it) {
                     f.push_str(" {:>11}");
                     a.push(ops(it));
