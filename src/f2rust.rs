@@ -328,10 +328,61 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String, String)>) {
     let mut vars = vec![];
     let mut in_mod = false;
     let mut before_contains = false;
-    for raw in src.lines() {
+    let mut in_prog = false;
+    // contains を持つ program は、親の変数を contains 内の手続きと共有するため module と同じ扱いにする
+    let progre = Regex::new(r"(?i)^program\s+\w+$").unwrap();
+    let endprogre = Regex::new(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
+    let all: Vec<&str> = src.lines().collect();
+    let mut prog_with_contains: HashSet<usize> = HashSet::new();
+    let mut prog_words: HashSet<String> = HashSet::new();
+    for (i, raw) in all.iter().enumerate() {
+        if progre.is_match(raw.split('!').next().unwrap_or("").trim()) {
+            for r2 in &all[i + 1..] {
+                let l2 = r2.split('!').next().unwrap_or("").trim();
+                if endprogre.is_match(l2) {
+                    break;
+                }
+                if l2.eq_ignore_ascii_case("contains") {
+                    prog_with_contains.insert(i);
+                    break;
+                }
+            }
+            if prog_with_contains.contains(&i) {
+                let mut after = false;
+                for r2 in &all[i + 1..] {
+                    let l2 = r2.split('!').next().unwrap_or("").trim().to_lowercase();
+                    if endprogre.is_match(&l2) {
+                        break;
+                    }
+                    if l2 == "contains" {
+                        after = true;
+                        continue;
+                    }
+                    if after {
+                        for w in l2.split(|ch: char| !ch.is_alphanumeric() && ch != '_') {
+                            if !w.is_empty() {
+                                prog_words.insert(w.to_string());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (li, raw) in all.iter().enumerate() {
+        let raw = *raw;
         let l = raw.split('!').next().unwrap_or("").trim();
+        if prog_with_contains.contains(&li) {
+            in_mod = true;
+            in_prog = true;
+            before_contains = true;
+            out.push_str(raw);
+            out.push('\n');
+            continue;
+        }
         if modre.is_match(l) {
             in_mod = true;
+            in_prog = false;
             before_contains = true;
             continue;
         }
@@ -345,12 +396,30 @@ fn strip_modules(src: &str) -> (String, Vec<(String, String, String, String)>) {
         if in_mod && before_contains {
             if l.eq_ignore_ascii_case("contains") {
                 before_contains = false;
+                if in_prog {
+                    out.push_str(raw);
+                    out.push('\n');
+                }
                 continue;
             }
             if l.is_empty() || l.eq_ignore_ascii_case("implicit none") || l.eq_ignore_ascii_case("private") || l.eq_ignore_ascii_case("public") {
                 continue;
             }
             if let Some(c) = decl.captures(l) {
+                if in_prog {
+                    // program の変数は、contains 内で使われる配列だけを共有する(スカラーは従来どおり main の局所変数)
+                    let dim_attr0 = c.get(5).map(|x| x.as_str().to_lowercase().contains("dimension")).unwrap_or(false);
+                    let all_shared = split_commas(&c[7]).iter().all(|v| {
+                        let n = v.split('=').next().unwrap_or("").trim().to_lowercase();
+                        let base = n.split('(').next().unwrap_or("").trim().to_string();
+                        (n.contains('(') || dim_attr0) && prog_words.contains(&base)
+                    });
+                    if !all_shared {
+                        out.push_str(raw);
+                        out.push('\n');
+                        continue;
+                    }
+                }
                 let lc = c[1].to_lowercase();
                 let attrs = c.get(5).map(|x| x.as_str().to_lowercase()).unwrap_or_default();
                 let dim_attr = Regex::new(r"(?i)dimension\s*\(([^)]*)\)").unwrap().captures(c.get(5).map(|x| x.as_str()).unwrap_or("")).map(|d| d[1].trim().to_string());
