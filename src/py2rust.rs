@@ -237,6 +237,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             sink.push_str(&format!("{pad}println!(\"{}\"{}{});\n", f.join(" "), if a.is_empty() { "" } else { ", " }, a.join(", ")));
         } else if let Some(r) = t.strip_prefix("return ") {
             sink.push_str(&format!("{pad}return {};\n", fix_calls(&conv_expr(r, ret_t, &vars), &fns)));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*=\s*(.+?)\s*,\s*(.+)$").unwrap().captures(t) {
+            let (n1, n2) = (c[1].to_string(), c[2].to_string());
+            let f = is_float(&c[3], &vars, &fns) || is_float(&c[4], &vars, &fns);
+            let ty = if f { T::F } else { T::I };
+            let e1 = fix_calls(&conv_expr(&c[3], ty, &vars), &fns);
+            let e2 = fix_calls(&conv_expr(&c[4], ty, &vars), &fns);
+            sink.push_str(&format!("{pad}let (__a, __b): ({}, {}) = ({e1}, {e2});\n", tname(ty), tname(ty)));
+            for (n, v) in [(n1, "__a"), (n2, "__b")] {
+                if vars.contains_key(&n) { sink.push_str(&format!("{pad}{n} = {v};\n")); } else { vars.insert(n.clone(), ty); sink.push_str(&format!("{pad}let mut {n}: {} = {v};\n", tname(ty))); }
+            }
         } else if t == "pass" {
             sink.push_str(&format!("{pad}// pass\n"));
         } else if t == "break" || t == "continue" {
