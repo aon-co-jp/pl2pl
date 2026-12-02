@@ -652,3 +652,5 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - 2026-12-02 py2rust: クラス(struct+impl、`OBJS`/`NORET`)。次=リスト引数/戻り値・継承。/ classes done; next: list params/returns, inheritance.
 
 - 2026-12-02 py2rust: リスト引数/戻り値(`LISTPARAMS`/`RETLIST`/`LPARAMS`)、変換ごとの状態リセット。次=継承・kwargs。/ list params/returns done; next: inheritance, kwargs.
+
+- 2026-12-02 py2rust: キーワード引数(`PNAMES`、`fill_defaults`)。次=継承・予約語。/ kwargs done; next: inheritance, reserved words.
