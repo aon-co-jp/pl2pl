@@ -264,6 +264,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             for (n, v) in [(n1, "__a"), (n2, "__b")] {
                 if vars.contains_key(&n) { sink.push_str(&format!("{pad}{n} = {v};\n")); } else { vars.insert(n.clone(), ty); sink.push_str(&format!("{pad}let mut {n}: {} = {v};\n", tname(ty))); }
             }
+        } else if let Some(c) = Regex::new(r"^(\w+)\[(.+?)\]\s*(\+|-|\*)?=\s*(.+)$").unwrap().captures(t).filter(|c| !c[4].starts_with('=') && LISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
+            let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
+            let idx = conv_expr(&c[2], T::I, &vars);
+            let e = conv_expr(&c[4], if ft { T::F } else { T::I }, &vars);
+            sink.push_str(&format!("{pad}{}[({}) as usize] {}= {};\n", &c[1], idx, c.get(3).map(|m| m.as_str()).unwrap_or(""), e));
         } else if t.starts_with("import ") {
             sink.push_str(&format!("{pad}// {t}
 "));
