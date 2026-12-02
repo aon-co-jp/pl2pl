@@ -11,6 +11,7 @@ enum T {
     I,
     F,
     S,
+    B,
 }
 
 fn tname(t: T) -> &'static str {
@@ -18,6 +19,7 @@ fn tname(t: T) -> &'static str {
         T::I => "i64",
         T::F => "f64",
         T::S => "&str",
+        T::B => "bool",
     }
 }
 
@@ -115,6 +117,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 if !l2.trim().is_empty() && indent_of(l2) <= base { break; }
                 if let Some(r) = l2.trim().strip_prefix("return ") {
                     if is_float(r, &vars, &fns) { t = T::F; }
+                    let rt = r.trim();
+                    if rt == "True" || rt == "False" || Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(rt) { t = T::B; }
                     break;
                 }
             }
