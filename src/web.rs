@@ -11,6 +11,18 @@ pub struct Job {
 }
 
 /// 検出結果: (Java 件数, COBOL 件数, Python のフレームワーク, PHP フレームワーク(Laravel/Symfony)の件数)
+/// Ruby(.rb)と Perl(.pl / .pm)の本数。変換はまだ無く、見つけたことを知らせるためだけに数える。
+pub fn detect_scripts(dir: &Path) -> (usize, usize) {
+    let (mut rb, mut pl) = (0, 0);
+    for (p, _) in crate::util::files(dir, &["rb", "pl", "pm"]) {
+        match p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default().as_str() {
+            "rb" => rb += 1,
+            _ => pl += 1,
+        }
+    }
+    (rb, pl)
+}
+
 pub fn detect(dir: &Path) -> (usize, usize, Vec<&'static str>, usize) {
     let (mut j, mut c, mut ph) = (0, 0, 0);
     let mut py: Vec<&'static str> = vec![];
@@ -168,6 +180,10 @@ Route::get('/', fn() => 1);
 pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) -> i32 {
     println!("組み合わせ / stack: backend={} frontend={} db={}", st.backend, st.frontend, st.db);
     let legacy = crate::stack::legacy_programs(dir);
+    let (rb, pl) = detect_scripts(dir);
+    if rb + pl > 0 {
+        println!("検出のみ(変換は未実装): Ruby {rb} 本・Perl {pl} 本。/ Detected only (conversion not implemented yet): Ruby {rb}, Perl {pl}.");
+    }
     let (j, c, py, ph) = detect(dir);
     let mut code = 0;
     if st.backend == "go" && (j + c + py.len() + ph > 0 || legacy.is_empty()) {
