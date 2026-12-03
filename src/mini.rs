@@ -166,29 +166,91 @@ fn lower_strlen(src: &str) -> String {
     call.replace_all(src, "pl_len($1)").into_owned()
 }
 
-/// 初期値のない `char s[N];` へ `strcpy(s, x);`・`strcat(s, x);` だけで書き込む場合、文字列の代入にする。
-/// `x` が文字列定数・名前・引数でない書き込みが1つでもあれば、その配列は変えない。
-fn lower_strcpy(src: &str) -> String {
-    let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*\w+\s*\]\s*;").unwrap();
-    let mut out = src.to_string();
-    for c in decl.captures_iter(src) {
-        let v = &c[1];
-        let any = Regex::new(&format!(r"\bstr(?:cpy|cat)\s*\(\s*{v}\s*,")).unwrap();
-        let simple = Regex::new(&format!(
-            r#"\bstr(cpy|cat)\s*\(\s*{v}\s*,\s*("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)\s*\)\s*;"#
-        ))
-        .unwrap();
-        let writes = any.find_iter(&out).count();
-        if writes == 0 || writes != simple.find_iter(&out).count() {
+/// `sprintf` の書式を連結の式にする。扱うのは `%s`・`%d`・`%%` だけで、他は `None`。
+fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
+    let text = Regex::new(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
+    let spec = Regex::new(r"%(.?)").unwrap();
+    let (mut parts, mut lit, mut last, mut k) = (vec![], String::new(), 0, 0);
+    for m in spec.captures_iter(fmt) {
+        let w = m.get(0).unwrap();
+        lit.push_str(&fmt[last..w.start()]);
+        last = w.end();
+        if &m[1] == "%" {
+            lit.push('%');
             continue;
         }
-        out = simple
-            .replace_all(&out, |m: &regex::Captures| match &m[1] {
-                "cat" => format!("{v} = pl_cat({v}, {});", &m[2]),
-                _ => format!("{v} = {};", &m[2]),
+        let a = args.get(k)?;
+        k += 1;
+        let part = match &m[1] {
+            "s" if text.is_match(a) => a.clone(),
+            "d" => format!("pl_itoa({a})"),
+            _ => return None,
+        };
+        if !lit.is_empty() {
+            parts.push(format!("\"{}\"", std::mem::take(&mut lit)));
+        }
+        parts.push(part);
+    }
+    lit.push_str(&fmt[last..]);
+    if !lit.is_empty() || parts.is_empty() {
+        parts.push(format!("\"{lit}\""));
+    }
+    let mut it = parts.into_iter();
+    let first = it.next()?;
+    (k == args.len()).then(|| it.fold(first, |a, b| format!("pl_cat({a}, {b})")))
+}
+
+/// 配列 `v`(大きさ `size`)へ書き込む1行の文を代入にする。扱えない形は `None`。
+fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
+    let body = line.trim().strip_suffix(");")?;
+    let (func, rest) = body.split_once('(')?;
+    let args = split_args(rest);
+    if args.first().map(String::as_str) != Some(v) {
+        return None;
+    }
+    let simple = Regex::new(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
+    let fmt_at = |i: usize| args.get(i)?.strip_prefix('"')?.strip_suffix('"');
+    let value = match func.trim() {
+        "strcpy" if args.len() == 2 && simple.is_match(&args[1]) => args[1].clone(),
+        "strcat" if args.len() == 2 && simple.is_match(&args[1]) => format!("pl_cat({v}, {})", args[1]),
+        "sprintf" => format_expr(fmt_at(1)?, args.get(2..)?)?,
+        "snprintf" => {
+            let n = args.get(1)?.replace(' ', "");
+            let limit = if n == format!("sizeof({v})") || n == format!("sizeof{v}") { size } else { n.as_str() };
+            limit.parse::<u32>().ok().filter(|&x| x > 0)?;
+            format!("pl_trunc({}, {limit})", format_expr(fmt_at(2)?, args.get(3..)?)?)
+        }
+        _ => return None,
+    };
+    let indent = &line[..line.len() - line.trim_start().len()];
+    Some(format!("{indent}{v} = {value};"))
+}
+
+/// 初期値のない `char s[N];` へ `strcpy`・`strcat`・`sprintf`・`snprintf` だけで書き込む場合、
+/// 文字列の代入にする。扱えない書き込みが1つでもあれば、その配列は変えない。
+fn lower_strcpy(src: &str) -> String {
+    let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
+    let mut out = src.to_string();
+    for c in decl.captures_iter(src) {
+        let (v, size) = (&c[1], &c[2]);
+        let any = Regex::new(&format!(r"\b(?:str(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
+        let mut ok = any.is_match(&out);
+        let lines: Vec<String> = out
+            .split('\n')
+            .map(|l| {
+                let l = l.trim_end_matches('\r');
+                if !any.is_match(l) {
+                    return l.to_string();
+                }
+                lower_write(l, v, size).unwrap_or_else(|| {
+                    ok = false;
+                    l.to_string()
+                })
             })
-            .into_owned();
-        out = out.replace(&c[0], &format!("const char *{v} = \"\";"));
+            .collect();
+        if ok {
+            out = lines.join("\n").replace(&c[0], &format!("const char *{v} = \"\";"));
+        }
     }
     out
 }

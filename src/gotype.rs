@@ -71,7 +71,9 @@ impl<'a> Types<'a> {
     pub fn signatures(units: &[Unit]) -> Sigs {
         // `mini::lower_args` が使う補助関数も型を持つ
         let args = [("pl_len", vec![Some(Ty::Str)], Ty::Int),
-        ("pl_cat", vec![Some(Ty::Str), Some(Ty::Str)], Ty::Str), ("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double), ("pl_arg", vec![Some(Ty::Int)], Ty::Str)];
+        ("pl_cat", vec![Some(Ty::Str), Some(Ty::Str)], Ty::Str),
+        ("pl_itoa", vec![Some(Ty::Int)], Ty::Str),
+        ("pl_trunc", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str), ("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double), ("pl_arg", vec![Some(Ty::Int)], Ty::Str)];
         units
             .iter()
             .map(|(n, params, ret, _)| {
