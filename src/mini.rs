@@ -566,7 +566,8 @@ fn c_str(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"").replace('%', "%%").replace('\n', "\\n").replace('\t', "\\t")
 }
 
-pub fn emit_c(sts: &[St], tag: &str) -> String {
+pub fn emit_c(sts: &[St], tag: &str, rep: &mut Vec<String>) -> String {
+    let sts = &guard_bounds(sts, tag, rep);
     let mut o = format!("/* {} */\n#include <stdio.h>\n#include <stdbool.h>\n\nint main(void) {{\n", crate::i18n::cm("hdr", &[("tool", &tag)]));
     let mut d = 1usize;
     for s in sts {
@@ -688,6 +689,7 @@ fn f_ty(t: Ty) -> &'static str {
 }
 
 pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> String {
+    let sts = &guard_bounds(sts, tag, rep);
     let mut o = format!("! {}\nprogram {prog}\n  implicit none\n", crate::i18n::cm_f("hdr", &[("tool", &tag)], ""));
     // 宣言は先頭へまとめる(Fortran の決まり)。for の変数も integer として宣言
     let mut seen: Vec<String> = vec![];
@@ -848,6 +850,40 @@ fn prog_name(name: &str) -> String {
     if b.chars().next().map(|c| c.is_ascii_alphabetic()).unwrap_or(false) { b } else { format!("p_{b}") }
 }
 
+/// C の `for` は上限と増分を毎回評価し、Rust の範囲は最初に 1 回だけ評価する。
+/// 本体で上限や増分の変数を変えるループを、評価の仕方が違う言語へ写すと結果が変わるため、
+/// その場合はループの前に TODO を入れてレポートに残す。
+pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<St> {
+    let mut out = sts.to_vec();
+    if !matches!(tag, "c2py" | "c2f" | "rust2c" | "rust2go") {
+        return out;
+    }
+    let word = Regex::new(r"[A-Za-z_]\w*").unwrap();
+    for (i, s) in sts.iter().enumerate().rev() {
+        let St::For { to, step, .. } = s else { continue };
+        let mut depth = 1;
+        let changed = sts[i + 1..]
+            .iter()
+            .take_while(|s| {
+                match s {
+                    St::For { .. } | St::While(_) | St::If(_) => depth += 1,
+                    St::End => depth -= 1,
+                    _ => {}
+                }
+                depth > 0
+            })
+            .find_map(|s| match s {
+                St::Assign { lhs, .. } if word.find_iter(to).chain(word.find_iter(step)).any(|w| w.as_str() == lhs) => Some(lhs.clone()),
+                _ => None,
+            });
+        if let Some(v) = changed {
+            rep.push(format!("for の本体で上限の変数 {v} を変えています。while に直してください({tag})"));
+            out.insert(i, St::Todo(format!("for bound {v} changes inside the loop; rewrite as while")));
+        }
+    }
+    out
+}
+
 pub(crate) fn summary(rep: &mut Vec<String>, name: &str, sts: &[St], tag: &str) {
     let n = sts.iter().filter(|s| matches!(s, St::Todo(_))).count();
     if n > 0 {
@@ -928,7 +964,7 @@ pub fn rust2c_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
         let text = format!("fn main() {{\n{}\n}}\n", lines.join("\n"));
         let sts = parse_rust_with(&text, name, rep, vars);
         summary(rep, name, &sts, "rust2c");
-        let c = emit_c(&sts, "rust2c");
+        let c = emit_c(&sts, "rust2c", rep);
         let Some(a) = c.find("int main(void) {\n") else { continue };
         let b = c.rfind("    return 0;\n}\n").unwrap_or(c.len());
         helper |= c.contains("rs_f64(");
@@ -959,7 +995,7 @@ pub fn rust2c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Stri
     }
     let sts = parse_rust(src, name, rep);
     summary(rep, name, &sts, "rust2c");
-    vec![(format!("{}.c", base(name)), emit_c(&sts, "rust2c"))]
+    vec![(format!("{}.c", base(name)), emit_c(&sts, "rust2c", rep))]
 }
 
 pub fn rust2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
