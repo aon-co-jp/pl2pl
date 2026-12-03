@@ -88,8 +88,11 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
 
 /// `str` 変数の添字・スライス・メソッドを Rust の形にする(位置は文字単位)。
 fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
-    let mut o = Regex::new(r#"("[^"]*"|'[^']*')\.join\((\w+)\)"#).unwrap().replace_all(e, |c: &regex::Captures| {
-        if SLISTS.with(|l| l.borrow().contains(&c[2].to_string())) { format!("{}.join(\"{}\")", &c[2], &c[1][1..c[1].len() - 1]) } else { c[0].to_string() }
+    let mut o = Regex::new(r#"("[^"]*"|'[^']*'|\b\w+)\.join\((\w+)\)"#).unwrap().replace_all(e, |c: &regex::Captures| {
+        let lit = c[1].starts_with('"') || c[1].starts_with('\'');
+        if !SLISTS.with(|l| l.borrow().contains(&c[2].to_string())) || !(lit || vars.get(&c[1]) == Some(&T::S)) { c[0].to_string() }
+        else if lit { format!("{}.join(\"{}\")", &c[2], &c[1][1..c[1].len() - 1]) }
+        else { format!("{}.join(&{}[..])", &c[2], &c[1]) }
     }).into_owned();
     for (n, _) in vars.iter().filter(|(_, t)| **t == T::S) {
         let n = regex::escape(n);
@@ -109,13 +112,23 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
         let find = Regex::new(&format!(r#"(^|[^.\w]){n}\.find\(("[^"]*"|\w+)\)"#)).unwrap();
         o = find.replace_all(&o, format!("${{1}}__sfind(&{n}, &$2)").as_str()).into_owned();
     }
+    let chain = Regex::new(r"((?:to_string|to_uppercase|to_lowercase)\(\)|\.replace\([^()]*\))\.(upper\(\)|lower\(\)|strip\(\)|startswith\(|endswith\()").unwrap();
+    loop {
+        let next = chain.replace_all(&o, |c: &regex::Captures| {
+            let to = match &c[2] { "upper()" => "to_uppercase()", "lower()" => "to_lowercase()", "strip()" => "trim().to_string()", "startswith(" => "starts_with(", _ => "ends_with(" };
+            format!("{}.{to}", &c[1])
+        }).into_owned();
+        if next == o { break; }
+        o = next;
+    }
     o
 }
 
 /// 添字・スライス・文字列を返すメソッドの式かどうか。
 fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
     if Regex::new(r#"^("[^"]*"|'[^']*')\.join\(\w+\)$"#).unwrap().is_match(e.trim()) { return true; }
-    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip)\(\)|\.replace\([^()]*\))$")
+    if Regex::new(r"^(\w+)\.join\(\w+\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
+    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip)\(\)|\.replace\([^()]*\))+$")
         .unwrap()
         .captures(e.trim())
         .is_some_and(|c| vars.get(&c[1]) == Some(&T::S))
@@ -524,12 +537,13 @@ impl {} {{
             vars.insert(c[1].to_string(), T::S);
             sink.push_str(&format!("{pad}for {} in {}.iter().map(|p| p.0.clone()) {{\n", &c[1], &c[2]));
             stack.push((ind, false));
-        } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*(\w+|"[^"]*")\.split\(("[^"]*"|'[^']*')?\)$"#).unwrap().captures(t).filter(|c| c[2].starts_with('"') || vars.get(&c[2]) == Some(&T::S)) {
+        } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*(\w+(?:\.(?:strip|upper|lower)\(\))*|"[^"]*")\.split\(("[^"]*"|'[^']*'|\w+)?\)$"#).unwrap().captures(t).filter(|c| c[2].starts_with('"') || vars.get(c[2].split('.').next().unwrap()) == Some(&T::S)) {
             LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
             SLISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
-            let call = match c.get(3) { Some(m) => format!("split(\"{}\")", &m.as_str()[1..m.as_str().len() - 1]), None => "split_whitespace()".to_string() };
+            let call = match c.get(3) { Some(m) if m.as_str().starts_with(['"', '\'']) => format!("split(\"{}\")", &m.as_str()[1..m.as_str().len() - 1]), Some(m) => format!("split(&{}[..])", m.as_str()), None => "split_whitespace()".to_string() };
+            let src = if c[2].starts_with('"') { c[2].to_string() } else { conv_expr(&c[2], T::S, &vars) };
             let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
-            sink.push_str(&format!("{pad}let mut {}: Vec<String> = {}.{call}.map(String::from).collect();\n", &c[1], &c[2]));
+            sink.push_str(&format!("{pad}let mut {}: Vec<String> = {src}.{call}.map(String::from).collect();\n", &c[1]));
         } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*\[\s*["'](.*)\]$"#).unwrap().captures(t) {
             LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
             SLISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
@@ -588,7 +602,7 @@ impl {} {{
                     f.push("{}".into());
                     a.push(r);
                 } else
-                if (Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) || x.ends_with(')') && x.split_once('(').is_some_and(|(n, _)| fns.get(n) == Some(&T::B) || n.ends_with(".startswith") || n.ends_with(".endswith"))) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
+                if (Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) || x.ends_with(')') && x.split_once('(').is_some_and(|(n, _)| fns.get(n) == Some(&T::B) || n.ends_with(".startswith") || n.ends_with(".endswith")) || Regex::new(r"\.(starts|ends)with\([^()]*\)$").unwrap().is_match(&x)) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, ftype(&x, &vars), &vars)));
                 } else
