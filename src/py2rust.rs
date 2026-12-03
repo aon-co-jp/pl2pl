@@ -766,6 +766,10 @@ fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().co
     if fn_out.contains("__isdigit(") || main_out.contains("__isdigit(") { s.push_str(include_str!("py_isdigit.in")); }
     if fn_out.contains("__isalpha(") || main_out.contains("__isalpha(") { s.push_str(include_str!("py_isalpha.in")); }
     if fn_out.contains("__title(") || main_out.contains("__title(") { s.push_str(include_str!("py_title.in")); }
+    // Python の `strip` は U+001C..U+001F も空白とみなす(Rust の `trim` はみなさない)
+    let ws = |t: &str| t.replace(".trim().to_string()", ".trim_matches(__ws).to_string()").replace(".trim_start().to_string()", ".trim_start_matches(__ws).to_string()").replace(".trim_end().to_string()", ".trim_end_matches(__ws).to_string()");
+    let (fn_out, main_out) = (ws(&fn_out), ws(&main_out));
+    if fn_out.contains("(__ws)") || main_out.contains("(__ws)") { s.push_str("fn __ws(c: char) -> bool { c.is_whitespace() || ('\\x1c'..='\\x1f').contains(&c) }\n"); }
     s.push_str(&fn_out);
     s.push_str("\nfn main() {\n");
     s.push_str(&main_out);
