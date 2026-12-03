@@ -264,6 +264,9 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
             o.push_str(&format!("\n// C の %x と同じく、負の値は 2 の補数で表す\nfunc {name}(f string, v {ty}) string {{\n\treturn fmt.Sprintf(f, {to}(v))\n}}\n"));
         }
     }
+    if funcs.contains("pl_char(") {
+        o.push_str("\n// C の符号つき char への代入と同じ回り込み\nfunc pl_char(n int32) int32 {\n\treturn int32(int8(n))\n}\n");
+    }
     if funcs.contains("pl_chr(") {
         o.push_str("\n// C の %c と同じく 1 バイトの文字\nfunc pl_chr(n int32) string {\n\treturn string([]byte{byte(n)})\n}\n");
     }

@@ -288,6 +288,74 @@ fn lower_putchar(src: &str) -> String {
     re.replace_all(src, "${1}printf(\"%c\", ${2});").into_owned()
 }
 
+/// 1 文字の変数(`char c;` `signed char c = x;`)を `int` にし、書き込みを `pl_char(..)`(C の符号つき
+/// 8 ビットへの回り込み)にする。読めない形の書き込みがある変数は変えない(TODO のまま)。
+fn lower_char_vars(src: &str) -> String {
+    let mut out: Vec<String> = vec![];
+    let mut unit: Vec<&str> = vec![];
+    let mut depth = 0i32;
+    let strings = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    for line in src.split('\n') {
+        unit.push(line);
+        let bare = strings.replace_all(line.split("//").next().unwrap_or(""), "");
+        let (open, close) = (bare.matches('{').count() as i32, bare.matches('}').count() as i32);
+        depth += open - close;
+        if depth <= 0 && close > 0 {
+            out.push(char_vars_in(&unit.join("\n")));
+            unit.clear();
+            depth = 0;
+        }
+    }
+    if !unit.is_empty() {
+        out.push(unit.join("\n"));
+    }
+    out.join("\n")
+}
+
+/// 関数 1 つ分の中で `lower_char_vars` の書き換えをする。
+fn char_vars_in(unit: &str) -> String {
+    let decl = Regex::new(r"(?m)^([ \t]*)(?:signed[ \t]+)?char[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*([^;,\x22{]+?))?[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
+    let mut out = unit.to_string();
+    for c in decl.captures_iter(unit) {
+        let v = &c[2];
+        let other = Regex::new(&format!(r"\b(?:int|long|double|float|bool|unsigned[ \t]+char)[ \t]+{v}\b|&[ \t]*{v}\b")).unwrap();
+        if other.is_match(unit) {
+            continue;
+        }
+        let write = Regex::new(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
+        let assign = Regex::new(&format!(r"^([ \t]*){v}[ \t]*([-+*]?)=[ \t]*([^=;][^;]*);([ \t\r]*(?://.*)?)$")).unwrap();
+        let step = Regex::new(&format!(r"^([ \t]*)(?:{v}[ \t]*(\+\+|--)|(\+\+|--)[ \t]*{v})[ \t]*;([ \t\r]*(?://.*)?)$")).unwrap();
+        let mut ok = true;
+        let lines: Vec<String> = out
+            .split('\n')
+            .map(|l| {
+                if let Some(d) = decl.captures(l).filter(|d| &d[2] == v) {
+                    match d.get(3) {
+                        Some(init) => format!("{}int {v} = pl_char({});{}", &d[1], init.as_str(), &d[4]),
+                        None => format!("{}int {v};{}", &d[1], &d[4]),
+                    }
+                } else if !write.is_match(l) || l.trim_start().starts_with("for") {
+                    l.to_string()
+                } else if let Some(a) = assign.captures(l) {
+                    let value = if a[2].is_empty() { a[3].to_string() } else { format!("{v} {} ({})", &a[2], &a[3]) };
+                    format!("{}{v} = pl_char({value});{}", &a[1], &a[4])
+                } else if let Some(s) = step.captures(l) {
+                    let op = s.get(2).or(s.get(3)).map_or("++", |m| m.as_str());
+                    format!("{}{v} = pl_char({v} {} 1);{}", &s[1], &op[..1], &s[4])
+                } else {
+                    ok = false;
+                    l.to_string()
+                }
+            })
+            .collect();
+        if ok {
+            out = lines.join("\n");
+        }
+    }
+    // 繰り返しの変数の宣言。範囲を超える回り込みは C でも終わらない形になるので扱わない
+    Regex::new(r"\bfor[ \t]*\([ \t]*char[ \t]+").unwrap().replace_all(&out, "for (int ").into_owned()
+}
+
 /// 配列 `v`(大きさ `size`)へ書き込む1行の文を代入にする。扱えない形は `None`。
 fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
     let body = line.trim().strip_suffix(");")?;
@@ -444,7 +512,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_putchar(&lower_chars(src)))));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_putchar(&lower_chars(src))))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {
