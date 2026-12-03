@@ -124,7 +124,7 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
         let n = regex::escape(n);
         let cnt = Regex::new(&format!(r#"(^|[^.\w]){n}\.count\(("[^"]*"|\w+)\)"#)).unwrap();
         o = cnt.replace_all(&o, format!("${{1}}({n}.matches(&$2[..]).count() as i64)").as_str()).into_owned();
-        for (m, f) in [("isdigit", "__isdigit"), ("isalpha", "__isalpha"), ("title", "__title"), ("isupper", "__isupper"), ("islower", "__islower")] {
+        for (m, f) in [("isdigit", "__isdigit"), ("isalpha", "__isalpha"), ("title", "__title"), ("isupper", "__isupper"), ("islower", "__islower"), ("swapcase", "__swapcase")] {
             let re = Regex::new(&format!(r"(^|[^.\w]){n}\.{m}\(\)")).unwrap();
             o = re.replace_all(&o, format!("${{1}}{f}(&{n})").as_str()).into_owned();
         }
@@ -166,7 +166,7 @@ fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
     if Regex::new(r"^(\w+)\[[^\[\]]*\]\s*\*\s*\d+$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
     if Regex::new(r#"^("[^"]*"|'[^']*')\.join\(\w+\)$"#).unwrap().is_match(e.trim()) { return true; }
     if Regex::new(r"^(\w+)\.join\(\w+\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
-    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^\w+\s*\*\s*\d+$")
+    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title|swapcase)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^\w+\s*\*\s*\d+$")
         .unwrap()
         .captures(e.trim())
         .is_some_and(|c| vars.get(&c[1]) == Some(&T::S))
@@ -636,12 +636,9 @@ impl {} {{
                 else { pargs.push(x); }
             }
             for x in pargs {
-                // `"a" if 条件 else "b"`(分岐は文字列リテラルか str 変数)
-                if let Some(c) = Regex::new(r#"^("[^"{}\\]*"|'[^'"{}\\]*'|\w+)\s+if\s+(.+?)\s+else\s+("[^"{}\\]*"|'[^'"{}\\]*'|\w+)$"#).unwrap().captures(&x).filter(|c| [&c[1], &c[3]].iter().all(|b| b.starts_with(['"', '\'']) || vars.get(*b) == Some(&T::S))) {
+                if let Some(t) = str_ternary(&x, &vars) {
                     f.push("{}".into());
-                    let br = |b: &str| if b.starts_with(['"', '\'']) { format!("\"{}\"", &b[1..b.len() - 1]) } else { format!("&{b}[..]") };
-                    let cond = Regex::new(r#"'([^'"\\]{2,})'"#).unwrap().replace_all(&c[2], "\"$1\"").into_owned();
-                    a.push(format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&cond, T::I, &vars), br(&c[1]), br(&c[3])));
+                    a.push(t);
                 } else
                 if let Some(r) = list_repr(&x) {
                     f.push("{}".into());
@@ -762,6 +759,7 @@ fn __srfind(s: &str, t: &str) -> i64 { s.rfind(t).map_or(-1, |p| s[..p].chars().
 fn __isupper(s: &str) -> bool { s.chars().any(|c| c.is_uppercase()) && s.chars().all(|c| !c.is_lowercase() && !(c.to_lowercase().next() != Some(c) && c.to_uppercase().next() != Some(c))) }
 fn __islower(s: &str) -> bool { s.chars().any(|c| c.is_lowercase()) && s.chars().all(|c| !c.is_uppercase() && !(c.to_lowercase().next() != Some(c) && c.to_uppercase().next() != Some(c))) }
 fn __zfill(s: &str, w: i64) -> String { let n = s.chars().count(); let w = w.max(0) as usize; if n >= w { return s.to_string(); } let (sign, rest) = s.split_at(if s.starts_with(['+', '-']) { 1 } else { 0 }); let z: String = std::iter::repeat('0').take(w - n).collect(); [sign, &z, rest].concat() }
+fn __swapcase(s: &str) -> String { s.chars().map(|c| if c.is_uppercase() { c.to_lowercase().to_string() } else if c.is_lowercase() { c.to_uppercase().to_string() } else { c.to_string() }).collect() }
 fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().count() as i64) }
 ");
     s.push_str("fn __pf(x: f64) -> String {\n    if x.fract() == 0.0 && x.abs() < 1e16 { format!(\"{:.1}\", x) } else { format!(\"{}\", x) }\n}\n\n");
@@ -836,10 +834,20 @@ fn list_fix(s: &str) -> String {
 
 thread_local! { static FLISTS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
 
+/// `"a" if 条件 else b`(分岐は文字列リテラルか str 変数)を `&str` の if 式にする。
+fn str_ternary(e: &str, vars: &HashMap<String, T>) -> Option<String> {
+    let c = Regex::new(r#"^("[^"{}\\]*"|'[^'"{}\\]*'|\w+)\s+if\s+(.+?)\s+else\s+("[^"{}\\]*"|'[^'"{}\\]*'|\w+)$"#).unwrap().captures(e.trim())?;
+    let lit = |b: &str| b.starts_with(['"', '\'']);
+    if ![&c[1], &c[3]].iter().all(|b| lit(b) || vars.get(*b) == Some(&T::S)) { return None; }
+    let br = |b: &str| if lit(b) { format!("\"{}\"", &b[1..b.len() - 1]) } else { format!("&{b}[..]") };
+    let cond = Regex::new(r#"'([^'"\\]{2,})'"#).unwrap().replace_all(&c[2], "\"$1\"").into_owned();
+    Some(format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&cond, T::I, vars), br(&c[1]), br(&c[3])))
+}
+
 /// 文字列式か(引用符つきリテラル・文字列変数・str() を含む)。
 fn is_strexpr(e: &str, vars: &HashMap<String, T>) -> bool {
     let t = e.trim();
-    if t.starts_with('"') || t.starts_with('\'') || t.starts_with("str(") || is_str_op(t, vars) { return true; }
+    if str_ternary(t, vars).is_some() || t.starts_with('"') || t.starts_with('\'') || t.starts_with("str(") || is_str_op(t, vars) { return true; }
     split_plus(t).iter().any(|p| { let p = p.trim(); p.starts_with('"') || p.starts_with('\'') || p.starts_with("str(") || vars.get(p) == Some(&T::S) })
 }
 
@@ -860,6 +868,7 @@ fn split_plus(s: &str) -> Vec<String> {
 }
 
 fn conv_str(e: &str, vars: &HashMap<String, T>) -> String {
+    if let Some(t) = str_ternary(e, vars) { return format!("{t}.to_string()"); }
     if is_str_op(e, vars) { return conv_expr(e, T::S, vars); }
     let parts = split_plus(e);
     let one = |p: &str, first: bool| -> String {
