@@ -164,10 +164,21 @@ fn string_vars(src: &str) -> Vec<String> {
     let decl = Regex::new(STRING_DECL).unwrap();
     decl.captures_iter(src)
         .map(|c| c[1].to_string())
+        .chain(string_params(src))
         .filter(|v| {
             let other = format!(r"\b{v}\s*(\[|\+|-|[=!]=\s*[A-Za-z_])|(\+\+|--|\+|[A-Za-z_\)]\s*[=!]=)\s*{v}\b|(?m:^|[(,=;{{])\s*\*\s*{v}\b");
             !Regex::new(&other).unwrap().is_match(src)
         })
+        .collect()
+}
+
+/// 関数の定義行にある `char *` の引数名(使い方の確認は `string_vars` が行う)。
+fn string_params(src: &str) -> Vec<String> {
+    let sig = Regex::new(r"^\s*(?:static\s+)?(?:void|int|long long|double|bool)\s+\w+\s*\(([^)]*)\)").unwrap();
+    let param = Regex::new(r"^\s*(?:const\s+)?char\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*$").unwrap();
+    src.lines()
+        .filter_map(|l| sig.captures(l))
+        .flat_map(|c| c[1].split(',').filter_map(|p| param.captures(p).map(|m| m[1].to_string())).collect::<Vec<_>>())
         .collect()
 }
 
@@ -205,7 +216,8 @@ pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Uni
         .into_iter()
         .map(|(n, params, ret, lines)| {
             let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
-            let mut sts = parse_c_with(&text, name, rep, true);
+            let strings: Vec<String> = params.iter().filter(|p| p.1 == Ty::Str).map(|p| p.0.clone()).collect();
+            let mut sts = parse_c_body(&text, name, rep, true, &strings);
             for (p, _) in params.iter().filter(|(p, _)| p.starts_with('*')) {
                 rep.push(format!("{name}: {n} のポインタ引数 `{p}` は未対応"));
                 sts.insert(0, St::Todo(format!("ポインタ引数 {p}")));
@@ -442,6 +454,11 @@ pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
 }
 
 pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
+    parse_c_body(src, name, rep, keep_return, &[])
+}
+
+/// `outer` は、この本体の外(関数の引数)で宣言された文字列の名前。
+fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool, outer: &[String]) -> Vec<St> {
     let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
     let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*(?:\([^()]*\)|[^()]+)|-=\s*(?:\([^()]*\)|[^()]+))\s*\)\s*\{$").unwrap();
@@ -454,7 +471,8 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     let incdec = Regex::new(r"^(?:(\w+(?:\[[^\[\]=]*\]){0,2})\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\]){0,2}))\s*;$").unwrap();
     let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
     // 文字列変数は、Python・Go へ出すとき(`keep_return`)だけ扱う
-    let strings = if keep_return { string_vars(src) } else { vec![] };
+    let mut strings = if keep_return { string_vars(src) } else { vec![] };
+    strings.extend_from_slice(outer);
     let string_decl = Regex::new(&format!("^{STRING_DECL}$")).unwrap();
     let mut out = vec![];
     let mut in_main = false;
@@ -620,7 +638,11 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
             out.push(St::Assign { lhs: v.into(), op: op[..1].into(), rhs: "1".into() });
         } else if let Some(c) = assign.captures(&l) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: c[3].trim().into() });
-        } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| !Regex::new(r#""|&|->|[A-Za-z_\]]\."#).unwrap().is_match(&c[2]) && !["if", "while", "for", "return", "switch", "printf", "puts", "sizeof"].contains(&&c[1])) {
+        } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| {
+            // 文字列定数の引数は Python・Go へ出すときだけ受け付ける。定数の中の記号は判定しない
+            let bare = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap().replace_all(&c[2], if keep_return { "0" } else { "\"" });
+            !Regex::new(r#""|&|->|[A-Za-z_\]]\."#).unwrap().is_match(&bare)
+        } && !["if", "while", "for", "return", "switch", "printf", "puts", "sizeof"].contains(&&c[1])) {
             // 値を使わない関数呼び出し文(`show(a);`)
             let args: Vec<String> = split_args(&c[2]).iter().map(|a| a.trim().to_string()).collect();
             out.push(St::Call(format!("{}({})", &c[1], args.join(", "))));
@@ -1932,6 +1954,7 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
         "bool" => Ty::Bool,
         _ => Ty::Int,
     };
+    let strings = string_vars(src);
     let mut units = vec![];
     let mut cur: Option<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> = None;
     let mut depth = 0i32;
@@ -1952,6 +1975,9 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
                                 None => p.trim().to_string(),
                             };
                             p.rsplit_once(' ').map(|(t, n)| {
+                                if let Some(s) = n.strip_prefix('*').filter(|s| t.trim() == "char" && strings.iter().any(|v| v == s)) {
+                                    return (s.to_string(), Ty::Str);
+                                }
                                 // 1 次元配列の引数は `名前[]` にそろえる
                                 let n = n.trim();
                                 let n = match n.split_once('[') {
@@ -1993,6 +2019,9 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
         if params.iter().any(|(p, _)| p.ends_with("[]")) {
             rep.push(format!("{n}: 配列の引数は未対応(c2f)"));
+        }
+        if params.iter().any(|p| p.1 == Ty::Str) {
+            rep.push(format!("{n}: 文字列の引数は未対応(c2f)"));
         }
         let sts = parse_c_with(&text, name, rep, !is_main);
         summary(rep, name, &sts, "c2f");
