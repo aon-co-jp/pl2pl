@@ -227,6 +227,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     let mut o = format!("// {}\npackage main\n", crate::i18n::cm("hdr", &[("tool", tag)]));
     let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF), ("pl_arg(", PL_ARG)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
+    u.fmt |= funcs.contains("pl_itoa(");
     let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
     u.os |= !helpers.is_empty();
     u.strconv |= num;
@@ -245,6 +246,12 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     if funcs.contains("pl_cat(") {
         o.push_str("\n// C の strcat と同じ連結\nfunc pl_cat(a, b string) string {\n\treturn a + b\n}\n");
+    }
+    if funcs.contains("pl_itoa(") {
+        o.push_str("\n// C の %d と同じ表記\nfunc pl_itoa(n int32) string {\n\treturn fmt.Sprint(n)\n}\n");
+    }
+    if funcs.contains("pl_trunc(") {
+        o.push_str("\n// C の snprintf と同じく、最大 n-1 バイトに切り詰める\nfunc pl_trunc(s string, n int32) string {\n\tif int(n) <= len(s) {\n\t\treturn s[:n-1]\n\t}\n\treturn s\n}\n");
     }
     if funcs.contains("b2i(") {
         o.push_str("\n// C と同じく、真は 1、偽は 0\nfunc b2i(b bool) int32 {\n\tif b {\n\t\treturn 1\n\t}\n\treturn 0\n}\n");

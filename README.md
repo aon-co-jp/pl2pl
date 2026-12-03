@@ -1396,3 +1396,21 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `sprintf`・`snprintf` の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `sprintf` and `snprintf`, and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の sprintf / snprintf を Python・Go へ変換 / C sprintf and snprintf to Python and Go
+
+**日本語**
+- `c2py` と `c2go` が、初期値のないローカルの文字配列への `sprintf`・`snprintf` を変換する。書式は `%s`・`%d`・`%%` だけ。`snprintf` は大きさが正の整数か `sizeof` の場合に、C と同じく大きさ-1 バイトへ切り詰める。
+- 実測: 見本 sprintf.c で gcc と、変換後の Python・Go の出力が WSL の通し試験で一致。単体112件と通し試験が WSL で成功。Windows の単体112件も成功(gcc 比較は飛ばす)。
+- 注意: `sprintf`・`strcpy`・`strcat` は配列の大きさを超えても切り詰めない。文字の途中で切れた日本語の表示が C と一致するかは未確認。
+- 未対応: `%f`・`%ld`・幅や桁の指定、1行に収まらない呼び出し、戻り値を使う形、引数で受け取った配列、`strncpy`・`strncat`。
+
+**English**
+- `c2py` and `c2go` now convert `sprintf` and `snprintf` into uninitialised local character arrays. Only `%s`, `%d` and `%%` are supported. `snprintf` with a positive integer or `sizeof` size truncates to size-1 bytes as in C.
+- Verified: for the sample sprintf.c, gcc output matches the converted Python and Go in the WSL end-to-end test. 112 unit tests and the end-to-end tests pass on WSL; the 112 unit tests also pass on Windows (gcc comparisons are skipped there).
+- Note: `sprintf`, `strcpy` and `strcat` never truncate on overflow. Truncation in the middle of a multi-byte character has not been compared with C.
+- Unsupported: `%f`, `%ld`, width or precision, calls spanning several lines, using the return value, array parameters, `strncpy`, `strncat`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `strncpy`・`strncat` の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `strncpy` and `strncat`, and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.

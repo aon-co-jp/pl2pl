@@ -609,7 +609,9 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
 const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
 /// `mini::lower_args` が使う補助関数: (名前, 戻り値の型, 定義)
-const ARGS: [(&str, Ty, &str); 6] = [
+const ARGS: [(&str, Ty, &str); 8] = [
+    ("pl_itoa", Ty::Str, "def pl_itoa(n):\n    \"\"\"Like C %d.\"\"\"\n    return \"%d\" % n\n"),
+    ("pl_trunc", Ty::Str, "def pl_trunc(s, n):\n    \"\"\"Keep at most n - 1 bytes, like C snprintf.\"\"\"\n    b = s.encode(\"utf-8\", \"surrogateescape\")[: n - 1]\n    return b.decode(\"utf-8\", \"surrogateescape\")\n"),
     ("pl_cat", Ty::Str, "def pl_cat(a, b):\n    return a + b\n"),
         ("pl_len", Ty::Int, "def pl_len(s):\n    \"\"\"Byte length, like C strlen.\"\"\"\n    return len(s.encode(\"utf-8\", \"surrogateescape\"))\n"),
     ("pl_arg", Ty::Str, "def pl_arg(i):\n    return sys.argv[i]\n"),
