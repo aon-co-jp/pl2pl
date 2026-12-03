@@ -220,34 +220,61 @@ fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
             limit.parse::<u32>().ok().filter(|&x| x > 0)?;
             format!("pl_trunc({}, {limit})", format_expr(fmt_at(2)?, args.get(3..)?)?)
         }
+        // strncat は必ず終端するので、足す側を n バイトに切り詰めるだけでよい
+        "strncat" if args.len() == 3 && simple.is_match(&args[1]) => {
+            if args[2].replace(' ', "") == format!("sizeof({v})-strlen({v})-1") {
+                size.parse::<u32>().ok().filter(|&x| x > 0)?;
+                format!("pl_trunc(pl_cat({v}, {}), {size})", args[1])
+            } else {
+                let n = args[2].parse::<u32>().ok()?;
+                format!("pl_cat({v}, pl_trunc({}, {}))", args[1], n.checked_add(1)?)
+            }
+        }
+        // strncpy は終端しないことがある。呼び出し側で直後の終端の代入を確かめる
+        "strncpy" if args.len() == 3 && simple.is_match(&args[1]) => {
+            let size = size.parse::<u32>().ok()?;
+            let n = args[2].replace(' ', "");
+            let n = if n == format!("sizeof({v})-1") { size.checked_sub(1)? } else { n.parse().ok()? };
+            (n < size).then(|| format!("pl_trunc({}, {})", args[1], n + 1))?
+        }
         _ => return None,
     };
     let indent = &line[..line.len() - line.trim_start().len()];
     Some(format!("{indent}{v} = {value};"))
 }
 
-/// 初期値のない `char s[N];` へ `strcpy`・`strcat`・`sprintf`・`snprintf` だけで書き込む場合、
+/// `line` が、直前の `strncpy` の長さの位置を終端する `v[n] = '\0';` か。
+fn terminates(line: &str, v: &str, copy: &str) -> bool {
+    let Some(n) = copy.trim().strip_suffix(");").and_then(|b| b.rsplit(',').next()) else {
+        return false;
+    };
+    line.replace(char::is_whitespace, "") == format!("{v}[{}]='\\0';", n.replace(' ', ""))
+}
+
+/// 初期値のない `char s[N];` へ `str(n)cpy`・`str(n)cat`・`sprintf`・`snprintf` だけで書き込む場合、
 /// 文字列の代入にする。扱えない書き込みが1つでもあれば、その配列は変えない。
+/// `strncpy` は、次の行で長さの位置を終端している場合だけ扱う。
 fn lower_strcpy(src: &str) -> String {
     let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
     let mut out = src.to_string();
     for c in decl.captures_iter(src) {
         let (v, size) = (&c[1], &c[2]);
-        let any = Regex::new(&format!(r"\b(?:str(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
+        let any = Regex::new(&format!(r"\b(?:strn?(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
         let mut ok = any.is_match(&out);
-        let lines: Vec<String> = out
-            .split('\n')
-            .map(|l| {
-                let l = l.trim_end_matches('\r');
-                if !any.is_match(l) {
-                    return l.to_string();
-                }
-                lower_write(l, v, size).unwrap_or_else(|| {
-                    ok = false;
-                    l.to_string()
-                })
-            })
-            .collect();
+        let mut lines: Vec<String> = vec![];
+        let mut it = out.split('\n').map(|l| l.trim_end_matches('\r'));
+        while let Some(l) = it.next() {
+            if !any.is_match(l) {
+                lines.push(l.to_string());
+                continue;
+            }
+            let new = lower_write(l, v, size);
+            if l.trim_start().starts_with("strncpy") {
+                ok &= it.next().is_some_and(|next| terminates(next, v, l));
+            }
+            ok &= new.is_some();
+            lines.push(new.unwrap_or_else(|| l.to_string()));
+        }
         if ok {
             out = lines.join("\n").replace(&c[0], &format!("const char *{v} = \"\";"));
         }
