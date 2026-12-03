@@ -1,6 +1,5 @@
 //! COBOL: メインフレーム(IBM)→ GnuCOBOL(Linux 等)。ソースは書き換えず、非互換の検出・DD名の対応・JCL→bash を出す。
 use regex::Regex;
-use std::path::Path;
 
 /// 対応する COBOL の置き場所(OS)。ソースは変えず、その OS で GnuCOBOL(cobc)を使うビルド手順を出す。
 pub const OSES: &[&str] = &["linux", "macos", "unix", "windows"];

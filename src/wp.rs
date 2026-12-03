@@ -284,12 +284,10 @@ pub fn segs(s: &str) -> Vec<Seg> {
 /// 行頭の全角空白(1個=210twip=10.5pt)とタブ(1個=全角4個分)を字下げ(twip)に直し、残りの文を返す。
 pub fn split_indent(s: &str) -> (u32, &str) {
     let mut n = 0u32;
-    let mut rest = s;
     for (i, c) in s.char_indices() {
-        match c { '　' => n += 210, '\t' => n += 840, _ => { rest = &s[i..]; return (n, rest); } }
+        match c { '　' => n += 210, '\t' => n += 840, _ => return (n, &s[i..]) }
     }
-    rest = &s[s.len()..];
-    (n, rest)
+    (n, "")
 }
 
 /// UTF-8 の文章を RTF に書き出す。ASCII 以外は \uN? (符号付き16ビット、補助面はサロゲート対)で表す。
