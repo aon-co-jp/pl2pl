@@ -42,6 +42,8 @@ pub enum St {
     Call(String),
     Break,
     Continue,
+    /// `scanf("%d %lf", &n, &x);`。読めない所からは元の値を残す。
+    Read { vars: Vec<(String, Ty)> },
 }
 
 fn todo(out: &mut Vec<St>, rep: &mut Vec<String>, tag: &str, name: &str, i: usize, l: &str) {
@@ -218,6 +220,27 @@ fn grid_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
     (dims.0 > 0 && dims.1 > 0 && rows.len() <= dims.0).then(|| St::Grid { name: c[1].to_string(), ty, dims, rows })
 }
 
+/// 数値だけを読む `scanf`。変数は `&名前` の形に限る(配列や文字列は `None`)。
+fn scanf_stmt(line: &str) -> Option<St> {
+    let c = Regex::new(r#"^scanf\s*\(\s*"([^"\\]*)"\s*,(.*)\)\s*;$"#).unwrap().captures(line)?;
+    let types: Vec<Ty> = c[1]
+        .split('%')
+        .map(str::trim)
+        .enumerate()
+        .filter(|(i, s)| !(*i == 0 && s.is_empty()))
+        .map(|(i, s)| match (i, s) {
+            (0, _) => None,
+            (_, "d" | "i") => Some(Ty::Int),
+            (_, "ld" | "lld") => Some(Ty::Long),
+            (_, "lf") => Some(Ty::Double),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    let name = Regex::new(r"^&\s*([A-Za-z_]\w*)$").unwrap();
+    let names: Vec<String> = split_args(&c[2]).iter().map(|a| name.captures(a.trim()).map(|m| m[1].to_string())).collect::<Option<_>>()?;
+    (!types.is_empty() && types.len() == names.len()).then(|| St::Read { vars: names.into_iter().zip(types).collect() })
+}
+
 // ---------------- C → 中間表現 ----------------
 
 pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
@@ -321,6 +344,8 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
                 }
                 out.push(St::Decl { name: n, ty, init });
             }
+        } else if let Some(st) = scanf_stmt(&l) {
+            out.push(st);
         } else if let Some(c) = printf.captures(&l) {
             let fmt = &c[1];
             let args = c.get(2).map(|m| split_args(m.as_str())).unwrap_or_default();
@@ -622,8 +647,8 @@ pub fn emit_c(sts: &[St], tag: &str, rep: &mut Vec<String>) -> String {
             St::Decl { name, ty, init } => o.push_str(&format!("{ind}{} {name} = {};\n", c_ty(*ty), init.clone().unwrap_or_else(|| "0".into()))),
             St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{lhs} {op}= {rhs};\n")),
             // guard_bounds で TODO に置き換わる(念のための出力)
-            St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}/* TODO: array {name} */
-")),
+            St::Read { .. } => o.push_str("/* TODO: scanf */\n"),
+            St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}/* TODO: array {name} */\n")),
             St::For { var, from, to, incl, down, step } => {
                 let cmp = match (down, incl) {
                     (false, false) => "<",
@@ -770,8 +795,8 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                 };
                 o.push_str(&format!("{ind}{lhs} = {v}\n"));
             }
-            St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}! TODO: array {name}
-")),
+            St::Read { .. } => o.push_str("/* TODO: scanf */\n"),
+            St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}! TODO: array {name}\n")),
             St::For { var, from, to, incl, down, step } => {
                 let (f, t, st) = (f_expr(from), f_expr(to), f_expr(step));
                 let t = match (incl, down) {
@@ -916,6 +941,15 @@ pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<
             if let St::Grid { name, ty, dims, .. } = s {
                 rep.push(format!("配列 {name} は未対応({tag})"));
                 *s = St::Todo(format!("{} {name}[{}][{}];", c_ty(*ty), dims.0, dims.1));
+            }
+        }
+    }
+    if !matches!(tag, "c2py" | "c2go") {
+        for s in out.iter_mut() {
+            if let St::Read { vars } = s {
+                rep.push(format!("scanf は未対応({tag})"));
+                let names: Vec<&str> = vars.iter().map(|v| v.0.as_str()).collect();
+                *s = St::Todo(format!("scanf: {}", names.join(", ")));
             }
         }
     }

@@ -170,6 +170,12 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
                     o.push_str(&format!("{ind}return\n"));
                 }
             }
+            St::Read { vars } => {
+                u.fmt = true;
+                let v: Vec<String> = vars.iter().map(|v| format!("&{}", v.0)).collect();
+                o.push_str(&format!("{ind}fmt.Scan({})
+", v.join(", ")));
+            }
             St::Call(c) => o.push_str(&format!("{ind}{}\n", go_expr(c))),
             St::Break => o.push_str(&format!("{ind}break\n")),
             St::Continue => o.push_str(&format!("{ind}continue\n")),
