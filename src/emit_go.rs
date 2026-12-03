@@ -202,6 +202,7 @@ fn gofmt(src: &str) -> Option<String> {
 }
 
 const PL_ARGC: &str = "\nfunc pl_argc() int32 {\n\treturn int32(len(os.Args))\n}\n";
+const PL_ARG: &str = "\nfunc pl_arg(i int32) string {\n\treturn os.Args[i]\n}\n";
 const PL_ATOI: &str = "\n// C の atoi と同じく、先頭の数字だけを読む(読めなければ 0)\nfunc pl_atoi(i int32) int32 {\n\ts := strings.TrimLeft(os.Args[i], \" \\t\\n\")\n\tn := 0\n\tfor n < len(s) && (s[n] >= '0' && s[n] <= '9' || n == 0 && (s[n] == '+' || s[n] == '-')) {\n\t\tn++\n\t}\n\tv, _ := strconv.ParseInt(s[:n], 10, 32)\n\treturn int32(v)\n}\n";
 const PL_ATOF: &str = "\n// C の atof と同じく、数として読める先頭部分を使う(読めなければ 0)\nfunc pl_atof(i int32) float64 {\n\ts := strings.TrimLeft(os.Args[i], \" \\t\\n\")\n\tfor n := len(s); n > 0; n-- {\n\t\tif v, err := strconv.ParseFloat(s[:n], 64); err == nil {\n\t\t\treturn v\n\t\t}\n\t}\n\treturn 0\n}\n";
 
@@ -225,7 +226,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         funcs.push_str(&format!("\nfunc {n}({ps}){r} {{\n{b}}}\n"));
     }
     let mut o = format!("// {}\npackage main\n", crate::i18n::cm("hdr", &[("tool", tag)]));
-    let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
+    let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF), ("pl_arg(", PL_ARG)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
     let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
     u.os |= !helpers.is_empty();
     u.strconv |= num;
