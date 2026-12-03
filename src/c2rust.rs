@@ -3104,15 +3104,26 @@ fn mask_unsigned32(src: &str) -> String {
     let mut names: Vec<String> = decl.captures_iter(src).map(|c| c[1].to_string()).collect();
     names.sort();
     names.dedup();
-    // `printf("%u", u - v)` の `%u` の引数も丸める(括弧や文字列を含まない引数の並びだけ)
-    let call = Regex::new(r#"\bprintf\s*\(\s*("(?:[^"\\\n]|\\.)*")\s*,([^()"'\n;]*)\)\s*;"#).unwrap();
+    // `printf("%u", u - v)` の `%u` の引数も丸める(文字列を含まず括弧が2段までの引数の並びだけ)
+    let call = Regex::new(r#"\bprintf\s*\(\s*("(?:[^"\\\n]|\\.)*")\s*,((?:[^()"';\n]|\((?:[^()"';\n]|\([^()"';\n]*\))*\))*)\)\s*;"#).unwrap();
     let spec = Regex::new(r"%[-+ #0-9.*]*(?:hh|h|ll|l|z)?([a-zA-Z%])").unwrap();
     let mut out = call
         .replace_all(src, |m: &regex::Captures| {
             let kinds: Vec<bool> = spec.captures_iter(&m[1]).filter(|c| &c[1] != "%").map(|c| c.get(0).unwrap().as_str().ends_with('u') && !c[0].contains('l') && !c[0].contains('*')).collect();
-            let args: Vec<String> = m[2]
-                .split(',')
-                .map(str::trim)
+            // 括弧の外のカンマだけで引数を分ける
+            let (mut parts, mut depth, mut start) = (Vec::new(), 0i32, 0usize);
+            for (i, ch) in m[2].char_indices() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => depth -= 1,
+                    ',' if depth == 0 => { parts.push(m[2][start..i].to_string()); start = i + 1; }
+                    _ => {}
+                }
+            }
+            parts.push(m[2][start..].to_string());
+            let args: Vec<String> = parts
+                .iter()
+                .map(|a| a.trim())
                 .enumerate()
                 .map(|(k, a)| {
                     let uses = names.iter().any(|n| Regex::new(&format!(r"(^|[^.\w]){n}($|[^\w\[.])")).unwrap().is_match(a));
