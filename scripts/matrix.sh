@@ -4,9 +4,9 @@
 #
 # usage: matrix.sh [-l "c cobol"] [-b "rust-axum go"]
 # env:   PL2PL (binary), RPOEM_DIR, RPOREA_DIR, UVICORN (default: uvicorn), WORK (default: new temp dir)
-# needs: cargo, gcc, g++, gfortran, cobol_to (on PATH), go, curl; uvicorn + fastapi for the Python backends
+# needs: cargo, gcc, g++, gfortran, go, php, python3, cobol_to (on PATH), go, curl; uvicorn + fastapi for the Python backends
 set -u
-LANGS="c cpp fortran cobol"
+LANGS="c cpp fortran cobol go php python"
 BACKENDS="rust-axum rust-poem rpoem rporea fastapi rfastapi go"
 while getopts "l:b:" o; do
   case $o in l) LANGS=$OPTARG ;; b) BACKENDS=$OPTARG ;; *) exit 2 ;; esac
@@ -24,6 +24,9 @@ sample() { # $1=language $2=dir ; every sample prints HELLO and is called "hello
     cpp) printf '#include <iostream>\nint main() { std::cout << "HELLO" << std::endl; }\n' >"$2/hello.cpp" ;;
     fortran) printf 'program hello\n  print "(A)", "HELLO"\nend program hello\n' >"$2/hello.f90" ;;
     cobol) printf '       IDENTIFICATION DIVISION.\n       PROGRAM-ID. HELLO.\n       PROCEDURE DIVISION.\n           DISPLAY "HELLO".\n           STOP RUN.\n' >"$2/hello.cob" ;;
+    go) printf 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("HELLO") }\n' >"$2/hello.go" ;;
+    php) printf '<?php\necho "HELLO\\n";\n' >"$2/hello.php" ;;
+    python) printf 'print("HELLO")\n' >"$2/hello.py" ;;
   esac
 }
 

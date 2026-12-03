@@ -846,3 +846,21 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL × go への対応と、引数・混在プロジェクトの総当たり試験です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-03 24:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: COBOL with go, then matrix tests with arguments and mixed projects. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-03 24:00.
+
+## 2026-12-03 Go・PHP・Python の単体プログラムを全 backend から呼べるように / Go, PHP and Python programs callable from every backend
+
+**日本語**
+- `pl2pl web` の橋渡しに、Go(`main` を持つファイル)と、Web フレームワークを使わない Python・PHP のスクリプトを追加。書き換えずに実行します。Rust への変換ではありません。
+- 安全の修正: `build.sh` に埋め込むファイル名を引用し、記号を含むファイル名がシェルに解釈されないようにした。同じ名前(hello.c と hello.py など)は言語名を付けて区別。
+- 実測(WSL): C・COBOL・Go・Python × rust-axum・rust-poem・rpoem・rporea の16通り、C++・Fortran・Go・Python × fastapi・rfastapi・go の12通りで、呼び出し200・無い名前404・画面200・大きい本文413。pl2pl の単体試験101件、2RPoRea(Reaxt 出力)の試験136件が成功。
+- 未確認・未対応: PHP は手元の試験環境に PHP が無く、実行の確認をしていない。COBOL × go は未対応。橋渡しは引数や入力を渡さない。Go は1ファイルのプログラムだけ。Web サーバー型の Go は対象外。
+
+**English**
+- The `pl2pl web` bridge now also takes Go programs (files with `main`) and Python or PHP scripts that use no web framework. They run unchanged; this is not a conversion to Rust.
+- Security fix: file names written into `build.sh` are now quoted so the shell cannot interpret them. Duplicate names (hello.c and hello.py) get the language as a suffix.
+- Verified on WSL: C, COBOL, Go and Python with rust-axum, rust-poem, rpoem and rporea (16 combinations), and C++, Fortran, Go and Python with fastapi, rfastapi and go (12): call 200, unknown name 404, page 200, large body 413. 101 pl2pl unit tests and 136 2RPoRea (Reaxt output) tests pass.
+- Unverified / unsupported: PHP was not run because the test environment has no PHP. COBOL with go is still unsupported. The bridge passes no arguments or input. Go programs must be a single file; Go web servers are excluded.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL × go、PHP の実行確認(試験環境に php-cli が必要)、引数・入力・混在プロジェクトの試験です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 02:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: COBOL with go, running the PHP bridge (needs php-cli in the test environment), and tests with arguments, input and mixed projects. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 02:00.
