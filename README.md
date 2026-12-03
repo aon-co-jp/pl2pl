@@ -610,3 +610,7 @@ English: Checked the previously unverified final-sigma case and fixed the mismat
 ## 2026-12-03 c2rust reassigned format
 日本語: 文字列リテラルだけを代入し直す書式変数の `printf(fmt, ...)` に対応(番号の int と if の分岐へ置き換え)。refmt.c で gcc と出力一致、cargo test 成功。配列要素・三項式の代入などは未対応。
 English: `printf(fmt, ...)` now works when `fmt` is reassigned only to string literals (replaced by an int tag and if branches). refmt.c matches gcc output; cargo test passes. Array elements and ternary assignments are not supported.
+
+## 2026-12-03 c2rust table and ternary formats
+日本語: 書式が文字列の配列の要素 `printf(tbl[i], ...)`(添字は変数か数値)、三項式の代入 `fmt = c ? "a" : "b";` に対応。tblfmt.c で gcc と出力一致、cargo test 成功。書き換えられる配列や、添字が式のものは未対応。
+English: Added `printf(tbl[i], ...)` with a string-literal table (index a variable or number) and `fmt = c ? "a" : "b";`. tblfmt.c matches gcc output; cargo test passes. Mutated tables and expression indexes are not supported.
