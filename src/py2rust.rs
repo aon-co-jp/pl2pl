@@ -110,8 +110,24 @@ fn indent_of(l: &str) -> usize {
     l.len() - l.trim_start().len()
 }
 
+/// def 行の型注釈(`a: int`、`-> int`)を外し、利用者の `main` は Rust の main と重ならないよう `py_main` にする。
+fn strip_hints(src: &str) -> String {
+    let def = Regex::new(r"(?m)^([ \t]*def[ \t]+\w+[ \t]*\()([^()\n]*)\)[ \t]*(?:->[^:\n]+)?:[ \t]*$").unwrap();
+    let hint = Regex::new(r"^(\s*\w+)\s*:[^=]+?(\s*=.*)?$").unwrap();
+    let mut out = def
+        .replace_all(src, |c: &regex::Captures| {
+            let ps: Vec<String> = c[2].split(',').map(|p| hint.replace(p.trim(), "$1$2").into_owned()).filter(|p| !p.is_empty()).collect();
+            format!("{}{}):", &c[1], ps.join(", "))
+        })
+        .into_owned();
+    if Regex::new(r"(?m)^def[ \t]+main[ \t]*\(").unwrap().is_match(&out) {
+        out = Regex::new(r"(?m)^([ \t]*(?:def[ \t]+)?)main\(").unwrap().replace_all(&out, "${1}py_main(").into_owned();
+    }
+    out
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = escape_kw(src);
+    let src_owned = escape_kw(&strip_hints(src));
     let lines: Vec<&str> = src_owned.lines().collect();
     for c in [&LISTS, &FLISTS, &SLISTS, &DICTS, &OBJS, &NORET, &RETLIST, &LPARAMS] { c.with(|v| v.borrow_mut().clear()); }
     TRIES.with(|v| v.borrow_mut().clear());
@@ -124,7 +140,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let mut vars = HashMap::new();
             let mut dl: Vec<Option<String>> = vec![];
             let mut pn: Vec<String> = vec![];
-            for p in c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()) {
+            for p in c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && *x != "self") {
                 let (nm, d) = match p.split_once('=') { Some((a, b)) => (a.trim(), Some(b.trim().to_string())), None => (p, None) };
                 pn.push(nm.to_string());
                 vars.insert(nm.to_string(), T::I);
@@ -182,6 +198,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 if let Some(d) = def.captures(l2) {
                     if &d[1] == "__init__" {
                         params = d[2].split(',').map(|x| x.trim().split('=').next().unwrap().trim().to_string()).filter(|x| !x.is_empty() && x != "self").collect();
+                        let (mut names, mut dflt) = (vec![], vec![]);
+                        for p in d[2].split(',').map(str::trim).filter(|p| !p.is_empty() && *p != "self") {
+                            let (nm, dv) = match p.split_once('=') { Some((a, b)) => (a.trim(), Some(b.trim().to_string())), None => (p, None) };
+                            names.push(nm.to_string());
+                            dflt.push(dv);
+                        }
+                        let key = format!("{}::new", &c[1]);
+                        DEFAULTS.with(|m| m.borrow_mut().insert(key.clone(), dflt));
+                        PNAMES.with(|m| m.borrow_mut().insert(key, names));
                         let ib = indent_of(l2);
                         let mut k = j + 1;
                         while k < lines.len() && (lines[k].trim().is_empty() || indent_of(lines[k]) > ib) {
@@ -306,8 +331,9 @@ impl {} {{
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\((.*)\)$").unwrap().captures(t).filter(|c| classes.contains_key(&c[2].to_string())) {
             let args: Vec<String> = split_args(&c[3]).iter().map(|x| conv_expr(x, T::I, &vars)).collect();
             OBJS.with(|o| o.borrow_mut().push(c[1].to_string()));
-            sink.push_str(&format!("{pad}let mut {} = {}::new({});
-", &c[1], &c[2], args.join(", ")));
+            let call = fill_defaults(&format!("{}::new({})", &c[2], args.join(", ")));
+            sink.push_str(&format!("{pad}let mut {} = {call};
+", &c[1]));
         } else if let Some(c) = Regex::new(r"^(\w+\.\w+)\s*(\+|-|\*|//|/|%)?=\s*(.+)$").unwrap().captures(t).filter(|c| c[1].starts_with("self.") || OBJS.with(|o| o.borrow().contains(&c[1].split('.').next().unwrap().to_string()))) {
             let op = c.get(2).map(|m| m.as_str()).unwrap_or("");
             let o = if op == "//" { "/" } else { op };
