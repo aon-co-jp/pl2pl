@@ -61,6 +61,9 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     s = Regex::new(r"\babs\(([^()]*)\)").unwrap().replace_all(&s, "i64::abs($1)").into_owned();
     if want != T::F {
         s = Regex::new(r"(-?\w+|\([^()]*\))\s*//\s*(\w+)").unwrap().replace_all(&s, "i64::div_euclid($1, $2)").into_owned();
+    } else {
+        // 小数の式の中の `//` は床への切り捨て
+        s = Regex::new(r"(-?[\w.]+|\([^()]*\))\s*//\s*(-?[\w.]+|\([^()]*\))").unwrap().replace_all(&s, "f64::floor($1 / $2)").into_owned();
     }
     s = s.replace("//", "/");
     s = Regex::new(r"\bTrue\b").unwrap().replace_all(&s, "true").into_owned();
