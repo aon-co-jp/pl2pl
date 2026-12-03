@@ -634,3 +634,7 @@ English: Fixed wrong results for `//` and `%` with a negative divisor (e.g. `7 %
 ## 2026-12-03 c2rust unsigned check
 日本語: 負の数の割り算と余りは gcc と一致することを確認。一方、unsigned の折り返し(例 `3u - 5u`)は再現されず値が違うことを実測した。直せてはいないので、unsigned を含む入力はレポートに警告を出すようにした。未対応: unsigned の折り返し。cargo test 成功。
 English: Signed negative division and remainder match gcc. However, unsigned wraparound (e.g. `3u - 5u`) is NOT reproduced (measured: different output). Not fixed yet; inputs using unsigned now get a warning in the report. Open: unsigned wraparound. cargo test passes.
+
+## 2026-12-03 c2rust unsigned 32bit wrap
+日本語: 32ビットの `unsigned` 変数への代入(`=` `-=` `++` `<<=` など、1行の文)で C の折り返しを再現するようにした。uwrap.c(ハッシュ計算を含む)で gcc と出力一致、cargo test 成功。未対応: 式の途中の値(`printf("%u", u - v)`)、`unsigned long`、配列・構造体・引数、同じ行に複数の文。
+English: Assignments to 32-bit `unsigned` variables (`=`, `-=`, `++`, `<<=`, etc., one statement per line) now wrap like C. uwrap.c (incl. a hash loop) matches gcc; cargo test passes. Not covered: intermediate expression values (`printf("%u", u - v)`), `unsigned long`, arrays/structs/params, multiple statements per line.
