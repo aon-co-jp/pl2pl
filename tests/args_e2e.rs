@@ -32,7 +32,7 @@ fn args_outputs_match() {
         c.arg(sub).arg(&src).arg("--out").arg(t.join(sub));
         stdout(c);
     }
-    let cases: [&[&str]; 4] = [&[], &["5"], &["3.75", "-2", "x"], &["12abc", " 7", "+4"]];
+    let cases: [&[&str]; 4] = [&[], &["5"], &["3.75", "-2", "x", "-v"], &["12abc", " 7", "+4"]];
     for args in cases {
         let mut c = Command::new(&exe);
         c.args(args);
