@@ -748,3 +748,7 @@ English: `printf(fmt, ...)` now works when `fmt` is reassigned only to string li
 ## 2026-12-03 c2rust table and ternary formats
 日本語: 書式が文字列の配列の要素 `printf(tbl[i], ...)`(添字は変数か数値)、三項式の代入 `fmt = c ? "a" : "b";` に対応。tblfmt.c で gcc と出力一致、cargo test 成功。書き換えられる配列や、添字が式のものは未対応。
 English: Added `printf(tbl[i], ...)` with a string-literal table (index a variable or number) and `fmt = c ? "a" : "b";`. tblfmt.c matches gcc output; cargo test passes. Mutated tables and expression indexes are not supported.
+
+## 2026-12-03 c2rust table index expressions
+日本語: 書式の配列の添字に、副作用の無い式(例 `rows[(j + 1) % 3]`)を使えるようにした。tblfmt.c で gcc と出力一致、cargo test 成功。`++`・関数呼び出し・入れ子の添字は未対応。
+English: Side-effect-free expression indexes into format tables (e.g. `rows[(j + 1) % 3]`) now work. tblfmt.c matches gcc output; cargo test passes. `++`, function calls and nested indexing are not supported.
