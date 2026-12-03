@@ -592,3 +592,7 @@ English: py2rust handles chains such as s.strip().upper() and variable separator
 ## 2026-12-03 py2rust: count・isdigit・isalpha・title・in
 日本語: 文字列の count / isdigit / isalpha / title、部分文字列の in / not in、int(str) に対応。32サンプルすべて python3 と一致、cargo test 全件成功。Unicode の特殊な文字の判定差は未確認。
 English: py2rust handles str count, isdigit, isalpha, title, substring in / not in and int(str). All 32 samples match python3 and all tests pass. Differences for unusual Unicode characters are unverified.
+
+## 2026-12-03 py2rust: Unicode の isdigit / isalpha
+日本語: 分数(½)やローマ数字(Ⅻ)で python3 と判定が違っていたのを直しました。全角数字・日本語・アクセント付き文字を含む33サンプルが一致、cargo test 全件成功。確認していない文字では差が残る可能性があります。
+English: Fixed a difference from python3 for fractions (½) and Roman numerals (Ⅻ). All 33 samples, including fullwidth digits, Japanese and accented text, match and all tests pass. Characters not checked may still differ.
