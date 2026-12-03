@@ -11,5 +11,11 @@ int main(int argc, char *argv[]) {
         double d = atof(argv[1]);
         printf("first=%.3f\n", d);
     }
+    for (i = 1; i < argc; i++) {
+        printf("[%s]\n", argv[i]);
+    }
+    if (argc > 2) {
+        printf("%s and %s\n", argv[2], argv[1]);
+    }
     return 0;
 }

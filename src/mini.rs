@@ -143,7 +143,7 @@ fn push_jump(out: &mut Vec<St>, cond: Option<String>, st: St) {
 }
 
 /// `main(int argc, char *argv[])` の `argc`・`atoi(argv[i])`・`atof(argv[i])` を、
-/// 出力先が補助関数を用意する呼び出しに置き換える。文字列としての `argv` は対象外(TODO になる)。
+/// 出力先が補助関数を用意する呼び出しに置き換える。`argv[i]` そのものは `pl_arg(i)`(文字列)になる。
 pub(crate) fn lower_args(src: &str) -> String {
     let head = Regex::new(r"\bmain\s*\(\s*int\s+argc\s*,\s*(?:const\s+)?char\s*(?:\*\s*argv\s*\[\s*\]|\*\s*\*\s*argv)\s*\)").unwrap();
     if !head.is_match(src) {
@@ -152,6 +152,9 @@ pub(crate) fn lower_args(src: &str) -> String {
     let src = head.replace(src, "main(void)");
     let num = Regex::new(r"\b(atoi|atof)\s*\(\s*argv\s*\[([^\[\]]*)\]\s*\)").unwrap();
     let src = num.replace_all(&src, "pl_${1}(${2})");
+    // 残った `argv[i]` は文字列の引数。`argv[i][j]` は文字の扱いになるので変えない
+    let whole = Regex::new(r"\bargv\s*\[([^\[\]]*)\](\s*\[)?").unwrap();
+    let src = whole.replace_all(&src, |c: &regex::Captures| if c.get(2).is_some() { c[0].to_string() } else { format!("pl_arg({})", &c[1]) });
     // 文字列の中の "argc" は書き換えない
     let word = Regex::new(r#""(?:[^"\\]|\\.)*"|\bargc\b"#).unwrap();
     word.replace_all(&src, |c: &regex::Captures| if &c[0] == "argc" { "pl_argc()".to_string() } else { c[0].to_string() }).into_owned()
@@ -559,7 +562,7 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
                     "s" | "c" => Ty::Str,
                     _ => Ty::Double,
                 };
-                if conv == "c" || (conv == "s" && !a.starts_with('"')) {
+                if conv == "c" || (conv == "s" && !a.starts_with('"') && !a.starts_with("pl_arg(")) {
                     bad = true;
                 }
                 let prec = m.get(2).and_then(|x| x.as_str().parse().ok()).or(if conv.ends_with('f') { Some(6) } else { None });

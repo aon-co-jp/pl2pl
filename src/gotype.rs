@@ -70,7 +70,7 @@ fn prec(op: &str) -> u8 {
 impl<'a> Types<'a> {
     pub fn signatures(units: &[Unit]) -> Sigs {
         // `mini::lower_args` が使う補助関数も型を持つ
-        let args = [("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double)];
+        let args = [("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double), ("pl_arg", vec![Some(Ty::Int)], Ty::Str)];
         units
             .iter()
             .map(|(n, params, ret, _)| {
