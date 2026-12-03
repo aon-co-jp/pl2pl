@@ -714,3 +714,7 @@ English: py2rust handles split (with and without a separator), join, s[::-1] and
 ## 2026-12-03 py2rust: メソッドの連結と変数の区切り文字 / method chains, variable separators
 日本語: s.strip().upper() などの連結、split(sep)・sep.join(parts) の変数区切りに対応。31サンプルすべて python3 と一致、cargo test 全件成功。title/count/isdigit などは未対応。
 English: py2rust handles chains such as s.strip().upper() and variable separators in split(sep) and sep.join(parts). All 31 samples match python3 and all tests pass. title, count, isdigit and others are not supported yet.
+
+## 2026-12-03 py2rust: count・isdigit・isalpha・title・in
+日本語: 文字列の count / isdigit / isalpha / title、部分文字列の in / not in、int(str) に対応。32サンプルすべて python3 と一致、cargo test 全件成功。Unicode の特殊な文字の判定差は未確認。
+English: py2rust handles str count, isdigit, isalpha, title, substring in / not in and int(str). All 32 samples match python3 and all tests pass. Differences for unusual Unicode characters are unverified.
