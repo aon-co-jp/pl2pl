@@ -251,6 +251,23 @@ fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
     (k == args.len()).then(|| it.fold(first, |a, b| format!("pl_cat({a}, {b})")))
 }
 
+/// `printf` の書式のうち、出力先の書式にそのまま写すと C と結果が違う(か読めない)ものがあるか。
+/// フラグ、`%c`・`%x`・`%u`・`%o`・`%e`・`%G`、`%s` の幅と桁、`%g` の桁。
+fn needs_format_expr(fmt: &str) -> bool {
+    let spec = Regex::new(r"%([-+ 0#]*)(\d*|\*)(\.\d*|\.\*)?(?:ll|l)?([a-zA-Z%])").unwrap();
+    let found = spec.captures_iter(fmt).any(|c| {
+        let sized = !c[2].is_empty() || c.get(3).is_some();
+        match &c[4] {
+            "%" => false,
+            "c" | "x" | "X" | "u" | "o" | "e" | "E" | "G" => true,
+            "s" => sized || !c[1].is_empty(),
+            "g" => c.get(3).is_some() || !c[1].is_empty(),
+            _ => !c[1].is_empty(),
+        }
+    });
+    found
+}
+
 /// 配列 `v`(大きさ `size`)へ書き込む1行の文を代入にする。扱えない形は `None`。
 fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
     let body = line.trim().strip_suffix(");")?;
@@ -791,6 +808,14 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
         } else if let Some(c) = printf.captures(&l) {
             let fmt = &c[1];
             let args = c.get(2).map(|m| split_args(m.as_str())).unwrap_or_default();
+            if needs_format_expr(fmt) {
+                // Python・Go へは `sprintf` と同じ連結の式にして出す。他の出力先は黙って違う結果にせず TODO
+                match format_expr(fmt, &args).filter(|_| keep_return) {
+                    Some(e) => push_prints(&mut out, vec![Part::Val { expr: e, ty: Ty::Str, width: None, prec: None, g: false }], false),
+                    None => todo(&mut out, rep, "printf の書式", name, i, &l),
+                }
+                continue;
+            }
             let (mut parts, mut last, mut k, mut bad) = (vec![], 0, 0, false);
             for m in spec.captures_iter(fmt) {
                 let w = m.get(0).unwrap();
