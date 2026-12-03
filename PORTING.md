@@ -930,3 +930,17 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 - Limit: converted COBOL runs in-process, so it keeps running after the 504. Bridged programs are killed.
 
 **再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、変換系(2RPoRea、Reaxt、言語間変換、RMojo/Mojo、Windows 上の生成、Go と FastAPI の橋渡しの時間制限)を実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md` and keep verifying the converters (2RPoRea, Reaxt, cross-language conversion, RMojo/Mojo, generation on Windows, timeouts in the Go and FastAPI bridges) until 2026-12-03 21:00 without asking.
+
+## 2026-12-03 Go・FastAPI の橋渡しに時間制限と出力上限 / Timeouts and output caps in Go and FastAPI bridges
+
+**日本語**
+- Go と FastAPI/RFastAPI の生成物も、30秒超は 504(`deadline_exceeded`)、プログラムの出力は約1MiBまで。Go の生成物は gofmt の指摘なし。
+- 確認(WSL): C の橋渡し×go/fastapi/rfastapi で 200・404・413・504・出力上限、COBOL×fastapi で 200・404・413。`cargo test` 104件成功。
+- 見つかった不足(次に直す): `--backend rporea` の出力は RPoem 版と同じで RPoRea/Reaxt を使っていない。rpoem/rporea の `--frontend none` はビルドに失敗する。`rust-wasm` の画面は WASM ではなく素の HTML+JS。
+
+**English**
+- Go and FastAPI/RFastAPI outputs now answer 504 (`deadline_exceeded`) after 30 s and cap program output at about 1 MiB. The Go output is gofmt-clean.
+- Verified on WSL: C bridge with go/fastapi/rfastapi (200, 404, 413, 504, capped output) and COBOL with fastapi (200, 404, 413). 104 tests pass.
+- Gaps found (next): `--backend rporea` output equals the RPoem one and uses neither RPoRea nor Reaxt; `--frontend none` fails to build for rpoem/rporea; the `rust-wasm` page is plain HTML+JS, not WASM.
+
+**再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、pl2pl の本物の RPoRea(+Reaxt)出力と `--frontend none` の修正を、生成物を実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md`, then build a real RPoRea (+Reaxt) output in pl2pl and fix `--frontend none`, verifying by running the outputs, until 2026-12-03 21:00.
