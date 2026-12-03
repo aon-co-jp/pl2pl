@@ -1114,3 +1114,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `a[i]++`、配列を引数に渡す関数、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `a[i]++`, array parameters, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 配列要素の ++ / -- / ++ and -- on array elements
+
+**日本語**
+- C の `a[i]++`、`--a[i]` のような1文を変換する(直前の記録の「`a[i]++` は未対応」はこれで解消)。
+- 添字の中に `++` がある式(`a[i++]`)は変換せず、TODO にする。
+- 実測(WSL): 配列の見本で gcc と、Python・Go の出力が一致。単体110件と通し試験が成功。
+
+**English**
+- One-statement forms such as `a[i]++` and `--a[i]` are now converted, resolving the earlier "`a[i]++` is unsupported".
+- An index containing `++` (`a[i++]`) is not converted and stays a TODO.
+- Verified on WSL: gcc output matches Python and Go for the array sample. 110 unit tests and the end-to-end tests pass.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は配列を引数に渡す関数と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: array parameters and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
