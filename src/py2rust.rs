@@ -110,8 +110,19 @@ fn indent_of(l: &str) -> usize {
     l.len() - l.trim_start().len()
 }
 
+thread_local! { static FPARAMS: std::cell::RefCell<HashMap<String, Vec<bool>>> = std::cell::RefCell::new(HashMap::new()); }
+
+fn is_fparam(f: &str, k: usize) -> bool { FPARAMS.with(|m| m.borrow().get(f).and_then(|v| v.get(k).copied()).unwrap_or(false)) }
+
 /// def 行の型注釈(`a: int`、`-> int`)を外し、利用者の `main` は Rust の main と重ならないよう `py_main` にする。
 fn strip_hints(src: &str) -> String {
+    // `float` 注釈の引数の位置を先に覚える(self は数えない)
+    FPARAMS.with(|m| m.borrow_mut().clear());
+    for c in Regex::new(r"(?m)^[ \t]*def[ \t]+(\w+)[ \t]*\(([^()\n]*)\)").unwrap().captures_iter(src) {
+        let fl: Vec<bool> = c[2].split(',').map(str::trim).filter(|p| !p.is_empty() && *p != "self")
+            .map(|p| p.split_once(':').is_some_and(|(_, t)| t.split('=').next().unwrap_or("").trim() == "float")).collect();
+        FPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), fl));
+    }
     let def = Regex::new(r"(?m)^([ \t]*def[ \t]+\w+[ \t]*\()([^()\n]*)\)[ \t]*(?:->[^:\n]+)?:[ \t]*$").unwrap();
     let hint = Regex::new(r"^(\s*\w+)\s*:[^=]+?(\s*=.*)?$").unwrap();
     let mut out = def
@@ -189,7 +200,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             for p in c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && *x != "self") {
                 let (nm, d) = match p.split_once('=') { Some((a, b)) => (a.trim(), Some(b.trim().to_string())), None => (p, None) };
                 pn.push(nm.to_string());
-                vars.insert(nm.to_string(), T::I);
+                vars.insert(nm.to_string(), if is_fparam(&c[1], dl.len()) { T::F } else { T::I });
                 dl.push(d);
             }
             DEFAULTS.with(|m| m.borrow_mut().insert(c[1].to_string(), dl));
@@ -340,10 +351,10 @@ impl {} {{
             }
             main_vars = vars.clone();
             vars.clear();
-            for p in &ps { vars.insert(p.clone(), T::I); }
+            for (k, p) in ps.iter().enumerate() { vars.insert(p.clone(), if is_fparam(&c[1], k) { T::F } else { T::I }); }
             ret_t = fns[&c[1]];
             let mut plist = vec!["&mut self".to_string()];
-            plist.extend(ps.iter().map(|p| format!("mut {p}: i64")));
+            plist.extend(ps.iter().enumerate().map(|(k, p)| format!("mut {p}: {}", if is_fparam(&c[1], k) { "f64" } else { "i64" })));
             let rt = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else { format!(" -> {}", tname(ret_t)) };
             fn_out.push_str(&format!("fn {}({}){} {{
 ", &c[1], plist.join(", "), rt));
@@ -354,7 +365,7 @@ impl {} {{
             main_vars = vars.clone();
             vars.clear();
             let lp = LISTPARAMS.with(|m| m.borrow().get(&c[1].to_string()).cloned().unwrap_or_default());
-            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).enumerate().map(|(k, p)| { let nm = p.split('=').next().unwrap().trim(); vars.insert(nm.to_string(), T::I); if lp.contains(&k) { LISTS.with(|l| l.borrow_mut().push(nm.to_string())); LPARAMS.with(|l| l.borrow_mut().push(nm.to_string())); format!("{nm}: &mut Vec<i64>") } else { format!("mut {nm}: i64") } }).collect();
+            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).enumerate().map(|(k, p)| { let nm = p.split('=').next().unwrap().trim(); let fp = is_fparam(&c[1], k); vars.insert(nm.to_string(), if fp { T::F } else { T::I }); if lp.contains(&k) { LISTS.with(|l| l.borrow_mut().push(nm.to_string())); LPARAMS.with(|l| l.borrow_mut().push(nm.to_string())); format!("{nm}: &mut Vec<i64>") } else { format!("mut {nm}: {}", if fp { "f64" } else { "i64" }) } }).collect();
             ret_t = fns[&c[1]];
             let rts = if RETLIST.with(|v| v.borrow().contains(&c[1].to_string())) { "Vec<i64>".to_string() } else { tname(ret_t).to_string() };
             let rts = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else { format!(" -> {rts}") };
@@ -606,6 +617,15 @@ fn fix_calls(s: &str, fns: &HashMap<String, T>) -> String {
             let a = if lp.is_empty() { a } else {
                 split_args(&a).iter().enumerate().map(|(k, x)| if lp.contains(&k) && !x.starts_with('&') && LISTS.with(|l| l.borrow().contains(x)) { if LPARAMS.with(|l| l.borrow().contains(x)) { format!("&mut *{x}") } else { format!("&mut {x}") } } else { x.clone() }).collect::<Vec<_>>().join(", ")
             };
+            // float の引数は整数へ戻さず、整数リテラルは小数にする
+            let a = if FPARAMS.with(|m| m.borrow().get(n).is_some_and(|v| v.contains(&true))) {
+                let orig = split_args(&c[1]);
+                split_args(&a).into_iter().enumerate().map(|(k, x)| {
+                    if !is_fparam(n, k) { return x; }
+                    let o = orig[k].trim();
+                    if !o.is_empty() && o.chars().all(|ch| ch.is_ascii_digit()) { format!("{o}.0") } else { o.to_string() }
+                }).collect::<Vec<_>>().join(", ")
+            } else { a };
             format!("{n}({a})")
         }).into_owned();
     }
