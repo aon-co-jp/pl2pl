@@ -48,6 +48,11 @@ struct Uses {
     os: bool,
 }
 
+/// `fmt.Scan` の引数。単語は C と同じく ASCII の空白だけで区切る型を通す。
+fn scan_arg(v: &(String, Ty)) -> String {
+    if v.1 == Ty::Str { format!("(*pl_word)(&{})", v.0) } else { format!("&{}", v.0) }
+}
+
 fn print_stmt(parts: &[Part], nl: bool, types: &Types, u: &mut Uses) -> Result<String, ()> {
     let (mut f, mut a) = (String::new(), vec![]);
     for p in parts {
@@ -147,7 +152,7 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
             }
             St::WhileRead { vars } => {
                 u.fmt = true;
-                let v: Vec<String> = vars.iter().map(|v| format!("&{}", v.0)).collect();
+                let v: Vec<String> = vars.iter().map(scan_arg).collect();
                 let n = vars.len();
                 o.push_str(&format!("{ind}for {{\n{ind}\tif n, _ := fmt.Scan({}); n != {n} {{\n{ind}\t\tbreak\n{ind}\t}}\n", v.join(", ")));
                 d += 1;
@@ -181,7 +186,7 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
             }
             St::Read { vars } => {
                 u.fmt = true;
-                let v: Vec<String> = vars.iter().map(|v| format!("&{}", v.0)).collect();
+                let v: Vec<String> = vars.iter().map(scan_arg).collect();
                 o.push_str(&format!("{ind}fmt.Scan({})
 ", v.join(", ")));
             }
@@ -236,11 +241,12 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     u.os |= reads;
     let chomps = funcs.contains("pl_chomp(");
     let stoi = funcs.contains("pl_stoi(");
+    let words = funcs.contains("(*pl_word)(");
     u.strconv |= stoi;
     let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
     u.os |= !helpers.is_empty();
     u.strconv |= num;
-    let imports: Vec<&str> = [(reads, "bufio"), (u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num || pads || chomps || stoi, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
+    let imports: Vec<&str> = [(reads, "bufio"), (u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num || pads || chomps || stoi || words, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
     if !imports.is_empty() {
         o.push_str("\nimport (\n");
         for i in imports {
@@ -283,6 +289,9 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     if funcs.contains("pl_fgets(") {
         o.push_str("\n// C の fgets と同じく、改行までか最大 n-1 バイトを読む\nfunc pl_fgets(n int32) string {\n\tvar s []byte\n\tfor len(s) < int(n)-1 {\n\t\tb, err := pl_stdin.ReadByte()\n\t\tif err != nil {\n\t\t\tbreak\n\t\t}\n\t\ts = append(s, b)\n\t\tif b == '\\n' {\n\t\t\tbreak\n\t\t}\n\t}\n\treturn string(s)\n}\n");
+    }
+    if words {
+        o.push_str("\n// C の scanf の %s と同じく、ASCII の空白で区切った 1 語を読む\ntype pl_word string\n\nfunc (w *pl_word) Scan(s fmt.ScanState, _ rune) error {\n\tother := func(r rune) bool { return !strings.ContainsRune(\" \\t\\n\\r\\f\\v\", r) }\n\tfor {\n\t\tr, _, err := s.ReadRune()\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif other(r) {\n\t\t\ts.UnreadRune()\n\t\t\tbreak\n\t\t}\n\t}\n\tt, err := s.Token(false, other)\n\tif err == nil {\n\t\t*w = pl_word(t)\n\t}\n\treturn err\n}\n");
     }
     if chomps {
         o.push_str("\n// 最初の改行から後ろを切る\nfunc pl_chomp(s string) string {\n\ts, _, _ = strings.Cut(s, \"\\n\")\n\treturn s\n}\n");

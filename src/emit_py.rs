@@ -607,7 +607,7 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 }
 
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
-const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
+const SCAN: &str = "# split on ASCII white space only, like C scanf, and keep raw bytes intact\nsys.stdout.reconfigure(errors=\"surrogateescape\")\n_tokens = (w.decode(\"utf-8\", \"surrogateescape\") for line in sys.stdin.buffer for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
 /// `mini::lower_args` が使う補助関数: (名前, 戻り値の型, 定義)
 const ARGS: [(&str, Ty, &str); 21] = [
     ("pl_more", Ty::Int, "def pl_more():\n    \"\"\"1 while stdin has more input.\"\"\"\n    return 1 if sys.stdin.buffer.peek(1) else 0\n"),
