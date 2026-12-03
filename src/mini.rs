@@ -156,13 +156,19 @@ fn lower_strcmp(src: &str) -> String {
     negated.replace_all(&src, "$1 == $2").into_owned()
 }
 
-const STRING_DECL: &str = r#"(?:const\s+)?char\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\))\s*;"#;
+const STRING_DECL: &str = r#"(?:const\s+)?char\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*("(?:[^"\\]|\\.)*"|[A-Za-z_]\w*\(.*\))\s*;"#;
 
 /// 文字列定数か引数で初期化し、文字列全体としてだけ使う `char *` 変数。
 /// 添字・ポインタ演算・名前どうしの `==`(アドレス比較)で使う名前は、意味が変わるので含めない。
 fn string_vars(src: &str) -> Vec<String> {
+    string_vars_with(src, &string_funcs(src))
+}
+
+/// `funcs` は文字列を返す関数の名前(`名前()` の形)。初期値の呼び出しはこれと `pl_arg` だけを認める。
+fn string_vars_with(src: &str, funcs: &[String]) -> Vec<String> {
     let decl = Regex::new(STRING_DECL).unwrap();
     decl.captures_iter(src)
+        .filter(|c| c[2].starts_with('"') || c[2].starts_with("pl_arg(") || is_string_call(&c[2], funcs))
         .map(|c| c[1].to_string())
         .chain(string_params(src))
         .filter(|v| {
@@ -172,9 +178,20 @@ fn string_vars(src: &str) -> Vec<String> {
         .collect()
 }
 
+/// `char *` を返す関数の名前を `名前()` の形で返す。
+fn string_funcs(src: &str) -> Vec<String> {
+    let sig = Regex::new(r"(?m)^(?:const\s+)?char\s*\*\s*(\w+)\s*\([^)]*\)\s*\{").unwrap();
+    sig.captures_iter(src).map(|c| format!("{}()", &c[1])).collect()
+}
+
+/// 式全体が、文字列を返す関数の呼び出しか。
+fn is_string_call(e: &str, funcs: &[String]) -> bool {
+    e.ends_with(')') && e.split_once('(').is_some_and(|(f, _)| funcs.contains(&format!("{}()", f.trim())))
+}
+
 /// 関数の定義行にある `char *` の引数名(使い方の確認は `string_vars` が行う)。
 fn string_params(src: &str) -> Vec<String> {
-    let sig = Regex::new(r"^\s*(?:static\s+)?(?:void|int|long long|double|bool)\s+\w+\s*\(([^)]*)\)").unwrap();
+    let sig = Regex::new(r"^\s*(?:static\s+)?(?:(?:void|int|long long|double|bool)\s+|(?:const\s+)?char\s*\*\s*)\w+\s*\(([^)]*)\)").unwrap();
     let param = Regex::new(r"^\s*(?:const\s+)?char\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*$").unwrap();
     src.lines()
         .filter_map(|l| sig.captures(l))
@@ -209,6 +226,7 @@ pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Uni
     let src = &lower_out_params(&expand_defines(src, name, rep));
     let src = &lower_strcmp(src);
     let units = c_units(src);
+    let funcs = string_funcs(src);
     if units.len() < 2 {
         return vec![("main".to_string(), vec![], None, parse_c_with(src, name, rep, true))];
     }
@@ -216,7 +234,7 @@ pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Uni
         .into_iter()
         .map(|(n, params, ret, lines)| {
             let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
-            let strings: Vec<String> = params.iter().filter(|p| p.1 == Ty::Str).map(|p| p.0.clone()).collect();
+            let strings: Vec<String> = params.iter().filter(|p| p.1 == Ty::Str).map(|p| p.0.clone()).chain(funcs.iter().cloned()).collect();
             let mut sts = parse_c_body(&text, name, rep, true, &strings);
             for (p, _) in params.iter().filter(|(p, _)| p.starts_with('*')) {
                 rep.push(format!("{name}: {n} のポインタ引数 `{p}` は未対応"));
@@ -471,7 +489,8 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
     let incdec = Regex::new(r"^(?:(\w+(?:\[[^\[\]=]*\]){0,2})\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\]){0,2}))\s*;$").unwrap();
     let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
     // 文字列変数は、Python・Go へ出すとき(`keep_return`)だけ扱う
-    let mut strings = if keep_return { string_vars(src) } else { vec![] };
+    let funcs: Vec<String> = outer.iter().filter(|s| s.ends_with("()")).cloned().collect();
+    let mut strings = if keep_return { string_vars_with(src, &funcs) } else { vec![] };
     strings.extend_from_slice(outer);
     let string_decl = Regex::new(&format!("^{STRING_DECL}$")).unwrap();
     let mut out = vec![];
@@ -616,7 +635,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
                     "s" | "c" => Ty::Str,
                     _ => Ty::Double,
                 };
-                if conv == "c" || (conv == "s" && !a.starts_with('"') && !a.starts_with("pl_arg(") && !strings.contains(a)) {
+                if conv == "c" || (conv == "s" && !a.starts_with('"') && !a.starts_with("pl_arg(") && !strings.contains(a) && !is_string_call(a, &strings)) {
                     bad = true;
                 }
                 let prec = m.get(2).and_then(|x| x.as_str().parse().ok()).or(if conv.ends_with('f') { Some(6) } else { None });
@@ -1947,7 +1966,7 @@ fn pointers_as_arrays(params: &mut [(String, Ty)], body: &[String]) {
 }
 
 pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
-    let sig = Regex::new(r"^(void|int|long long|double|bool)\s+(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
+    let sig = Regex::new(r"^(?:(void|int|long long|double|bool)\s+|(?:const\s+)?char\s*\*\s*)(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
     let ty_of = |t: &str| match t.trim() {
         "long long" => Ty::Long,
         "double" | "float" => Ty::Double,
@@ -1989,7 +2008,11 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
                         })
                         .collect()
                 };
-                cur = Some((c[2].to_string(), params, if &c[1] == "void" { None } else { Some(ty_of(&c[1])) }, vec![]));
+                cur = Some((c[2].to_string(), params, match c.get(1).map(|m| m.as_str()) {
+                    Some("void") => None,
+                    Some(t) => Some(ty_of(t)),
+                    None => Some(Ty::Str),
+                }, vec![]));
                 depth = 1;
             }
             continue;
@@ -2022,6 +2045,9 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         }
         if params.iter().any(|p| p.1 == Ty::Str) {
             rep.push(format!("{n}: 文字列の引数は未対応(c2f)"));
+        }
+        if ret == Some(Ty::Str) {
+            rep.push(format!("{n}: 文字列の戻り値は未対応(c2f)"));
         }
         let sts = parse_c_with(&text, name, rep, !is_main);
         summary(rep, name, &sts, "c2f");
