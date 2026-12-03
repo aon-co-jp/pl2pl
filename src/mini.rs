@@ -156,9 +156,9 @@ fn lower_strcmp(src: &str) -> String {
     negated.replace_all(&src, "$1 == $2").into_owned()
 }
 
-const STRING_DECL: &str = r#"(?:const\s+)?char\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*("(?:[^"\\]|\\.)*"|[A-Za-z_]\w*\(.*\))\s*;"#;
+const STRING_DECL: &str = r#"(?:const\s+)?char(?:\s*\*\s*(?:const\s+)?|\s+)([A-Za-z_]\w*)(?:\s*\[\s*\d*\s*\])?\s*=\s*("(?:[^"\\]|\\.)*"|[A-Za-z_]\w*\(.*\))\s*;"#;
 
-/// 文字列定数か引数で初期化し、文字列全体としてだけ使う `char *` 変数。
+/// 文字列定数か引数で初期化し、文字列全体としてだけ使う `char *` 変数と文字配列。
 /// 添字・ポインタ演算・名前どうしの `==`(アドレス比較)で使う名前は、意味が変わるので含めない。
 fn string_vars(src: &str) -> Vec<String> {
     string_vars_with(src, &string_funcs(src))
@@ -167,13 +167,17 @@ fn string_vars(src: &str) -> Vec<String> {
 /// `funcs` は文字列を返す関数の名前(`名前()` の形)。初期値の呼び出しはこれと `pl_arg` だけを認める。
 fn string_vars_with(src: &str, funcs: &[String]) -> Vec<String> {
     let decl = Regex::new(STRING_DECL).unwrap();
+    // 宣言の `名前[]` を添字の利用と数えない
+    let body = decl.replace_all(src, "$2;");
     decl.captures_iter(src)
         .filter(|c| c[2].starts_with('"') || c[2].starts_with("pl_arg(") || is_string_call(&c[2], funcs))
         .map(|c| c[1].to_string())
         .chain(string_params(src))
         .filter(|v| {
             let other = format!(r"\b{v}\s*(\[|\+|-|[=!]=\s*[A-Za-z_])|(\+\+|--|\+|[A-Za-z_\)]\s*[=!]=)\s*{v}\b|(?m:^|[(,=;{{])\s*\*\s*{v}\b");
-            !Regex::new(&other).unwrap().is_match(src)
+            // 中身を書き換える標準関数に渡す配列は扱わない
+            let write = format!(r"\b(?:strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set)|f?gets)\s*\(\s*{v}\b|\bf?scanf\s*\([^;]*,\s*{v}\b");
+            !Regex::new(&other).unwrap().is_match(&body) && !Regex::new(&write).unwrap().is_match(&body)
         })
         .collect()
 }
