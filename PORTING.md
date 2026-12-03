@@ -716,3 +716,7 @@ English: py2rust handles s[i], s[-1], s[a:b], upper/lower/strip/replace/find/sta
 ## 2026-12-03 py2rust: split・join・逆順 / split, join, reverse
 日本語: split(区切りあり/なし)、join、s[::-1]、リストの負の定数添字に対応。30サンプルすべて python3 と一致、cargo test 全件成功。その他のステップ指定、メソッドの連結、変数の区切り文字は未対応。
 English: py2rust handles split (with and without a separator), join, s[::-1] and negative constant list indexes. All 30 samples match python3 and all tests pass. Other steps, method chains and variable separators are not supported yet.
+
+## 2026-12-03 py2rust: メソッドの連結と変数の区切り文字 / method chains, variable separators
+日本語: s.strip().upper() などの連結、split(sep)・sep.join(parts) の変数区切りに対応。31サンプルすべて python3 と一致、cargo test 全件成功。title/count/isdigit などは未対応。
+English: py2rust handles chains such as s.strip().upper() and variable separators in split(sep) and sep.join(parts). All 31 samples match python3 and all tests pass. title, count, isdigit and others are not supported yet.
