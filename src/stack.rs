@@ -396,20 +396,25 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
     w(out, "build.sh", &build);
     let mut n = 1 + progs.len();
     if s.is_python() {
-        let mut app = String::from("import subprocess, os\n\nBASE = os.path.dirname(os.path.abspath(__file__))\nPROGRAMS = {\n");
+        let mut app = String::from(include_str!("templates/legacy_app.py"));
+        app.push_str("PROGRAMS = {\n");
         for (name, _, _) in progs {
             app.push_str(&format!("    \"{name}\": \"bin/{name}\",\n"));
         }
-        app.push_str("}\n\n\ndef run_program(body: dict) -> dict:\n    p = PROGRAMS.get(body.get(\"program\"))\n    if p is None:\n        return {\"code\": \"not_found\"}\n    r = subprocess.run([os.path.join(BASE, p)], capture_output=True, text=True, timeout=30)\n    return {\"output\": r.stdout, \"exit\": r.returncode}\n");
+        app.push_str("}\n");
         w(out, "app.py", &app);
         w(out, "requirements.txt", PY_REQUIREMENTS);
     } else if s.backend == "go" {
         // Go: 標準ライブラリだけの net/http。Connect 形式 POST /cobol_to.Program/Run、登録表の実行ファイルを呼ぶ。
-        let mut m = String::from("package main\n\nimport (\n\t\"encoding/json\"\n\t\"errors\"\n\t\"net/http\"\n\t\"os/exec\"\n\t\"path/filepath\"\n\t\"time\"\n\t\"context\"\n)\n\nvar programs = map[string]string{\n");
+        let mut m = String::from(include_str!("templates/go_main.go"));
+        m.push_str("var programs = map[string]string{\n");
+        // gofmt と同じく、値の列をそろえる
+        let width = progs.iter().map(|(name, _, _)| name.chars().count()).max().unwrap_or(0);
         for (name, _, _) in progs {
-            m.push_str(&format!("\t\"{name}\": \"bin/{name}\",\n"));
+            let pad = " ".repeat(width - name.chars().count());
+            m.push_str(&format!("\t\"{name}\": {pad}\"bin/{name}\",\n"));
         }
-        m.push_str("}\n\nfunc run(w http.ResponseWriter, r *http.Request) {\n\tvar b struct {\n\t\tProgram string `json:\"program\"`\n\t}\n\tw.Header().Set(\"content-type\", \"application/json\")\n\tvar err error = errors.New(\"method\")\n\tif r.Method == http.MethodPost {\n\t\terr = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&b)\n\t}\n\tif err != nil {\n\t\tstatus := http.StatusBadRequest\n\t\tvar big *http.MaxBytesError\n\t\tif errors.As(err, &big) {\n\t\t\tstatus = http.StatusRequestEntityTooLarge\n\t\t}\n\t\tw.WriteHeader(status)\n\t\tjson.NewEncoder(w).Encode(map[string]any{\"code\": \"invalid_argument\"})\n\t\treturn\n\t}\n\tp, ok := programs[b.Program]\n\tif !ok {\n\t\tw.WriteHeader(http.StatusNotFound)\n\t\tjson.NewEncoder(w).Encode(map[string]any{\"code\": \"not_found\"})\n\t\treturn\n\t}\n\tctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)\n\tdefer cancel()\n\tout, err := exec.CommandContext(ctx, filepath.Clean(p)).Output()\n\tres := map[string]any{\"output\": string(out)}\n\tif err != nil {\n\t\tres[\"error\"] = err.Error()\n\t}\n\tjson.NewEncoder(w).Encode(res)\n}\n\nfunc main() {\n\thttp.HandleFunc(\"/cobol_to.Program/Run\", run)\n\thttp.Handle(\"/\", http.FileServer(http.Dir(\"web\")))\n\tsrv := &http.Server{Addr: \"127.0.0.1:8080\", ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}\n\tsrv.ListenAndServe()\n}\n");
+        m.push_str("}\n");
         w(out, "main.go", &m);
         w(out, "go.mod", "module legacyweb\n\ngo 1.21\n");
     } else {
