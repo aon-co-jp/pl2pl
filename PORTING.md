@@ -1644,3 +1644,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `printf` 側の `%x`・`%c`・`%u` などの対応確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check `%x`, `%c`, `%u` and others in `printf`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の printf のフラグや %x などを正しく変換 / printf flags, %x and others
+
+**日本語**
+- 不具合を修正: `printf("%05d", n)` の `0` や `%.3g` の桁が黙って落ち、C と違う出力になっていました。
+- `c2py` と `c2go` の `printf` は、フラグ、`%c`・`%x`・`%X`・`%u`・`%o`・`%e`・`%G`、`%s` の幅と桁、`%g` の桁を、`sprintf` と同じ方法で変換します。
+- Fortran など他の出力先は、これらの書式を TODO にしてレポートに出します。
+- 実測: 見本 `printffmt.c` で gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: `*`、`#`、`%a`・`%p`、整数の桁指定。上の書式を含む `printf` で、`%s` の引数が式の場合は TODO になります。
+
+**English**
+- Bug fixed: the `0` in `printf("%05d", n)` and the precision in `%.3g` were silently dropped, so output differed from C.
+- `c2py` and `c2go` now convert `printf` flags, `%c`, `%x`, `%X`, `%u`, `%o`, `%e`, `%G`, widths and precision on `%s`, and precision on `%g` the same way as `sprintf`.
+- Other targets such as Fortran report these formats as TODO.
+- Verified: for the sample `printffmt.c`, gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported: `*`, `#`, `%a`, `%p`, integer precision. In a `printf` using the formats above, a `%s` argument that is an expression becomes a TODO.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `putchar` と文字定数の扱いの確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check `putchar` and character constants. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
