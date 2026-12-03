@@ -1,0 +1,47 @@
+//! pl2pl が生成した Web 入口。POST /cobol_to.Program/Run {"program": "名前"}
+use poem::{
+    endpoint::StaticFilesEndpoint,
+    handler,
+    http::StatusCode,
+    listener::TcpListener,
+    middleware::{SetHeader, SizeLimit},
+    post,
+    web::Json,
+    EndpointExt, Route, Server,
+};
+use serde_json::{json, Value};
+
+const MAX_BODY: usize = 64 * 1024;
+
+#[handler]
+async fn run(Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
+    let name = body["program"].as_str().unwrap_or("");
+    let Some(&(_, program)) = cobol_to_out::PROGRAMS.iter().find(|(n, _)| *n == name) else {
+        return (StatusCode::NOT_FOUND, Json(json!({ "code": "not_found" })));
+    };
+    // 変換したプログラムは同期処理なので、非同期の実行スレッドを塞がない場所で動かす
+    match tokio::task::spawn_blocking(program).await {
+        Ok(output) => (StatusCode::OK, Json(json!({ "output": output }))),
+        Err(_) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "code": "internal" })),
+        ),
+    }
+}
+
+#[tokio::main]
+async fn main() -> std::io::Result<()> {
+    let app = Route::new()
+        .at(
+            "/cobol_to.Program/Run",
+            post(run).with(SizeLimit::new(MAX_BODY)),
+        )
+        .nest(
+            "/",
+            StaticFilesEndpoint::new("web").index_file("index.html"),
+        )
+        .with(SetHeader::new().overriding("x-content-type-options", "nosniff"));
+    Server::new(TcpListener::bind("127.0.0.1:8080"))
+        .run(app)
+        .await
+}

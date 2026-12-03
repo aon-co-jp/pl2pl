@@ -102,44 +102,9 @@ const JS: &str = "const go = document.getElementById('go');\nconst name = docume
 
 const TSCONFIG: &str = "{ \"compilerOptions\": { \"target\": \"es2020\", \"lib\": [\"es2020\", \"dom\"], \"strict\": true, \"outDir\": \".\" }, \"files\": [\"app.ts\"] }\n";
 
-const AXUM_MAIN: &str = r#"use axum::{extract::DefaultBodyLimit, routing::post, Json, Router};
-use serde_json::{json, Value};
-use tower_http::services::ServeDir;
+const AXUM_MAIN: &str = include_str!("templates/axum_main.rs");
 
-async fn run(Json(b): Json<Value>) -> Json<Value> {
-    let name = b["program"].as_str().unwrap_or("");
-    match cobol_to_out::PROGRAMS.iter().find(|(n, _)| *n == name) {
-        Some((_, f)) => Json(json!({ "output": f() })),
-        None => Json(json!({ "code": "not_found" })),
-    }
-}
-
-#[tokio::main]
-async fn main() {
-    let app = Router::new().route("/cobol_to.Program/Run", post(run)).layer(DefaultBodyLimit::max(65536)).fallback_service(ServeDir::new("web"));
-    let l = tokio::net::TcpListener::bind("127.0.0.1:8080").await.unwrap();
-    axum::serve(l, app).await.unwrap();
-}
-"#;
-
-const POEM_MAIN: &str = r#"use poem::{endpoint::StaticFilesEndpoint, handler, listener::TcpListener, middleware::SizeLimit, post, web::Json, EndpointExt, Route, Server};
-use serde_json::{json, Value};
-
-#[handler]
-fn run(Json(b): Json<Value>) -> Json<Value> {
-    let name = b["program"].as_str().unwrap_or("");
-    match cobol_to_out::PROGRAMS.iter().find(|(n, _)| *n == name) {
-        Some((_, f)) => Json(json!({ "output": f() })),
-        None => Json(json!({ "code": "not_found" })),
-    }
-}
-
-#[tokio::main]
-async fn main() -> Result<(), std::io::Error> {
-    let app = Route::new().at("/cobol_to.Program/Run", post(run).with(SizeLimit::new(65536))).nest("/", StaticFilesEndpoint::new("web").index_file("index.html"));
-    Server::new(TcpListener::bind("127.0.0.1:8080")).run(app).await
-}
-"#;
+const POEM_MAIN: &str = include_str!("templates/poem_main.rs");
 
 const RPOEM_MAIN: &str = r#"// RPoem / RPoRea の入口: open-runo-connect-server の Service として `cobol_to.Program/Run` を提供する。
 // 1 つの口で gRPC / gRPC-web / Connect(JSON も可)を受ける。登録表 cobol_to_out::PROGRAMS を呼ぶ。
@@ -239,7 +204,8 @@ impl Service for Programs {
         let Some((_, f)) = cobol_to_out::PROGRAMS.iter().find(|(n, _)| *n == req.program) else {
             return Err(Status::new(code::NOT_FOUND, "program not found"));
         };
-        let out = std::panic::catch_unwind(*f).map_err(|_| Status::new(code::INTERNAL, "program failed (see server log)"))?;
+        // 同期処理なので別スレッドで実行する(panic も JoinError になる)
+        let out = tokio::task::spawn_blocking(*f).await.map_err(|_| Status::new(code::INTERNAL, "program failed (see server log)"))?;
         Ok(Output::unary(RunReply { output: out }.encode_to_vec()))
     }
 }
@@ -332,7 +298,7 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     // Rust 系
     let feat = sqlx_feature(&s.db);
     let (web_dep0, main_rs) = match s.backend.as_str() {
-        "rust-axum" => ("axum = \"0.8\"\ntower-http = { version = \"0.7\", features = [\"fs\"] }\nserde_json = \"1\"\n".to_string(), AXUM_MAIN),
+        "rust-axum" => ("axum = \"0.8\"\ntower-http = { version = \"0.7\", features = [\"fs\", \"set-header\"] }\nserde_json = \"1\"\n".to_string(), AXUM_MAIN),
         "rust-poem" => ("poem = { version = \"3\", features = [\"static-files\"] }\nserde_json = \"1\"\n".to_string(), POEM_MAIN),
         _ => (rpoem_deps(), RPOEM_MAIN), // RPoem / RPoRea: RPoem の open-runo-connect-server に載せる(置き場所は環境変数 RPOEM_DIR、既定 ../RPoem)
     };
@@ -343,7 +309,8 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     }
     deps.push_str(web_dep);
     if s.db != "none" {
-        deps.push_str(&format!("sqlx = {{ version = \"0.9\", features = [\"runtime-tokio\", \"{feat}\"] }}\n"));
+        // 使うまではコメントにして、不要な依存(ビルド時間・脆弱性対応)を増やさない
+        deps.push_str(&format!("# DB を使うコードを書くときに次の行の # を外す\n# sqlx = {{ version = \"0.9\", features = [\"runtime-tokio\", \"{feat}\"] }}\n"));
     }
     let cargo = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
     put("Cargo.toml", &cargo_with(&cargo, &deps));
@@ -445,7 +412,8 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         w(out, "main.go", &m);
         w(out, "go.mod", "module legacyweb\n\ngo 1.21\n");
     } else {
-        let mut lib = String::from("use std::process::Command;\n\nfn run(bin: &str) -> String {\n    match Command::new(bin).output() {\n        Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),\n        Err(e) => format!(\"error: {e} (build.sh を先に実行してください)\"),\n    }\n}\n\npub const PROGRAMS: &[(&str, fn() -> String)] = &[\n");
+        let mut lib = String::from(include_str!("templates/legacy_lib.rs"));
+        lib.push_str("pub const PROGRAMS: &[(&str, fn() -> String)] = &[\n");
         for (name, _, _) in progs {
             lib.push_str(&format!("    (\"{name}\", || run(\"bin/{name}\")),\n"));
         }
