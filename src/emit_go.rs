@@ -18,6 +18,9 @@ pub(crate) fn go_ty(t: Ty) -> &'static str {
 
 /// C の書き方の式の型変換を Go の形へ。
 pub(crate) fn go_expr(e: &str) -> String {
+    // C の整数の接尾辞(`9000000000LL` など)は Go に無い。文字列の中は変えない
+    let suffix = Regex::new(r#""(?:[^"\\]|\\.)*"|\b(\d+)(?:[lL]{1,2})\b"#).unwrap();
+    let e = &suffix.replace_all(e, |c: &regex::Captures| c.get(1).map_or(&c[0], |n| n.as_str()).to_string());
     let cast = Regex::new(r"\(\s*(double|long long|long|int)\s*\)\s*(\([^()]*\)|\w+(?:\([^()]*\))?)").unwrap();
     let e = cast.replace_all(e, |c: &regex::Captures| {
         let t = match &c[1] {
@@ -227,11 +230,12 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     let mut o = format!("// {}\npackage main\n", crate::i18n::cm("hdr", &[("tool", tag)]));
     let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF), ("pl_arg(", PL_ARG)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
-    u.fmt |= funcs.contains("pl_itoa(");
+    u.fmt |= ["pl_itoa(", "pl_fmtd(", "pl_fmtl(", "pl_fmtf("].iter().any(|h| funcs.contains(h));
+    let pads = funcs.contains("pl_pad(");
     let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
     u.os |= !helpers.is_empty();
     u.strconv |= num;
-    let imports: Vec<&str> = [(u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
+    let imports: Vec<&str> = [(u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num || pads, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
     if !imports.is_empty() {
         o.push_str("\nimport (\n");
         for i in imports {
@@ -249,6 +253,14 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     if funcs.contains("pl_itoa(") {
         o.push_str("\n// C の %d と同じ表記\nfunc pl_itoa(n int32) string {\n\treturn fmt.Sprint(n)\n}\n");
+    }
+    for (name, ty) in [("pl_fmtd", "int32"), ("pl_fmtl", "int64"), ("pl_fmtf", "float64")] {
+        if funcs.contains(&format!("{name}(")) {
+            o.push_str(&format!("\n// C の sprintf と同じ書式\nfunc {name}(f string, v {ty}) string {{\n\treturn fmt.Sprintf(f, v)\n}}\n"));
+        }
+    }
+    if pads {
+        o.push_str("\n// C の %s の幅と同じくバイト数でそろえる(負の幅は右を空ける)\nfunc pl_pad(s string, w int32) string {\n\tn := int(w)\n\tif n < 0 {\n\t\tn = -n\n\t}\n\tfill := strings.Repeat(\" \", max(n-len(s), 0))\n\tif w < 0 {\n\t\treturn s + fill\n\t}\n\treturn fill + s\n}\n");
     }
     if funcs.contains("pl_trunc(") {
         o.push_str("\n// C の snprintf と同じく、最大 n-1 バイトに切り詰める\nfunc pl_trunc(s string, n int32) string {\n\tif int(n) <= len(s) {\n\t\treturn s[:n-1]\n\t}\n\treturn s\n}\n");

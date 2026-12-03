@@ -1564,3 +1564,26 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `sprintf` の `%ld`・`%f`・幅指定と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `%ld`, `%f` and widths in `sprintf`, and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+
+## 2026-12-04 C の sprintf の %ld・%f・幅指定を変換 / %ld, %f and widths in C sprintf
+
+**日本語**
+- `c2py` と `c2go` の `sprintf`・`snprintf` が、`%ld`・`%lld`・`%f`・`%lf`、フラグ(`-` `+` 空白 `0`)、幅、`%f` と `%s` の桁に対応しました。`%s` の幅と桁は C と同じくバイト数です。
+- あわせて、整数の接尾辞(`9000000000LL`)が残って Go がビルドできない不具合を直しました。
+- 実測: 見本 `sprintffmt.c` を含む通し試験で、gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: `*`、`#`、`%x`・`%c`・`%g` など、整数の桁指定(`%.3d`)、1行に収まらない呼び出し、戻り値を使う形、引数で受け取った配列。無限大や非数の表示が C と一致するかは未確認です。
+- PHP の橋渡しを実行して確認しました(以前の「未確認」はこれで解消)。手元でビルドしたアプリを、PHP 8.3.31 がある VPS の一時フォルダーで、隔離したネットワーク内で起動し、go・rust-axum・rust-poem・rpoem・rporea の5つとも、呼び出しで PHP の出力(日本語を含む)が返り、無い名前404・画面200・大きい本文413でした。一時ファイルは削除し、何も導入していません。fastapi・rfastapi の PHP は未確認です。
+- 気づいた点(未対応): 橋渡し先を起動できない場合も、応答は 200 とエラー文になります。
+
+**English**
+- `sprintf` and `snprintf` in `c2py` and `c2go` now support `%ld`, `%lld`, `%f`, `%lf`, the flags `-`, `+`, space and `0`, widths, and precision for `%f` and `%s`. Width and precision of `%s` count bytes, as in C.
+- Also fixed: integer suffixes such as `9000000000LL` were left in Go output and broke the build.
+- Verified: in the end-to-end test including the sample `sprintffmt.c`, gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported: `*`, `#`, `%x`, `%c`, `%g` and others, integer precision (`%.3d`), multi-line calls, using the return value, array parameters. Whether infinity and NaN print like C is unverified.
+- The PHP bridge has now been run (resolving the earlier "unverified"). Apps built locally were started in a temporary folder on the VPS, which has PHP 8.3.31, inside an isolated network: with go, rust-axum, rust-poem, rpoem and rporea the call returned the PHP output (including Japanese), unknown name 404, page 200 and large body 413. Temporary files were removed and nothing was installed. PHP with fastapi and rfastapi is unverified.
+- Noticed (not fixed): when the bridged program cannot be started, the response is still 200 with an error message.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡し先を起動できないときに 200 を返す点の修正、`sprintf` の `%x`・`%c` への対応です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: stop answering 200 when the bridged program cannot start, and `%x` and `%c` in `sprintf`. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

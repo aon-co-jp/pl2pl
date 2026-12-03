@@ -73,6 +73,10 @@ impl<'a> Types<'a> {
         let args = [("pl_len", vec![Some(Ty::Str)], Ty::Int),
         ("pl_cat", vec![Some(Ty::Str), Some(Ty::Str)], Ty::Str),
         ("pl_itoa", vec![Some(Ty::Int)], Ty::Str),
+        ("pl_fmtd", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
+        ("pl_fmtl", vec![Some(Ty::Str), Some(Ty::Long)], Ty::Str),
+        ("pl_fmtf", vec![Some(Ty::Str), Some(Ty::Double)], Ty::Str),
+        ("pl_pad", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
         ("pl_trunc", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str), ("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double), ("pl_arg", vec![Some(Ty::Int)], Ty::Str)];
         units
             .iter()
