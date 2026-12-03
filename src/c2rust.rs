@@ -2002,6 +2002,32 @@ fn rewrite_ptr_params(src: &str) -> String {
     out.join("\n")
 }
 
+/// 書式が文字列リテラルでない printf を、リテラルの形へ直す。
+/// 1) `printf(c ? "a" : "b", x)` は if / else に分ける。
+/// 2) 一度だけ宣言され代入もアドレス取得もされない `char *f = "..";` は、`printf(f, x)` に文字列を埋め込む。
+fn literal_printf_formats(src: &str) -> String {
+    let lit = r#""(?:[^"\\\n]|\\.)*""#;
+    let tern = Regex::new(&format!(r"(?m)^([ \t]*)printf\s*\(\s*([^?\n;,\x22]+?)\s*\?\s*({lit})\s*:\s*({lit})\s*((?:,[^\n]*)?)\)\s*;[ \t]*$")).unwrap();
+    let mut out = tern
+        .replace_all(src, |m: &regex::Captures| {
+            let (i, c, a, b, rest) = (&m[1], &m[2], &m[3], &m[4], &m[5]);
+            format!("{i}if ({c}) {{\n{i}    printf({a}{rest});\n{i}}} else {{\n{i}    printf({b}{rest});\n{i}}}")
+        })
+        .into_owned();
+    let decl = Regex::new(&format!(r"(?m)^[ \t]*(?:static\s+)?(?:const\s+)?char\s*\*\s*(?:const\s+)?(\w+)\s*=\s*({lit})\s*;")).unwrap();
+    let found: Vec<(String, String)> = decl.captures_iter(&out).map(|c| (c[1].to_string(), c[2].to_string())).collect();
+    for (name, text) in found {
+        let declared = Regex::new(&format!(r"\bchar\b[^;(){{}}\n]*\*\s*(?:const\s+)?{name}\b")).unwrap();
+        let assigned = Regex::new(&format!(r"(?:\b{name}\s*(?:\+\+|--|[-+]?=(?:[^=]|$))|(?:\+\+|--)\s*{name}\b|(?:^|[^&])&\s*{name}\b)")).unwrap();
+        if declared.find_iter(&out).count() != 1 || assigned.find_iter(&out).count() != 1 {
+            continue;
+        }
+        let call = Regex::new(&format!(r"(?m)^([ \t]*)printf\s*\(\s*{name}\s*([,)])")).unwrap();
+        out = call.replace_all(&out, |m: &regex::Captures| format!("{}printf({}{}", &m[1], text, &m[2])).into_owned();
+    }
+    out
+}
+
 /// `void f(char *b, size_t n, const char *fmt, ...)` のように vsnprintf / vsprintf へ渡すだけの関数は、呼び出し側の snprintf / sprintf へ展開する。
 fn inline_vsnprintf_wrappers(src: &str) -> String {
     let def = Regex::new(r"(?m)^void\s+(\w+)\s*\(\s*char\s*\*\s*(\w+)\s*,\s*(?:size_t\s+(\w+)\s*,\s*)?(?:const\s+)?char\s*\*\s*(\w+)\s*,\s*\.\.\.\s*\)\s*\{[ \t]*\r?\n((?:[^}\n][^\n]*\n|\n)*)\}[ \t]*(?:\r?\n|$)").unwrap();
@@ -2234,7 +2260,7 @@ fn rewrite_variadic(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&inline_vsnprintf_wrappers(&inline_vprintf_wrappers(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src)))))))))))))))));
+    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&inline_vsnprintf_wrappers(&inline_vprintf_wrappers(&literal_printf_formats(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))))))))));
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
     let multi = Regex::new(&format!(r"^({TYPES})\s+(.+);$")).unwrap();
