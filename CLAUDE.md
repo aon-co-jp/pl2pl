@@ -1008,3 +1008,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は引数・入力を持つプログラム、複数言語の混在、ファイル入出力や SQL を使う COBOL の試験、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 02:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: programs with arguments or input, mixed-language projects, COBOL with file I/O or SQL, and running the PHP bridge (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 02:00.
+
+## 2026-12-03 COBOL の NOT AT END を修正と混在プロジェクト試験 / COBOL NOT AT END fix and mixed-project test
+
+**日本語**
+- 不具合を修正(COBOL_to): `AT END MOVE "Y" TO E NOT AT END DISPLAY REC` の `NOT AT END` を直前の `MOVE` が転記先として読み、読み込んだ行が表示されず末尾に余分な表示が出ていた。`NOT` は予約語なので、対象や転記先の区切りにした。試験27件成功。見本20本の rust-poem 向け出力は修正前と同じ。
+- 実測(WSL): ファイル出力と読み込みをする COBOL が go・rust-axum・rpoem で `ALPHA`、`BETA` の2行を返す。同じフォルダーの C・Go・Python は legacy アプリとして別に生成され、3 backend とも呼び出し成功。
+- 制限と未確認: cobol アプリと legacy アプリは同じ 127.0.0.1:8080 を使うので同時には起動できない。本物の COBOL 処理系(GnuCOBOL)との出力比較、SQL を使う COBOL の go 出力、引数・入力、PHP の実行は未確認。
+
+**English**
+- Fixed a bug in COBOL_to: in `AT END MOVE "Y" TO E NOT AT END DISPLAY REC`, the preceding `MOVE` read `NOT AT END` as targets, so records were not displayed and one extra line appeared at the end. `NOT` is reserved, so it now ends operand and target lists. 27 tests pass; rust-poem output for the 20 samples is unchanged.
+- Verified on WSL: a COBOL program that writes and reads a file returns `ALPHA` and `BETA` with go, rust-axum and rpoem. C, Go and Python in the same folder are generated as a separate legacy app and answer on all three backends.
+- Limits and unverified: the cobol and legacy apps both use 127.0.0.1:8080, so they cannot run at the same time. No comparison with a real COBOL compiler (GnuCOBOL); COBOL using SQL with go, arguments or input, and running PHP are unverified.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は引数・入力を持つプログラム、SQL を使う COBOL の go 出力、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: programs with arguments or input, COBOL using SQL with go, and running the PHP bridge (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
