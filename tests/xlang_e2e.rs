@@ -100,6 +100,7 @@ fn xlang_outputs_match() {
         let c7a = ok(build("gcc", &["-std=c11", "-Wall"], &c7, &e), &e);
         let cases = [
             ("c2py mixed types", "c2py", c7, c7a),
+            ("c2py comparison as int", "c2py", s.join("c8.c"), { let e = t.join("c8-py-src"); ok(build("gcc", &["-std=c11"], &s.join("c8.c"), &e), &e) }),
             ("c2py array param", "c2py", c5, c5a),
             ("c2py 2d array", "c2py", c6, c6a),
             ("c2py array", "c2py", c4, c4a),
@@ -145,6 +146,11 @@ fn xlang_outputs_match() {
         let c6g = ok(build("gcc", &["-std=c11", "-Wall"], &c6, &e), &e);
         let d = convert("c2go", &c6, &t.join("c2go-2d-array"));
         check("c2go 2d array", c6g, go_run(first_with(&d, "go")));
+        let c8 = s.join("c8.c");
+        let e = t.join("c8-go-src");
+        let c8g = ok(build("gcc", &["-std=c11", "-Wall"], &c8, &e), &e);
+        let d = convert("c2go", &c8, &t.join("c2go-bool"));
+        check("c2go comparison as int", c8g, go_run(first_with(&d, "go")));
         let c7 = s.join("c7.c");
         let e = t.join("c2go-mixed-src");
         let c7g = ok(build("gcc", &["-std=c11", "-Wall"], &c7, &e), &e);

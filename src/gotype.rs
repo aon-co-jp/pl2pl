@@ -31,7 +31,18 @@ fn rank(t: Ty) -> u8 {
 }
 
 /// `o` を型 `want` にする。型を持たない定数はそのまま。
+/// 比較の結果と数値は、C と同じく 0 / 1 と「0 以外は真」で行き来させる。
 fn convert(o: Out, want: Ty, changed: &mut bool) -> Out {
+    if want == Ty::Bool && o.1 != Some(Ty::Bool) && o.1 != Some(Ty::Str) {
+        *changed = true;
+        return (format!("{} != 0", wrap(o, 4)), Some(Ty::Bool), 3);
+    }
+    if o.1 == Some(Ty::Bool) && rank(want) > 0 {
+        *changed = true;
+        let v = format!("b2i({})", o.0);
+        let v = if want == Ty::Int { v } else { format!("{}({v})", go_ty(want)) };
+        return (v, Some(want), ATOM);
+    }
     match o.1 {
         Some(t) if t != want && rank(t) > 0 && rank(want) > 0 => {
             *changed = true;
@@ -127,7 +138,14 @@ impl<'a> Types<'a> {
             }
             Ex::Cast(t, x) => (format!("{}({})", go_ty(*t), self.render(x, fix, changed)?.0), Some(*t), ATOM),
             Ex::Un(op, x) => {
-                let o = self.render(x, fix, changed)?;
+                let mut o = self.render(x, fix, changed)?;
+                if *op == "!" && o.1 != Some(Ty::Bool) {
+                    *changed = true;
+                    return Some((format!("{} == 0", wrap(o, 4)), Some(Ty::Bool), 3));
+                }
+                if *op != "!" && o.1 == Some(Ty::Bool) {
+                    o = convert(o, Ty::Int, changed);
+                }
                 let t = o.1;
                 (format!("{op}{}", wrap(o, 6)), t, 6)
             }
@@ -136,6 +154,18 @@ impl<'a> Types<'a> {
                 let p = prec(op);
                 let logic = matches!(*op, "&&" | "||");
                 let shift = matches!(*op, "<<" | ">>");
+                let mixed = (l.1 == Some(Ty::Bool)) != (r.1 == Some(Ty::Bool));
+                if logic {
+                    l = convert(l, Ty::Bool, changed);
+                    r = convert(r, Ty::Bool, changed);
+                } else if p != 3 || mixed {
+                    if l.1 == Some(Ty::Bool) {
+                        l = convert(l, Ty::Int, changed);
+                    }
+                    if r.1 == Some(Ty::Bool) {
+                        r = convert(r, Ty::Int, changed);
+                    }
+                }
                 let mut t = l.1;
                 if !logic && !shift {
                     let top = [l.1, r.1].into_iter().flatten().max_by_key(|t| rank(*t));
@@ -167,6 +197,12 @@ impl<'a> Types<'a> {
             Some(o) if changed => o.0,
             _ => go_expr(src),
         }
+    }
+
+    /// 表示する値。比較の結果は C と同じく 0 / 1 にする。
+    pub fn value(&self, src: &str, ty: Ty) -> String {
+        let found = parse(src).and_then(|e| self.render(&e, false, &mut false)).and_then(|o| o.1);
+        self.expr(src, (found == Some(Ty::Bool)).then_some(ty))
     }
 
     /// 代入。整数に小数を `+=` する場合は、C と同じく小数で計算してから切り捨てる。
