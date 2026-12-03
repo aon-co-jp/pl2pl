@@ -74,6 +74,33 @@ fn xlang_outputs_match() {
     let d = convert("rust2c", &s.join("r2.rs"), &t.join("rust2c-jump"));
     let e = t.join("r2c");
     check("rust2c jump", a5.clone(), ok(build("gcc", &["-std=c11", "-Wall"], &first_with(&d, "c"), &e), &e));
+    // python3 があるときだけ
+    if have("python3") {
+        let py_run = |p: PathBuf| {
+            let o = Command::new("python3").arg(&p).output().map_err(|e| e.to_string())?;
+            if o.status.success() { Ok(o.stdout) } else { Err(format!("python3 NG {}: {}", p.display(), String::from_utf8_lossy(&o.stderr))) }
+        };
+        let fnc = root.join("tests/samples/c2f_fn.c");
+        let e = t.join("fnc-py");
+        let fa = ok(build("gcc", &["-std=c11"], &fnc, &e), &e);
+        let c3 = s.join("c3.c");
+        let e = t.join("c3");
+        let c3a = ok(build("gcc", &["-std=c11", "-Wall"], &c3, &e), &e);
+        let cases = [
+            ("c2py", "c2py", s.join("c1.c"), a.clone()),
+            ("c2py fn", "c2py", fnc, fa),
+            ("c2py jump", "c2py", c2.clone(), a4.clone()),
+            ("c2py int", "c2py", c3, c3a),
+            ("rust2py", "rust2py", s.join("r1.rs"), a3.clone()),
+            ("rust2py jump", "rust2py", s.join("r2.rs"), a5.clone()),
+        ];
+        for (i, (label, sub, src, want)) in cases.into_iter().enumerate() {
+            let d = convert(sub, &src, &t.join(format!("py{i}")));
+            check(label, want, py_run(first_with(&d, "py")));
+        }
+    } else {
+        eprintln!("未確認: c2py / rust2py(python3 がありません)");
+    }
     // go があるときだけ(go は --version を持たないので version で調べる)
     if Command::new("go").arg("version").output().map(|o| o.status.success()).unwrap_or(false) {
         let go_run = |p: PathBuf| {

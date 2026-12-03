@@ -3,7 +3,6 @@
 //! 読めない行はコメントの TODO とレポートに残す。
 use crate::mini::{self, Part, St, Ty};
 use regex::Regex;
-use std::collections::HashMap;
 
 fn go_ty(t: Ty) -> &'static str {
     match t {
@@ -168,9 +167,7 @@ fn gofmt(src: &str) -> Option<String> {
     o.status.success().then(|| String::from_utf8(o.stdout).ok()).flatten()
 }
 
-type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
-
-fn emit(units: Vec<Unit>, name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let mut u = Uses::default();
     let mut funcs = String::new();
     for (n, params, ret, sts) in units {
@@ -199,47 +196,11 @@ fn emit(units: Vec<Unit>, name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(
 }
 
 pub fn c2go(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let units = mini::c_units(src);
-    let units = if units.len() < 2 {
-        vec![("main".to_string(), vec![], None, mini::parse_c_with(src, name, rep, true))]
-    } else {
-        units
-            .into_iter()
-            .map(|(n, params, ret, lines)| {
-                let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
-                let sts = mini::parse_c_with(&text, name, rep, true);
-                (n, params, ret, sts)
-            })
-            .collect()
-    };
-    emit(units, name, "c2go", rep)
+    emit(mini::c_program(src, name, rep), name, "c2go", rep)
 }
 
 pub fn rust2go(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let units = mini::rust_units(src);
-    if units.len() < 2 {
-        let sts = mini::parse_rust(src, name, rep);
-        return emit(vec![("main".to_string(), vec![], None, sts)], name, "rust2go", rep);
-    }
-    let preset: HashMap<String, Ty> = units.iter().filter_map(|(n, _, r, _)| r.map(|t| (n.clone(), t))).collect();
-    let units = units
-        .into_iter()
-        .map(|(n, params, ret, mut lines)| {
-            // 末尾の式は戻り値
-            if let Some(last) = lines.iter().rposition(|x| !x.is_empty()) {
-                let t = lines[last].clone();
-                if ret.is_some() && !t.ends_with(';') && !t.ends_with('{') && !t.ends_with('}') {
-                    lines[last] = format!("return {t};");
-                }
-            }
-            let mut vars = preset.clone();
-            vars.extend(params.iter().cloned());
-            let text = format!("fn main() {{\n{}\n}}\n", lines.join("\n"));
-            let sts = mini::parse_rust_with(&text, name, rep, vars);
-            (n, params, ret, sts)
-        })
-        .collect();
-    emit(units, name, "rust2go", rep)
+    emit(mini::rust_program(src, name, rep), name, "rust2go", rep)
 }
 
 #[cfg(test)]

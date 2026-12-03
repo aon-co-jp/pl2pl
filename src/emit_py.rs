@@ -1,0 +1,579 @@
+//! `pl2pl c2py` / `rust2py`: `mini` の中間表現 `St` を Python 3 へ書き出す。
+//! C / Rust の整数の割り算は 0 方向への切り捨てで Python の `//` と違うため、式を構文解析し、
+//! 型を調べて `_idiv` / `_imod` に置き換える。読めないものは `raise NotImplementedError` にする
+//! (黙って違う結果にはしない)。整数の桁あふれ(32/64 ビットの回り込み)は再現しない。
+use crate::mini::{self, Part, St, Ty};
+use std::collections::{BTreeSet, HashMap};
+
+// ---------------- 式 ----------------
+
+#[derive(Debug)]
+enum Ex {
+    Atom(String, Ty),
+    Name(String),
+    Call(String, Vec<Ex>),
+    Cast(Ty, Box<Ex>),
+    Un(&'static str, Box<Ex>),
+    Bin(&'static str, Box<Ex>, Box<Ex>),
+}
+
+/// C の優先順位(大きいほど強く結び付く)
+const BIN: &[(&str, u8)] = &[
+    ("||", 1), ("&&", 2), ("==", 6), ("!=", 6), ("<=", 7), (">=", 7), ("<<", 8), (">>", 8),
+    ("|", 3), ("^", 4), ("&", 5), ("<", 7), (">", 7), ("+", 9), ("-", 9), ("*", 10), ("/", 10), ("%", 10),
+];
+
+fn lex(s: &str) -> Option<Vec<String>> {
+    let c: Vec<char> = s.chars().collect();
+    let (mut v, mut i) = (vec![], 0);
+    while i < c.len() {
+        let ch = c[i];
+        let mut j = i + 1;
+        if ch.is_whitespace() {
+            i = j;
+            continue;
+        }
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            let num = ch.is_ascii_digit();
+            while j < c.len() && (c[j].is_ascii_alphanumeric() || c[j] == '_' || (num && c[j] == '.') || (num && "+-".contains(c[j]) && "eE".contains(c[j - 1]))) {
+                j += 1;
+            }
+        } else if ch == '"' {
+            while j < c.len() && c[j] != '"' {
+                j += if c[j] == '\\' { 2 } else { 1 };
+            }
+            if j >= c.len() {
+                return None;
+            }
+            j += 1;
+        } else {
+            let two: String = c[i..(i + 2).min(c.len())].iter().collect();
+            if ["||", "&&", "==", "!=", "<=", ">=", "<<", ">>", "++", "--"].contains(&two.as_str()) {
+                j = i + 2;
+            } else if !"|^&<>+-*/%!(),".contains(ch) {
+                return None;
+            }
+        }
+        v.push(c[i..j].iter().collect());
+        i = j;
+    }
+    Some(v)
+}
+
+struct Parser {
+    t: Vec<String>,
+    i: usize,
+}
+
+impl Parser {
+    fn peek(&self, k: usize) -> &str {
+        self.t.get(self.i + k).map(String::as_str).unwrap_or("")
+    }
+    fn eat(&mut self, s: &str) -> Option<()> {
+        (self.peek(0) == s).then(|| self.i += 1)
+    }
+    fn bin(&mut self, min: u8) -> Option<Ex> {
+        let mut l = self.unary()?;
+        while let Some(&(op, p)) = BIN.iter().find(|(o, _)| *o == self.peek(0)) {
+            if p < min {
+                break;
+            }
+            self.i += 1;
+            l = Ex::Bin(op, Box::new(l), Box::new(self.bin(p + 1)?));
+        }
+        Some(l)
+    }
+    fn unary(&mut self) -> Option<Ex> {
+        for op in ["!", "-", "+"] {
+            if self.eat(op).is_some() {
+                return Some(Ex::Un(op, Box::new(self.unary()?)));
+            }
+        }
+        if self.peek(0) == "(" {
+            let long2 = self.peek(1) == "long" && self.peek(2) == "long";
+            let close = if long2 { 3 } else { 2 };
+            let ty = match self.peek(1) {
+                "int" => Some(Ty::Int),
+                "long" => Some(Ty::Long),
+                "double" | "float" => Some(Ty::Double),
+                _ => None,
+            };
+            if let Some(ty) = ty.filter(|_| self.peek(close) == ")") {
+                self.i += close + 1;
+                return Some(Ex::Cast(ty, Box::new(self.unary()?)));
+            }
+        }
+        self.primary()
+    }
+    fn primary(&mut self) -> Option<Ex> {
+        let t = self.t.get(self.i)?.clone();
+        self.i += 1;
+        let first = t.chars().next()?;
+        if t == "(" {
+            let e = self.bin(1)?;
+            self.eat(")")?;
+            Some(e)
+        } else if t == "true" || t == "false" {
+            Some(Ex::Atom(if t == "true" { "True" } else { "False" }.into(), Ty::Bool))
+        } else if first == '"' {
+            Some(Ex::Atom(t, Ty::Str))
+        } else if first.is_ascii_digit() {
+            let hex = t.starts_with("0x") || t.starts_with("0X");
+            let n = t.trim_end_matches(['l', 'L', 'u', 'U']);
+            if !hex && (n.contains('.') || n.contains(['e', 'E'])) {
+                n.parse::<f64>().ok()?;
+                Some(Ex::Atom(n.into(), Ty::Double))
+            } else if !hex && n.len() > 1 && n.starts_with('0') {
+                None // C の 8 進数
+            } else {
+                Some(Ex::Atom(n.into(), Ty::Int))
+            }
+        } else if first.is_ascii_alphabetic() || first == '_' {
+            if self.eat("(").is_none() {
+                return Some(Ex::Name(t));
+            }
+            let mut args = vec![];
+            while self.eat(")").is_none() {
+                if !args.is_empty() {
+                    self.eat(",")?;
+                }
+                args.push(self.bin(1)?);
+            }
+            Some(Ex::Call(t, args))
+        } else {
+            None
+        }
+    }
+}
+
+fn parse(s: &str) -> Option<Ex> {
+    let mut p = Parser { t: lex(s)?, i: 0 };
+    let e = p.bin(1)?;
+    (p.i == p.t.len()).then_some(e)
+}
+
+/// Python の予約語や、生成コードで使う名前と重なるものは末尾に `_` を付ける。
+fn py_name(n: &str) -> String {
+    const R: &[&str] = &["False", "None", "True", "and", "as", "assert", "async", "await", "class", "def", "del", "elif", "except", "finally", "from", "global", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "try", "with", "yield", "print", "range", "int", "float", "bool", "str", "len", "sys"];
+    if R.contains(&n) { format!("{n}_") } else { n.to_string() }
+}
+
+#[derive(Default)]
+struct Ctx {
+    vars: HashMap<String, Ty>,
+    funcs: HashMap<String, Ty>,
+    helpers: BTreeSet<&'static str>,
+}
+
+/// (Python の式, 型, Python の優先順位)
+type Out = (String, Ty, u8);
+
+const ATOM: u8 = 20;
+const CMP: u8 = 5;
+
+fn wrap(o: Out, min: u8) -> String {
+    if o.2 < min { format!("({})", o.0) } else { o.0 }
+}
+
+fn render(e: &Ex, c: &mut Ctx) -> Option<Out> {
+    Some(match e {
+        Ex::Atom(s, t) => (s.clone(), *t, ATOM),
+        Ex::Name(n) => (py_name(n), *c.vars.get(n)?, ATOM),
+        Ex::Call(f, args) => {
+            let t = *c.funcs.get(f).unwrap_or(&Ty::Int);
+            if !c.funcs.contains_key(f) {
+                return None; // ライブラリ関数は対応が分からないので変換しない
+            }
+            let a = args.iter().map(|a| render(a, c).map(|o| o.0)).collect::<Option<Vec<_>>>()?;
+            (format!("{}({})", py_name(f), a.join(", ")), t, ATOM)
+        }
+        Ex::Cast(t, x) => {
+            let o = render(x, c)?;
+            let f = if *t == Ty::Double { "float" } else { "int" };
+            (format!("{f}({})", o.0), *t, ATOM)
+        }
+        Ex::Un("!", x) => {
+            let o = render(x, c)?;
+            (format!("not {}", wrap(o, 4)), Ty::Bool, 3)
+        }
+        Ex::Un(op, x) => {
+            let o = render(x, c)?;
+            let t = if o.1 == Ty::Bool { Ty::Int } else { o.1 };
+            (format!("{op}{}", wrap(o, 12)), t, 12)
+        }
+        Ex::Bin(op, l, r) => {
+            let (l, r) = (render(l, c)?, render(r, c)?);
+            let float = l.1 == Ty::Double || r.1 == Ty::Double;
+            let num = if float { Ty::Double } else if l.1 == Ty::Long || r.1 == Ty::Long { Ty::Long } else { Ty::Int };
+            let (py, p, t) = match *op {
+                "||" | "&&" => {
+                    let (py, p) = if *op == "||" { ("or", 1) } else { ("and", 2) };
+                    let side = |o: Out| if o.1 == Ty::Bool { wrap(o, p) } else { format!("bool({})", o.0) };
+                    return Some((format!("{} {py} {}", side(l), side(r)), Ty::Bool, p));
+                }
+                "==" | "!=" | "<" | ">" | "<=" | ">=" => {
+                    // Python は比較が連鎖するので、比較の入れ子は必ず括弧で囲む
+                    return Some((format!("{} {op} {}", wrap(l, CMP + 1), wrap(r, CMP + 1)), Ty::Bool, CMP));
+                }
+                "/" if !float => {
+                    c.helpers.insert("_idiv");
+                    return Some((format!("_idiv({}, {})", l.0, r.0), num, ATOM));
+                }
+                "%" if !float => {
+                    c.helpers.insert("_imod");
+                    return Some((format!("_imod({}, {})", l.0, r.0), num, ATOM));
+                }
+                "%" => return None,
+                "|" => ("|", 6, num),
+                "^" => ("^", 7, num),
+                "&" => ("&", 8, num),
+                "<<" => ("<<", 9, num),
+                ">>" => (">>", 9, num),
+                "+" => ("+", 10, num),
+                "-" => ("-", 10, num),
+                "*" => ("*", 11, num),
+                _ => ("/", 11, num),
+            };
+            (format!("{} {py} {}", wrap(l, p), wrap(r, p + 1)), t, p)
+        }
+    })
+}
+
+fn expr(s: &str, c: &mut Ctx) -> Option<Out> {
+    render(&parse(s)?, c)
+}
+
+/// 代入先の型に合わせる(C は int への代入で小数を切り捨てる)。
+fn fit(o: Out, to: Ty) -> String {
+    match (to, o.1) {
+        (Ty::Int | Ty::Long, Ty::Double | Ty::Bool) => format!("int({})", o.0),
+        (Ty::Double, Ty::Int | Ty::Long | Ty::Bool) => format!("float({})", o.0),
+        (Ty::Bool, t) if t != Ty::Bool => format!("bool({})", o.0),
+        _ => o.0,
+    }
+}
+
+// ---------------- 文 ----------------
+
+fn quote(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\t', "\\t").replace('\r', "\\r"))
+}
+
+fn print_stmt(parts: &[Part], nl: bool, c: &mut Ctx) -> Option<String> {
+    let has_val = parts.iter().any(|p| matches!(p, Part::Val { .. }));
+    let (mut f, mut a) = (String::new(), vec![]);
+    for p in parts {
+        match p {
+            Part::Lit(t) => f.push_str(&if has_val { t.replace('%', "%%") } else { t.clone() }),
+            Part::Val { expr: e, ty, width, prec, g } => {
+                let o = expr(e, c)?;
+                let w = width.map(|x| x.to_string()).unwrap_or_default();
+                let v = match ty {
+                    Ty::Int | Ty::Long => {
+                        f.push_str(&format!("%{w}d"));
+                        o.0
+                    }
+                    Ty::Bool => {
+                        f.push_str(&format!("%{w}s"));
+                        format!("\"true\" if {} else \"false\"", o.0)
+                    }
+                    Ty::Str => {
+                        f.push_str(&format!("%{w}s"));
+                        o.0
+                    }
+                    Ty::Double if *g => {
+                        f.push_str(&format!("%{w}g"));
+                        o.0
+                    }
+                    Ty::Double => match prec {
+                        Some(p) => {
+                            f.push_str(&format!("%{w}.{p}f"));
+                            o.0
+                        }
+                        None => {
+                            c.helpers.insert("_f64");
+                            f.push_str(&format!("%{w}s"));
+                            format!("_f64({})", o.0)
+                        }
+                    },
+                };
+                a.push(v);
+            }
+        }
+    }
+    let end = match (nl, f.strip_suffix('\n')) {
+        (true, _) => "",
+        (false, Some(s)) => {
+            f = s.to_string();
+            ""
+        }
+        (false, None) => ", end=\"\"",
+    };
+    Some(if a.is_empty() {
+        format!("print({}{end})", quote(&f))
+    } else {
+        // 1 個でもタプルにする(値がタプルと解釈されない)
+        let one = if a.len() == 1 { "," } else { "" };
+        format!("print({} % ({}{one}){end})", quote(&f), a.join(", "))
+    })
+}
+
+/// 開いているブロック。`names` はそのブロックで宣言した名前、`loop_var` は range の変数。
+struct Block {
+    names: Vec<String>,
+    loop_var: Option<String>,
+    empty: bool,
+}
+
+impl Block {
+    fn new(loop_var: Option<String>) -> Self {
+        Block { names: loop_var.iter().cloned().collect(), loop_var, empty: true }
+    }
+}
+
+fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> Option<Option<String>> {
+    Some(match s {
+        St::Decl { name, ty, init } => {
+            // 外側と同じ名前の宣言は、Python では別の変数にならないので変換しない
+            if blocks[..blocks.len() - 1].iter().any(|b| b.names.contains(name)) {
+                return None;
+            }
+            let v = match init {
+                Some(e) => fit(expr(e, c)?, *ty),
+                None => match ty {
+                    Ty::Double => "0.0",
+                    Ty::Bool => "False",
+                    Ty::Str => "\"\"",
+                    _ => "0",
+                }
+                .into(),
+            };
+            c.vars.insert(name.clone(), *ty);
+            Some(format!("{} = {v}", py_name(name)))
+        }
+        St::Assign { lhs, op, rhs } => {
+            let ty = *c.vars.get(lhs)?;
+            // range の変数を本体で変えると C と回数が変わる
+            if blocks.iter().any(|b| b.loop_var.as_deref() == Some(lhs.as_str())) {
+                return None;
+            }
+            let full = if op.is_empty() { rhs.clone() } else { format!("{lhs} {op} ({rhs})") };
+            let n = py_name(lhs);
+            let v = fit(expr(&full, c)?, ty);
+            Some(match v.strip_prefix(&format!("{n} {op} ")) {
+                Some(rest) if matches!(op.as_str(), "+" | "-" | "*") => {
+                    let rest = rest.strip_prefix('(').and_then(|x| x.strip_suffix(')')).filter(|x| !x.contains(['(', ')'])).unwrap_or(rest);
+                    format!("{n} {op}= {rest}")
+                }
+                _ => format!("{n} = {v}"),
+            })
+        }
+        St::Print { parts, nl } => Some(print_stmt(parts, *nl, c)?),
+        St::Return(e) => {
+            let e = e.trim();
+            if !in_main {
+                Some(format!("return {}", expr(e, c)?.0))
+            } else if !(e.is_empty() || e == "0") {
+                c.helpers.insert("sys");
+                Some(format!("sys.exit({})", expr(e, c)?.0))
+            } else if !last {
+                Some("return".into())
+            } else {
+                None
+            }
+        }
+        St::Call(s) => Some(expr(s, c)?.0),
+        St::Break => Some("break".into()),
+        St::Continue => Some("continue".into()),
+        _ => return None,
+    })
+}
+
+fn range(from: &str, to: &str, incl: bool, down: bool, step: &str, c: &mut Ctx) -> Option<String> {
+    let (f, mut t, s) = (expr(from, c)?, expr(to, c)?, expr(step, c)?);
+    if incl {
+        let adj = if down { "-" } else { "+" };
+        t = match (t.0.parse::<i64>(), down) {
+            (Ok(n), false) => ((n + 1).to_string(), t.1, ATOM),
+            (Ok(n), true) => ((n - 1).to_string(), t.1, ATOM),
+            _ => (format!("{} {adj} 1", wrap(t, 10)), Ty::Int, 10),
+        };
+    }
+    Some(match (down, s.0.as_str()) {
+        (false, "1") if f.0 == "0" => format!("range({})", t.0),
+        (false, "1") => format!("range({}, {})", f.0, t.0),
+        (false, _) => format!("range({}, {}, {})", f.0, t.0, s.0),
+        (true, _) => format!("range({}, {}, -{})", f.0, t.0, wrap(s, 12)),
+    })
+}
+
+fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: bool, c: &mut Ctx, rep: &mut Vec<String>) -> String {
+    let mut o = String::new();
+    let mut blocks = vec![Block::new(None)];
+    blocks[0].names = params.iter().map(|p| p.0.clone()).collect();
+    for (i, s) in sts.iter().enumerate() {
+        let ind = "    ".repeat(blocks.len());
+        let todo = |what: &str, rep: &mut Vec<String>| {
+            rep.push(format!("{name}: 未対応({tag}) {what}"));
+            format!("raise NotImplementedError({})", quote(&format!("TODO({tag}): {what}")))
+        };
+        let top = blocks.len() - 1;
+        match s {
+            St::For { var, from, to, incl, down, step } => {
+                c.vars.insert(var.clone(), Ty::Int);
+                let r = range(from, to, *incl, *down, step, c);
+                blocks[top].empty = false;
+                match r {
+                    Some(r) => o.push_str(&format!("{ind}for {} in {r}:\n", py_name(var))),
+                    None => {
+                        c.helpers.insert("_todo");
+                        todo("for の範囲", rep);
+                        o.push_str(&format!("{ind}for _ in _todo(\"TODO({tag}): for range\"):\n"));
+                    }
+                }
+                blocks.push(Block::new(Some(var.clone())));
+            }
+            St::While(cond) | St::If(cond) => {
+                let kw = if matches!(s, St::While(_)) { "while" } else { "if" };
+                blocks[top].empty = false;
+                match expr(cond, c) {
+                    Some(e) => o.push_str(&format!("{ind}{kw} {}:\n", e.0)),
+                    None => {
+                        let t = todo(cond, rep);
+                        o.push_str(&format!("{ind}{t}\n{ind}{kw} False:\n"));
+                    }
+                }
+                blocks.push(Block::new(None));
+            }
+            St::ElseIf(_) | St::Else | St::End => {
+                if blocks.len() == 1 {
+                    continue;
+                }
+                if blocks.pop().is_some_and(|b| b.empty) {
+                    o.push_str(&format!("{ind}pass\n"));
+                }
+                let ind = "    ".repeat(blocks.len());
+                match s {
+                    St::ElseIf(cond) => {
+                        let e = expr(cond, c).map(|e| e.0).unwrap_or_else(|| {
+                            c.helpers.insert("_todo");
+                            todo(cond, rep);
+                            format!("_todo({})", quote(&format!("TODO({tag}): {cond}")))
+                        });
+                        o.push_str(&format!("{ind}elif {e}:\n"));
+                        blocks.push(Block::new(None));
+                    }
+                    St::Else => {
+                        o.push_str(&format!("{ind}else:\n"));
+                        blocks.push(Block::new(None));
+                    }
+                    _ => {}
+                }
+            }
+            St::Todo(l) => {
+                let t = todo(l, rep);
+                o.push_str(&format!("{ind}{t}\n"));
+                blocks[top].empty = false;
+            }
+            _ => {
+                let line = match simple(s, &blocks, in_main, i + 1 == sts.len(), c) {
+                    Some(l) => l,
+                    None => Some(todo(&format!("{s:?}"), rep)),
+                };
+                if let St::Decl { name, .. } = s {
+                    blocks[top].names.push(name.clone());
+                }
+                if let Some(l) = line {
+                    o.push_str(&format!("{ind}{l}\n"));
+                    blocks[top].empty = false;
+                }
+            }
+        }
+    }
+    while let Some(b) = blocks.pop() {
+        if b.empty {
+            o.push_str(&format!("{}pass\n", "    ".repeat(blocks.len() + 1)));
+        }
+    }
+    o
+}
+
+const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
+const IDIV: &str = "def _idiv(a, b):\n    \"\"\"Integer division that truncates toward zero, as in C and Rust.\"\"\"\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\n";
+const IMOD: &str = "def _imod(a, b):\n    \"\"\"Remainder that takes the sign of the dividend, as in C and Rust.\"\"\"\n    r = abs(a) % abs(b)\n    return r if a >= 0 else -r\n";
+const F64: &str = "def _f64(x):\n    \"\"\"Shortest round-trip form without an exponent, like Rust's `{}`.\"\"\"\n    s = format(Decimal(repr(float(x))), \"f\")\n    return s[:-2] if s.endswith(\".0\") else s\n";
+
+fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let mut c = Ctx::default();
+    for (n, _, r, _) in &units {
+        c.funcs.insert(n.clone(), r.unwrap_or(Ty::Int));
+    }
+    let mut funcs = String::new();
+    for (n, params, _, sts) in units {
+        mini::summary(rep, name, &sts, tag);
+        c.vars = params.iter().cloned().collect();
+        let ps = params.iter().map(|p| py_name(&p.0)).collect::<Vec<_>>().join(", ");
+        let b = body(&sts, name, tag, &params, n == "main", &mut c, rep);
+        funcs.push_str(&format!("\n\ndef {}({ps}):\n{b}", py_name(&n)));
+    }
+    let mut o = format!("# {}\n", crate::i18n::cm("hdr", &[("tool", tag)]));
+    if c.helpers.contains("sys") {
+        o.push_str("import sys\n");
+    }
+    if c.helpers.contains("_f64") {
+        o.push_str("from decimal import Decimal\n");
+    }
+    for (h, src) in [("_todo", TODO), ("_idiv", IDIV), ("_imod", IMOD), ("_f64", F64)] {
+        if c.helpers.contains(h) {
+            o.push_str("\n\n");
+            o.push_str(src);
+        }
+    }
+    o.push_str(&funcs);
+    o.push_str("\n\nif __name__ == \"__main__\":\n    main()\n");
+    vec![(format!("{}.py", mini::base(name)), o)]
+}
+
+pub fn c2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    emit(mini::c_program(src, name, rep), name, "c2py", rep)
+}
+
+pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    emit(mini::rust_program(src, name, rep), name, "rust2py", rep)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn c_integer_division_and_casts() {
+        let src = "#include <stdio.h>\nint main(void) {\n    int a = -7;\n    int q = a / 2;\n    int r = a % 2;\n    double d = (double)a / 2.0;\n    q += 1;\n    printf(\"%d %d %.1f\\n\", q, r, d);\n    return 0;\n}\n";
+        let mut rep = vec![];
+        let t = &c2py(src, "a.c", &mut rep)[0].1;
+        for w in ["q = _idiv(a, 2)", "r = _imod(a, 2)", "d = float(a) / 2.0", "q += 1", "print(\"%d %d %.1f\" % (q, r, d))"] {
+            assert!(t.contains(w), "missing {w}\n{t}");
+        }
+    }
+    #[test]
+    fn unsupported_expression_fails_loudly() {
+        let mut rep = vec![];
+        let src = "int main(void) {\n    int a = rand();\n    return 0;\n}\n";
+        let t = &c2py(src, "a.c", &mut rep)[0].1;
+        assert!(t.contains("raise NotImplementedError") && !rep.is_empty(), "{t}");
+    }
+    #[test]
+    fn unsupported_elif_raises_when_reached() {
+        let mut rep = vec![];
+        let src = "int main(void) {\n    int a = 1;\n    if (a == 0) {\n        a = 2;\n    } else if (rand()) {\n        a = 3;\n    }\n    return 0;\n}\n";
+        let t = &c2py(src, "a.c", &mut rep)[0].1;
+        assert!(t.contains("elif _todo(") && t.contains("def _todo(") && !rep.is_empty(), "{t}");
+    }
+    #[test]
+    fn comparison_nesting_keeps_parentheses() {
+        let mut c = Ctx::default();
+        c.vars.insert("a".into(), Ty::Int);
+        assert_eq!(expr("(a < 2) == (a > 0)", &mut c).unwrap().0, "(a < 2) == (a > 0)");
+        assert_eq!(expr("(a == 1) & 1", &mut c).unwrap().0, "(a == 1) & 1");
+        assert_eq!(expr("a - (a - 1) * 2", &mut c).unwrap().0, "a - (a - 1) * 2");
+    }
+}

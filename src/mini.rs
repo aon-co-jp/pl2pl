@@ -134,6 +134,50 @@ fn push_jump(out: &mut Vec<St>, cond: Option<String>, st: St) {
     }
 }
 
+/// 関数ごとの中間表現: (名前, 引数, 戻り値の型, 本体)
+pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
+
+/// C のプログラム全体を関数ごとに読む(`main` だけのときは `main` 1 つ)。
+pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
+    let units = c_units(src);
+    if units.len() < 2 {
+        return vec![("main".to_string(), vec![], None, parse_c_with(src, name, rep, true))];
+    }
+    units
+        .into_iter()
+        .map(|(n, params, ret, lines)| {
+            let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
+            let sts = parse_c_with(&text, name, rep, true);
+            (n, params, ret, sts)
+        })
+        .collect()
+}
+
+/// Rust のプログラム全体を関数ごとに読む。関数末尾の式は `return` にする。
+pub(crate) fn rust_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
+    let units = rust_units(src);
+    if units.len() < 2 {
+        return vec![("main".to_string(), vec![], None, parse_rust(src, name, rep))];
+    }
+    let preset: HashMap<String, Ty> = units.iter().filter_map(|(n, _, r, _)| r.map(|t| (n.clone(), t))).collect();
+    units
+        .into_iter()
+        .map(|(n, params, ret, mut lines)| {
+            if let Some(last) = lines.iter().rposition(|x| !x.is_empty()) {
+                let t = lines[last].clone();
+                if ret.is_some() && !t.ends_with(';') && !t.ends_with('{') && !t.ends_with('}') {
+                    lines[last] = format!("return {t};");
+                }
+            }
+            let mut vars = preset.clone();
+            vars.extend(params.iter().cloned());
+            let text = format!("fn main() {{\n{}\n}}\n", lines.join("\n"));
+            let sts = parse_rust_with(&text, name, rep, vars);
+            (n, params, ret, sts)
+        })
+        .collect()
+}
+
 // ---------------- C → 中間表現 ----------------
 
 pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
