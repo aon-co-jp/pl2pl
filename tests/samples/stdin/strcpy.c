@@ -18,5 +18,8 @@ int main(void) {
             printf("%d %s\n", n, copy);
         }
     }
+    strcat(copy, "-");
+    strcat(copy, name);
+    printf("%s\n", copy);
     return 0;
 }
