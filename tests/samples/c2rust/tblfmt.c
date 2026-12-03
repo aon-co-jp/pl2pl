@@ -12,5 +12,9 @@ int main(void) {
         printf(sign, k);
     }
     printf(rows[2], 10);
+    for (int j = 0; j < 4; j++) {
+        printf(rows[(j + 1) % 3], j);
+        printf(rows[j % 2 + 1], j * 7);
+    }
     return 0;
 }
