@@ -113,7 +113,7 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
         }).into_owned();
         let at = Regex::new(&format!(r"(^|[^.\w&]){n}\[([^\[\]:]+)\]")).unwrap();
         o = at.replace_all(&o, format!("${{1}}__sat(&{n}, $2)").as_str()).into_owned();
-        for (from, to) in [("upper()", "to_uppercase()"), ("lower()", "to_lowercase()"), ("strip()", "trim().to_string()"), ("startswith(", "starts_with("), ("endswith(", "ends_with(")] {
+        for (from, to) in [("upper()", "to_uppercase()"), ("lower()", "to_lowercase()"), ("strip()", "trim().to_string()"), ("lstrip()", "trim_start().to_string()"), ("rstrip()", "trim_end().to_string()"), ("startswith(", "starts_with("), ("endswith(", "ends_with(")] {
             let re = Regex::new(&format!(r"(^|[^.\w]){n}\.{}", regex::escape(from))).unwrap();
             o = re.replace_all(&o, format!("${{1}}{n}.{to}").as_str()).into_owned();
         }
@@ -124,10 +124,16 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
         let n = regex::escape(n);
         let cnt = Regex::new(&format!(r#"(^|[^.\w]){n}\.count\(("[^"]*"|\w+)\)"#)).unwrap();
         o = cnt.replace_all(&o, format!("${{1}}({n}.matches(&$2[..]).count() as i64)").as_str()).into_owned();
-        for (m, f) in [("isdigit", "__isdigit"), ("isalpha", "__isalpha"), ("title", "__title")] {
+        for (m, f) in [("isdigit", "__isdigit"), ("isalpha", "__isalpha"), ("title", "__title"), ("isupper", "__isupper"), ("islower", "__islower")] {
             let re = Regex::new(&format!(r"(^|[^.\w]){n}\.{m}\(\)")).unwrap();
             o = re.replace_all(&o, format!("${{1}}{f}(&{n})").as_str()).into_owned();
         }
+        let rfind = Regex::new(&format!(r#"(^|[^.\w]){n}\.rfind\(("[^"]*"|\w+)\)"#)).unwrap();
+        o = rfind.replace_all(&o, format!("${{1}}__srfind(&{n}, &$2)").as_str()).into_owned();
+        let zfill = Regex::new(&format!(r"(^|[^.\w]){n}\.zfill\((\w+)\)")).unwrap();
+        o = zfill.replace_all(&o, format!("${{1}}__zfill(&{n}, $2)").as_str()).into_owned();
+        let times = Regex::new(&format!(r"(^|[^.\w*]\s*){n}\s*\*\s*(\d+)\b")).unwrap();
+        o = times.replace_all(&o, format!("${{1}}{n}.repeat($2)").as_str()).into_owned();
         let has = Regex::new(&format!(r#"("[^"]*"|\b\w+)\s+(!\s*|not\s+)?in\s+{n}\b"#)).unwrap();
         o = has.replace_all(&o, |c: &regex::Captures| format!("{}{n}.contains(&{}[..])", if c.get(2).is_some() { "!" } else { "" }, &c[1])).into_owned();
         let int = Regex::new(&format!(r"\(\({n}\) as i64\)")).unwrap();
@@ -149,7 +155,7 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
 fn is_str_bool(e: &str, vars: &HashMap<String, T>) -> bool {
     let e = e.trim();
     let s = |n: &str| vars.get(n) == Some(&T::S);
-    Regex::new(r"^(\w+)\.(isdigit|isalpha)\(\)$").unwrap().captures(e).is_some_and(|c| s(&c[1]))
+    Regex::new(r"^(\w+)\.(isdigit|isalpha|isupper|islower)\(\)$").unwrap().captures(e).is_some_and(|c| s(&c[1]))
         || Regex::new(r#"^("[^"]*"|\w+)\s+(not\s+)?in\s+(\w+)$"#).unwrap().captures(e).is_some_and(|c| s(&c[3]))
 }
 
@@ -157,7 +163,7 @@ fn is_str_bool(e: &str, vars: &HashMap<String, T>) -> bool {
 fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
     if Regex::new(r#"^("[^"]*"|'[^']*')\.join\(\w+\)$"#).unwrap().is_match(e.trim()) { return true; }
     if Regex::new(r"^(\w+)\.join\(\w+\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
-    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|title)\(\)|\.replace\([^()]*\))+$")
+    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^\w+\s*\*\s*\d+$")
         .unwrap()
         .captures(e.trim())
         .is_some_and(|c| vars.get(&c[1]) == Some(&T::S))
@@ -742,6 +748,10 @@ fn __mod(a: i64, b: i64) -> i64 { let r = a % b; if r != 0 && ((r < 0) != (b < 0
 fn __modf(a: f64, b: f64) -> f64 { if b == 0.0 { panic!(\"float modulo\"); } let r = a % b; if r != 0.0 && ((r < 0.0) != (b < 0.0)) { r + b } else { r } }
 fn __sat(s: &str, i: i64) -> String { let n = s.chars().count() as i64; let k = if i < 0 { i + n } else { i }; if k < 0 || k >= n { panic!(\"string index out of range\"); } s.chars().skip(k as usize).take(1).collect() }
 fn __sslice(s: &str, a: Option<i64>, b: Option<i64>) -> String { let n = s.chars().count() as i64; let fix = |x: i64| (if x < 0 { x + n } else { x }).clamp(0, n); let (i, j) = (a.map_or(0, fix), b.map_or(n, fix)); s.chars().skip(i as usize).take((j - i).max(0) as usize).collect() }
+fn __srfind(s: &str, t: &str) -> i64 { s.rfind(t).map_or(-1, |p| s[..p].chars().count() as i64) }
+fn __isupper(s: &str) -> bool { s.chars().any(|c| c.is_uppercase()) && s.chars().all(|c| !c.is_lowercase() && !(c.to_lowercase().next() != Some(c) && c.to_uppercase().next() != Some(c))) }
+fn __islower(s: &str) -> bool { s.chars().any(|c| c.is_lowercase()) && s.chars().all(|c| !c.is_uppercase() && !(c.to_lowercase().next() != Some(c) && c.to_uppercase().next() != Some(c))) }
+fn __zfill(s: &str, w: i64) -> String { let n = s.chars().count(); let w = w.max(0) as usize; if n >= w { return s.to_string(); } let (sign, rest) = s.split_at(if s.starts_with(['+', '-']) { 1 } else { 0 }); let z: String = std::iter::repeat('0').take(w - n).collect(); [sign, &z, rest].concat() }
 fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().count() as i64) }
 ");
     s.push_str("fn __pf(x: f64) -> String {\n    if x.fract() == 0.0 && x.abs() < 1e16 { format!(\"{:.1}\", x) } else { format!(\"{}\", x) }\n}\n\n");
