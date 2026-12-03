@@ -728,8 +728,8 @@ fn __dget(d: &Vec<(String, i64)>, k: &str) -> i64 { d.iter().find(|p| p.0 == k).
 fn __dhas(d: &Vec<(String, i64)>, k: &str) -> bool { d.iter().any(|p| p.0 == k) }
 fn __sat(s: &str, i: i64) -> String { let n = s.chars().count() as i64; let k = if i < 0 { i + n } else { i }; if k < 0 || k >= n { panic!(\"string index out of range\"); } s.chars().skip(k as usize).take(1).collect() }
 fn __sslice(s: &str, a: Option<i64>, b: Option<i64>) -> String { let n = s.chars().count() as i64; let fix = |x: i64| (if x < 0 { x + n } else { x }).clamp(0, n); let (i, j) = (a.map_or(0, fix), b.map_or(n, fix)); s.chars().skip(i as usize).take((j - i).max(0) as usize).collect() }
-fn __isdigit(s: &str) -> bool { !s.is_empty() && s.chars().all(|c| c.is_numeric()) }
-fn __isalpha(s: &str) -> bool { !s.is_empty() && s.chars().all(|c| c.is_alphabetic()) }
+fn __isdigit(s: &str) -> bool { !s.is_empty() && s.chars().all(|c| c.is_numeric() && !matches!(c, '¼'..='¾' | '⅐'..='↉')) }
+fn __isalpha(s: &str) -> bool { !s.is_empty() && s.chars().all(|c| c.is_alphabetic() && !c.is_numeric()) }
 fn __title(s: &str) -> String { let mut up = true; let mut o = String::new(); for c in s.chars() { if up { o.extend(c.to_uppercase()); } else { o.extend(c.to_lowercase()); } up = !c.is_alphabetic(); } o }
 fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().count() as i64) }
 ");
