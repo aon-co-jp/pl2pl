@@ -1348,3 +1348,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次はコマンドライン引数を使う C の変換、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: converting C that uses command-line arguments, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C のコマンドライン引数を Python・Go へ / C command-line arguments to Python and Go
+
+**日本語**
+- `c2py` と `c2go` が `main(int argc, char *argv[])` の `argc`、`atoi(argv[i])`、`atof(argv[i])` を変換する。
+- 実測(WSL): 見本 args.c を4通りの引数で実行し、gcc と、変換後の Python・Go の標準出力が一致(`tests/args_e2e.rs`)。単体111件と通し試験が成功。Windows の単体111件も成功(gcc が無いため引数の比較は飛ばす)。
+- 未対応: 文字列としての `argv[i]`(表示や比較)、`strtol` など他の読み方。`c2f`・`c2cpp` などの扱いは変えていない。
+
+**English**
+- `c2py` and `c2go` now convert `argc`, `atoi(argv[i])` and `atof(argv[i])` of `main(int argc, char *argv[])`.
+- Verified on WSL: args.c run with four argument lists gives identical stdout from gcc, Python and Go (`tests/args_e2e.rs`). 111 unit tests and the end-to-end tests pass; the unit tests also pass on Windows (the argument comparison is skipped there, no gcc).
+- Unsupported: using `argv[i]` as a string (printing, comparing) and other parsers such as `strtol`. `c2f`, `c2cpp` and others are unchanged.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は文字列としての `argv`、COBOL の SQL を使う Go 出力の確認、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `argv` as strings, checking the Go output for COBOL with SQL, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
