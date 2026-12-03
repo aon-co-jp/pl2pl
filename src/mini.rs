@@ -166,23 +166,28 @@ fn lower_strlen(src: &str) -> String {
     call.replace_all(src, "pl_len($1)").into_owned()
 }
 
-/// 初期値のない `char s[N];` へ `strcpy(s, x);` だけで書き込む場合、文字列の代入にする。
-/// `x` が文字列定数・名前・引数でない `strcpy` が1つでもあれば、その配列は変えない。
+/// 初期値のない `char s[N];` へ `strcpy(s, x);`・`strcat(s, x);` だけで書き込む場合、文字列の代入にする。
+/// `x` が文字列定数・名前・引数でない書き込みが1つでもあれば、その配列は変えない。
 fn lower_strcpy(src: &str) -> String {
     let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*\w+\s*\]\s*;").unwrap();
     let mut out = src.to_string();
     for c in decl.captures_iter(src) {
         let v = &c[1];
-        let any = Regex::new(&format!(r"\bstrcpy\s*\(\s*{v}\s*,")).unwrap();
+        let any = Regex::new(&format!(r"\bstr(?:cpy|cat)\s*\(\s*{v}\s*,")).unwrap();
         let simple = Regex::new(&format!(
-            r#"\bstrcpy\s*\(\s*{v}\s*,\s*("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)\s*\)\s*;"#
+            r#"\bstr(cpy|cat)\s*\(\s*{v}\s*,\s*("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)\s*\)\s*;"#
         ))
         .unwrap();
         let writes = any.find_iter(&out).count();
         if writes == 0 || writes != simple.find_iter(&out).count() {
             continue;
         }
-        out = simple.replace_all(&out, format!("{v} = $1;")).into_owned();
+        out = simple
+            .replace_all(&out, |m: &regex::Captures| match &m[1] {
+                "cat" => format!("{v} = pl_cat({v}, {});", &m[2]),
+                _ => format!("{v} = {};", &m[2]),
+            })
+            .into_owned();
         out = out.replace(&c[0], &format!("const char *{v} = \"\";"));
     }
     out
