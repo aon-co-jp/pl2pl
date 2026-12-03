@@ -88,9 +88,13 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
 
 /// `str` 変数の添字・スライス・メソッドを Rust の形にする(位置は文字単位)。
 fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
-    let mut o = e.to_string();
+    let mut o = Regex::new(r#"("[^"]*"|'[^']*')\.join\((\w+)\)"#).unwrap().replace_all(e, |c: &regex::Captures| {
+        if SLISTS.with(|l| l.borrow().contains(&c[2].to_string())) { format!("{}.join(\"{}\")", &c[2], &c[1][1..c[1].len() - 1]) } else { c[0].to_string() }
+    }).into_owned();
     for (n, _) in vars.iter().filter(|(_, t)| **t == T::S) {
         let n = regex::escape(n);
+        let rev = Regex::new(&format!(r"(^|[^.\w]){n}\[\s*:\s*:\s*-1\s*\]")).unwrap();
+        o = rev.replace_all(&o, format!("${{1}}{n}.chars().rev().collect::<String>()").as_str()).into_owned();
         let slice = Regex::new(&format!(r"(^|[^.\w]){n}\[([^\[\]:]*):([^\[\]:]*)\]")).unwrap();
         o = slice.replace_all(&o, |c: &regex::Captures| {
             let b = |x: &str| if x.trim().is_empty() { "None".to_string() } else { format!("Some({})", x.trim()) };
@@ -110,6 +114,7 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
 
 /// 添字・スライス・文字列を返すメソッドの式かどうか。
 fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
+    if Regex::new(r#"^("[^"]*"|'[^']*')\.join\(\w+\)$"#).unwrap().is_match(e.trim()) { return true; }
     Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip)\(\)|\.replace\([^()]*\))$")
         .unwrap()
         .captures(e.trim())
@@ -519,6 +524,12 @@ impl {} {{
             vars.insert(c[1].to_string(), T::S);
             sink.push_str(&format!("{pad}for {} in {}.iter().map(|p| p.0.clone()) {{\n", &c[1], &c[2]));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*(\w+|"[^"]*")\.split\(("[^"]*"|'[^']*')?\)$"#).unwrap().captures(t).filter(|c| c[2].starts_with('"') || vars.get(&c[2]) == Some(&T::S)) {
+            LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
+            SLISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
+            let call = match c.get(3) { Some(m) => format!("split(\"{}\")", &m.as_str()[1..m.as_str().len() - 1]), None => "split_whitespace()".to_string() };
+            let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
+            sink.push_str(&format!("{pad}let mut {}: Vec<String> = {}.{call}.map(String::from).collect();\n", &c[1], &c[2]));
         } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*\[\s*["'](.*)\]$"#).unwrap().captures(t) {
             LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
             SLISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
@@ -598,7 +609,7 @@ impl {} {{
                     }
                     f.push(fs);
                 } else
-                if x.starts_with('"') || x.starts_with('\'') {
+                if (x.starts_with('"') || x.starts_with('\'')) && !is_str_op(&x, &vars) {
                     f.push(x[1..x.len() - 1].replace('{', "{{").replace('}', "}}"));
                 } else if is_float(&x, &vars, &fns) {
                     f.push("{}".into());
@@ -727,7 +738,10 @@ fn list_fix(s: &str) -> String {
         let ty = if FLISTS.with(|l| l.borrow().contains(&n)) { "f64" } else { "i64" };
         o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<{ty}>()"));
         let re = Regex::new(&format!(r"\b{}\[([^\]]+)\]", regex::escape(&n))).unwrap();
-        o = re.replace_all(&o, |c: &regex::Captures| format!("{n}[({}) as usize]", &c[1])).into_owned();
+        o = re.replace_all(&o, |c: &regex::Captures| match c[1].trim().strip_prefix('-').filter(|k| !k.is_empty() && k.chars().all(|d| d.is_ascii_digit())) {
+            Some(k) => format!("{n}[{n}.len() - {k}]"),
+            None => format!("{n}[({}) as usize]", &c[1]),
+        }).into_owned();
     }
     // リストを受け取るユーザー関数の呼び出しでは、実引数を &mut にする
     let lps: Vec<(String, Vec<usize>)> = LISTPARAMS.with(|m| m.borrow().iter().map(|(k, v)| (k.clone(), v.clone())).collect());
