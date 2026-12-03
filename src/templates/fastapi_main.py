@@ -2,17 +2,18 @@
 
 呼び出し: POST /cobol_to.Program/Run  {"program": "名前"}(Connect の JSON 形式)
 """
+import asyncio
 import json
 
 from fastapi import FastAPI, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import run_program
 
 MAX_BODY = 64 * 1024
-STATUS = {"invalid_argument": 400, "not_found": 404, "resource_exhausted": 413}
+TIMEOUT = 30
+STATUS = {"invalid_argument": 400, "not_found": 404, "resource_exhausted": 413, "deadline_exceeded": 504}
 
 web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -49,7 +50,12 @@ async def run(request: Request) -> JSONResponse:
         return reply({"code": "invalid_argument"})
     if not isinstance(data, dict) or not isinstance(data.get("program"), str):
         return reply({"code": "invalid_argument"})
-    return reply(await run_in_threadpool(run_program, data))
+    # 同期処理は別スレッドで動かし、時間切れなら待つのをやめて 504 を返す
+    job = asyncio.get_running_loop().run_in_executor(None, run_program, data)
+    try:
+        return reply(await asyncio.wait_for(job, TIMEOUT + 1))
+    except TimeoutError:
+        return reply({"code": "deadline_exceeded"})
 
 
 web.mount("/", StaticFiles(directory="web", html=True, check_dir=False), name="web")
