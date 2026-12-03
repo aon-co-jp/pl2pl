@@ -3092,7 +3092,24 @@ fn mask_unsigned32(src: &str) -> String {
     let mut names: Vec<String> = decl.captures_iter(src).map(|c| c[1].to_string()).collect();
     names.sort();
     names.dedup();
-    let mut out = src.to_string();
+    // `printf("%u", u - v)` の `%u` の引数も丸める(括弧や文字列を含まない引数の並びだけ)
+    let call = Regex::new(r#"\bprintf\s*\(\s*("(?:[^"\\\n]|\\.)*")\s*,([^()"'\n;]*)\)\s*;"#).unwrap();
+    let spec = Regex::new(r"%[-+ #0-9.*]*(?:hh|h|ll|l|z)?([a-zA-Z%])").unwrap();
+    let mut out = call
+        .replace_all(src, |m: &regex::Captures| {
+            let kinds: Vec<bool> = spec.captures_iter(&m[1]).filter(|c| &c[1] != "%").map(|c| c.get(0).unwrap().as_str().ends_with('u') && !c[0].contains('l') && !c[0].contains('*')).collect();
+            let args: Vec<String> = m[2]
+                .split(',')
+                .map(str::trim)
+                .enumerate()
+                .map(|(k, a)| {
+                    let uses = names.iter().any(|n| Regex::new(&format!(r"(^|[^.\w]){n}($|[^\w\[.])")).unwrap().is_match(a));
+                    if uses && kinds.get(k) == Some(&true) && a.contains(['-', '+', '*', '~', '<']) { format!("({a}) & 4294967295") } else { a.to_string() }
+                })
+                .collect();
+            format!("printf({}, {});", &m[1], args.join(", "))
+        })
+        .into_owned();
     for n in names {
         // 同じ名前が別の型でも宣言されていれば触らない
         let other = Regex::new(&format!(r"\b(?:char|int|long|short|float|double|int\d+_t|size_t)[ \t\*]+{n}\b")).unwrap();
@@ -3145,8 +3162,9 @@ fn simplify_unsigned(src: &str) -> String {
                 l = re.replace_all(&l, to.as_str()).into_owned();
             }
             l = ulong.replace_all(&l, "unsigned").into_owned();
-            l = suffix.replace_all(&l, "$1").into_owned();
-            pct.replace_all(&l, "%${1}${2}d").into_owned()
+            // `%08u` の `08u` を数値の接尾辞と取り違えないよう、書式を先に直す
+            l = pct.replace_all(&l, "%${1}${2}d").into_owned();
+            suffix.replace_all(&l, "$1").into_owned()
         })
         .collect::<Vec<_>>()
         .join("\n")

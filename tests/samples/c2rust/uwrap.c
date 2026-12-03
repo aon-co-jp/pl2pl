@@ -25,5 +25,9 @@ int main(void) {
     h <<= 5;
     h ^= 12345;
     printf("%u\n", h);
+    unsigned p = 2;
+    unsigned q = 9;
+    printf("%u %u %d %u\n", p - q, p * q, 7, q - p);
+    printf("[%08u] %u\n", p + 1, k + 2);
     return 0;
 }
