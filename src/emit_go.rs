@@ -146,6 +146,13 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                 o.push_str(&format!("{ind}for {} {{\n", ty_of.expr(c, None)));
                 d += 1;
             }
+            St::WhileRead { vars } => {
+                u.fmt = true;
+                let v: Vec<String> = vars.iter().map(|v| format!("&{}", v.0)).collect();
+                let n = vars.len();
+                o.push_str(&format!("{ind}for {{\n{ind}\tif n, _ := fmt.Scan({}); n != {n} {{\n{ind}\t\tbreak\n{ind}\t}}\n", v.join(", ")));
+                d += 1;
+            }
             St::If(c) => {
                 o.push_str(&format!("{ind}if {} {{\n", ty_of.expr(c, None)));
                 d += 1;

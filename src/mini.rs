@@ -44,6 +44,8 @@ pub enum St {
     Continue,
     /// `scanf("%d %lf", &n, &x);`。読めない所からは元の値を残す。
     Read { vars: Vec<(String, Ty)> },
+    /// `while (scanf("%d", &x) == 1) {`。全部読めた間だけ繰り返す。
+    WhileRead { vars: Vec<(String, Ty)> },
 }
 
 fn todo(out: &mut Vec<St>, rep: &mut Vec<String>, tag: &str, name: &str, i: usize, l: &str) {
@@ -220,6 +222,14 @@ fn grid_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
     (dims.0 > 0 && dims.1 > 0 && rows.len() <= dims.0).then(|| St::Grid { name: c[1].to_string(), ty, dims, rows })
 }
 
+/// 繰り返しの条件が「全部読めた」の `scanf`。
+fn while_scanf(line: &str) -> Option<St> {
+    let re = Regex::new(r"^while\s*\(\s*(scanf\s*\(.*\))\s*==\s*(\d+)\s*\)\s*\{$").unwrap();
+    let c = re.captures(line)?;
+    let St::Read { vars } = scanf_stmt(&format!("{};", &c[1]))? else { return None };
+    (c[2].parse() == Ok(vars.len())).then_some(St::WhileRead { vars })
+}
+
 /// 数値だけを読む `scanf`。変数は `&名前` の形に限る(配列や文字列は `None`)。
 fn scanf_stmt(line: &str) -> Option<St> {
     let c = Regex::new(r#"^scanf\s*\(\s*"([^"\\]*)"\s*,(.*)\)\s*;$"#).unwrap().captures(line)?;
@@ -317,6 +327,9 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
             }
         } else if elsere.is_match(&l) {
             out.push(St::Else);
+        } else if let Some(st) = while_scanf(&l) {
+            out.push(st);
+            depth += 1;
         } else if let Some(c) = whilere.captures(&l) {
             out.push(St::While(c[1].trim().into()));
             depth += 1;
@@ -665,6 +678,7 @@ pub fn emit_c(sts: &[St], tag: &str, rep: &mut Vec<String>) -> String {
                 o.push_str(&format!("{ind}for (int {var} = {from}; {var} {cmp} {to}; {inc}) {{\n"));
                 d += 1;
             }
+            St::WhileRead { .. } => {}
             St::While(c) => {
                 o.push_str(&format!("{ind}while ({c}) {{\n"));
                 d += 1;
@@ -812,6 +826,7 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                 o.push_str(&format!("{ind}do {var} = {f}, {t}{st}\n"));
                 d += 1;
             }
+            St::WhileRead { .. } => {}
             St::While(c) => {
                 o.push_str(&format!("{ind}do while ({})\n", f_expr(c)));
                 d += 1;
@@ -951,6 +966,11 @@ pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<
                 let names: Vec<&str> = vars.iter().map(|v| v.0.as_str()).collect();
                 *s = St::Todo(format!("scanf: {}", names.join(", ")));
             }
+            if matches!(s, St::WhileRead { .. }) {
+                // ブロックの対応を崩さないよう、実行されない while にする
+                rep.push(format!("scanf は未対応({tag})"));
+                *s = St::While("1 == 0 /* TODO: scanf */".into());
+            }
         }
     }
     if !matches!(tag, "c2py" | "c2f" | "rust2c" | "rust2go") {
@@ -964,7 +984,7 @@ pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<
             .iter()
             .take_while(|s| {
                 match s {
-                    St::For { .. } | St::While(_) | St::If(_) => depth += 1,
+                    St::For { .. } | St::While(_) | St::WhileRead { .. } | St::If(_) => depth += 1,
                     St::End => depth -= 1,
                     _ => {}
                 }
