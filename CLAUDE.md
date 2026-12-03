@@ -674,3 +674,7 @@ English: variadic wrappers using `vfprintf(stdout/stderr, fmt, ap)` are inlined 
 ## 2026-12-03 c2rust: vsnprintf / snprintf
 日本語: vsnprintf・vsprintf へ渡すだけの可変長ラッパーを呼び出し側へ展開。snprintf が指定の大きさで切り詰めるように修正(以前は切り詰めず書き込んでいた)。c_vsnprintf.c が gcc と一致、cargo test 全件成功。
 English: wrappers forwarding to vsnprintf/vsprintf are inlined at call sites. Fixed snprintf to truncate to the given size (it previously wrote the whole string). c_vsnprintf.c matches gcc; all cargo tests pass.
+
+## 2026-12-03 py2rust: type hints / kwargs
+日本語: 型注釈つきの def、メソッドとコンストラクターのキーワード引数・既定値、利用者の main() との名前衝突に対応(p24.py)。py2rust の全24サンプルが python3 と出力一致、cargo test 全件成功。型注釈は読み捨てで、引数は整数として扱う。
+English: handles annotated defs, keyword/default arguments for methods and constructors, and a user main() clashing with Rust main (p24.py). All 24 py2rust samples match python3; all cargo tests pass. Hints are discarded and parameters are treated as integers.
