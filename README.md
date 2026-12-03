@@ -654,3 +654,7 @@ English: `%u` arguments with parentheses or function calls (up to two levels) no
 ## 2026-12-03 py2rust: more str methods
 日本語: `isupper`・`islower`・`rfind`・`lstrip`・`rstrip`・`zfill`・`文字列 * 整数` に対応。Python と出力一致(40/40 サンプル)、テスト成功。未対応: `swapcase`、`s[0] * 3` のような式への掛け算、`print` 内の三項演算子。
 English: Added `isupper`, `islower`, `rfind`, `lstrip`, `rstrip`, `zfill` and `str * int`. Output matches Python (40/40 samples); tests pass. Not yet: `swapcase`, repeating an expression like `s[0] * 3`, ternaries inside `print`.
+
+## 2026-12-03 py2rust: ternary in print
+日本語: `print("a" if 条件 else "b")`(両方が文字列リテラル)に対応。Python と出力一致(41/41 サンプル)、テスト成功。未対応: 文字列以外の分岐や変数の分岐を持つ三項演算子、`swapcase`、`s[0] * 3`。
+English: Added `print("a" if cond else "b")` when both branches are string literals. Output matches Python (41/41 samples); tests pass. Not yet: ternaries with non-string or variable branches, `swapcase`, `s[0] * 3`.
