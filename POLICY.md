@@ -1237,3 +1237,19 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は文字配列(`char s[]`)の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: character arrays (`char s[]`), and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の文字配列(char s[])を Python・Go へ変換 / C character arrays to Python and Go
+
+**日本語**
+- `c2py` と `c2go` が、文字列定数で初期化し、文字列全体としてだけ使う文字配列(`char name[] = "taro";`)を変換する。
+- 実測: 見本 chararr.c で gcc と変換後の出力が WSL の通し試験で一致。単体112件と通し試験が WSL で成功。Windows の単体112件も成功(gcc 比較は飛ばす)。
+- 未対応: 添字、`strcpy`・`sprintf`・`scanf` などで書き換える配列、`strlen`、初期値のない配列。配列を自作の関数の中で書き換える形は確認していない。
+
+**English**
+- `c2py` and `c2go` now convert character arrays that are initialised with a string literal and used only as whole strings (`char name[] = "taro";`).
+- Verified: for the sample chararr.c, gcc output matches the converted output in the WSL end-to-end test. 112 unit tests and the end-to-end tests pass on WSL; the 112 unit tests also pass on Windows (gcc comparisons are skipped there).
+- Unsupported: indexing, arrays modified through `strcpy`, `sprintf`, `scanf` and the like, `strlen`, arrays without an initialiser. Modifying an array inside your own function was not checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `strlen` の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `strlen`, and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.

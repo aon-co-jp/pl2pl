@@ -34,7 +34,7 @@ fn stdin_outputs_match() {
         eprintln!("未確認: gcc / python3 が無いので標準入力の通し試験を飛ばす");
         return;
     }
-    for (name, inputs) in [("sum", INPUTS), ("loop", LOOP_INPUTS), ("strvar", INPUTS), ("strfn", INPUTS), ("strret", INPUTS)] {
+    for (name, inputs) in [("sum", INPUTS), ("loop", LOOP_INPUTS), ("strvar", INPUTS), ("strfn", INPUTS), ("strret", INPUTS), ("chararr", INPUTS)] {
         compare(name, inputs);
     }
 }
