@@ -25,6 +25,8 @@ pub enum Part {
 #[derive(Clone, Debug, PartialEq)]
 pub enum St {
     Decl { name: String, ty: Ty, init: Option<String> },
+    /// 固定長の 1 次元配列。足りない初期値は 0(C と同じ)。
+    Array { name: String, ty: Ty, len: usize, init: Vec<String> },
     Assign { lhs: String, op: String, rhs: String },
     For { var: String, from: String, to: String, incl: bool, down: bool, step: String },
     While(String),
@@ -52,10 +54,10 @@ fn split_args(s: &str) -> Vec<String> {
         if c == '"' && prev != '\\' {
             q = !q;
         }
-        if !q && (c == '(' || c == '[') {
+        if !q && (c == '(' || c == '[' || c == '{') {
             d += 1;
         }
-        if !q && (c == ')' || c == ']') {
+        if !q && (c == ')' || c == ']' || c == '}') {
             d -= 1;
         }
         if c == ',' && d == 0 && !q {
@@ -178,6 +180,20 @@ pub(crate) fn rust_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<
         .collect()
 }
 
+/// `a[3]` / `a[]` と `{..}` の初期値を読む。長さが定数でない・多次元などは `None`。
+fn array_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
+    let c = Regex::new(r"^([A-Za-z_]\w*)\s*\[\s*(\d*)\s*\]$").unwrap().captures(decl)?;
+    let init = match init {
+        Some(v) => split_args(v.trim().strip_prefix('{')?.strip_suffix('}')?),
+        None => vec![],
+    };
+    if init.iter().any(|v| v.contains(['{', '"'])) {
+        return None;
+    }
+    let len = if c[2].is_empty() { init.len() } else { c[2].parse().ok()? };
+    (len > 0 && init.len() <= len).then(|| St::Array { name: c[1].to_string(), ty, len, init })
+}
+
 // ---------------- C → 中間表現 ----------------
 
 pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
@@ -193,7 +209,7 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     let elsere = Regex::new(r"^\}\s*else\s*\{$").unwrap();
     let printf = Regex::new(r#"^printf\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?\)\s*;$"#).unwrap();
     let puts = Regex::new(r#"^puts\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*;$"#).unwrap();
-    let assign = Regex::new(r"^([A-Za-z_]\w*)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
+    let assign = Regex::new(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\])?)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
     let incdec = Regex::new(r"^(?:(\w+)\s*(\+\+|--)|(\+\+|--)\s*(\w+))\s*;$").unwrap();
     let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
     let mut out = vec![];
@@ -269,6 +285,12 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
                     Some((a, b)) => (a.trim().to_string(), Some(b.trim().to_string())),
                     None => (v.trim().to_string(), None),
                 };
+                if n.contains('[') && !n.contains('*') {
+                    if let Some(a) = array_decl(&n, ty, init.as_deref()) {
+                        out.push(a);
+                        continue;
+                    }
+                }
                 if n.contains('[') || n.contains('*') {
                     todo(&mut out, rep, "配列・ポインタ", name, i, &l);
                     break;
@@ -575,6 +597,9 @@ pub fn emit_c(sts: &[St], tag: &str, rep: &mut Vec<String>) -> String {
         match s {
             St::Decl { name, ty, init } => o.push_str(&format!("{ind}{} {name} = {};\n", c_ty(*ty), init.clone().unwrap_or_else(|| "0".into()))),
             St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{lhs} {op}= {rhs};\n")),
+            // guard_bounds で TODO に置き換わる(念のための出力)
+            St::Array { name, .. } => o.push_str(&format!("{ind}/* TODO: array {name} */
+")),
             St::For { var, from, to, incl, down, step } => {
                 let cmp = match (down, incl) {
                     (false, false) => "<",
@@ -721,6 +746,8 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                 };
                 o.push_str(&format!("{ind}{lhs} = {v}\n"));
             }
+            St::Array { name, .. } => o.push_str(&format!("{ind}! TODO: array {name}
+")),
             St::For { var, from, to, incl, down, step } => {
                 let (f, t, st) = (f_expr(from), f_expr(to), f_expr(step));
                 let t = match (incl, down) {
@@ -855,6 +882,15 @@ fn prog_name(name: &str) -> String {
 /// その場合はループの前に TODO を入れてレポートに残す。
 pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<St> {
     let mut out = sts.to_vec();
+    if matches!(tag, "c2f" | "rust2c" | "c2cpp" | "rust2f") {
+        for s in out.iter_mut() {
+            if let St::Array { name, ty, len, init } = s {
+                rep.push(format!("配列 {name} は未対応({tag})"));
+                let v = if init.is_empty() { String::new() } else { format!(" = {{{}}}", init.join(", ")) };
+                *s = St::Todo(format!("{} {name}[{len}]{v};", c_ty(*ty)));
+            }
+        }
+    }
     if !matches!(tag, "c2py" | "c2f" | "rust2c" | "rust2go") {
         return out;
     }
@@ -873,7 +909,10 @@ pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<
                 depth > 0
             })
             .find_map(|s| match s {
-                St::Assign { lhs, .. } if word.find_iter(to).chain(word.find_iter(step)).any(|w| w.as_str() == lhs) => Some(lhs.clone()),
+                St::Assign { lhs, .. } => {
+                    let base = lhs.split('[').next().unwrap_or(lhs);
+                    word.find_iter(to).chain(word.find_iter(step)).any(|w| w.as_str() == base).then(|| base.to_string())
+                }
                 _ => None,
             });
         if let Some(v) = changed {

@@ -968,3 +968,21 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は配列の変換対応と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: array conversion and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の1次元配列を Python・Go へ変換 / C one-dimensional arrays to Python and Go
+
+**日本語**
+- `c2py` と `c2go` が、固定長の1次元配列(`int a[6] = {..};`、`double w[] = {..};`、`a[i] = x`、`a[i] += x`)を変換する。足りない初期値は C と同じく0。
+- `c2f`・`rust2c`・`rust2f`・`c2cpp` は配列に未対応で、TODO とレポートに残す。
+- 実測(WSL): 配列の見本で gcc と、変換後の Python・Go の標準出力が一致。単体110件と通し試験が成功。
+- 制限: 多次元・長さが定数でない配列・配列を引数に渡す関数は未対応。範囲外の添字は C と結果が違う(Python の負の添字は末尾を指し、Go は停止する)。`a[i]++` は未対応(TODO)。
+
+**English**
+- `c2py` and `c2go` now convert fixed-size one-dimensional arrays (`int a[6] = {..};`, `double w[] = {..};`, `a[i] = x`, `a[i] += x`). Missing initialisers are zero, as in C.
+- `c2f`, `rust2c`, `rust2f` and `c2cpp` do not support arrays and report a TODO.
+- Verified on WSL: for the array sample, gcc output matches the converted Python and Go. 110 unit tests and the end-to-end tests pass.
+- Limits: no multi-dimensional arrays, non-constant lengths or array parameters. Out-of-range indexes behave differently from C (a negative index counts from the end in Python; Go panics). `a[i]++` is unsupported (TODO).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `a[i]++`、配列を引数に渡す関数、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `a[i]++`, array parameters, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
