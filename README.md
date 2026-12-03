@@ -1154,3 +1154,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `#if` / `#ifdef` の扱いと PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: handling `#if` / `#ifdef`, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の #ifdef / #if 0 に対応 / C #ifdef and #if 0
+
+**日本語**
+- `#ifdef` `#ifndef` `#else` `#endif` `#if 0` `#if 1` `#if defined(X)` `#if !defined(X)` で外れる行を取り除いてから変換する。以前は両方の枝が混ざって出力されていた。
+- 実測(WSL): 見本 c12.c で gcc と、変換後の Go・Python の標準出力が一致。単体111件と通し試験が成功。Windows の単体111件も成功(gcc 比較は飛ばす)。
+- 制限: その他の `#if` の式と `#elif` は解釈せず、全部の行を残してレポートに出す。`_` で始まる名前(コンパイラや OS が定義するもの)は未定義とみなしてレポートに出すため、OS ごとの分岐は gcc と結果が違うことがある。`#include` した先の定義と `-D` の指定は見ない。
+
+**English**
+- Lines excluded by `#ifdef`, `#ifndef`, `#else`, `#endif`, `#if 0`, `#if 1`, `#if defined(X)` and `#if !defined(X)` are removed before conversion. Previously both branches ended up in the output.
+- Verified on WSL: for the sample c12.c, gcc output matches the converted Go and Python. 111 unit tests and the end-to-end tests pass; the unit tests also pass on Windows (gcc comparisons are skipped there).
+- Limits: other `#if` expressions and `#elif` are not interpreted; all lines are kept and reported. Names starting with `_` (compiler or OS macros) are treated as undefined and reported, so OS-specific branches may differ from gcc. Definitions from `#include`d files and `-D` options are not considered.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次はポインタ引数と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: pointer parameters, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
