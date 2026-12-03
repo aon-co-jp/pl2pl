@@ -106,6 +106,26 @@ const AXUM_MAIN: &str = include_str!("templates/axum_main.rs");
 
 const POEM_MAIN: &str = include_str!("templates/poem_main.rs");
 
+const RPOREA_MAIN: &str = include_str!("templates/rporea_main.rs");
+
+/// 画面なし(frontend=none)のときは、画面の部分(web-begin〜web-end と // web の行)を取り除く。
+fn without_web(main: &str) -> String {
+    let mut skip = false;
+    let mut out = String::new();
+    for line in main.lines() {
+        match line.trim() {
+            "// web-begin" => skip = true,
+            "// web-end" => skip = false,
+            t if skip || t.ends_with("// web") => {}
+            _ => {
+                out.push_str(line);
+                out.push(char::from(10));
+            }
+        }
+    }
+    out
+}
+
 const RPOEM_MAIN: &str = r#"// RPoem / RPoRea の入口: open-runo-connect-server の Service として `cobol_to.Program/Run` を提供する。
 // 1 つの口で gRPC / gRPC-web / Connect(JSON も可)を受ける。登録表 cobol_to_out::PROGRAMS を呼ぶ。
 // 外部の CALL が未登録のプログラムなどで落ちても、サーバーは止まらずエラーを返す。
@@ -135,6 +155,7 @@ fn plain(status: u16, content_type: &str, body: &'static str) -> hyper::Response
 }
 
 async fn route(svc: &Programs, req: hyper::Request<Incoming>) -> hyper::Response<open_runo_connect_server::Body> {
+    // web-begin
     if req.method() == hyper::Method::GET {
         return match req.uri().path() {
             "/" | "/index.html" => plain(200, "text/html; charset=utf-8", include_str!("../web/index.html")),
@@ -143,6 +164,7 @@ async fn route(svc: &Programs, req: hyper::Request<Incoming>) -> hyper::Response
             _ => plain(404, "text/plain; charset=utf-8", "not found"),
         };
     }
+    // web-end
     let declared = req.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<usize>().ok());
     if declared.is_some_and(|n| n > MAX_BODY) {
         return plain(413, "application/json", "{\"code\":\"resource_exhausted\"}");
@@ -283,6 +305,12 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         }
         _ => {}
     }
+    // rporea は画面を Reaxt の SSR(src/main.rs)で作るので、静的な index.html は置かない
+    if s.backend == "rporea" && s.frontend != "none" {
+        let _ = std::fs::remove_file(out.join("web/index.html"));
+        w(out, "web/README.md", "画面は src/main.rs の Reaxt(SSR)です。app.js と style.css を配ります。WASM 化はまだ行っていません。
+");
+    }
     if s.is_python() {
         let extra = match s.db.as_str() {
             "none" => "",
@@ -301,6 +329,7 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     let (web_dep0, main_rs) = match s.backend.as_str() {
         "rust-axum" => ("axum = \"0.8\"\ntower-http = { version = \"0.7\", features = [\"fs\", \"set-header\"] }\nserde_json = \"1\"\n".to_string(), AXUM_MAIN),
         "rust-poem" => ("poem = { version = \"3\", features = [\"static-files\"] }\nserde_json = \"1\"\n".to_string(), POEM_MAIN),
+        "rporea" => (rporea_deps(), RPOREA_MAIN),
         _ => (rpoem_deps(), RPOEM_MAIN), // RPoem / RPoRea: RPoem の open-runo-connect-server に載せる(置き場所は環境変数 RPOEM_DIR、既定 ../RPoem)
     };
     let web_dep: &str = &web_dep0;
@@ -315,9 +344,21 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     }
     let cargo = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
     put("Cargo.toml", &cargo_with(&cargo, &deps));
-    put("src/main.rs", main_rs);
+    let main_rs = match s.frontend.as_str() {
+        "none" => without_web(main_rs),
+        _ => main_rs.to_string(),
+    };
+    put("src/main.rs", &main_rs);
     put(".github/dependabot.yml", DEPENDABOT);
     n
+}
+
+fn rporea_deps() -> String {
+    let r = std::env::var("RPOREA_DIR").unwrap_or_else(|_| "../RPoRea".into()).replace(char::from(92), "/");
+    format!("rporea = {{ path = \"{r}/rporea\" }}
+serde_json = \"1\"
+tokio = {{ version = \"1\", features = [\"macros\", \"rt-multi-thread\"] }}
+")
 }
 
 fn rpoem_deps() -> String {
@@ -489,5 +530,20 @@ end program h
         let c = cargo_with("[package]\nname = \"x\"\n\n[lib]\npath = \"a\"\n\n[[bin]]\npath = \"b\"\n\n[dependencies]\ntokio = \"1\"\nkeep = \"1\"\n", "tokio = \"1\"\n");
         assert_eq!((c.matches("[lib]").count(), c.matches("[[bin]]").count(), c.matches("tokio =").count()), (1, 1, 1));
         assert!(c.contains("keep ="));
+    }
+}
+
+#[cfg(test)]
+mod rporea_tests {
+    use super::*;
+
+    #[test]
+    fn rporea_uses_its_own_entry_and_none_drops_web() {
+        assert!(RPOREA_MAIN.contains("rporea::serve"));
+        for main in [RPOREA_MAIN, RPOEM_MAIN] {
+            assert!(main.contains("include_"));
+            assert!(!without_web(main).contains("include_"));
+        }
+        assert!(rporea_deps().contains("rporea = { path = "));
     }
 }
