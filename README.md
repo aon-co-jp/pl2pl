@@ -542,3 +542,7 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 ## 2026-12-03 c2rust: vfprintf
 日本語: `vfprintf(stdout/stderr, fmt, ap)` を使う可変長ラッパーを呼び出し側へ展開(c_vfprintf.c が gcc と標準出力・標準エラーとも一致、cargo test 全件成功)。未対応: vsnprintf ラッパー、書式が文字列リテラルでない呼び出し。
 English: variadic wrappers using `vfprintf(stdout/stderr, fmt, ap)` are inlined at call sites (c_vfprintf.c matches gcc on stdout and stderr; all cargo tests pass). Not yet: vsnprintf wrappers, non-literal formats.
+
+## 2026-12-03 c2rust: vsnprintf / snprintf
+日本語: vsnprintf・vsprintf へ渡すだけの可変長ラッパーを呼び出し側へ展開。snprintf が指定の大きさで切り詰めるように修正(以前は切り詰めず書き込んでいた)。c_vsnprintf.c が gcc と一致、cargo test 全件成功。
+English: wrappers forwarding to vsnprintf/vsprintf are inlined at call sites. Fixed snprintf to truncate to the given size (it previously wrote the whole string). c_vsnprintf.c matches gcc; all cargo tests pass.
