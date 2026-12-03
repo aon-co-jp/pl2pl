@@ -83,7 +83,37 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     s = Regex::new(r"(-?\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "i64::rem_euclid($1, $2)").into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| if vars.get(&c[1]) == Some(&T::S) { format!("({}.chars().count() as i64)", &c[1]) } else { c[0].to_string() }).into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
-    str_args(&list_fix(&fill_defaults(&s)))
+    str_ops(&str_args(&list_fix(&fill_defaults(&s))), vars)
+}
+
+/// `str` 変数の添字・スライス・メソッドを Rust の形にする(位置は文字単位)。
+fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
+    let mut o = e.to_string();
+    for (n, _) in vars.iter().filter(|(_, t)| **t == T::S) {
+        let n = regex::escape(n);
+        let slice = Regex::new(&format!(r"(^|[^.\w]){n}\[([^\[\]:]*):([^\[\]:]*)\]")).unwrap();
+        o = slice.replace_all(&o, |c: &regex::Captures| {
+            let b = |x: &str| if x.trim().is_empty() { "None".to_string() } else { format!("Some({})", x.trim()) };
+            format!("{}__sslice(&{n}, {}, {})", &c[1], b(&c[2]), b(&c[3]))
+        }).into_owned();
+        let at = Regex::new(&format!(r"(^|[^.\w&]){n}\[([^\[\]:]+)\]")).unwrap();
+        o = at.replace_all(&o, format!("${{1}}__sat(&{n}, $2)").as_str()).into_owned();
+        for (from, to) in [("upper()", "to_uppercase()"), ("lower()", "to_lowercase()"), ("strip()", "trim().to_string()"), ("startswith(", "starts_with("), ("endswith(", "ends_with(")] {
+            let re = Regex::new(&format!(r"(^|[^.\w]){n}\.{}", regex::escape(from))).unwrap();
+            o = re.replace_all(&o, format!("${{1}}{n}.{to}").as_str()).into_owned();
+        }
+        let find = Regex::new(&format!(r#"(^|[^.\w]){n}\.find\(("[^"]*"|\w+)\)"#)).unwrap();
+        o = find.replace_all(&o, format!("${{1}}__sfind(&{n}, &$2)").as_str()).into_owned();
+    }
+    o
+}
+
+/// 添字・スライス・文字列を返すメソッドの式かどうか。
+fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
+    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip)\(\)|\.replace\([^()]*\))$")
+        .unwrap()
+        .captures(e.trim())
+        .is_some_and(|c| vars.get(&c[1]) == Some(&T::S))
 }
 
 fn split_args(s: &str) -> Vec<String> {
@@ -460,6 +490,10 @@ impl {} {{
         } else if t == "finally:" {
             sink.push_str(&format!("{pad}{{\n"));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r#"^for\s+(\w+)\s+in\s+("[^"]*"|\w+):$"#).unwrap().captures(t).filter(|c| c[2].starts_with('"') || vars.get(&c[2]) == Some(&T::S)) {
+            vars.insert(c[1].to_string(), T::S);
+            sink.push_str(&format!("{pad}for {} in {}.chars().map(|c| c.to_string()) {{\n", &c[1], &c[2]));
+            stack.push((ind, false));
         } else if let Some(c) = Regex::new(r#"^raise\s+\w+\((.*)\)$"#).unwrap().captures(t) {
             let m = c[1].trim();
             if m.is_empty() { sink.push_str(&format!("{pad}panic!(\"error\");\n")); } else { sink.push_str(&format!("{pad}panic!(\"{{}}\", {});\n", conv_str(m, &vars))); }
@@ -543,7 +577,7 @@ impl {} {{
                     f.push("{}".into());
                     a.push(r);
                 } else
-                if (Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) || x.ends_with(')') && x.split_once('(').is_some_and(|(n, _)| fns.get(n) == Some(&T::B))) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
+                if (Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) || x.ends_with(')') && x.split_once('(').is_some_and(|(n, _)| fns.get(n) == Some(&T::B) || n.ends_with(".startswith") || n.ends_with(".endswith"))) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, ftype(&x, &vars), &vars)));
                 } else
@@ -642,6 +676,9 @@ impl {} {{
     s.push_str("fn __dset(d: &mut Vec<(String, i64)>, k: String, v: i64) { for p in d.iter_mut() { if p.0 == k { p.1 = v; return; } } d.push((k, v)); }
 fn __dget(d: &Vec<(String, i64)>, k: &str) -> i64 { d.iter().find(|p| p.0 == k).map(|p| p.1).unwrap_or(0) }
 fn __dhas(d: &Vec<(String, i64)>, k: &str) -> bool { d.iter().any(|p| p.0 == k) }
+fn __sat(s: &str, i: i64) -> String { let n = s.chars().count() as i64; let k = if i < 0 { i + n } else { i }; if k < 0 || k >= n { panic!(\"string index out of range\"); } s.chars().skip(k as usize).take(1).collect() }
+fn __sslice(s: &str, a: Option<i64>, b: Option<i64>) -> String { let n = s.chars().count() as i64; let fix = |x: i64| (if x < 0 { x + n } else { x }).clamp(0, n); let (i, j) = (a.map_or(0, fix), b.map_or(n, fix)); s.chars().skip(i as usize).take((j - i).max(0) as usize).collect() }
+fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().count() as i64) }
 ");
     s.push_str("fn __pf(x: f64) -> String {\n    if x.fract() == 0.0 && x.abs() < 1e16 { format!(\"{:.1}\", x) } else { format!(\"{}\", x) }\n}\n\n");
     s.push_str(&fn_out);
@@ -712,7 +749,7 @@ thread_local! { static FLISTS: std::cell::RefCell<Vec<String>> = std::cell::RefC
 /// 文字列式か(引用符つきリテラル・文字列変数・str() を含む)。
 fn is_strexpr(e: &str, vars: &HashMap<String, T>) -> bool {
     let t = e.trim();
-    if t.starts_with('"') || t.starts_with('\'') || t.starts_with("str(") { return true; }
+    if t.starts_with('"') || t.starts_with('\'') || t.starts_with("str(") || is_str_op(t, vars) { return true; }
     split_plus(t).iter().any(|p| { let p = p.trim(); p.starts_with('"') || p.starts_with('\'') || p.starts_with("str(") || vars.get(p) == Some(&T::S) })
 }
 
@@ -733,6 +770,7 @@ fn split_plus(s: &str) -> Vec<String> {
 }
 
 fn conv_str(e: &str, vars: &HashMap<String, T>) -> String {
+    if is_str_op(e, vars) { return conv_expr(e, T::S, vars); }
     let parts = split_plus(e);
     let one = |p: &str, first: bool| -> String {
         let lit = |s: &str| format!("\"{}\"", &s[1..s.len() - 1]);
