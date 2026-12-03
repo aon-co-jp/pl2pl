@@ -58,12 +58,12 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     s = Regex::new(r"\bfloat\(([^()]*)\)").unwrap().replace_all(&s, "(($1) as f64)").into_owned();
     s = Regex::new(r"math\.sqrt\(([^()]*)\)").unwrap().replace_all(&s, "f64::sqrt($1)").into_owned();
     s = Regex::new(r"math\.pi\b").unwrap().replace_all(&s, "std::f64::consts::PI").into_owned();
-    s = Regex::new(r"\babs\(([^()]*)\)").unwrap().replace_all(&s, "i64::abs($1)").into_owned();
+    s = Regex::new(r"\babs\(([^()]*)\)").unwrap().replace_all(&s, if want == T::F { "f64::abs($1)" } else { "i64::abs($1)" }).into_owned();
     if want != T::F {
         s = Regex::new(r"(-?\w+|\([^()]*\))\s*//\s*(\w+)").unwrap().replace_all(&s, "i64::div_euclid($1, $2)").into_owned();
     } else {
         // 小数の式の中の `//` は床への切り捨て
-        s = Regex::new(r"(-?[\w.]+|\([^()]*\))\s*//\s*(-?[\w.]+|\([^()]*\))").unwrap().replace_all(&s, "f64::floor($1 / $2)").into_owned();
+        s = Regex::new(r"(-?(?:[\w:.]*\([^()]*\)|[\w.]+))\s*//\s*(-?(?:[\w:.]*\([^()]*\)|[\w.]+))").unwrap().replace_all(&s, "f64::floor($1 / $2)").into_owned();
     }
     s = s.replace("//", "/");
     s = Regex::new(r"\bTrue\b").unwrap().replace_all(&s, "true").into_owned();
