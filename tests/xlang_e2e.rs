@@ -100,6 +100,7 @@ fn xlang_outputs_match() {
         let c7a = ok(build("gcc", &["-std=c11", "-Wall"], &c7, &e), &e);
         let cases = [
             ("c2py mixed types", "c2py", c7, c7a),
+            ("c2py switch", "c2py", s.join("c10.c"), { let e = t.join("c10-py-src"); ok(build("gcc", &["-std=c11"], &s.join("c10.c"), &e), &e) }),
             ("c2py do-while and ternary", "c2py", s.join("c9.c"), { let e = t.join("c9-py-src"); ok(build("gcc", &["-std=c11"], &s.join("c9.c"), &e), &e) }),
             ("c2py comparison as int", "c2py", s.join("c8.c"), { let e = t.join("c8-py-src"); ok(build("gcc", &["-std=c11"], &s.join("c8.c"), &e), &e) }),
             ("c2py array param", "c2py", c5, c5a),
@@ -157,6 +158,11 @@ fn xlang_outputs_match() {
         let c9g = ok(build("gcc", &["-std=c11", "-Wall"], &c9, &e), &e);
         let d = convert("c2go", &c9, &t.join("c2go-dowhile"));
         check("c2go do-while and ternary", c9g, go_run(first_with(&d, "go")));
+        let c10 = s.join("c10.c");
+        let e = t.join("c10-go-src");
+        let c10g = ok(build("gcc", &["-std=c11", "-Wall"], &c10, &e), &e);
+        let d = convert("c2go", &c10, &t.join("c2go-switch"));
+        check("c2go switch", c10g, go_run(first_with(&d, "go")));
         let c7 = s.join("c7.c");
         let e = t.join("c2go-mixed-src");
         let c7g = ok(build("gcc", &["-std=c11", "-Wall"], &c7, &e), &e);
