@@ -4,6 +4,8 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+/// 組がそろう間だけ繰り返す loop.c 用
+const LOOP_INPUTS: [&str; 4] = ["1 2\n3 4\n-1 9\n5 5\n", "7 8 9", "", "1 2 x"];
 /// 空・途中で切れる・改行と空白が混ざる入力
 const INPUTS: [&str; 4] = ["3 1.5\n1 2 3\n42\n", "2 2\n10\n\n   20", "", "4 1.0\n5\n"];
 
@@ -32,14 +34,20 @@ fn stdin_outputs_match() {
         eprintln!("未確認: gcc / python3 が無いので標準入力の通し試験を飛ばす");
         return;
     }
-    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/samples/stdin/sum.c");
-    let t = std::env::temp_dir().join(format!("stdin-e2e-{}", std::process::id()));
+    for (name, inputs) in [("sum", INPUTS), ("loop", LOOP_INPUTS)] {
+        compare(name, inputs);
+    }
+}
+
+fn compare(name: &str, inputs: [&str; 4]) {
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/samples/stdin/{name}.c"));
+    let t = std::env::temp_dir().join(format!("stdin-e2e-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&t).expect("tmp");
     let exe = t.join("sum");
     assert!(Command::new("gcc").args(["-std=c11", "-o"]).arg(&exe).arg(&src).status().expect("gcc").success());
     let py = convert("c2py", &src, &t.join("py"), "py");
     let go = have("go", "version").then(|| convert("c2go", &src, &t.join("go"), "go"));
-    for input in INPUTS {
+    for input in inputs {
         let want = feed(&mut Command::new(&exe), input);
         assert_eq!(feed(Command::new("python3").arg(&py), input), want, "python, input {input:?}");
         if let Some(go) = &go {

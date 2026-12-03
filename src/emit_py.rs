@@ -523,6 +523,24 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
                 }
                 blocks.push(Block::new(Some(var.clone())));
             }
+            St::WhileRead { vars } => {
+                blocks[top].empty = false;
+                let known = vars.iter().all(|(n, t)| c.vars.get(n) == Some(t));
+                if known {
+                    c.helpers.insert("sys");
+                    c.helpers.insert("_scan");
+                    let names = vars.iter().map(|v| py_name(&v.0)).collect::<Vec<_>>().join(", ");
+                    o.push_str(&format!("{ind}while True:\n{ind}    [{names}], got = _try_scan({names})\n{ind}    if got != {}:\n{ind}        break\n", vars.len()));
+                } else {
+                    c.helpers.insert("_todo");
+                    let t = todo("while (scanf)", rep);
+                    o.push_str(&format!("{ind}{t}\n{ind}while False:\n"));
+                }
+                let mut b = Block::new(None);
+                // 読み込みと break を出していれば、本体が空でも pass は要らない
+                b.empty = !known;
+                blocks.push(b);
+            }
             St::While(cond) | St::If(cond) => {
                 let kw = if matches!(s, St::While(_)) { "while" } else { "if" };
                 blocks[top].empty = false;
@@ -589,7 +607,7 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 }
 
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
-const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、読めない所からは元の値を残す。\"\"\"\n    new = list(old)\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n        except (StopIteration, ValueError):\n            break\n    return new\n";
+const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
 const IDIV: &str = "def _idiv(a, b):\n    \"\"\"Integer division that truncates toward zero, as in C and Rust.\"\"\"\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\n";
 const IMOD: &str = "def _imod(a, b):\n    \"\"\"Remainder that takes the sign of the dividend, as in C and Rust.\"\"\"\n    r = abs(a) % abs(b)\n    return r if a >= 0 else -r\n";
 const F64: &str = "def _f64(x):\n    \"\"\"Shortest round-trip form without an exponent, like Rust's `{}`.\"\"\"\n    s = format(Decimal(repr(float(x))), \"f\")\n    return s[:-2] if s.endswith(\".0\") else s\n";
