@@ -145,12 +145,30 @@ fn push_jump(out: &mut Vec<St>, cond: Option<String>, st: St) {
 /// 引数と文字列定数の `strcmp(a, b) == 0` / `!= 0` / `!strcmp(a, b)` を `==` / `!=` にする。
 /// 大小の比較(`< 0` など)は変えない。
 fn lower_strcmp(src: &str) -> String {
-    const OPERAND: &str = r#"(pl_arg\([^()]*\)|"(?:[^"\\]|\\.)*")"#;
-    let call = format!(r"\bstrcmp\s*\(\s*{OPERAND}\s*,\s*{OPERAND}\s*\)");
+    let mut operand = r#"pl_arg\([^()]*\)|"(?:[^"\\]|\\.)*""#.to_string();
+    for v in string_vars(src) {
+        operand.push_str(&format!(r"|\b{v}\b"));
+    }
+    let call = format!(r"\bstrcmp\s*\(\s*({operand})\s*,\s*({operand})\s*\)");
     let compared = Regex::new(&format!(r"{call}\s*([=!]=)\s*0\b")).unwrap();
     let negated = Regex::new(&format!(r"!\s*{call}")).unwrap();
     let src = compared.replace_all(src, "$1 $3 $2");
     negated.replace_all(&src, "$1 == $2").into_owned()
+}
+
+const STRING_DECL: &str = r#"(?:const\s+)?char\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\))\s*;"#;
+
+/// 文字列定数か引数で初期化し、文字列全体としてだけ使う `char *` 変数。
+/// 添字・ポインタ演算・名前どうしの `==`(アドレス比較)で使う名前は、意味が変わるので含めない。
+fn string_vars(src: &str) -> Vec<String> {
+    let decl = Regex::new(STRING_DECL).unwrap();
+    decl.captures_iter(src)
+        .map(|c| c[1].to_string())
+        .filter(|v| {
+            let other = format!(r"\b{v}\s*(\[|\+|-|[=!]=\s*[A-Za-z_])|(\+\+|--|\+|[A-Za-z_\)]\s*[=!]=)\s*{v}\b|(?m:^|[(,=;{{])\s*\*\s*{v}\b");
+            !Regex::new(&other).unwrap().is_match(src)
+        })
+        .collect()
 }
 
 /// `main(int argc, char *argv[])` の `argc`・`atoi(argv[i])`・`atof(argv[i])` を、
@@ -178,6 +196,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 /// C のプログラム全体を関数ごとに読む(`main` だけのときは `main` 1 つ)。
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
+    let src = &lower_strcmp(src);
     let units = c_units(src);
     if units.len() < 2 {
         return vec![("main".to_string(), vec![], None, parse_c_with(src, name, rep, true))];
@@ -434,6 +453,9 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     let assign = Regex::new(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\]){0,2})\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
     let incdec = Regex::new(r"^(?:(\w+(?:\[[^\[\]=]*\]){0,2})\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\]){0,2}))\s*;$").unwrap();
     let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
+    // 文字列変数は、Python・Go へ出すとき(`keep_return`)だけ扱う
+    let strings = if keep_return { string_vars(src) } else { vec![] };
+    let string_decl = Regex::new(&format!("^{STRING_DECL}$")).unwrap();
     let mut out = vec![];
     let mut in_main = false;
     let mut depth = 0usize;
@@ -520,6 +542,8 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
         } else if let Some(c) = whilere.captures(&l) {
             out.push(St::While(c[1].trim().into()));
             depth += 1;
+        } else if let Some(c) = string_decl.captures(&l).filter(|c| strings.iter().any(|v| *v == c[1])) {
+            out.push(St::Decl { name: c[1].into(), ty: Ty::Str, init: Some(c[2].into()) });
         } else if let Some(c) = decl.captures(&l) {
             let ty = match &c[1] {
                 "int" => Ty::Int,
@@ -574,7 +598,7 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
                     "s" | "c" => Ty::Str,
                     _ => Ty::Double,
                 };
-                if conv == "c" || (conv == "s" && !a.starts_with('"') && !a.starts_with("pl_arg(")) {
+                if conv == "c" || (conv == "s" && !a.starts_with('"') && !a.starts_with("pl_arg(") && !strings.contains(a)) {
                     bad = true;
                 }
                 let prec = m.get(2).and_then(|x| x.as_str().parse().ok()).or(if conv.ends_with('f') { Some(6) } else { None });
