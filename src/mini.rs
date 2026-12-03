@@ -264,6 +264,7 @@ pub(crate) fn expand_defines(src: &str, name: &str, rep: &mut Vec<String>) -> St
     // 文字列・文字は読み飛ばし、名前だけを置き換える
     let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d[\w.]*|\b[A-Za-z_]\w*"#).unwrap();
     let word = Regex::new(r"\b[A-Za-z_]\w*").unwrap();
+    let src = &strip_conditionals(src, name, rep);
     let mut values: HashMap<String, String> = HashMap::new();
     let mut banned: Vec<String> = undef_names(src, &define, &undef);
     banned.dedup();
@@ -287,6 +288,74 @@ pub(crate) fn expand_defines(src: &str, name: &str, rep: &mut Vec<String>) -> St
             out.push_str(line);
         } else {
             out.push_str(&replace(line, &values));
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// `#ifdef` / `#ifndef` / `#if 0` / `#if defined(X)` で外れる行を空行にする。
+/// 式を評価する `#if` や `#elif` は解釈せず、すべての行を残して知らせる。
+/// `_` で始まる名前(コンパイラが定義するもの)は未定義とみなして知らせる。
+fn strip_conditionals(src: &str, name: &str, rep: &mut Vec<String>) -> String {
+    let directive = Regex::new(r"^\s*#\s*(ifdef|ifndef|if|elif|else|endif|define|undef)\b\s*(.*)$").unwrap();
+    let defined_re = Regex::new(r"^(!?)\s*defined\s*\(?\s*([A-Za-z_]\w*)\s*\)?$").unwrap();
+    let ident = Regex::new(r"^[A-Za-z_]\w*").unwrap();
+    let mut defined: Vec<String> = vec![];
+    // (この枝が有効か, 条件を解釈できたか)
+    let mut stack: Vec<(bool, bool)> = vec![];
+    let mut out = String::new();
+    for (i, line) in src.lines().enumerate() {
+        let active = stack.iter().all(|s| s.0);
+        let mut keep = active;
+        if let Some(c) = directive.captures(line) {
+            let rest = c[2].split("//").next().unwrap_or("").split("/*").next().unwrap_or("").trim();
+            let key = ident.find(rest).map(|m| m.as_str().to_string()).unwrap_or_default();
+            let mut lookup = |n: &str| {
+                if n.starts_with('_') && !defined.iter().any(|d| d == n) {
+                    rep.push(format!("{name}:{}: `{n}` は未定義とみなします", i + 1));
+                }
+                defined.iter().any(|d| d == n)
+            };
+            match &c[1] {
+                "ifdef" | "ifndef" | "if" => {
+                    keep = false;
+                    let value = match &c[1] {
+                        "ifdef" => Some(lookup(&key)),
+                        "ifndef" => Some(!lookup(&key)),
+                        _ if rest == "0" => Some(false),
+                        _ if rest == "1" => Some(true),
+                        _ => defined_re.captures(rest).map(|m| lookup(&m[2]) != (&m[1] == "!")),
+                    };
+                    if value.is_none() && active {
+                        rep.push(format!("{name}:{}: #if の式は未対応。すべての行を残します", i + 1));
+                    }
+                    stack.push((value.unwrap_or(true), value.is_some()));
+                }
+                "elif" => {
+                    keep = false;
+                    if let Some(top) = stack.last_mut() {
+                        rep.push(format!("{name}:{}: #elif は未対応。すべての行を残します", i + 1));
+                        *top = (true, false);
+                    }
+                }
+                "else" => {
+                    keep = false;
+                    if let Some(top) = stack.last_mut() {
+                        top.0 = !top.0 || !top.1;
+                    }
+                }
+                "endif" => {
+                    keep = false;
+                    stack.pop();
+                }
+                "define" if active => defined.push(key),
+                "undef" if active => defined.retain(|d| *d != key),
+                _ => {}
+            }
+        }
+        if keep {
+            out.push_str(line);
         }
         out.push('\n');
     }
