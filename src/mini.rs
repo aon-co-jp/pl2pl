@@ -166,11 +166,11 @@ fn lower_strlen(src: &str) -> String {
     call.replace_all(src, "pl_len($1)").into_owned()
 }
 
-/// `sprintf` の書式を連結の式にする。扱うのは `%s`・`%c`・`%d`・`%ld`・`%lld`・`%x`・`%X`(`l`・`ll` 付きも)・
-/// `%f`・`%lf`・`%%` と、フラグ(`-` `+` 空白 `0`)・幅・小数の桁(`%f` と `%s`)だけで、他(`*`・`#` など)は `None`。
+/// `sprintf` の書式を連結の式にする。扱うのは `%s`・`%c`・`%d`・`%ld`・`%lld`・`%x`・`%X`・`%u`・`%o`(`l`・`ll` 付きも)・
+/// `%f`・`%lf`・`%e`・`%E`・`%g`・`%G`・`%%` と、フラグ(`-` `+` 空白 `0`)・幅・小数の桁(`%f` と `%s`)だけで、他(`*`・`#` など)は `None`。
 fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
     let text = Regex::new(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
-    let spec = Regex::new(r"%([-+ 0]*)(\d{0,3})(\.\d{0,3})?(lld|ld|d|llx|llX|lx|lX|x|X|lf|f|s|c|%)?").unwrap();
+    let spec = Regex::new(r"%([-+ 0]*)(\d{0,3})(\.\d{0,3})?(lld|ld|d|llx|llX|lx|lX|x|X|llu|lu|u|llo|lo|o|lf|f|le|e|E|lg|g|G|s|c|%)?").unwrap();
     let (mut parts, mut lit, mut last, mut k) = (vec![], String::new(), 0, 0);
     for m in spec.captures_iter(fmt) {
         let w = m.get(0).unwrap();
@@ -204,9 +204,21 @@ fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
                     Err(_) => s,
                 }
             }
-            "x" | "X" | "lx" | "lX" | "llx" | "llX" if prec.is_empty() && flags.chars().all(|c| c == '-' || c == '0') => {
+            "x" | "X" | "lx" | "lX" | "llx" | "llX" | "u" | "lu" | "llu" | "o" | "lo" | "llo" if prec.is_empty() && flags.chars().all(|c| c == '-' || c == '0') => {
+                // 負の値は 2 の補数にしてから書く。`%u` はその値の10進
                 let helper = if conv.len() == 1 { "pl_fmtx" } else { "pl_fmtlx" };
-                number(helper, &conv[conv.len() - 1..])
+                let c = &conv[conv.len() - 1..];
+                number(helper, if c == "u" { "d" } else { c })
+            }
+            "e" | "le" | "E" | "g" | "lg" | "G" => {
+                let c = &conv[conv.len() - 1..];
+                // Go の `%g` は桁を指定しないと最短表記になるので、C の既定の 6 桁を書く
+                let p = match prec {
+                    "" if c.eq_ignore_ascii_case("g") => ".6",
+                    "." | ".0" if c.eq_ignore_ascii_case("g") => ".1",
+                    p => p,
+                };
+                format!("pl_fmtf(\"%{flags}{width}{p}{c}\", {a})")
             }
             "s" if text.is_match(a) && flags.chars().all(|c| c == '-') => {
                 // 幅と桁は C と同じくバイト数で数えるので、出力先の書式には任せない
