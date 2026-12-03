@@ -766,3 +766,7 @@ English: Signed negative division and remainder match gcc. However, unsigned wra
 ## 2026-12-03 c2rust unsigned 32bit wrap
 日本語: 32ビットの `unsigned` 変数への代入(`=` `-=` `++` `<<=` など、1行の文)で C の折り返しを再現するようにした。uwrap.c(ハッシュ計算を含む)で gcc と出力一致、cargo test 成功。未対応: 式の途中の値(`printf("%u", u - v)`)、`unsigned long`、配列・構造体・引数、同じ行に複数の文。
 English: Assignments to 32-bit `unsigned` variables (`=`, `-=`, `++`, `<<=`, etc., one statement per line) now wrap like C. uwrap.c (incl. a hash loop) matches gcc; cargo test passes. Not covered: intermediate expression values (`printf("%u", u - v)`), `unsigned long`, arrays/structs/params, multiple statements per line.
+
+## 2026-12-03 c2rust: unsigned printf
+日本語: `printf` の `%u` に渡す式(例 `p - q`)を32ビットで折り返すようにし、`%08u` の `u` が消える不具合を直した。gcc と出力一致、テスト成功。未対応: 引数に括弧や文字列がある呼び出し、unsigned long、配列・構造体・引数、1行に複数の文。
+English: Expressions passed to `%u` in `printf` (e.g. `p - q`) now wrap at 32 bits, and the bug dropping `u` from `%08u` is fixed. Output matches gcc; tests pass. Not yet: calls with parentheses or strings in arguments, unsigned long, arrays/structs/params, several statements per line.
