@@ -142,6 +142,17 @@ fn push_jump(out: &mut Vec<St>, cond: Option<String>, st: St) {
     }
 }
 
+/// 引数と文字列定数の `strcmp(a, b) == 0` / `!= 0` / `!strcmp(a, b)` を `==` / `!=` にする。
+/// 大小の比較(`< 0` など)は変えない。
+fn lower_strcmp(src: &str) -> String {
+    const OPERAND: &str = r#"(pl_arg\([^()]*\)|"(?:[^"\\]|\\.)*")"#;
+    let call = format!(r"\bstrcmp\s*\(\s*{OPERAND}\s*,\s*{OPERAND}\s*\)");
+    let compared = Regex::new(&format!(r"{call}\s*([=!]=)\s*0\b")).unwrap();
+    let negated = Regex::new(&format!(r"!\s*{call}")).unwrap();
+    let src = compared.replace_all(src, "$1 $3 $2");
+    negated.replace_all(&src, "$1 == $2").into_owned()
+}
+
 /// `main(int argc, char *argv[])` の `argc`・`atoi(argv[i])`・`atof(argv[i])` を、
 /// 出力先が補助関数を用意する呼び出しに置き換える。`argv[i]` そのものは `pl_arg(i)`(文字列)になる。
 pub(crate) fn lower_args(src: &str) -> String {
@@ -155,6 +166,7 @@ pub(crate) fn lower_args(src: &str) -> String {
     // 残った `argv[i]` は文字列の引数。`argv[i][j]` は文字の扱いになるので変えない
     let whole = Regex::new(r"\bargv\s*\[([^\[\]]*)\](\s*\[)?").unwrap();
     let src = whole.replace_all(&src, |c: &regex::Captures| if c.get(2).is_some() { c[0].to_string() } else { format!("pl_arg({})", &c[1]) });
+    let src = lower_strcmp(&src);
     // 文字列の中の "argc" は書き換えない
     let word = Regex::new(r#""(?:[^"\\]|\\.)*"|\bargc\b"#).unwrap();
     word.replace_all(&src, |c: &regex::Captures| if &c[0] == "argc" { "pl_argc()".to_string() } else { c[0].to_string() }).into_owned()

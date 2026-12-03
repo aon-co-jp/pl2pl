@@ -1155,3 +1155,19 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `strcmp` による引数の比較、SQL を使う COBOL の Go 出力の確認、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: comparing arguments with `strcmp`, checking the Go output for COBOL with SQL, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の strcmp による引数の比較 / Comparing C arguments with strcmp
+
+**日本語**
+- `c2py` と `c2go` が、引数と文字列定数の `strcmp(..) == 0`、`!= 0`、`!strcmp(..)` を `==` / `!=` に変換する。
+- 実測(WSL): 見本 args.c を4通りの引数(`-v` や `x` を含む)で実行し、gcc と、変換後の Python・Go の標準出力が一致。単体111件と通し試験が成功。Windows の単体111件も成功(gcc 比較は飛ばす)。
+- 未対応: 大小の比較(`strcmp(..) < 0`)、戻り値を変数に入れる形、文字配列や文字列変数、`strncmp`。
+
+**English**
+- `c2py` and `c2go` now convert `strcmp(..) == 0`, `!= 0` and `!strcmp(..)` between arguments and string literals into `==` / `!=`.
+- Verified on WSL: args.c run with four argument lists (including `-v` and `x`) gives identical stdout from gcc, Python and Go. 111 unit tests and the end-to-end tests pass; the unit tests also pass on Windows (gcc comparisons are skipped there).
+- Unsupported: ordering comparisons (`strcmp(..) < 0`), storing the result in a variable, character arrays or string variables, `strncmp`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は SQL を使う COBOL の Go 出力の確認、文字列変数(`const char *`)の対応、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: checking the Go output for COBOL with SQL, string variables (`const char *`), and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.

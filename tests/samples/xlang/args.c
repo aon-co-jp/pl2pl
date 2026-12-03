@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 int main(int argc, char *argv[]) {
     int i;
     int sum = 0;
@@ -16,6 +17,16 @@ int main(int argc, char *argv[]) {
     }
     if (argc > 2) {
         printf("%s and %s\n", argv[2], argv[1]);
+    }
+    for (i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-v") == 0) {
+            printf("verbose at %d\n", i);
+        } else if (!strcmp(argv[i], "x")) {
+            printf("x at %d\n", i);
+        }
+        if (strcmp("5", argv[i]) != 0) {
+            printf("not five\n");
+        }
     }
     return 0;
 }
