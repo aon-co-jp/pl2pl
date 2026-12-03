@@ -633,6 +633,11 @@ impl {} {{
                 else { pargs.push(x); }
             }
             for x in pargs {
+                // `"a" if 条件 else "b"`(両方とも文字列リテラル)
+                if let Some(c) = Regex::new(r#"^("[^"{}\\]*"|'[^'"{}\\]*')\s+if\s+(.+?)\s+else\s+("[^"{}\\]*"|'[^'"{}\\]*')$"#).unwrap().captures(&x) {
+                    f.push("{}".into());
+                    a.push(format!("(if {} {{ \"{}\" }} else {{ \"{}\" }})", conv_expr(&Regex::new(r#"'([^'"\\]{2,})'"#).unwrap().replace_all(&c[2], "\"$1\""), T::I, &vars), &c[1][1..c[1].len() - 1], &c[3][1..c[3].len() - 1]));
+                } else
                 if let Some(r) = list_repr(&x) {
                     f.push("{}".into());
                     a.push(r);
