@@ -166,6 +166,28 @@ fn lower_strlen(src: &str) -> String {
     call.replace_all(src, "pl_len($1)").into_owned()
 }
 
+/// 初期値のない `char s[N];` へ `strcpy(s, x);` だけで書き込む場合、文字列の代入にする。
+/// `x` が文字列定数・名前・引数でない `strcpy` が1つでもあれば、その配列は変えない。
+fn lower_strcpy(src: &str) -> String {
+    let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*\w+\s*\]\s*;").unwrap();
+    let mut out = src.to_string();
+    for c in decl.captures_iter(src) {
+        let v = &c[1];
+        let any = Regex::new(&format!(r"\bstrcpy\s*\(\s*{v}\s*,")).unwrap();
+        let simple = Regex::new(&format!(
+            r#"\bstrcpy\s*\(\s*{v}\s*,\s*("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)\s*\)\s*;"#
+        ))
+        .unwrap();
+        let writes = any.find_iter(&out).count();
+        if writes == 0 || writes != simple.find_iter(&out).count() {
+            continue;
+        }
+        out = simple.replace_all(&out, format!("{v} = $1;")).into_owned();
+        out = out.replace(&c[0], &format!("const char *{v} = \"\";"));
+    }
+    out
+}
+
 const STRING_DECL: &str = r#"(?:const\s+)?char(?:\s*\*\s*(?:const\s+)?|\s+)([A-Za-z_]\w*)(?:\s*\[\s*\d*\s*\])?\s*=\s*("(?:[^"\\]|\\.)*"|[A-Za-z_]\w*\(.*\))\s*;"#;
 
 /// 文字列定数か引数で初期化し、文字列全体としてだけ使う `char *` 変数と文字配列。
@@ -238,7 +260,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 /// C のプログラム全体を関数ごとに読む(`main` だけのときは `main` 1 つ)。
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
-    let src = &lower_strlen(&lower_strcmp(src));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(src)));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {
