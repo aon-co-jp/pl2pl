@@ -3,7 +3,7 @@
 //! 型を調べて `_idiv` / `_imod` に置き換える。読めないものは `raise NotImplementedError` にする
 //! (黙って違う結果にはしない)。整数の桁あふれ(32/64 ビットの回り込み)は再現しない。
 use crate::mini::{self, Part, St, Ty};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 // ---------------- 式 ----------------
 
@@ -12,7 +12,7 @@ enum Ex {
     Atom(String, Ty),
     Name(String),
     Call(String, Vec<Ex>),
-    Index(String, Box<Ex>),
+    Index(String, Vec<Ex>),
     Cast(Ty, Box<Ex>),
     Un(&'static str, Box<Ex>),
     Bin(&'static str, Box<Ex>, Box<Ex>),
@@ -130,10 +130,13 @@ impl Parser {
                 Some(Ex::Atom(n.into(), Ty::Int))
             }
         } else if first.is_ascii_alphabetic() || first == '_' {
-            if self.eat("[").is_some() {
-                let i = self.bin(1)?;
+            let mut index = vec![];
+            while self.eat("[").is_some() {
+                index.push(self.bin(1)?);
                 self.eat("]")?;
-                return Some(Ex::Index(t, Box::new(i)));
+            }
+            if !index.is_empty() {
+                return Some(Ex::Index(t, index));
             }
             if self.eat("(").is_none() {
                 return Some(Ex::Name(t));
@@ -168,6 +171,8 @@ fn py_name(n: &str) -> String {
 struct Ctx {
     vars: HashMap<String, Ty>,
     arrays: HashMap<String, Ty>,
+    /// 2 次元配列の名前(添字の数の検査に使う)。
+    grids: HashSet<String>,
     funcs: HashMap<String, Ty>,
     helpers: BTreeSet<&'static str>,
 }
@@ -188,8 +193,15 @@ fn render(e: &Ex, c: &mut Ctx) -> Option<Out> {
         Ex::Name(n) => (py_name(n), *c.vars.get(n)?, ATOM),
         Ex::Index(n, i) => {
             let t = *c.arrays.get(n)?;
-            let i = render(i, c)?;
-            (format!("{}[{}]", py_name(n), i.0), t, ATOM)
+            // 行だけを取り出す書き方は型が合わないので変換しない
+            if i.len() != if c.grids.contains(n) { 2 } else { 1 } {
+                return None;
+            }
+            let mut s = py_name(n);
+            for x in i {
+                s = format!("{s}[{}]", render(x, c)?.0);
+            }
+            (s, t, ATOM)
         }
         Ex::Call(f, args) => {
             let t = *c.funcs.get(f).unwrap_or(&Ty::Int);
@@ -389,6 +401,26 @@ fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> O
                 format!("{n} = [{}] + [{zero}] * {rest}", v.join(", "))
             })
         }
+        St::Grid { name, ty, dims, rows } => {
+            if blocks[..blocks.len() - 1].iter().any(|b| b.names.contains(name)) {
+                return None;
+            }
+            let zero = if *ty == Ty::Double { "0.0" } else if *ty == Ty::Bool { "False" } else { "0" };
+            let mut all = vec![];
+            for r in 0..dims.0 {
+                let mut v = vec![];
+                for k in 0..dims.1 {
+                    v.push(match rows.get(r).and_then(|row| row.get(k)) {
+                        Some(x) => fit(expr(x, c)?, *ty),
+                        None => zero.to_string(),
+                    });
+                }
+                all.push(format!("[{}]", v.join(", ")));
+            }
+            c.arrays.insert(name.clone(), *ty);
+            c.grids.insert(name.clone());
+            Some(format!("{} = [{}]", py_name(name), all.join(", ")))
+        }
         St::Assign { lhs, op, rhs } if lhs.contains('[') => {
             let target = expr(lhs, c)?;
             // 添字に関数呼び出しがあると 2 回評価されるので変換しない
@@ -528,7 +560,7 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
                     Some(l) => l,
                     None => Some(todo(&format!("{s:?}"), rep)),
                 };
-                if let St::Decl { name, .. } | St::Array { name, .. } = s {
+                if let St::Decl { name, .. } | St::Array { name, .. } | St::Grid { name, .. } = s {
                     blocks[top].names.push(name.clone());
                 }
                 if let Some(l) = line {
@@ -561,6 +593,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         mini::summary(rep, name, &sts, tag);
         c.vars.clear();
         c.arrays.clear();
+        c.grids.clear();
         let mut plain = vec![];
         for (p, t) in &params {
             // 配列はリストのまま渡す(C と同じく呼び出し先の変更が見える)
