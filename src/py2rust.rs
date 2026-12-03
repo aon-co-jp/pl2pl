@@ -82,7 +82,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     }).into_owned();
     s = Regex::new(r"(-?\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "i64::rem_euclid($1, $2)").into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
-    list_fix(&fill_defaults(&s))
+    str_args(&list_fix(&fill_defaults(&s)))
 }
 
 fn split_args(s: &str) -> Vec<String> {
@@ -114,13 +114,43 @@ thread_local! { static FPARAMS: std::cell::RefCell<HashMap<String, Vec<bool>>> =
 
 fn is_fparam(f: &str, k: usize) -> bool { FPARAMS.with(|m| m.borrow().get(f).and_then(|v| v.get(k).copied()).unwrap_or(false)) }
 
+thread_local! { static SPARAMS: std::cell::RefCell<HashMap<String, Vec<bool>>> = std::cell::RefCell::new(HashMap::new()); }
+
+fn is_sparam(f: &str, k: usize) -> bool { SPARAMS.with(|m| m.borrow().get(f).and_then(|v| v.get(k).copied()).unwrap_or(false)) }
+
+/// `str` 注釈の引数へは String を渡す(リテラルは `.to_string()`、変数は `.clone()`)。
+fn str_args(s: &str) -> String {
+    let mut out = s.to_string();
+    let names: Vec<String> = SPARAMS.with(|m| m.borrow().iter().filter(|(_, v)| v.contains(&true)).map(|(k, _)| k.clone()).collect());
+    for n in names {
+        let re = Regex::new(&format!(r"\b{}\(([^()]*)\)", regex::escape(&n))).unwrap();
+        out = re
+            .replace_all(&out, |c: &regex::Captures| {
+                let args: Vec<String> = split_args(&c[1]).into_iter().enumerate().map(|(k, x)| {
+                    let x = x.trim().to_string();
+                    if !is_sparam(&n, k) { x }
+                    else if x.len() >= 2 && (x.starts_with('"') || x.starts_with('\'')) { format!("\"{}\".to_string()", &x[1..x.len() - 1]) }
+                    else if !x.is_empty() && x.chars().all(|ch| ch.is_alphanumeric() || ch == '_') { format!("{x}.clone()") }
+                    else { x }
+                }).collect();
+                format!("{n}({})", args.join(", "))
+            })
+            .into_owned();
+    }
+    out
+}
+
 /// def 行の型注釈(`a: int`、`-> int`)を外し、利用者の `main` は Rust の main と重ならないよう `py_main` にする。
 fn strip_hints(src: &str) -> String {
     // `float` 注釈の引数の位置を先に覚える(self は数えない)
     FPARAMS.with(|m| m.borrow_mut().clear());
+    SPARAMS.with(|m| m.borrow_mut().clear());
     for c in Regex::new(r"(?m)^[ \t]*def[ \t]+(\w+)[ \t]*\(([^()\n]*)\)").unwrap().captures_iter(src) {
         let fl: Vec<bool> = c[2].split(',').map(str::trim).filter(|p| !p.is_empty() && *p != "self")
             .map(|p| p.split_once(':').is_some_and(|(_, t)| t.split('=').next().unwrap_or("").trim() == "float")).collect();
+        let sl: Vec<bool> = c[2].split(',').map(str::trim).filter(|p| !p.is_empty() && *p != "self")
+            .map(|p| p.split_once(':').is_some_and(|(_, t)| t.split('=').next().unwrap_or("").trim() == "str")).collect();
+        SPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), sl));
         FPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), fl));
     }
     let def = Regex::new(r"(?m)^([ \t]*def[ \t]+\w+[ \t]*\()([^()\n]*)\)[ \t]*(?:->[^:\n]+)?:[ \t]*$").unwrap();
@@ -200,7 +230,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             for p in c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && *x != "self") {
                 let (nm, d) = match p.split_once('=') { Some((a, b)) => (a.trim(), Some(b.trim().to_string())), None => (p, None) };
                 pn.push(nm.to_string());
-                vars.insert(nm.to_string(), if is_fparam(&c[1], dl.len()) { T::F } else { T::I });
+                vars.insert(nm.to_string(), if is_fparam(&c[1], dl.len()) { T::F } else if is_sparam(&c[1], dl.len()) { T::S } else { T::I });
                 dl.push(d);
             }
             DEFAULTS.with(|m| m.borrow_mut().insert(c[1].to_string(), dl));
@@ -215,6 +245,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     if is_float(r, &vars, &fns) { t = T::F; }
                     let rt = r.trim();
                     if rt == "True" || rt == "False" || Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(rt) { t = T::B; }
+                    if is_strexpr(r, &vars) { t = T::S; }
                     break;
                 }
             }
@@ -351,10 +382,10 @@ impl {} {{
             }
             main_vars = vars.clone();
             vars.clear();
-            for (k, p) in ps.iter().enumerate() { vars.insert(p.clone(), if is_fparam(&c[1], k) { T::F } else { T::I }); }
+            for (k, p) in ps.iter().enumerate() { vars.insert(p.clone(), if is_fparam(&c[1], k) { T::F } else if is_sparam(&c[1], k) { T::S } else { T::I }); }
             ret_t = fns[&c[1]];
             let mut plist = vec!["&mut self".to_string()];
-            plist.extend(ps.iter().enumerate().map(|(k, p)| format!("mut {p}: {}", if is_fparam(&c[1], k) { "f64" } else { "i64" })));
+            plist.extend(ps.iter().enumerate().map(|(k, p)| format!("mut {p}: {}", if is_fparam(&c[1], k) { "f64" } else if is_sparam(&c[1], k) { "String" } else { "i64" })));
             let rt = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else { format!(" -> {}", tname(ret_t)) };
             fn_out.push_str(&format!("fn {}({}){} {{
 ", &c[1], plist.join(", "), rt));
@@ -365,7 +396,7 @@ impl {} {{
             main_vars = vars.clone();
             vars.clear();
             let lp = LISTPARAMS.with(|m| m.borrow().get(&c[1].to_string()).cloned().unwrap_or_default());
-            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).enumerate().map(|(k, p)| { let nm = p.split('=').next().unwrap().trim(); let fp = is_fparam(&c[1], k); vars.insert(nm.to_string(), if fp { T::F } else { T::I }); if lp.contains(&k) { LISTS.with(|l| l.borrow_mut().push(nm.to_string())); LPARAMS.with(|l| l.borrow_mut().push(nm.to_string())); format!("{nm}: &mut Vec<i64>") } else { format!("mut {nm}: {}", if fp { "f64" } else { "i64" }) } }).collect();
+            let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).enumerate().map(|(k, p)| { let nm = p.split('=').next().unwrap().trim(); let fp = is_fparam(&c[1], k); let sp = is_sparam(&c[1], k); vars.insert(nm.to_string(), if fp { T::F } else if sp { T::S } else { T::I }); if lp.contains(&k) { LISTS.with(|l| l.borrow_mut().push(nm.to_string())); LPARAMS.with(|l| l.borrow_mut().push(nm.to_string())); format!("{nm}: &mut Vec<i64>") } else { format!("mut {nm}: {}", if fp { "f64" } else if sp { "String" } else { "i64" }) } }).collect();
             ret_t = fns[&c[1]];
             let rts = if RETLIST.with(|v| v.borrow().contains(&c[1].to_string())) { "Vec<i64>".to_string() } else { tname(ret_t).to_string() };
             let rts = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else { format!(" -> {rts}") };
@@ -535,7 +566,9 @@ impl {} {{
             let fmt = format!("{}{}", f.join(&sep.replace('{', "{{").replace('}', "}}")), endc.replace('{', "{{").replace('}', "}}").replace('\n', "\n"));
             sink.push_str(&format!("{pad}print!(\"{}\"{}{});\n", fmt, if a.is_empty() { "" } else { ", " }, a.join(", ")));
         } else if let Some(r) = t.strip_prefix("return ") {
-            sink.push_str(&format!("{pad}return {};\n", fix_calls(&conv_expr(r, ret_t, &vars), &fns)));
+            let v = if ret_t == T::S { str_args(&conv_str(r, &vars)) } else { fix_calls(&conv_expr(r, ret_t, &vars), &fns) };
+            sink.push_str(&format!("{pad}return {v};
+"));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*=\s*(.+?)\s*,\s*(.+)$").unwrap().captures(t) {
             let (n1, n2) = (c[1].to_string(), c[2].to_string());
             let f = is_float(&c[3], &vars, &fns) || is_float(&c[4], &vars, &fns);
@@ -575,8 +608,10 @@ impl {} {{
                 let o = if op == "//" { "/" } else { op };
                 sink.push_str(&format!("{pad}{n} {o}= {e};\n"));
             } else {
-                let ty = if rhs.starts_with('"') || rhs.starts_with('\'') { T::S } else { ftype(rhs, &vars) };
-                let e = if ty == T::S { format!("\"{}\"", &rhs[1..rhs.len() - 1]) } else { fix_calls(&conv_expr(rhs, ty, &vars), &fns) };
+                let lit = rhs.starts_with('"') || rhs.starts_with('\'');
+                let call_s = rhs.split_once('(').is_some_and(|(f, _)| fns.get(f.trim()) == Some(&T::S));
+                let ty = if lit || call_s { T::S } else { ftype(rhs, &vars) };
+                let e = if lit { format!("\"{}\".to_string()", &rhs[1..rhs.len() - 1]) } else { fix_calls(&conv_expr(rhs, ty, &vars), &fns) };
                 vars.insert(n.clone(), ty);
                 let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
                 sink.push_str(&format!("{pad}let mut {n}: {} = {e};\n", tname(ty)));
