@@ -624,3 +624,7 @@ English: Side-effect-free expression indexes into format tables (e.g. `rows[(j +
 ## 2026-12-03 py2rust floor division
 日本語: 小数の式の中の `//` が通常の割り算になる誤りを直した(床への切り捨て)。float 注釈の引数に整数の式を渡す形も確認(p36)。37 本すべて一致、cargo test 成功。未対応: float 引数へ `abs(n) // 2` のように整数関数を含む式を渡す形。
 English: Fixed `//` inside float expressions turning into plain division (now floors). Integer expressions passed to float-annotated parameters checked (p36). All 37 samples match; cargo test passes. Not supported: passing expressions with integer functions, e.g. `abs(n) // 2`, to float parameters.
+
+## 2026-12-03 py2rust abs in float context
+日本語: 小数の式の中の `abs()` が整数版になる誤りを直し、`abs(n) // 2` を float の引数へ渡せるようにした(前項の未対応を解消、p38)。38 本すべて一致、cargo test 成功。
+English: Fixed `abs()` using the integer version inside float expressions; `abs(n) // 2` can now be passed to float parameters (resolves the previous limitation, p38). All 38 samples match; cargo test passes.
