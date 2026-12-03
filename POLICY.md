@@ -1253,3 +1253,19 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `strlen` の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `strlen`, and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の strlen を Python・Go へ変換 / C strlen to Python and Go
+
+**日本語**
+- `c2py` と `c2go` が、文字列変数・文字列定数・引数の `strlen` を変換する。C と同じくバイト数を返す(日本語1文字は UTF-8 で3)。
+- 実測: 見本 strlen.c で gcc と変換後の出力が WSL の通し試験で一致。単体112件と通し試験が WSL で成功。Windows の単体112件も成功(gcc 比較は飛ばす)。
+- 未対応: 関数呼び出しの結果を直接 `strlen` に渡す形、`c2f` などほかの出力先。UTF-8 以外の引数の文字コードは確認していない。
+
+**English**
+- `c2py` and `c2go` now convert `strlen` of string variables, literals and arguments. It returns the byte length as in C (a Japanese character is 3 in UTF-8).
+- Verified: for the sample strlen.c, gcc output matches the converted output in the WSL end-to-end test. 112 unit tests and the end-to-end tests pass on WSL; the 112 unit tests also pass on Windows (gcc comparisons are skipped there).
+- Unsupported: passing a function call result directly to `strlen`, and other targets such as `c2f`. Non-UTF-8 argument encodings were not checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `strcpy`・`sprintf` の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `strcpy` and `sprintf`, and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.

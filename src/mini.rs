@@ -156,6 +156,16 @@ fn lower_strcmp(src: &str) -> String {
     negated.replace_all(&src, "$1 == $2").into_owned()
 }
 
+/// 文字列変数・文字列定数・引数の `strlen(s)` を、C と同じくバイト数を返す `pl_len(s)` にする。
+fn lower_strlen(src: &str) -> String {
+    let mut operand = r#"pl_arg\([^()]*\)|"(?:[^"\\]|\\.)*""#.to_string();
+    for v in string_vars(src) {
+        operand.push_str(&format!(r"|\b{v}\b"));
+    }
+    let call = Regex::new(&format!(r"\bstrlen\s*\(\s*({operand})\s*\)")).unwrap();
+    call.replace_all(src, "pl_len($1)").into_owned()
+}
+
 const STRING_DECL: &str = r#"(?:const\s+)?char(?:\s*\*\s*(?:const\s+)?|\s+)([A-Za-z_]\w*)(?:\s*\[\s*\d*\s*\])?\s*=\s*("(?:[^"\\]|\\.)*"|[A-Za-z_]\w*\(.*\))\s*;"#;
 
 /// 文字列定数か引数で初期化し、文字列全体としてだけ使う `char *` 変数と文字配列。
@@ -228,7 +238,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 /// C のプログラム全体を関数ごとに読む(`main` だけのときは `main` 1 つ)。
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
-    let src = &lower_strcmp(src);
+    let src = &lower_strlen(&lower_strcmp(src));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {

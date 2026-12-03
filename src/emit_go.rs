@@ -240,6 +240,9 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     o.push_str(&funcs);
     helpers.iter().for_each(|h| o.push_str(h));
+    if funcs.contains("pl_len(") {
+        o.push_str("\n// C の strlen と同じくバイト数を返す\nfunc pl_len(s string) int32 {\n\treturn int32(len(s))\n}\n");
+    }
     if funcs.contains("b2i(") {
         o.push_str("\n// C と同じく、真は 1、偽は 0\nfunc b2i(b bool) int32 {\n\tif b {\n\t\treturn 1\n\t}\n\treturn 0\n}\n");
     }
