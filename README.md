@@ -596,3 +596,7 @@ English: py2rust handles str count, isdigit, isalpha, title, substring in / not 
 ## 2026-12-03 py2rust: Unicode の isdigit / isalpha
 日本語: 分数(½)やローマ数字(Ⅻ)で python3 と判定が違っていたのを直しました。全角数字・日本語・アクセント付き文字を含む33サンプルが一致、cargo test 全件成功。確認していない文字では差が残る可能性があります。
 English: Fixed a difference from python3 for fractions (½) and Roman numerals (Ⅻ). All 33 samples, including fullwidth digits, Japanese and accented text, match and all tests pass. Characters not checked may still differ.
+
+## 2026-12-03 py2rust: isdigit / isalpha を全文字で一致 / exact for all code points
+日本語: 前の近似では全文字の比較で isdigit 964字・isalpha 1458字の差がありました。python3(Unicode 15.0.0)の表から判定を生成し、全コードポイントで一致を確認。表は使うときだけ出力します。33サンプル一致、cargo test 全件成功。upper/lower/title の全文字一致は未確認。
+English: The earlier approximation differed on 964 (isdigit) and 1458 (isalpha) code points. Both are now generated from python3 tables (Unicode 15.0.0) and match on every code point; tables are emitted only when used. 33 samples match and all tests pass. upper/lower/title are not verified for all characters.
