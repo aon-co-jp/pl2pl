@@ -69,12 +69,15 @@ fn prec(op: &str) -> u8 {
 
 impl<'a> Types<'a> {
     pub fn signatures(units: &[Unit]) -> Sigs {
+        // `mini::lower_args` が使う補助関数も型を持つ
+        let args = [("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double)];
         units
             .iter()
             .map(|(n, params, ret, _)| {
                 let p = params.iter().map(|(p, t)| (!p.ends_with("[]")).then_some(*t)).collect();
                 (n.clone(), (p, *ret))
             })
+            .chain(args.into_iter().map(|(n, p, r)| (n.to_string(), (p, Some(r)))))
             .collect()
     }
 
