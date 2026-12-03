@@ -1180,3 +1180,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Go で int と double が混ざる式の型変換、`while (scanf(...) == 1)` の対応、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: Go type conversion for mixed int and double expressions, `while (scanf(...) == 1)`, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 Go 出力の int / double 混在の型変換 / Mixed int and double in Go output
+
+**日本語**
+- `c2go`(と `rust2go`)が、int・long・double が混ざる式に C と同じ昇格の型変換を入れる(`src/gotype.rs`)。代入・初期値・関数の引数と戻り値・`+=` なども対象。整数に小数を `+=`・`*=` する場合は小数で計算してから切り捨てる。直前の記録の「Go でビルドエラーになる」はこれで解消。
+- 実測(WSL): 混在の見本 c7.c で gcc と、変換後の Go・Python の標準出力が一致。単体111件と通し試験が WSL と Windows で成功(Windows は gcc が無いため gcc 比較の試験は飛ばす)。
+- 制限: 型が分からない式(ライブラリ関数、同じ名前を違う型で宣言した変数など)はそのまま出すので、Go のビルドエラーになる。比較の結果を整数に代入する書き方は未対応。整数の桁あふれの違いは確認していない。
+
+**English**
+- `c2go` (and `rust2go`) now insert C-style numeric promotions for mixed int, long and double expressions (`src/gotype.rs`): assignments, initialisers, function arguments and return values, and compound assignments. `+=` or `*=` of a double onto an integer is computed in floating point and then truncated. This resolves the Go build failure noted above.
+- Verified on WSL: for the mixed sample c7.c, gcc output matches the converted Go and Python. 111 unit tests and the end-to-end tests pass on WSL and Windows (gcc comparisons are skipped on Windows, which has no gcc).
+- Limits: expressions of unknown type (library calls, a name declared with different types) are left as written and fail to build in Go. Assigning a comparison result to an integer is unsupported. Integer overflow differences were not checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `while (scanf(...) == 1)` の対応、比較結果の整数代入、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `while (scanf(...) == 1)`, assigning comparison results to integers, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
