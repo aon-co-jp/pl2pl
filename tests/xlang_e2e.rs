@@ -65,6 +65,15 @@ fn xlang_outputs_match() {
     let r1c = t.join("r1c");
     let b3 = ok(build("gcc", &["-std=c11", "-Wall"], &first_with(&d, "c"), &r1c), &r1c);
     check("rust2c", a3.clone(), b3);
+    // c2.c / r2.rs: break と continue
+    let c2 = s.join("c2.c");
+    let e = t.join("c2");
+    let a4 = ok(build("gcc", &["-std=c11", "-Wall"], &c2, &e), &e);
+    let r2 = t.join("r2");
+    let a5 = ok(build("rustc", &["-O"], &s.join("r2.rs"), &r2), &r2);
+    let d = convert("rust2c", &s.join("r2.rs"), &t.join("rust2c-jump"));
+    let e = t.join("r2c");
+    check("rust2c jump", a5.clone(), ok(build("gcc", &["-std=c11", "-Wall"], &first_with(&d, "c"), &e), &e));
     // go があるときだけ(go は --version を持たないので version で調べる)
     if Command::new("go").arg("version").output().map(|o| o.status.success()).unwrap_or(false) {
         let go_run = |p: PathBuf| {
@@ -80,11 +89,21 @@ fn xlang_outputs_match() {
         check("c2go fn", fa, go_run(first_with(&d, "go")));
         let d = convert("rust2go", &s.join("r1.rs"), &t.join("rust2go"));
         check("rust2go", a3.clone(), go_run(first_with(&d, "go")));
+        let d = convert("c2go", &c2, &t.join("c2go-jump"));
+        check("c2go jump", a4.clone(), go_run(first_with(&d, "go")));
+        let d = convert("rust2go", &s.join("r2.rs"), &t.join("rust2go-jump"));
+        check("rust2go jump", a5.clone(), go_run(first_with(&d, "go")));
     } else {
         eprintln!("未確認: c2go / rust2go(go がありません)");
     }
     // gfortran があるときだけ
     if have("gfortran") {
+        let d = convert("c2f", &c2, &t.join("c2f-jump"));
+        let e = t.join("c2f2");
+        check("c2f jump", a4, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
+        let d = convert("rust2f", &s.join("r2.rs"), &t.join("rust2f-jump"));
+        let e = t.join("r2f");
+        check("rust2f jump", a5, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
         let d = convert("c2f", &s.join("c1.c"), &t.join("c2f"));
         let e = t.join("c1f");
         check("c2f", a.clone(), ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));

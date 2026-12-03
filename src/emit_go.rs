@@ -150,6 +150,8 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
                 }
             }
             St::Call(c) => o.push_str(&format!("{ind}{}\n", go_expr(c))),
+            St::Break => o.push_str(&format!("{ind}break\n")),
+            St::Continue => o.push_str(&format!("{ind}continue\n")),
             St::Todo(l) => o.push_str(&format!("{ind}// TODO({tag}): {l}\n")),
         }
     }
