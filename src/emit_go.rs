@@ -101,6 +101,11 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
                 }
                 o.push_str(&format!("{ind}_ = {name}\n"));
             }
+            St::Array { name, ty, len, init } => {
+                let t = format!("[{len}]{}", go_ty(*ty));
+                let v = init.iter().map(|x| go_expr(x)).collect::<Vec<_>>().join(", ");
+                o.push_str(&format!("{ind}var {name} {t} = {t}{{{v}}}\n{ind}_ = {name}\n"));
+            }
             St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{lhs} {op}= {}\n", go_expr(rhs))),
             St::For { var, from, to, incl, down, step } => {
                 let cmp = match (down, incl) {

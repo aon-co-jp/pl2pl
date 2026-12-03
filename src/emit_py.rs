@@ -12,6 +12,7 @@ enum Ex {
     Atom(String, Ty),
     Name(String),
     Call(String, Vec<Ex>),
+    Index(String, Box<Ex>),
     Cast(Ty, Box<Ex>),
     Un(&'static str, Box<Ex>),
     Bin(&'static str, Box<Ex>, Box<Ex>),
@@ -50,7 +51,7 @@ fn lex(s: &str) -> Option<Vec<String>> {
             let two: String = c[i..(i + 2).min(c.len())].iter().collect();
             if ["||", "&&", "==", "!=", "<=", ">=", "<<", ">>", "++", "--"].contains(&two.as_str()) {
                 j = i + 2;
-            } else if !"|^&<>+-*/%!(),".contains(ch) {
+            } else if !"|^&<>+-*/%!(),[]".contains(ch) {
                 return None;
             }
         }
@@ -129,6 +130,11 @@ impl Parser {
                 Some(Ex::Atom(n.into(), Ty::Int))
             }
         } else if first.is_ascii_alphabetic() || first == '_' {
+            if self.eat("[").is_some() {
+                let i = self.bin(1)?;
+                self.eat("]")?;
+                return Some(Ex::Index(t, Box::new(i)));
+            }
             if self.eat("(").is_none() {
                 return Some(Ex::Name(t));
             }
@@ -161,6 +167,7 @@ fn py_name(n: &str) -> String {
 #[derive(Default)]
 struct Ctx {
     vars: HashMap<String, Ty>,
+    arrays: HashMap<String, Ty>,
     funcs: HashMap<String, Ty>,
     helpers: BTreeSet<&'static str>,
 }
@@ -179,6 +186,11 @@ fn render(e: &Ex, c: &mut Ctx) -> Option<Out> {
     Some(match e {
         Ex::Atom(s, t) => (s.clone(), *t, ATOM),
         Ex::Name(n) => (py_name(n), *c.vars.get(n)?, ATOM),
+        Ex::Index(n, i) => {
+            let t = *c.arrays.get(n)?;
+            let i = render(i, c)?;
+            (format!("{}[{}]", py_name(n), i.0), t, ATOM)
+        }
         Ex::Call(f, args) => {
             let t = *c.funcs.get(f).unwrap_or(&Ty::Int);
             if !c.funcs.contains_key(f) {
@@ -351,6 +363,35 @@ fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> O
             c.vars.insert(name.clone(), *ty);
             Some(format!("{} = {v}", py_name(name)))
         }
+        St::Array { name, ty, len, init } => {
+            if blocks[..blocks.len() - 1].iter().any(|b| b.names.contains(name)) {
+                return None;
+            }
+            let zero = if *ty == Ty::Double { "0.0" } else if *ty == Ty::Bool { "False" } else { "0" };
+            let mut v = vec![];
+            for x in init {
+                v.push(fit(expr(x, c)?, *ty));
+            }
+            let n = py_name(name);
+            c.arrays.insert(name.clone(), *ty);
+            let rest = len - v.len();
+            Some(if v.is_empty() {
+                format!("{n} = [{zero}] * {len}")
+            } else if rest == 0 {
+                format!("{n} = [{}]", v.join(", "))
+            } else {
+                format!("{n} = [{}] + [{zero}] * {rest}", v.join(", "))
+            })
+        }
+        St::Assign { lhs, op, rhs } if lhs.contains('[') => {
+            let target = expr(lhs, c)?;
+            // 添字に関数呼び出しがあると 2 回評価されるので変換しない
+            if !op.is_empty() && lhs.contains('(') {
+                return None;
+            }
+            let full = if op.is_empty() { rhs.clone() } else { format!("{lhs} {op} ({rhs})") };
+            Some(format!("{} = {}", target.0, fit(expr(&full, c)?, target.1)))
+        }
         St::Assign { lhs, op, rhs } => {
             let ty = *c.vars.get(lhs)?;
             // range の変数を本体で変えると C と回数が変わる
@@ -481,7 +522,7 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
                     Some(l) => l,
                     None => Some(todo(&format!("{s:?}"), rep)),
                 };
-                if let St::Decl { name, .. } = s {
+                if let St::Decl { name, .. } | St::Array { name, .. } = s {
                     blocks[top].names.push(name.clone());
                 }
                 if let Some(l) = line {
@@ -578,6 +619,13 @@ mod tests {
         let mut other = vec![];
         let sts = mini::c_program(src, "a.c", &mut other).remove(0).3;
         assert_eq!(mini::guard_bounds(&sts, "c2go", &mut other).len(), sts.len());
+    }
+    #[test]
+    fn fixed_arrays() {
+        let mut rep = vec![];
+        let src = "int main(void) {\n    int a[4] = {7, 8};\n    for (int i = 0; i < 4; i++) {\n        a[i] /= 2;\n    }\n    return 0;\n}\n";
+        let t = &c2py(src, "a.c", &mut rep)[0].1;
+        assert!(t.contains("a = [7, 8] + [0] * 2") && t.contains("a[i] = _idiv(a[i], 2)") && rep.is_empty(), "{t}\n{rep:?}");
     }
     #[test]
     fn comparison_nesting_keeps_parentheses() {
