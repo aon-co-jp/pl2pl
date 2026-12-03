@@ -145,6 +145,8 @@ const RPOEM_MAIN: &str = r#"// RPoem / RPoRea の入口: open-runo-connect-serve
 // 1 つの口で gRPC / gRPC-web / Connect(JSON も可)を受ける。登録表 cobol_to_out::PROGRAMS を呼ぶ。
 // 外部の CALL が未登録のプログラムなどで落ちても、サーバーは止まらずエラーを返す。
 use async_trait::async_trait;
+use bytes::Bytes;
+use http_body_util::{BodyExt, Full, Limited};
 use hyper::{body::Incoming, service::service_fn, HeaderMap};
 use hyper_util::rt::TokioIo;
 use open_runo_connect_server::{handle, proto_core::{code, Status}, MethodInfo, Output, Service};
@@ -155,6 +157,33 @@ use prost_types::{DescriptorProto, FieldDescriptorProto, FileDescriptorProto, Fi
 use std::sync::Arc;
 
 const SVC: &str = "cobol_to.Program";
+const MAX_BODY: usize = 64 * 1024;
+
+/// 画面(web/)はバイナリに埋め込んで配る。POST 以外の未知のパスは 404。
+fn plain(status: u16, content_type: &str, body: &'static str) -> hyper::Response<open_runo_connect_server::Body> {
+    hyper::Response::builder()
+        .status(status)
+        .header("content-type", content_type)
+        .header("x-content-type-options", "nosniff")
+        .body(Full::new(Bytes::from_static(body.as_bytes())).boxed())
+        .unwrap()
+}
+
+async fn route(svc: &Programs, req: hyper::Request<Incoming>) -> hyper::Response<open_runo_connect_server::Body> {
+    if req.method() == hyper::Method::GET {
+        return match req.uri().path() {
+            "/" | "/index.html" => plain(200, "text/html; charset=utf-8", include_str!("../web/index.html")),
+            "/app.js" => plain(200, "text/javascript; charset=utf-8", include_str!("../web/app.js")),
+            "/style.css" => plain(200, "text/css; charset=utf-8", include_str!("../web/style.css")),
+            _ => plain(404, "text/plain; charset=utf-8", "not found"),
+        };
+    }
+    let declared = req.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<usize>().ok());
+    if declared.is_some_and(|n| n > MAX_BODY) {
+        return plain(413, "application/json", "{\"code\":\"resource_exhausted\"}");
+    }
+    handle(svc, req.map(|b| Limited::new(b, MAX_BODY))).await
+}
 
 #[derive(Clone, PartialEq, prost::Message)]
 struct RunRequest {
@@ -226,7 +255,7 @@ async fn main() {
         tokio::spawn(async move {
             let f = service_fn(move |req: hyper::Request<Incoming>| {
                 let svc = svc.clone();
-                async move { Ok::<_, std::convert::Infallible>(handle(&*svc, req).await) }
+                async move { Ok::<_, std::convert::Infallible>(route(&svc, req).await) }
             });
             let _ = hyper::server::conn::http1::Builder::new().serve_connection(TokioIo::new(s), f).await;
         });
@@ -306,26 +335,33 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
 
 fn rpoem_deps() -> String {
     let r = std::env::var("RPOEM_DIR").unwrap_or_else(|_| "../RPoem".into()).replace(char::from(92), "/");
-    format!("open-runo-connect-server = {{ path = \"{r}/crates/open-runo-connect-server\" }}\nasync-trait = \"0.1\"\nhyper = {{ version = \"1\", features = [\"server\", \"http1\"] }}\nhyper-util = {{ version = \"0.1\", features = [\"tokio\"] }}\nprost = \"0.14\"\nprost-types = \"0.14\"\nprost-reflect = \"0.16\"\ntokio = {{ version = \"1\", features = [\"full\"] }}\n") 
+    format!("open-runo-connect-server = {{ path = \"{r}/crates/open-runo-connect-server\" }}\nasync-trait = \"0.1\"\nbytes = \"1\"\nhttp-body-util = \"0.1\"\nhyper = {{ version = \"1\", features = [\"server\", \"http1\"] }}\nhyper-util = {{ version = \"0.1\", features = [\"tokio\"] }}\nprost = \"0.14\"\nprost-types = \"0.14\"\nprost-reflect = \"0.16\"\ntokio = {{ version = \"1\", features = [\"full\"] }}\n") 
 }
 
 /// 変換器が作った Cargo.toml に、[lib]・[[bin]] と依存を足す(`[dependencies]` の中身は保つ)。
 fn cargo_with(cargo: &str, deps: &str) -> String {
+    // 変換器の [lib]・[[bin]] は下で書き直し、同じ依存名は新しい方だけを残す(重複するとビルドできない)
+    let key = |l: &str| l.split('=').next().unwrap_or("").trim().to_string();
+    let new_keys: Vec<String> = deps.lines().map(key).collect();
     let mut pre = vec![];
     let mut old_deps = vec![];
-    let mut in_deps = false;
+    let mut section = "";
     for l in cargo.lines() {
         let t = l.trim();
         if t.starts_with('[') {
-            in_deps = t == "[dependencies]";
-            if in_deps {
+            section = t;
+            if section == "[dependencies]" {
                 continue;
             }
         }
-        if in_deps {
-            old_deps.push(l.to_string());
-        } else {
-            pre.push(l.to_string());
+        match section {
+            "[lib]" | "[[bin]]" => {}
+            "[dependencies]" => {
+                if t.starts_with('#') || !new_keys.contains(&key(t)) {
+                    old_deps.push(l.to_string());
+                }
+            }
+            _ => pre.push(l.to_string()),
         }
     }
     let mut s = pre.join("\n").trim_end().to_string();
@@ -450,5 +486,8 @@ end program h
         let c = cargo_with("[package]\nname = \"x\"\n\n[dependencies]\n# c\n", "axum = \"*\"\n");
         assert!(c.contains("[lib]") && c.trim_end().ends_with("axum = \"*\""));
         assert_eq!(c.matches("[dependencies]").count(), 1);
+        let c = cargo_with("[package]\nname = \"x\"\n\n[lib]\npath = \"a\"\n\n[[bin]]\npath = \"b\"\n\n[dependencies]\ntokio = \"1\"\nkeep = \"1\"\n", "tokio = \"1\"\n");
+        assert_eq!((c.matches("[lib]").count(), c.matches("[[bin]]").count(), c.matches("tokio =").count()), (1, 1, 1));
+        assert!(c.contains("keep ="));
     }
 }
