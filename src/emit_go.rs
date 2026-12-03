@@ -230,7 +230,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     let mut o = format!("// {}\npackage main\n", crate::i18n::cm("hdr", &[("tool", tag)]));
     let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF), ("pl_arg(", PL_ARG)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
-    u.fmt |= ["pl_itoa(", "pl_fmtd(", "pl_fmtl(", "pl_fmtf("].iter().any(|h| funcs.contains(h));
+    u.fmt |= ["pl_itoa(", "pl_fmtd(", "pl_fmtl(", "pl_fmtf(", "pl_fmtx(", "pl_fmtlx("].iter().any(|h| funcs.contains(h));
     let pads = funcs.contains("pl_pad(");
     let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
     u.os |= !helpers.is_empty();
@@ -258,6 +258,14 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         if funcs.contains(&format!("{name}(")) {
             o.push_str(&format!("\n// C の sprintf と同じ書式\nfunc {name}(f string, v {ty}) string {{\n\treturn fmt.Sprintf(f, v)\n}}\n"));
         }
+    }
+    for (name, ty, to) in [("pl_fmtx", "int32", "uint32"), ("pl_fmtlx", "int64", "uint64")] {
+        if funcs.contains(&format!("{name}(")) {
+            o.push_str(&format!("\n// C の %x と同じく、負の値は 2 の補数で表す\nfunc {name}(f string, v {ty}) string {{\n\treturn fmt.Sprintf(f, {to}(v))\n}}\n"));
+        }
+    }
+    if funcs.contains("pl_chr(") {
+        o.push_str("\n// C の %c と同じく 1 バイトの文字\nfunc pl_chr(n int32) string {\n\treturn string([]byte{byte(n)})\n}\n");
     }
     if pads {
         o.push_str("\n// C の %s の幅と同じくバイト数でそろえる(負の幅は右を空ける)\nfunc pl_pad(s string, w int32) string {\n\tn := int(w)\n\tif n < 0 {\n\t\tn = -n\n\t}\n\tfill := strings.Repeat(\" \", max(n-len(s), 0))\n\tif w < 0 {\n\t\treturn s + fill\n\t}\n\treturn fill + s\n}\n");

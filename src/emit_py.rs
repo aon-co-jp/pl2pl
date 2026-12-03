@@ -609,7 +609,10 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
 const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
 /// `mini::lower_args` が使う補助関数: (名前, 戻り値の型, 定義)
-const ARGS: [(&str, Ty, &str); 12] = [
+const ARGS: [(&str, Ty, &str); 15] = [
+    ("pl_fmtx", Ty::Str, "def pl_fmtx(f, n):\n    \"\"\"Like C %x: a negative int shows as 32-bit two's complement.\"\"\"\n    return f % (n & 0xFFFFFFFF)\n"),
+    ("pl_fmtlx", Ty::Str, "def pl_fmtlx(f, n):\n    \"\"\"Like C %lx: a negative long shows as 64-bit two's complement.\"\"\"\n    return f % (n & 0xFFFFFFFFFFFFFFFF)\n"),
+    ("pl_chr", Ty::Str, "def pl_chr(n):\n    \"\"\"Like C %c: one byte.\"\"\"\n    return bytes([n & 0xFF]).decode(\"utf-8\", \"surrogateescape\")\n"),
     ("pl_fmtd", Ty::Str, "def pl_fmtd(f, n):\n    \"\"\"Like C %d with flags and width.\"\"\"\n    return f % n\n"),
     ("pl_fmtl", Ty::Str, "def pl_fmtl(f, n):\n    \"\"\"Like C %ld with flags and width.\"\"\"\n    return f % n\n"),
     ("pl_fmtf", Ty::Str, "def pl_fmtf(f, x):\n    \"\"\"Like C %f with flags, width and precision.\"\"\"\n    return f % x\n"),
