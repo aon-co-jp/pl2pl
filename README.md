@@ -1118,3 +1118,21 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `switch` の変換と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: converting `switch`, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の switch を変換 / C switch
+
+**日本語**
+- C の `switch` を `if / else if` に変換する。対象は、各 `case` が `break` か `return` で終わる形(中身のない `case` の並び、`default`、波括弧つきの `case`、内側の繰り返しの `break` を含む)。
+- 変換できない形はブロック全体を1つの TODO にしてレポートに出す。以前は `switch` の閉じ括弧が `main` の終わりと解釈され、後ろのコードが消えることがあった。
+- 実測(WSL): 見本 c10.c で gcc と、変換後の Go・Python の標準出力が一致。単体111件と通し試験が成功。Windows の単体111件も成功(gcc 比較は飛ばす)。
+- 制限: 次の `case` へ処理が落ちる形、`case` 内の `if` の中の `break`、整数以外のラベル(文字・定数名)、複雑な `switch` の式、1行にまとめた `switch` は未対応。
+
+**English**
+- C `switch` is now converted to `if / else if` when every `case` ends with `break` or `return` (including empty case lists, `default`, braced cases and `break` in inner loops).
+- Unsupported forms become one TODO for the whole block and are reported. Previously the closing brace of a `switch` could be read as the end of `main`, dropping the code after it.
+- Verified on WSL: for the sample c10.c, gcc output matches the converted Go and Python. 111 unit tests and the end-to-end tests pass; the unit tests also pass on Windows (gcc comparisons are skipped there).
+- Limits: fall-through, `break` inside an `if` within a case, non-integer labels (characters, constant names), complex switch expressions and one-line `switch` are unsupported.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `#define` 定数の対応と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `#define` constants, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
