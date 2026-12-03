@@ -798,3 +798,7 @@ English: String ternaries in assignments (`u = "a" if c else "b"`, str-variable 
 ## 2026-12-03 py2rust: swapcase check
 日本語: `swapcase` を全コードポイントで Python と照合。語末のシグマ(Σ→ς)の違いを直した。残る差は151文字で、どれも Python 側は変化させない文字(Unicode の版の差と推定、未確認)。43/43 サンプル一致、テスト成功。
 English: Compared `swapcase` with Python over all code points and fixed the Greek final sigma (Σ→ς). 151 differences remain, all on characters Python leaves unchanged (presumably the Unicode version gap, unverified). 43/43 samples match; tests pass.
+
+## 2026-12-03 py2rust: isupper/islower check
+日本語: `isupper`・`islower` を全コードポイントで Python と照合した。差は273件で、Python で割り当て済みの文字は U+0295 の1件だけ(Unicode の版の差と推定、未確認)。コード変更なし。
+English: Compared `isupper`/`islower` with Python over all code points: 273 differences, only one (U+0295) on a character assigned in Python (presumably the Unicode version gap, unverified). No code change.
