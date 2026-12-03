@@ -562,3 +562,7 @@ English: parameters annotated `x: float` become f64 (functions and methods; inte
 ## 2026-12-03 py2rust: int to float param
 日本語: float 引数へ整数変数を渡す形に対応(`as f64` を付ける)。26サンプルが python3 と一致、cargo test 全件成功。未対応: float 引数へ整数の式を渡す形。
 English: integer variables passed to float parameters are now cast with `as f64`. All 26 samples match python3; all cargo tests pass. Not yet: integer expressions passed to float parameters.
+
+## 2026-12-03 py2rust: str params
+日本語: `s: str` の引数を String にし、文字列を返す関数・メソッドと、その結果の代入に対応(p27.py)。全27サンプルが python3 と一致、cargo test 全件成功。未対応: 文字列の比較や長さなどの操作、str のクラスフィールドへの代入経路の確認。
+English: `s: str` parameters become String; string-returning functions/methods and assigning their results work (p27.py). All 27 samples match python3; all cargo tests pass. Not yet: string operations such as comparison or length, and str class fields from parameters.
