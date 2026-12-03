@@ -678,3 +678,7 @@ English: wrappers forwarding to vsnprintf/vsprintf are inlined at call sites. Fi
 ## 2026-12-03 py2rust: type hints / kwargs
 日本語: 型注釈つきの def、メソッドとコンストラクターのキーワード引数・既定値、利用者の main() との名前衝突に対応(p24.py)。py2rust の全24サンプルが python3 と出力一致、cargo test 全件成功。型注釈は読み捨てで、引数は整数として扱う。
 English: handles annotated defs, keyword/default arguments for methods and constructors, and a user main() clashing with Rust main (p24.py). All 24 py2rust samples match python3; all cargo tests pass. Hints are discarded and parameters are treated as integers.
+
+## 2026-12-03 py2rust: inheritance
+日本語: 単一継承を、親のメソッドを子に書き写して対応(上書き・多段も可、p25.py)。全25サンプルが python3 と一致、cargo test 全件成功。未対応: super()、多重継承、親型としての受け渡し。
+English: single inheritance is handled by copying parent methods into the child (overrides and multi-level work; p25.py). All 25 samples match python3; all cargo tests pass. Not yet: super(), multiple inheritance, passing a child as the parent type.
