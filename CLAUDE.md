@@ -702,3 +702,7 @@ English: c2rust now converts `printf(c ? "a" : "b", x)` and printf with a `char 
 ## 2026-12-03 py2rust: 文字列の len・比較・str フィールド / str len, compare, fields
 日本語: str の len(文字数)と比較、str を持つクラスのフィールド、bool を返す関数の print(True/False)に対応。28サンプルすべて python3 と一致、cargo test 全件成功。文字列の添字・スライス・メソッドは未確認。
 English: py2rust handles len (character count) and comparison of str, str class fields, and printing bool-returning calls as True/False. All 28 samples match python3 and all tests pass. String indexing, slicing and methods are unverified.
+
+## 2026-12-03 py2rust: 文字列の添字・スライス・メソッド / str index, slice, methods
+日本語: s[i]・s[-1]・s[a:b]、upper/lower/strip/replace/find/startswith/endswith、for ch in 文字列 に対応(位置は文字単位)。29サンプルすべて python3 と一致、cargo test 全件成功。split/join、ステップ付きスライス、メソッドの連結は未対応。
+English: py2rust handles s[i], s[-1], s[a:b], upper/lower/strip/replace/find/startswith/endswith and for ch in a string (character positions). All 29 samples match python3 and all tests pass. split/join, step slices and method chains are not supported yet.
