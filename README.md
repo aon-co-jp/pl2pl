@@ -1070,3 +1070,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `while (scanf(...) == 1)` の対応、比較結果の整数代入、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `while (scanf(...) == 1)`, assigning comparison results to integers, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 while (scanf(...) == N) を Python・Go へ変換 / while (scanf(...) == N) to Python and Go
+
+**日本語**
+- `c2py` と `c2go` が、数値を読めている間だけ繰り返す `while (scanf("%d %d", &a, &b) == 2)` を変換する(`N` は読む変数の数と同じ場合だけ)。
+- 実測(WSL): 見本 loop.c を入力4通り(空、奇数個、末尾に文字)で実行し、gcc と Python・Go の出力が一致。単体111件と通し試験が WSL で成功。Windows の単体111件も成功(gcc が無いため gcc 比較は飛ばす)。
+- 制限: 数値の途中が読めない入力(`%d` に `1.5` など)では C と結果が違う。`!= EOF` の形、他の言語への変換は未対応(実行されないループと TODO、レポートに出す)。
+
+**English**
+- `c2py` and `c2go` now convert `while (scanf("%d %d", &a, &b) == 2)` (only when `N` equals the number of variables).
+- Verified on WSL: loop.c with four inputs (empty, odd count, trailing text) gives identical output from gcc, Python and Go. 111 unit tests and the end-to-end tests pass on WSL; the 111 unit tests also pass on Windows (gcc comparisons are skipped there).
+- Limits: partially numeric input (such as `1.5` for `%d`) behaves differently from C. The `!= EOF` form and other target languages are unsupported (a never-executed loop with a TODO, reported).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は比較結果の整数代入と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: assigning comparison results to integers, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
