@@ -736,3 +736,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 - Note: COBOL to RPoem on Linux needs `RPOEM_DIR` (COBOL_to defaults to `F:/RPoem`). The output expects RPoem and siblings next to it. `rustfmt` cleanliness is unverified.
 
 **再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾と pl2pl の POLICY を読み、変換系(RFastAPI+RMojo、RPoem、RPoRea、2RPoRea、Reaxt、言語間変換)を優先して、生成物を実際にビルド・実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。残り: 生成物の整形、COBOL_to の `F:/RPoem` 既定、rfastapi・fastapi の出力確認、脆弱性通知(後回し)。 / Continuing: read the end of `F:\runo\PORTING.md` and pl2pl's POLICY, prioritize the converters, verifying outputs by building and running them, until 2026-12-03 21:00 without asking. Open: formatting of outputs, COBOL_to's `F:/RPoem` default, checking rfastapi/fastapi output, dependency alerts (lower priority).
+
+## 2026-12-03 fastapi・rfastapi の生成物を修正 / Fixed generated FastAPI and RFastAPI apps
+
+**日本語**
+- rfastapi の COBOL 出力は依存に `fastapi` が入らず、main.py の import が失敗する状態だった。依存を固定した版の系列(fastapi・uvicorn)にし、RFastAPI は入っていれば高速化に使う形にした。
+- 本文の上限 64KiB(分割送信も 413)、不正な入力は 400、無い名前は 404、`nosniff`、自動の API 画面は無効。main.py は読めるテンプレートファイルにした。
+- WSL で C と COBOL の両方 × fastapi・rfastapi を起動して上記の応答を確認。試験104件成功。
+- 未確認: RFastAPI の拡張が入った状態での高速化そのもの。DB 付き(sqlalchemy)の生成物の実行。
+
+**English**
+- The COBOL output for rfastapi did not list `fastapi`, so main.py could not import. Dependencies now use pinned release lines, and RFastAPI is used for acceleration only when installed.
+- 64 KiB body limit (413, chunked included), 400 for bad input, 404 for unknown names, `nosniff`, API docs pages disabled. main.py is now a readable template file.
+- Verified on WSL by running C and COBOL outputs for both fastapi and rfastapi. 104 tests pass.
+- Unverified: the acceleration itself with the RFastAPI extension installed, and running outputs with a database.
+
+**再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、変換系(rust-axum・Poem の整形、2RPoRea、Reaxt、言語間変換、COBOL_to の `F:/RPoem` 既定)を生成物を実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md` and keep verifying converter outputs (rust-axum/Poem formatting, 2RPoRea, Reaxt, cross-language conversion, COBOL_to's `F:/RPoem` default) until 2026-12-03 21:00 without asking.
