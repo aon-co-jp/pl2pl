@@ -156,7 +156,13 @@ pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Uni
         .into_iter()
         .map(|(n, params, ret, lines)| {
             let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
-            let sts = parse_c_with(&text, name, rep, true);
+            let mut sts = parse_c_with(&text, name, rep, true);
+            for (p, _) in params.iter().filter(|(p, _)| p.starts_with('*')) {
+                rep.push(format!("{name}: {n} のポインタ引数 `{p}` は未対応"));
+                sts.insert(0, St::Todo(format!("ポインタ引数 {p}")));
+            }
+            // 出力先の構文を壊さないよう、引数名からは `*` を外す
+            let params = params.into_iter().map(|(p, t)| (p.trim_start_matches('*').to_string(), t)).collect();
             (n, params, ret, sts)
         })
         .collect()
@@ -1728,6 +1734,25 @@ mod fn_tests_f {
 }
 
 /// C の関数(`int add(int a, int b) { ... }`)を含むソースの分割。
+/// 添字で使うか、そのまま別の関数へ渡すだけのポインタ引数は、配列の引数 `名前[]` にする。
+fn pointers_as_arrays(params: &mut [(String, Ty)], body: &[String]) {
+    let text = body.join("\n");
+    for (p, _) in params.iter_mut() {
+        let Some(n) = p.strip_prefix('*').filter(|n| n.chars().all(|c| c.is_alphanumeric() || c == '_')) else {
+            continue;
+        };
+        let word = Regex::new(&format!(r"\b{n}\b")).unwrap();
+        let test = Regex::new(&format!(r"\b(if|while)\s*\(\s*!?\s*{n}\s*\)|&\s*{n}\b")).unwrap();
+        let as_array = word.find_iter(&text).all(|m| {
+            let (before, after) = (text[..m.start()].trim_end(), text[m.end()..].trim_start());
+            after.starts_with('[') || (before.ends_with(['(', ',']) && after.starts_with([',', ')']))
+        });
+        if as_array && !test.is_match(&text) {
+            *p = format!("{n}[]");
+        }
+    }
+}
+
 pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
     let sig = Regex::new(r"^(void|int|long long|double|bool)\s+(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
     let ty_of = |t: &str| match t.trim() {
@@ -1749,7 +1774,12 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
                 } else {
                     ps.split(',')
                         .filter_map(|p| {
-                            let p = p.trim();
+                            // `const` を外し、`int* a` の `*` は名前の側へ寄せる
+                            let p = p.replace("const ", "");
+                            let p = match p.split_once('*') {
+                                Some((t, n)) => format!("{} *{}", t.trim(), n.replace(' ', "")),
+                                None => p.trim().to_string(),
+                            };
                             p.rsplit_once(' ').map(|(t, n)| {
                                 // 1 次元配列の引数は `名前[]` にそろえる
                                 let n = n.trim();
@@ -1769,7 +1799,9 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
         }
         depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
         if depth <= 0 {
-            units.push(cur.take().unwrap());
+            let mut u = cur.take().unwrap();
+            pointers_as_arrays(&mut u.1, &u.3);
+            units.push(u);
         } else if let Some(u) = cur.as_mut() {
             u.3.push(l.to_string());
         }

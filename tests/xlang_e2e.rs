@@ -100,6 +100,7 @@ fn xlang_outputs_match() {
         let c7a = ok(build("gcc", &["-std=c11", "-Wall"], &c7, &e), &e);
         let cases = [
             ("c2py mixed types", "c2py", c7, c7a),
+            ("c2py pointer params", "c2py", s.join("c13.c"), { let e = t.join("c13-py-src"); ok(build("gcc", &["-std=c11"], &s.join("c13.c"), &e), &e) }),
             ("c2py ifdef", "c2py", s.join("c12.c"), { let e = t.join("c12-py-src"); ok(build("gcc", &["-std=c11"], &s.join("c12.c"), &e), &e) }),
             ("c2py define", "c2py", s.join("c11.c"), { let e = t.join("c11-py-src"); ok(build("gcc", &["-std=c11"], &s.join("c11.c"), &e), &e) }),
             ("c2py switch", "c2py", s.join("c10.c"), { let e = t.join("c10-py-src"); ok(build("gcc", &["-std=c11"], &s.join("c10.c"), &e), &e) }),
@@ -175,6 +176,11 @@ fn xlang_outputs_match() {
         let c12g = ok(build("gcc", &["-std=c11", "-Wall"], &c12, &e), &e);
         let d = convert("c2go", &c12, &t.join("c2go-ifdef"));
         check("c2go ifdef", c12g, go_run(first_with(&d, "go")));
+        let c13 = s.join("c13.c");
+        let e = t.join("c13-go-src");
+        let c13g = ok(build("gcc", &["-std=c11", "-Wall"], &c13, &e), &e);
+        let d = convert("c2go", &c13, &t.join("c2go-pointer"));
+        check("c2go pointer params", c13g, go_run(first_with(&d, "go")));
         let c7 = s.join("c7.c");
         let e = t.join("c2go-mixed-src");
         let c7g = ok(build("gcc", &["-std=c11", "-Wall"], &c7, &e), &e);
