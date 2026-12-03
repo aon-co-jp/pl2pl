@@ -1754,3 +1754,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `fgets(...) == NULL` の形と `scanf("%s", ...)` への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: the `fgets(...) == NULL` form and `scanf("%s", ...)`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の fgets == NULL と scanf %s を変換 / fgets == NULL and scanf %s
+
+**日本語**
+- `c2py` と `c2go` が、`if (fgets(...) == NULL) {` の形と、文字配列へ読む `scanf("%s", v)`(数値との混在、`while (scanf(...) == 1)` も)を変換します。単語は C と同じく ASCII の空白だけで区切り、全角の空白は区切りません。
+- 実測: 見本 `fgetsnull.c` と `words.c`(日本語と全角の空白、空の入力を含む)で、gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 注意: C では配列より長い単語は壊れますが、変換後は切り詰めも停止もしません。
+- 未対応: 幅の指定(`%31s`)、`%c`・`%[` の読み込み、`else if (fgets...)` の形、添字を使う配列、`scanf` と `fgets`・`getchar` を混ぜるプログラム。
+
+**English**
+- `c2py` and `c2go` now convert `if (fgets(...) == NULL) {` and `scanf("%s", v)` into character arrays (also mixed with numbers and in `while (scanf(...) == 1)`). Words are split on ASCII white space only, as in C, so a full-width space does not separate them.
+- Verified: for the samples `fgetsnull.c` and `words.c` (including Japanese text, full-width spaces and empty input), gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Note: a word longer than the array corrupts memory in C; the converted code neither truncates nor stops.
+- Unsupported: widths (`%31s`), reading with `%c` or `%[`, the `else if (fgets...)` form, indexed arrays, and programs mixing `scanf` with `fgets` or `getchar`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は幅の指定がある `scanf("%31s", ...)` と `%c` の読み込みへの対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `scanf("%31s", ...)` with a width, and reading with `%c`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
