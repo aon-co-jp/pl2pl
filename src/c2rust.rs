@@ -2019,13 +2019,51 @@ fn literal_printf_formats(src: &str) -> String {
     for (name, text) in found {
         let declared = Regex::new(&format!(r"\bchar\b[^;(){{}}\n]*\*\s*(?:const\s+)?{name}\b")).unwrap();
         let assigned = Regex::new(&format!(r"(?:\b{name}\s*(?:\+\+|--|[-+]?=(?:[^=]|$))|(?:\+\+|--)\s*{name}\b|(?:^|[^&])&\s*{name}\b)")).unwrap();
-        if declared.find_iter(&out).count() != 1 || assigned.find_iter(&out).count() != 1 {
+        if declared.find_iter(&out).count() != 1 {
+            continue;
+        }
+        if assigned.find_iter(&out).count() != 1 {
+            out = tagged_printf_format(&out, &name, lit);
             continue;
         }
         let call = Regex::new(&format!(r"(?m)^([ \t]*)printf\s*\(\s*{name}\s*([,)])")).unwrap();
         out = call.replace_all(&out, |m: &regex::Captures| format!("{}printf({}{}", &m[1], text, &m[2])).into_owned();
     }
     out
+}
+
+/// 文字列リテラルだけを代入し直す書式変数は、番号の int に置き換えて printf を分岐させる。
+fn tagged_printf_format(src: &str, name: &str, lit: &str) -> String {
+    let set = Regex::new(&format!(r"(?:(?:\bstatic\s+)?(?:\bconst\s+)?\bchar\s*\*\s*(?:const\s+)?)?\b{name}\s*=\s*({lit})\s*;")).unwrap();
+    let call = Regex::new(&format!(r"\bprintf\s*\(\s*{name}\s*((?:,[^;\n]*)?)\)\s*;")).unwrap();
+    let all = Regex::new(&format!(r"\b{name}\b")).unwrap();
+    if all.find_iter(src).count() != set.find_iter(src).count() + call.find_iter(src).count() {
+        return src.to_string();
+    }
+    let mut texts: Vec<String> = Vec::new();
+    let out = set
+        .replace_all(src, |m: &regex::Captures| {
+            let k = texts.iter().position(|t| t == &m[1]).unwrap_or_else(|| {
+                texts.push(m[1].to_string());
+                texts.len() - 1
+            });
+            let ty = if m[0].starts_with(name) { "" } else { "int " };
+            format!("{ty}{name} = {k};")
+        })
+        .into_owned();
+    call.replace_all(&out, |m: &regex::Captures| {
+        let arms: Vec<String> = texts
+            .iter()
+            .enumerate()
+            .map(|(k, t)| {
+                let head = if k + 1 == texts.len() { String::new() } else { format!("if ({name} == {k}) ") };
+                format!("{head}{{\nprintf({t}{});\n}}", &m[1])
+            })
+            .collect();
+        // 裸のブロックは使わない(if の連なりは1つの文になる)
+        if texts.len() == 1 { format!("printf({}{});", texts[0], &m[1]) } else { arms.join(" else ") }
+    })
+    .into_owned()
 }
 
 /// `void f(char *b, size_t n, const char *fmt, ...)` のように vsnprintf / vsprintf へ渡すだけの関数は、呼び出し側の snprintf / sprintf へ展開する。
