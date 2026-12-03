@@ -737,3 +737,21 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 - Open: the `rust-wasm` page is plain JavaScript, not WASM; 2RPoRea outputs need retesting.
 
 **再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、2RPoRea の Reaxt 出力の実行確認と rust-wasm 画面の WASM 化を 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md`, then verify 2RPoRea's Reaxt output by running it and work on a real WASM page, until 2026-12-03 21:00.
+
+## 2026-12-03 言語 × backend の総当たり試験 / Language x backend matrix test
+
+**日本語**
+- pl2pl に `scripts/matrix.sh` を追加。C・C++・Fortran・COBOL の小さな見本を各 backend で生成し、ビルド・起動して、呼び出し200・無い名前404・画面200・100KBの本文413を確認する。使い方はファイル先頭。
+- 結果(WSL Ubuntu-24.04): 28通りのうち27通りが成功。rust-axum・rust-poem・rpoem・rporea・fastapi・rfastapi は4言語すべて、go は C・C++・Fortran。
+- 未対応: COBOL × go(pl2pl が理由を表示して終了する)。
+- 確認していないこと: 引数や入力のあるプログラム、複数言語の混在、DB 付き、RFastAPI の拡張を入れた状態の高速化。
+
+**English**
+- Added `scripts/matrix.sh` to pl2pl: it generates small C, C++, Fortran and COBOL samples for each backend, builds and starts them, and checks call 200, unknown name 404, page 200 and a 100 KB body 413. Usage is at the top of the file.
+- Result (WSL Ubuntu-24.04): 27 of 28 combinations pass. rust-axum, rust-poem, rpoem, rporea, fastapi and rfastapi pass for all four languages; go passes for C, C++ and Fortran.
+- Not supported: COBOL with go (pl2pl exits and says why).
+- Not checked: programs with arguments or input, mixed-language projects, database outputs, and the speed-up with the RFastAPI extension installed.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL × go への対応と、引数・混在プロジェクトの総当たり試験です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-03 24:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: COBOL with go, then matrix tests with arguments and mixed projects. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-03 24:00.
