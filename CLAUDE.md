@@ -1718,3 +1718,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `getchar` を使う入力ループへの対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: input loops using `getchar`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の getchar の入力ループを変換 / C getchar input loops
+
+**日本語**
+- `c2py` と `c2go` が、`getchar()` と `EOF` を変換します。`while ((c = getchar()) != EOF) {` の形(`&& c != '!'` のような追加の条件も)に対応します。
+- 実測: 見本 `getc.c` を、日本語を含む4通りの入力(空を含む)で実行し、gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: `scanf` と `getchar` を混ぜるプログラム(変換せず TODO)、`for` や `do while` の条件の中の代入、`fgets`・`gets`・`getc`。Windows 上で生成物を実行したときの改行の扱いは未確認です。
+
+**English**
+- `c2py` and `c2go` now convert `getchar()` and `EOF`, including `while ((c = getchar()) != EOF) {` with extra conditions such as `&& c != '!'`.
+- Verified: the sample `getc.c` with four inputs (including Japanese text and empty input) gives identical output from gcc and the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported: programs mixing `scanf` and `getchar` (left as TODO), assignments inside `for` or `do while` conditions, `fgets`, `gets`, `getc`. Newline handling when running the output on Windows is unverified.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `fgets` を使う行の読み込みへの対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: line input with `fgets`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

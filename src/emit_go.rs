@@ -232,10 +232,12 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF), ("pl_arg(", PL_ARG)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
     u.fmt |= ["pl_itoa(", "pl_fmtd(", "pl_fmtl(", "pl_fmtf(", "pl_fmtx(", "pl_fmtlx("].iter().any(|h| funcs.contains(h));
     let pads = funcs.contains("pl_pad(");
+    let reads = funcs.contains("pl_getchar(");
+    u.os |= reads;
     let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
     u.os |= !helpers.is_empty();
     u.strconv |= num;
-    let imports: Vec<&str> = [(u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num || pads, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
+    let imports: Vec<&str> = [(reads, "bufio"), (u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num || pads, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
     if !imports.is_empty() {
         o.push_str("\nimport (\n");
         for i in imports {
@@ -266,6 +268,9 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     if funcs.contains("pl_char(") {
         o.push_str("\n// C の符号つき char への代入と同じ回り込み\nfunc pl_char(n int32) int32 {\n\treturn int32(int8(n))\n}\n");
+    }
+    if reads {
+        o.push_str("\nvar pl_stdin = bufio.NewReader(os.Stdin)\n\n// C の getchar と同じく 1 バイト読む。入力の終わりは -1\nfunc pl_getchar() int32 {\n\tb, err := pl_stdin.ReadByte()\n\tif err != nil {\n\t\treturn -1\n\t}\n\treturn int32(b)\n}\n");
     }
     if funcs.contains("pl_chr(") {
         o.push_str("\n// C の %c と同じく 1 バイトの文字\nfunc pl_chr(n int32) string {\n\treturn string([]byte{byte(n)})\n}\n");
