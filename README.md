@@ -1136,3 +1136,21 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `#define` 定数の対応と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `#define` constants, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の #define 定数に対応 / C #define constants
+
+**日本語**
+- C の数値の `#define`(整数・小数、負の値、先に定義した定数を使う式)を、使う場所へ書き込んでから変換する。以前は定義を黙って飛ばし、名前だけが残っていた。
+- あわせて、負の定数の増分(`i += -2`)を持つ `for` を変換できるようにした。
+- 実測(WSL): 見本 c11.c で gcc と、変換後の Go・Python の標準出力が一致。単体111件と通し試験が成功。Windows の単体111件も成功(gcc 比較は飛ばす)。
+- 未対応: 引数つきマクロ、文字列のマクロ、`#undef` や再定義のある名前はレポートに出して置き換えない。`#if` などの条件分岐は解釈しない。
+
+**English**
+- Numeric C `#define` constants (integers, decimals, negative values, expressions using earlier constants) are now substituted before conversion. Previously the definitions were silently skipped, leaving bare names.
+- `for` loops with a negative constant step (`i += -2`) are now converted.
+- Verified on WSL: for the sample c11.c, gcc output matches the converted Go and Python. 111 unit tests and the end-to-end tests pass; the unit tests also pass on Windows (gcc comparisons are skipped there).
+- Unsupported: function-like and string macros, and names that are `#undef`ed or redefined, are reported and not substituted. Conditional directives such as `#if` are not interpreted.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `#if` / `#ifdef` の扱いと PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: handling `#if` / `#ifdef`, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
