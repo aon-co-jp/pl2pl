@@ -1334,3 +1334,17 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は pl2pl 本体のコンパイル警告の解消、プログラム引数の試験、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: fixing compiler warnings in pl2pl, testing program arguments, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 pl2pl のコンパイル警告を解消 / Removed compiler warnings in pl2pl
+
+**日本語**
+- pl2pl 本体のビルドで出ていた警告7件(未使用の import・変数・関数、不要な代入と mut)を解消した。動作の変更はない。
+- 実測: `cargo build --release` で警告なし。単体111件と通し試験が WSL で成功。Windows の単体111件も成功(gcc 比較は飛ばす)。
+
+**English**
+- Fixed the seven warnings shown when building pl2pl (unused import, variables and function, a dead assignment and a needless `mut`). No behaviour change.
+- Verified: `cargo build --release` is warning-free. 111 unit tests and the end-to-end tests pass on WSL; the unit tests also pass on Windows (gcc comparisons are skipped there).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次はコマンドライン引数を使う C の変換、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: converting C that uses command-line arguments, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.

@@ -221,7 +221,7 @@ fn translate_body(body: &str, models: &mut Vec<String>, need_response: &mut bool
     let mut vars: HashMap<String, String> = HashMap::new(); // 変数 → モデル
     let mut lines: Vec<String> = vec![];
     let mut returned = false;
-    let mut add_model = |m: &str, models: &mut Vec<String>| {
+    let add_model = |m: &str, models: &mut Vec<String>| {
         if !models.iter().any(|x| x == m) {
             models.push(m.to_string());
         }

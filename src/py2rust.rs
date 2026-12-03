@@ -526,7 +526,7 @@ impl {} {{
             let e = if rhs.starts_with('"') { format!("\"{}\".to_string()", &rhs[1..rhs.len() - 1]) } else { fix_calls(&conv_expr(rhs, T::I, &vars), &fns) };
             sink.push_str(&format!("{pad}{} {o}= {e};
 ", &c[1]));
-        } else if let Some(c) = Regex::new(r"^(\w+)\.\w+\(.*\)$").unwrap().captures(t).filter(|c| &c[1] == "self" || OBJS.with(|o| o.borrow().contains(&c[1].to_string()))) {
+        } else if let Some(_) = Regex::new(r"^(\w+)\.\w+\(.*\)$").unwrap().captures(t).filter(|c| &c[1] == "self" || OBJS.with(|o| o.borrow().contains(&c[1].to_string()))) {
             sink.push_str(&format!("{pad}{};
 ", conv_expr(t, T::I, &vars)));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\((.*)\)$").unwrap().captures(t).filter(|c| RETLIST.with(|v| v.borrow().contains(&c[2].to_string()))) {
@@ -534,7 +534,7 @@ impl {} {{
             let args: Vec<String> = split_args(&c[3]).iter().map(|x| conv_expr(x, T::I, &vars)).collect();
             let call = fix_calls(&format!("{}({})", &c[2], args.join(", ")), &fns);
             sink.push_str(&format!("{pad}let mut {}: Vec<i64> = {};\n", &c[1], call));
-        } else if let Some(c) = Regex::new(r"^(\w+)\(.*\)$").unwrap().captures(t).filter(|c| fns.contains_key(&c[1].to_string()) && &c[1] != "print") {
+        } else if let Some(_) = Regex::new(r"^(\w+)\(.*\)$").unwrap().captures(t).filter(|c| fns.contains_key(&c[1].to_string()) && &c[1] != "print") {
             sink.push_str(&format!("{pad}{};\n", fix_calls(&conv_expr(t, T::I, &vars), &fns)));
         } else if t == "try:" {
             sink.push_str(&format!("{pad}std::panic::set_hook(Box::new(|_| {{}}));\n{pad}let __r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {{\n"));

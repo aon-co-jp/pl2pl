@@ -1927,7 +1927,7 @@ fn expand_typedef_structs(src: &str) -> String {
     for (k, c) in re.captures_iter(src).enumerate() {
         out = out.replacen(c.get(0).unwrap().as_str(), &format!("\u{1}STRUCT{k}\u{1}"), 1);
     }
-    for (tag, name, body) in &found {
+    for (_, name, body) in &found {
         let mut d = format!("struct {name} {{\n");
         for f in body.split(';') {
             if !f.trim().is_empty() {

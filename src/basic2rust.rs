@@ -664,10 +664,6 @@ fn model_specific(d: &str, kw: &str) -> bool {
     common.contains(&kw) || own.contains(&kw)
 }
 
-pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    convert_dialect(src, name, rep, "n88")
-}
-
 pub fn convert_dialect(src: &str, name: &str, rep: &mut Vec<String>, dialect: &str) -> Vec<(String, String)> {
     DIALECT.with(|d| *d.borrow_mut() = dialect.to_ascii_lowercase());
     DEFS.with(|d| d.borrow_mut().clear());
