@@ -632,3 +632,7 @@ English: Fixed `abs()` using the integer version inside float expressions; `abs(
 ## 2026-12-03 py2rust floor mod
 日本語: 割る数が負のときの `//` と `%` が Python と違う結果になる誤りを直した(以前は `7 % -3` が 1、正しくは -2)。`//=` `%=`、小数の `%`、引数3つ以上の max/min も対応(p39)。39 本すべて一致、cargo test 成功。
 English: Fixed wrong results for `//` and `%` with a negative divisor (e.g. `7 % -3` gave 1 instead of -2). `//=`, `%=`, float `%`, and max/min with 3+ arguments also work (p39). All 39 samples match; cargo test passes.
+
+## 2026-12-03 c2rust unsigned check
+日本語: 負の数の割り算と余りは gcc と一致することを確認。一方、unsigned の折り返し(例 `3u - 5u`)は再現されず値が違うことを実測した。直せてはいないので、unsigned を含む入力はレポートに警告を出すようにした。未対応: unsigned の折り返し。cargo test 成功。
+English: Signed negative division and remainder match gcc. However, unsigned wraparound (e.g. `3u - 5u`) is NOT reproduced (measured: different output). Not fixed yet; inputs using unsigned now get a warning in the report. Open: unsigned wraparound. cargo test passes.
