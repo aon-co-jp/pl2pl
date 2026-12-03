@@ -678,3 +678,19 @@ English: Compared `isupper`/`islower` with Python over all code points: 273 diff
 ## 2026-12-03 py2rust: strip whitespace
 日本語: `strip`・`lstrip`・`rstrip` が Python と同じく U+001C〜U+001F も取り除くようにした。新サンプル p44 を含め 44 件が Python と一致、テスト成功。引数なしの `split` などの同じ違いは未確認。
 English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does. All 44 samples including p44 match Python; tests pass. The same difference in no-argument `split` etc. is unchecked.
+
+## 2026-12-03 安全と低メンテナンスの強化(第1弾) / Security and low-maintenance hardening, step 1
+
+**日本語**
+- GitHub(`aon-co-jp`): 脆弱性通知(Dependabot alerts)を154リポジトリで有効化(失敗0)。公開153リポジトリで秘密の検出と push 時の阻止を有効化(失敗0)。自動修正PRは有効化していません。
+- pl2pl の生成物: 依存の `"*"` をやめて版の系列を固定(axum 0.8・tower-http 0.7・poem 3・serde_json 1・tokio 1・sqlx 0.9)。tokio は必要な機能だけ。axum・Poem は本文64KiBまで、Go はタイムアウトを設定。Rust の生成物に `dependabot.yml` を追加。
+- pl2pl 本体: `dependabot.yml` と毎日の `cargo audit`(GitHub Actions)を追加。手元の `cargo audit` で指摘なし。
+- 実測: `cargo test` 成功。C を橋渡しした axum・Poem(db=sqlite)をリリースビルドし、呼び出し成功・100KBの本文は413・静的ファイル200。
+- 未確認・未了: Go と RPoem の生成物の今回のビルド、新しい Actions の実行結果、全リポジトリの Rust 化 / RPoem・RPoRea への移行、既に出ている脆弱性通知の修正。生成物の `sqlx` は追加しただけでコードからは未使用。画面の Bootstrap は CDN の `@5` のまま。
+
+**English**
+- GitHub (`aon-co-jp`): Dependabot alerts enabled on 154 repositories (0 failures); secret scanning and push protection on 153 public repositories (0 failures). Automatic fix PRs were not enabled.
+- pl2pl output: replaced `"*"` dependencies with fixed release lines (axum 0.8, tower-http 0.7, poem 3, serde_json 1, tokio 1, sqlx 0.9), only the needed tokio features, a 64 KiB body limit for axum and Poem, timeouts for Go, and `dependabot.yml` for Rust output.
+- pl2pl itself: added `dependabot.yml` and a daily `cargo audit` workflow; a local `cargo audit` reported nothing.
+- Measured: `cargo test` passes; axum and Poem apps bridging a C program (db=sqlite) build in release, answer the call, return 413 for a 100 KB body and 200 for static files.
+- Unverified / open: building the Go and RPoem output this time, results of the new workflow, moving all repositories to Rust or RPoem/RPoRea, fixing the existing alerts. `sqlx` in the output is declared but unused; the page still loads Bootstrap `@5` from a CDN.
