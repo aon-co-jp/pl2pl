@@ -81,6 +81,10 @@ impl<'a> Types<'a> {
         ("pl_chr", vec![Some(Ty::Int)], Ty::Str),
         ("pl_char", vec![Some(Ty::Int)], Ty::Int),
         ("pl_getchar", vec![], Ty::Int),
+        ("pl_more", vec![], Ty::Int),
+        ("pl_fgets", vec![Some(Ty::Int)], Ty::Str),
+        ("pl_chomp", vec![Some(Ty::Str)], Ty::Str),
+        ("pl_stoi", vec![Some(Ty::Str)], Ty::Int),
         ("pl_pad", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
         ("pl_trunc", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str), ("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double), ("pl_arg", vec![Some(Ty::Int)], Ty::Str)];
         units

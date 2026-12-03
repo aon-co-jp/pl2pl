@@ -609,7 +609,11 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
 const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
 /// `mini::lower_args` が使う補助関数: (名前, 戻り値の型, 定義)
-const ARGS: [(&str, Ty, &str); 17] = [
+const ARGS: [(&str, Ty, &str); 21] = [
+    ("pl_more", Ty::Int, "def pl_more():\n    \"\"\"1 while stdin has more input.\"\"\"\n    return 1 if sys.stdin.buffer.peek(1) else 0\n"),
+    ("pl_fgets", Ty::Str, "# keep raw bytes intact when they are written back\nsys.stdout.reconfigure(errors=\"surrogateescape\")\n\n\ndef pl_fgets(n):\n    \"\"\"One line like C fgets with a buffer of n bytes.\"\"\"\n    return sys.stdin.buffer.readline(n - 1).decode(\"utf-8\", \"surrogateescape\")\n"),
+    ("pl_chomp", Ty::Str, "def pl_chomp(s):\n    \"\"\"Cut at the first newline.\"\"\"\n    return s.split(\"\\n\", 1)[0]\n"),
+    ("pl_stoi", Ty::Int, "def pl_stoi(s):\n    \"\"\"Leading integer like C atoi, 0 if there is none.\"\"\"\n    s = s.lstrip()\n    n = 0\n    while n < len(s) and (s[n] in \"0123456789\" or (n == 0 and s[n] in \"+-\")):\n        n += 1\n    try:\n        return int(s[:n])\n    except ValueError:\n        return 0\n"),
     ("pl_getchar", Ty::Int, "# keep raw bytes intact when they are written back one at a time\nsys.stdout.reconfigure(errors=\"surrogateescape\")\n\n\ndef pl_getchar():\n    \"\"\"One byte from stdin like C getchar, -1 at end of input.\"\"\"\n    b = sys.stdin.buffer.read(1)\n    return b[0] if b else -1\n"),
     ("pl_char", Ty::Int, "def pl_char(n):\n    \"\"\"Wrap like assigning to a C signed char.\"\"\"\n    return ((int(n) + 128) & 0xFF) - 128\n"),
     ("pl_fmtx", Ty::Str, "def pl_fmtx(f, n):\n    \"\"\"Like C %x: a negative int shows as 32-bit two's complement.\"\"\"\n    return f % (n & 0xFFFFFFFF)\n"),

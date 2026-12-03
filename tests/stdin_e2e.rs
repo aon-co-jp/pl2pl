@@ -8,6 +8,8 @@ use std::process::{Command, Stdio};
 const LOOP_INPUTS: [&str; 4] = ["1 2\n3 4\n-1 9\n5 5\n", "7 8 9", "", "1 2 x"];
 /// getc.c 用。日本語(複数バイト)と区切りの `!` を含む
 const GETC_INPUTS: [&str; 4] = ["abc 123\nde f9\n", "x日本語 7\n!残り EOF\n", "", "q"];
+/// fgets.c 用。大きさを超える行・最後の改行なし・空
+const FGETS_INPUTS: [&str; 4] = ["name\n 42x\n10\n123456789012\nend\nrest 1\nrest 2", "ab\n\n-3\n-4", "", "only"];
 /// 空・途中で切れる・改行と空白が混ざる入力
 const INPUTS: [&str; 4] = ["3 1.5\n1 2 3\n42\n", "2 2\n10\n\n   20", "", "4 1.0\n5\n"];
 
@@ -40,6 +42,7 @@ fn stdin_outputs_match() {
         compare(name, inputs);
     }
     compare("getc", GETC_INPUTS);
+    compare("fgets", FGETS_INPUTS);
 }
 
 fn compare(name: &str, inputs: [&str; 4]) {
