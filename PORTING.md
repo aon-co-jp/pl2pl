@@ -712,3 +712,7 @@ English: py2rust handles len (character count) and comparison of str, str class 
 ## 2026-12-03 py2rust: 文字列の添字・スライス・メソッド / str index, slice, methods
 日本語: s[i]・s[-1]・s[a:b]、upper/lower/strip/replace/find/startswith/endswith、for ch in 文字列 に対応(位置は文字単位)。29サンプルすべて python3 と一致、cargo test 全件成功。split/join、ステップ付きスライス、メソッドの連結は未対応。
 English: py2rust handles s[i], s[-1], s[a:b], upper/lower/strip/replace/find/startswith/endswith and for ch in a string (character positions). All 29 samples match python3 and all tests pass. split/join, step slices and method chains are not supported yet.
+
+## 2026-12-03 py2rust: split・join・逆順 / split, join, reverse
+日本語: split(区切りあり/なし)、join、s[::-1]、リストの負の定数添字に対応。30サンプルすべて python3 と一致、cargo test 全件成功。その他のステップ指定、メソッドの連結、変数の区切り文字は未対応。
+English: py2rust handles split (with and without a separator), join, s[::-1] and negative constant list indexes. All 30 samples match python3 and all tests pass. Other steps, method chains and variable separators are not supported yet.
