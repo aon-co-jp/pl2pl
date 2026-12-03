@@ -786,3 +786,7 @@ English: Added `isupper`, `islower`, `rfind`, `lstrip`, `rstrip`, `zfill` and `s
 ## 2026-12-03 py2rust: ternary in print
 日本語: `print("a" if 条件 else "b")`(両方が文字列リテラル)に対応。Python と出力一致(41/41 サンプル)、テスト成功。未対応: 文字列以外の分岐や変数の分岐を持つ三項演算子、`swapcase`、`s[0] * 3`。
 English: Added `print("a" if cond else "b")` when both branches are string literals. Output matches Python (41/41 samples); tests pass. Not yet: ternaries with non-string or variable branches, `swapcase`, `s[0] * 3`.
+
+## 2026-12-03 py2rust: ternary variables, repeat
+日本語: `print` の三項演算子で分岐が文字列変数でも変換し、数値の三項演算子も確認した。`s[0] * 3`・`s[1:3] * 2` に対応。Python と出力一致(42/42 サンプル)、テスト成功。未対応: `swapcase`、代入文の中の文字列の三項演算子は未確認。
+English: String-variable branches in `print` ternaries now convert, numeric ternaries were checked, and `s[0] * 3` / `s[1:3] * 2` work. Output matches Python (42/42 samples); tests pass. Not yet: `swapcase`; string ternaries in assignments are unchecked.
