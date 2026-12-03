@@ -1531,3 +1531,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `putchar` と文字定数の扱いの確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check `putchar` and character constants. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の putchar と文字定数を変換 / C putchar and character constants
+
+**日本語**
+- `c2py` と `c2go` が、ASCII の文字定数(`'a'`、`'\n'`、`'\0'` など)を文字コードの整数として扱い、1行の `putchar(x);` を変換します。`sprintf` の `%c` で `','` などを渡す形も扱えます。文字列とコメントの中は変えません。
+- 実測: 見本 `charlit.c` で gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: `char c = 'a';` のような文字型の変数(`int` で宣言すれば変換できます)、ASCII 以外の文字定数、8進・16進のエスケープ、`getchar`、他の文の中の `putchar`。
+
+**English**
+- `c2py` and `c2go` now treat ASCII character constants (`'a'`, `'\n'`, `'\0'` and so on) as their integer codes and convert one-line `putchar(x);`. Passing constants such as `','` to `%c` in `sprintf` also works. Strings and comments are left unchanged.
+- Verified: for the sample `charlit.c`, gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported: character-typed variables such as `char c = 'a';` (declaring them as `int` converts), non-ASCII constants, octal and hex escapes, `getchar`, and `putchar` inside another statement.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は文字型の変数(`char c`)への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: character-typed variables (`char c`). Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

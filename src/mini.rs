@@ -192,13 +192,12 @@ fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
         let number = |helper: &str, c: &str| format!("{helper}(\"%{flags}{width}{prec}{c}\", {a})");
         let part = match conv {
             "c" if prec.is_empty() && flags.chars().all(|c| c == '-') => {
-                // 文字定数はそのまま文字列にする。式は1バイトの文字にする
-                let ch = Regex::new(r#"^'([ !#-&(-\[\]-~])'$"#).unwrap();
-                let s = match ch.captures(a) {
-                    Some(c) => format!("\"{}\"", &c[1]),
-                    None if a.starts_with('\'') => return None,
-                    None => format!("pl_chr({a})"),
-                };
+                // 文字定数は文字コードにして、式と同じく1バイトの文字にする
+                let code = lower_chars(a);
+                if code.starts_with('\'') {
+                    return None;
+                }
+                let s = format!("pl_chr({code})");
                 match width.parse::<u32>() {
                     Ok(n) => format!("pl_pad({s}, {}{n})", if flags.is_empty() { "" } else { "-" }),
                     Err(_) => s,
@@ -268,6 +267,27 @@ fn needs_format_expr(fmt: &str) -> bool {
     found
 }
 
+/// ASCII の文字定数(`'a'` `'\n'` `'\0'` など)を、その文字コードの整数にする。
+/// 文字列とコメントの中は変えない。ASCII 以外と、ほかのエスケープはそのまま残す。
+fn lower_chars(src: &str) -> String {
+    let re = Regex::new(r#"//[^\n]*|/\*(?s:.*?)\*/|"(?:[^"\\\n]|\\.)*"|'(\\[ntr0\\'"]|[ -&(-\[\]-~])'"#).unwrap();
+    re.replace_all(src, |c: &regex::Captures| match c.get(1).map(|m| m.as_str()) {
+        None => c[0].to_string(),
+        Some(r"\n") => "10".into(),
+        Some(r"\t") => "9".into(),
+        Some(r"\r") => "13".into(),
+        Some(r"\0") => "0".into(),
+        Some(s) => s.bytes().last().unwrap_or(0).to_string(),
+    })
+    .into_owned()
+}
+
+/// 1 行の `putchar(x);` を `printf("%c", x);` にする。
+fn lower_putchar(src: &str) -> String {
+    let re = Regex::new(r"(?m)^([ \t]*)putchar[ \t]*\((.*)\)[ \t]*;[ \t\r]*$").unwrap();
+    re.replace_all(src, "${1}printf(\"%c\", ${2});").into_owned()
+}
+
 /// 配列 `v`(大きさ `size`)へ書き込む1行の文を代入にする。扱えない形は `None`。
 fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
     let body = line.trim().strip_suffix(");")?;
@@ -316,7 +336,8 @@ fn terminates(line: &str, v: &str, copy: &str) -> bool {
     let Some(n) = copy.trim().strip_suffix(");").and_then(|b| b.rsplit(',').next()) else {
         return false;
     };
-    line.replace(char::is_whitespace, "") == format!("{v}[{}]='\\0';", n.replace(' ', ""))
+    // 文字定数は先に整数にしてあるので、終端の文字は 0
+    line.replace(char::is_whitespace, "") == format!("{v}[{}]=0;", n.replace(' ', ""))
 }
 
 /// 初期値のない `char s[N];` へ `str(n)cpy`・`str(n)cat`・`sprintf`・`snprintf` だけで書き込む場合、
@@ -422,7 +443,8 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 /// C のプログラム全体を関数ごとに読む(`main` だけのときは `main` 1 つ)。
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(src)));
+    // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_putchar(&lower_chars(src)))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {
