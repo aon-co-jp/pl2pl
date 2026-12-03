@@ -776,3 +776,7 @@ English: Assignments to 32-bit `unsigned` variables (`=`, `-=`, `++`, `<<=`, etc
 ## 2026-12-03 c2rust: unsigned printf
 日本語: `printf` の `%u` に渡す式(例 `p - q`)を32ビットで折り返すようにし、`%08u` の `u` が消える不具合を直した。gcc と出力一致、テスト成功。未対応: 引数に括弧や文字列がある呼び出し、unsigned long、配列・構造体・引数、1行に複数の文。
 English: Expressions passed to `%u` in `printf` (e.g. `p - q`) now wrap at 32 bits, and the bug dropping `u` from `%08u` is fixed. Output matches gcc; tests pass. Not yet: calls with parentheses or strings in arguments, unsigned long, arrays/structs/params, several statements per line.
+
+## 2026-12-03 c2rust: unsigned declarations
+日本語: `unsigned a = 1, b;`、`unsigned int` の宣言、1行の複数文(括弧・文字列の無い行)でも32ビットの折り返しを再現するようにした。gcc と出力一致、テスト成功。未対応: unsigned long、配列・構造体・引数、括弧や文字列を含む printf 引数。
+English: 32-bit wraparound now also applies to `unsigned a = 1, b;`, `unsigned int` declarations and several statements on one line (lines without parentheses or strings). Output matches gcc; tests pass. Not yet: unsigned long, arrays/structs/params, printf arguments containing parentheses or strings.
