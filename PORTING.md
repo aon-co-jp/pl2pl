@@ -784,3 +784,7 @@ English: 32-bit wraparound now also applies to `unsigned a = 1, b;`, `unsigned i
 ## 2026-12-03 c2rust: unsigned printf with parentheses
 日本語: `%u` の引数に括弧や関数呼び出しがあっても(括弧2段まで)32ビットで折り返すようにした。gcc と出力一致、テスト成功。未対応: 引数に文字列がある呼び出し、unsigned long、配列・構造体・引数。
 English: `%u` arguments with parentheses or function calls (up to two levels) now wrap at 32 bits. Output matches gcc; tests pass. Not yet: calls with string arguments, unsigned long, arrays/structs/params.
+
+## 2026-12-03 py2rust: more str methods
+日本語: `isupper`・`islower`・`rfind`・`lstrip`・`rstrip`・`zfill`・`文字列 * 整数` に対応。Python と出力一致(40/40 サンプル)、テスト成功。未対応: `swapcase`、`s[0] * 3` のような式への掛け算、`print` 内の三項演算子。
+English: Added `isupper`, `islower`, `rfind`, `lstrip`, `rstrip`, `zfill` and `str * int`. Output matches Python (40/40 samples); tests pass. Not yet: `swapcase`, repeating an expression like `s[0] * 3`, ternaries inside `print`.
