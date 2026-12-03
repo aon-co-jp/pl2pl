@@ -623,7 +623,7 @@ fn fix_calls(s: &str, fns: &HashMap<String, T>) -> String {
                 split_args(&a).into_iter().enumerate().map(|(k, x)| {
                     if !is_fparam(n, k) { return x; }
                     let o = orig[k].trim();
-                    if !o.is_empty() && o.chars().all(|ch| ch.is_ascii_digit()) { format!("{o}.0") } else { o.to_string() }
+                    if !o.is_empty() && o.chars().all(|ch| ch.is_ascii_digit()) { format!("{o}.0") } else if !o.is_empty() && o.chars().all(|ch| ch.is_alphanumeric() || ch == '_') { format!("({o} as f64)") } else { o.to_string() }
                 }).collect::<Vec<_>>().join(", ")
             } else { a };
             format!("{n}({a})")
