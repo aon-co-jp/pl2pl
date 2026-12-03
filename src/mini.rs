@@ -147,7 +147,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 
 /// C のプログラム全体を関数ごとに読む(`main` だけのときは `main` 1 つ)。
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
-    let src = &expand_defines(src, name, rep);
+    let src = &lower_out_params(&expand_defines(src, name, rep));
     let units = c_units(src);
     if units.len() < 2 {
         return vec![("main".to_string(), vec![], None, parse_c_with(src, name, rep, true))];
@@ -566,7 +566,7 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
             out.push(St::Assign { lhs: v.into(), op: op[..1].into(), rhs: "1".into() });
         } else if let Some(c) = assign.captures(&l) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: c[3].trim().into() });
-        } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| !Regex::new(r#""|&|\[|->|\."#).unwrap().is_match(&c[2]) && !["if", "while", "for", "return", "switch", "printf", "puts", "sizeof"].contains(&&c[1])) {
+        } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| !Regex::new(r#""|&|->|[A-Za-z_\]]\."#).unwrap().is_match(&c[2]) && !["if", "while", "for", "return", "switch", "printf", "puts", "sizeof"].contains(&&c[1])) {
             // 値を使わない関数呼び出し文(`show(a);`)
             let args: Vec<String> = split_args(&c[2]).iter().map(|a| a.trim().to_string()).collect();
             out.push(St::Call(format!("{}({})", &c[1], args.join(", "))));
@@ -1734,6 +1734,123 @@ mod fn_tests_f {
 }
 
 /// C の関数(`int add(int a, int b) { ... }`)を含むソースの分割。
+/// 出力引数を長さ 1 の配列に書き換える。
+/// 呼ばれる側の `int *p` と `*p` は `int p[]` と `p[0]`、呼ぶ側の `&x` は配列にした `x` になる。
+/// 書き換えられない形はそのまま残し、後の段階で未対応として知らせる。
+fn lower_out_params(src: &str) -> String {
+    let sig = Regex::new(r"^(?:static\s+)?(?:void|int|long long|double|bool)\s+\w+\s*\(([^)]*)\)\s*\{\s*$").unwrap();
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    let (mut start, mut depth) = (None, 0i32);
+    for i in 0..lines.len() {
+        let l = lines[i].split("//").next().unwrap_or("").trim().to_string();
+        if start.is_none() {
+            if sig.is_match(&l) {
+                (start, depth) = (Some(i), 1);
+            }
+            continue;
+        }
+        depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+        if depth <= 0 {
+            if let Some(a) = start.take() {
+                box_out_params(&mut lines[a..i], &sig);
+                box_addressed_locals(&mut lines[a..i]);
+            }
+        }
+    }
+    lines.join("\n") + "\n"
+}
+
+/// 文字列・文字の外にある名前 `n` を、前後の文字を見て置き換える。
+fn replace_name(line: &str, n: &str, make: &dyn Fn(&str, &str) -> Option<String>) -> String {
+    let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b[A-Za-z_]\w*"#).unwrap();
+    let (mut out, mut last) = (String::new(), 0);
+    for m in token.find_iter(line).filter(|m| m.as_str() == n) {
+        out.push_str(&line[last..m.start()]);
+        last = m.end();
+        match make(&out, &line[m.end()..]) {
+            Some(new) => out = new,
+            None => out.push_str(n),
+        }
+    }
+    out + &line[last..]
+}
+
+/// `before` の末尾の `*` が掛け算ではなく間接参照なら、`*` を除いた前半を返す。
+fn strip_deref(before: &str) -> Option<&str> {
+    let head = before.trim_end().strip_suffix('*')?;
+    let t = head.trim_end();
+    let operand = t.ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == ')' || c == ']');
+    (!operand || t.ends_with("return")).then_some(head)
+}
+
+fn box_out_params(f: &mut [String], sig: &Regex) {
+    let Some(params) = sig.captures(f[0].trim()).map(|c| c[1].to_string()) else {
+        return;
+    };
+    let pointer = Regex::new(r"^\s*(int|long long|double|bool)\s*\*\s*([A-Za-z_]\w*)\s*$").unwrap();
+    for p in params.split(',') {
+        let Some(c) = pointer.captures(p) else { continue };
+        let n = &c[2];
+        let word = Regex::new(&format!(r"\b{n}\b")).unwrap();
+        let body = f[1..].join("\n");
+        let (mut derefs, mut other) = (0, false);
+        for m in word.find_iter(&body) {
+            let (before, after) = (body[..m.start()].trim_end(), body[m.end()..].trim_start());
+            if strip_deref(before).is_some() && !after.starts_with("++") && !after.starts_with("--") && !after.starts_with('[') {
+                derefs += 1;
+            } else if !(before.ends_with(['(', ',']) && after.starts_with([',', ')'])) {
+                other = true;
+            }
+        }
+        if derefs == 0 || other {
+            continue;
+        }
+        f[0] = f[0].replace(p, &format!("{} {n}[]", if p.starts_with(' ') { format!(" {}", &c[1]) } else { c[1].to_string() }));
+        for line in f[1..].iter_mut() {
+            *line = replace_name(line, n, &|before, _| strip_deref(before).map(|head| format!("{head}{n}[0]")));
+        }
+    }
+}
+
+fn box_addressed_locals(f: &mut [String]) {
+    let address = Regex::new(r"[(,]\s*&\s*([A-Za-z_]\w*)\s*[,)]").unwrap();
+    let mut names: Vec<String> = vec![];
+    for line in f[1..].iter().filter(|l| !l.contains("scanf")) {
+        // 隣り合う引数 `(&a, &b)` は区切りを共有するので、1 文字ずつ進める
+        let mut at = 0;
+        while let Some(c) = address.captures_at(line, at) {
+            at = c.get(1).map_or(line.len(), |m| m.end());
+            if !names.contains(&c[1].to_string()) {
+                names.push(c[1].to_string());
+            }
+        }
+    }
+    for n in names {
+        let decl = Regex::new(&format!(r"^(\s*)(int|long long|double|bool)\s+{n}\s*(?:=\s*([^,;]+))?;\s*$")).unwrap();
+        let scanned = Regex::new(&format!(r"scanf.*&\s*{n}\b")).unwrap();
+        let Some(at) = f.iter().position(|l| decl.is_match(l)) else { continue };
+        if f.iter().any(|l| scanned.is_match(l)) {
+            continue;
+        }
+        for (i, line) in f.iter_mut().enumerate().skip(1) {
+            if i == at {
+                *line = decl.replace(line, |c: &regex::Captures| format!("{}{} {n}[1] = {{{}}};", &c[1], &c[2], c.get(3).map_or("0", |v| v.as_str()))).into_owned();
+            } else if i > at {
+                *line = replace_name(line, &n, &|before, after| {
+                    if before.ends_with('.') || before.ends_with("->") {
+                        return None;
+                    }
+                    let head = before.trim_end();
+                    match head.strip_suffix('&') {
+                        Some(h) if h.trim_end().ends_with(['(', ',']) && after.trim_start().starts_with([',', ')']) => Some(format!("{h}{n}")),
+                        _ => Some(format!("{before}{n}[0]")),
+                    }
+                });
+            }
+        }
+    }
+}
+
 /// 添字で使うか、そのまま別の関数へ渡すだけのポインタ引数は、配列の引数 `名前[]` にする。
 fn pointers_as_arrays(params: &mut [(String, Ty)], body: &[String]) {
     let text = body.join("\n");
