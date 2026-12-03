@@ -210,7 +210,7 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     let printf = Regex::new(r#"^printf\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?\)\s*;$"#).unwrap();
     let puts = Regex::new(r#"^puts\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*;$"#).unwrap();
     let assign = Regex::new(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\])?)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
-    let incdec = Regex::new(r"^(?:(\w+)\s*(\+\+|--)|(\+\+|--)\s*(\w+))\s*;$").unwrap();
+    let incdec = Regex::new(r"^(?:(\w+(?:\[[^\[\]=]*\])?)\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\])?))\s*;$").unwrap();
     let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
     let mut out = vec![];
     let mut in_main = false;
@@ -339,7 +339,7 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
             push_prints(&mut out, parts, false);
         } else if let Some(c) = puts.captures(&l) {
             push_prints(&mut out, vec![Part::Lit(unescape(&c[1]))], true);
-        } else if let Some(c) = incdec.captures(&l) {
+        } else if let Some(c) = incdec.captures(&l).filter(|_| l.matches("++").count() + l.matches("--").count() == 1) {
             let (v, op) = match c.get(1) {
                 Some(v) => (v.as_str(), &c[2]),
                 None => (&c[4], &c[3]),

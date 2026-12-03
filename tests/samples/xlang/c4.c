@@ -8,6 +8,10 @@ int main(void) {
         a[i] /= 2;
         sum += a[i];
     }
+    a[0]++;
+    ++a[1];
+    a[n - 1]--;
+    --a[n - 2];
     for (int i = 0; i < 3; i++) {
         w[i] *= 2.0;
         printf("%.1f ", w[i]);
