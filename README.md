@@ -554,3 +554,7 @@ English: handles annotated defs, keyword/default arguments for methods and const
 ## 2026-12-03 py2rust: inheritance
 日本語: 単一継承を、親のメソッドを子に書き写して対応(上書き・多段も可、p25.py)。全25サンプルが python3 と一致、cargo test 全件成功。未対応: super()、多重継承、親型としての受け渡し。
 English: single inheritance is handled by copying parent methods into the child (overrides and multi-level work; p25.py). All 25 samples match python3; all cargo tests pass. Not yet: super(), multiple inheritance, passing a child as the parent type.
+
+## 2026-12-03 py2rust: float params
+日本語: `x: float` の注釈がある引数を f64 にする(関数・メソッド、呼び出し側の整数リテラルは小数化、p26.py)。全26サンプルが python3 と一致、cargo test 全件成功。未対応: float 引数へ整数変数を渡す形、str 引数、コンストラクター(クラスのフィールド)の float。
+English: parameters annotated `x: float` become f64 (functions and methods; integer literals at call sites become floats; p26.py). All 26 samples match python3; all cargo tests pass. Not yet: passing integer variables to float params, str params, float constructor fields.
