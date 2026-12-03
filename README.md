@@ -1493,3 +1493,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `sprintf` の `%u`・`%o`・`%g` への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `%u`, `%o` and `%g` in `sprintf`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の sprintf の %u・%o・%g・%e を変換 / %u, %o, %g and %e in C sprintf
+
+**日本語**
+- `c2py` と `c2go` の `sprintf`・`snprintf` が、`%u`・`%o`(`l`・`ll` 付きも)と `%g`・`%G`・`%e`・`%E` に対応しました。`%u`・`%o` はフラグ `-` `0` と幅、`%g`・`%e` はフラグ・幅・桁が使えます。
+- Go の `%g` は桁を指定しないと最短表記になるため、C の既定の6桁を補います。
+- 実測: 見本 `sprintfuog.c`(0、1.5、10万、100万、小さい値、負の値、6.02e23)で、gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: `*`、`#`、`%a`・`%p`、整数の桁指定、`printf` 側の同じ書式(今回は `sprintf`・`snprintf` だけ)。無限大・非数・マイナス0の表示は未確認です。
+
+**English**
+- `sprintf` and `snprintf` in `c2py` and `c2go` now support `%u`, `%o` (also with `l` and `ll`) and `%g`, `%G`, `%e`, `%E`. `%u` and `%o` take the flags `-` and `0` and a width; `%g` and `%e` take flags, width and precision.
+- Go's `%g` without a precision prints the shortest form, so C's default of 6 digits is added.
+- Verified: for the sample `sprintfuog.c` (0, 1.5, 100000, 1000000, small and negative values, 6.02e23), gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported: `*`, `#`, `%a`, `%p`, integer precision, and these formats in `printf` (only `sprintf` and `snprintf` were changed). Printing infinity, NaN and negative zero is unverified.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `printf` 側の `%x`・`%c`・`%u` などの対応確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check `%x`, `%c`, `%u` and others in `printf`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
