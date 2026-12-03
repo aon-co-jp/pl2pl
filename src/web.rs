@@ -1,5 +1,5 @@
 //! `pl2pl web`: ディレクトリを調べ、既存の変換器(java_to / cobol_to / 2fastapi / 2poem)へ振り分けて実行する薄い入口。
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Debug, PartialEq)]
@@ -209,5 +209,22 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
         let n = crate::stack::scaffold_legacy(&lo, dir, &legacy, st);
         println!("C/C++/Fortran {} 本: 橋渡しを {n} ファイル書きました → {}(build.sh で元のソースをビルド)", legacy.len(), lo.display());
     }
+    format_rust(&[cobol_out.join("src"), out.join("legacy").join("src")]);
     code
+}
+
+/// 生成した Rust を rustfmt で整える(人が読んで直せる形にする)。rustfmt が無ければ知らせるだけ。
+fn format_rust(dirs: &[PathBuf]) {
+    for dir in dirs {
+        // lib.rs と main.rs を渡せば、mod でつながるファイルもまとめて整う
+        for root in ["lib.rs", "main.rs"].map(|name| dir.join(name)) {
+            if !root.is_file() {
+                continue;
+            }
+            match std::process::Command::new("rustfmt").args(["--edition", "2021"]).arg(&root).status() {
+                Ok(s) if s.success() => {}
+                _ => println!("rustfmt で整形できませんでした / not formatted (rustfmt unavailable or failed): {}", root.display()),
+            }
+        }
+    }
 }
