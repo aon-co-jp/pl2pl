@@ -606,3 +606,7 @@ English: `str.title()` now follows Python rules (cased characters, titlecase, fi
 ## 2026-12-03 py2rust title sigma
 日本語: 前回未確認だった語末シグマを確認し、アポストロフィなど「大小文字の判定で無視する文字」を挟む場合の不一致を直した(p35 で Python と一致)。35 本の一括確認は次の実行まで p1〜p34 の 34 本が一致。
 English: Checked the previously unverified final-sigma case and fixed the mismatch when case-ignorable characters (e.g. apostrophe) intervene (p35 matches Python). The batch run covered p1-p34: all 34 match.
+
+## 2026-12-03 c2rust reassigned format
+日本語: 文字列リテラルだけを代入し直す書式変数の `printf(fmt, ...)` に対応(番号の int と if の分岐へ置き換え)。refmt.c で gcc と出力一致、cargo test 成功。配列要素・三項式の代入などは未対応。
+English: `printf(fmt, ...)` now works when `fmt` is reassigned only to string literals (replaced by an int tag and if branches). refmt.c matches gcc output; cargo test passes. Array elements and ternary assignments are not supported.
