@@ -600,3 +600,7 @@ English: Fixed a difference from python3 for fractions (½) and Roman numerals (
 ## 2026-12-03 py2rust: isdigit / isalpha を全文字で一致 / exact for all code points
 日本語: 前の近似では全文字の比較で isdigit 964字・isalpha 1458字の差がありました。python3(Unicode 15.0.0)の表から判定を生成し、全コードポイントで一致を確認。表は使うときだけ出力します。33サンプル一致、cargo test 全件成功。upper/lower/title の全文字一致は未確認。
 English: The earlier approximation differed on 964 (isdigit) and 1458 (isalpha) code points. Both are now generated from python3 tables (Unicode 15.0.0) and match on every code point; tables are emitted only when used. 33 samples match and all tests pass. upper/lower/title are not verified for all characters.
+
+## 2026-12-03 py2rust title
+日本語: `str.title()` を Python と同じ規則(大小文字の有無・タイトルケース・語末シグマ)にした。全文字の比較で差は 8 文字(upper も 8 文字、lower は 0)。差の文字は Rust の Unicode が Python(15.0.0)より新しいためと推定(未確認)。34 本すべて一致、cargo test 成功。
+English: `str.title()` now follows Python rules (cased characters, titlecase, final sigma). Over all code points 8 differ (upper: 8, lower: 0), presumably because Rust has newer Unicode data than Python 15.0.0 (unverified). All 34 samples match; cargo test passes.
