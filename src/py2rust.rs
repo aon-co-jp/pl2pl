@@ -1,7 +1,7 @@
 //! `pl2pl py2rust`: 簡単な Python 3 スクリプト(int/float/str の変数、算術、print、if/elif/else、while、
 //! `for i in range(...)`、`def f(a, b): return ...`)を Rust へ変換する最初の一歩。
 //! 型は最初の代入から推定(`/` か小数点があれば f64、なければ i64、文字列リテラルは &str)。
-//! 負数の `//` と `%` は Python と違う向き(床/切り捨て)になり得るので、`%` は rem_euclid、`//` は `/` にする
+//! 負数の `//` と `%` は Python と違う向き(床/切り捨て)になり得るので、`//` と `%` は Python と同じ向きの `__fdiv` / `__mod` にする
 //! (どちらも非負の値では Python と一致)。変換できない行は TODO として残しレポートに載せる。
 use regex::Regex;
 use std::collections::HashMap;
@@ -52,15 +52,20 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         return format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&c[2], cf, vars), conv_expr(&c[1], want, vars), conv_expr(&c[3], want, vars));
     }
     let mut s = e.trim().to_string();
-    s = Regex::new(r"\bmax\(([^(),]*),([^()]*)\)").unwrap().replace_all(&s, if want == T::F { "f64::max($1, $2)" } else { "i64::max($1, $2)" }).into_owned();
-    s = Regex::new(r"\bmin\(([^(),]*),([^()]*)\)").unwrap().replace_all(&s, if want == T::F { "f64::min($1, $2)" } else { "i64::min($1, $2)" }).into_owned();
+    // max / min は引数が3つ以上でも順に畳む
+    s = Regex::new(r"\b(max|min)\(([^()]*,[^()]*)\)").unwrap().replace_all(&s, |c: &regex::Captures| {
+        let ty = if want == T::F { "f64" } else { "i64" };
+        let mut a = c[2].split(',').map(str::trim).filter(|x| !x.is_empty());
+        let first = a.next().unwrap_or("").to_string();
+        a.fold(first, |acc, x| format!("{ty}::{}({acc}, {x})", &c[1]))
+    }).into_owned();
     s = Regex::new(r"\bint\(([^()]*)\)").unwrap().replace_all(&s, "(($1) as i64)").into_owned();
     s = Regex::new(r"\bfloat\(([^()]*)\)").unwrap().replace_all(&s, "(($1) as f64)").into_owned();
     s = Regex::new(r"math\.sqrt\(([^()]*)\)").unwrap().replace_all(&s, "f64::sqrt($1)").into_owned();
     s = Regex::new(r"math\.pi\b").unwrap().replace_all(&s, "std::f64::consts::PI").into_owned();
     s = Regex::new(r"\babs\(([^()]*)\)").unwrap().replace_all(&s, if want == T::F { "f64::abs($1)" } else { "i64::abs($1)" }).into_owned();
     if want != T::F {
-        s = Regex::new(r"(-?\w+|\([^()]*\))\s*//\s*(\w+)").unwrap().replace_all(&s, "i64::div_euclid($1, $2)").into_owned();
+        s = Regex::new(r"(-?\w+|\([^()]*\))\s*//\s*(-?\w+|\([^()]*\))").unwrap().replace_all(&s, "__fdiv($1, $2)").into_owned();
     } else {
         // 小数の式の中の `//` は床への切り捨て
         s = Regex::new(r"(-?(?:[\w:.]*\([^()]*\)|[\w.]+))\s*//\s*(-?(?:[\w:.]*\([^()]*\)|[\w.]+))").unwrap().replace_all(&s, "f64::floor($1 / $2)").into_owned();
@@ -83,7 +88,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     s = Regex::new(r"(\d+\.\d+|\w+|\([^()]*\))\s*\*\*\s*(\d+\.\d+|\w+)").unwrap().replace_all(&s, |c: &regex::Captures| {
         if want == T::F { format!("f64::powf({}, {} as f64)", &c[1], &c[2]) } else { format!("i64::pow({}, {} as u32)", &c[1], &c[2]) }
     }).into_owned();
-    s = Regex::new(r"(-?\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "i64::rem_euclid($1, $2)").into_owned();
+    s = Regex::new(r"(-?[\w.]+|\([^()]*\))\s*%\s*(-?[\w.]+|\([^()]*\))").unwrap().replace_all(&s, if want == T::F { "__modf($1, $2)" } else { "__mod($1, $2)" }).into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| if vars.get(&c[1]) == Some(&T::S) { format!("({}.chars().count() as i64)", &c[1]) } else { c[0].to_string() }).into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
     str_ops(&str_args(&list_fix(&fill_defaults(&s))), vars)
@@ -703,8 +708,11 @@ impl {} {{
             } else
             if let Some(&ty) = vars.get(&n) {
                 let e = fix_calls(&conv_expr(rhs, ty, &vars), &fns);
-                let o = if op == "//" { "/" } else { op };
-                sink.push_str(&format!("{pad}{n} {o}= {e};\n"));
+                let f = if ty == T::F { "__modf" } else { "__mod" };
+                if op == "%" { sink.push_str(&format!("{pad}{n} = {f}({n}, {e});\n")); }
+                else if op == "//" && ty == T::F { sink.push_str(&format!("{pad}{n} = f64::floor({n} / ({e}));\n")); }
+                else if op == "//" { sink.push_str(&format!("{pad}{n} = __fdiv({n}, {e});\n")); }
+                else { sink.push_str(&format!("{pad}{n} {op}= {e};\n")); }
             } else {
                 let lit = rhs.starts_with('"') || rhs.starts_with('\'');
                 let call_s = rhs.split_once('(').is_some_and(|(f, _)| fns.get(f.trim()) == Some(&T::S));
@@ -729,6 +737,9 @@ impl {} {{
     s.push_str("fn __dset(d: &mut Vec<(String, i64)>, k: String, v: i64) { for p in d.iter_mut() { if p.0 == k { p.1 = v; return; } } d.push((k, v)); }
 fn __dget(d: &Vec<(String, i64)>, k: &str) -> i64 { d.iter().find(|p| p.0 == k).map(|p| p.1).unwrap_or(0) }
 fn __dhas(d: &Vec<(String, i64)>, k: &str) -> bool { d.iter().any(|p| p.0 == k) }
+fn __fdiv(a: i64, b: i64) -> i64 { let q = a / b; if (a % b != 0) && ((a < 0) != (b < 0)) { q - 1 } else { q } }
+fn __mod(a: i64, b: i64) -> i64 { let r = a % b; if r != 0 && ((r < 0) != (b < 0)) { r + b } else { r } }
+fn __modf(a: f64, b: f64) -> f64 { if b == 0.0 { panic!(\"float modulo\"); } let r = a % b; if r != 0.0 && ((r < 0.0) != (b < 0.0)) { r + b } else { r } }
 fn __sat(s: &str, i: i64) -> String { let n = s.chars().count() as i64; let k = if i < 0 { i + n } else { i }; if k < 0 || k >= n { panic!(\"string index out of range\"); } s.chars().skip(k as usize).take(1).collect() }
 fn __sslice(s: &str, a: Option<i64>, b: Option<i64>) -> String { let n = s.chars().count() as i64; let fix = |x: i64| (if x < 0 { x + n } else { x }).clamp(0, n); let (i, j) = (a.map_or(0, fix), b.map_or(n, fix)); s.chars().skip(i as usize).take((j - i).max(0) as usize).collect() }
 fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().count() as i64) }
