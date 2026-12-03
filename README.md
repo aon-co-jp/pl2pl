@@ -568,3 +568,7 @@ English: integer variables passed to float parameters are now cast with `as f64`
 ## 2026-12-03 py2rust: str params
 日本語: `s: str` の引数を String にし、文字列を返す関数・メソッドと、その結果の代入に対応(p27.py)。全27サンプルが python3 と一致、cargo test 全件成功。未対応: 文字列の比較や長さなどの操作、str のクラスフィールドへの代入経路の確認。
 English: `s: str` parameters become String; string-returning functions/methods and assigning their results work (p27.py). All 27 samples match python3; all cargo tests pass. Not yet: string operations such as comparison or length, and str class fields from parameters.
+
+## 2026-12-03 c2rust: 書式が変数の printf / printf with non-literal format
+日本語: `printf(c ? "a" : "b", x)` と、一度だけ代入される `char *fmt = ".."` を使う printf を変換できるようにしました。gcc と出力一致、cargo test 全件成功。書き換えられる書式や配列要素の書式は未対応。
+English: c2rust now converts `printf(c ? "a" : "b", x)` and printf with a `char *fmt = ".."` that is never reassigned. Output matches gcc and all tests pass. Reassigned or array-element formats are still unsupported.
