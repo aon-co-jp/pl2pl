@@ -1587,3 +1587,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡し先を起動できないときに 200 を返す点の修正、`sprintf` の `%x`・`%c` への対応です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: stop answering 200 when the bridged program cannot start, and `%x` and `%c` in `sprintf`. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 橋渡し先を起動できないときは 500 / 500 when the bridged program cannot start
+
+**日本語**
+- これまでは、橋渡し先を起動できなくても 200 とエラー文を返していました。今後は 500(`{"code":"internal"}`)を返し、詳しい理由はサーバーのログにだけ出します。直前の記録の「200 のまま」はこれで解消です。
+- 対象: ビルド前(実行ファイルが無い)と、起動用の sh が呼ぶ先(php など)を実行できない場合(終了コード 126・127 で出力なし)。
+- 実測(WSL): go・rust-axum・rust-poem・rpoem・rporea・fastapi・rfastapi の7つで、ビルド前500、呼ぶ先なし500、ビルド後200。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: 起動できたプログラムが失敗の終了コードで終わった場合は、これまでどおり 200 です。出力が無く 126・127 で終わるプログラムは 500 になります。
+
+**English**
+- Previously the response was 200 with an error message even when the bridged program could not be started. It is now 500 (`{"code":"internal"}`), with details only in the server log. This resolves the earlier "still 200".
+- Covered: not built yet (no executable), and the launcher script being unable to run its target such as php (exit code 126 or 127 with no output).
+- Verified on WSL for all seven backends (go, rust-axum, rust-poem, rpoem, rporea, fastapi, rfastapi): 500 before building, 500 with a missing target, 200 after building. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Not changed: a program that starts and then exits with a failure code still answers 200. A program that exits 126 or 127 with no output now gets 500.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `sprintf` の `%x`・`%c` への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `%x` and `%c` in `sprintf`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
