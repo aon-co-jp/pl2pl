@@ -36,6 +36,8 @@ pub enum St {
     Todo(String),
     Return(String),
     Call(String),
+    Break,
+    Continue,
 }
 
 fn todo(out: &mut Vec<St>, rep: &mut Vec<String>, tag: &str, name: &str, i: usize, l: &str) {
@@ -117,6 +119,21 @@ fn block_line(l: &str, out: &mut Vec<St>) -> Option<String> {
     Some(t.to_string())
 }
 
+/// `break;` `continue;`、C の 1 行形式 `if (c) break;` を読む。ラベル付きは対象外。
+fn loop_jump(l: &str) -> Option<(Option<String>, St)> {
+    let re = Regex::new(r"^(?:if\s*\((.*)\)\s*)?(break|continue)\s*;?$").unwrap();
+    let c = re.captures(l)?;
+    let st = if &c[2] == "break" { St::Break } else { St::Continue };
+    Some((c.get(1).map(|m| m.as_str().trim().to_string()), st))
+}
+
+fn push_jump(out: &mut Vec<St>, cond: Option<String>, st: St) {
+    match cond {
+        Some(c) => out.extend([St::If(c), st, St::End]),
+        None => out.push(st),
+    }
+}
+
 // ---------------- C → 中間表現 ----------------
 
 pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
@@ -165,6 +182,10 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
                 let e = l.trim_start_matches("return").trim().trim_end_matches(';').trim();
                 out.push(St::Return(e.to_string()));
             }
+            continue;
+        }
+        if let Some((cond, st)) = loop_jump(&l) {
+            push_jump(&mut out, cond, st);
             continue;
         }
         if let Some(c) = forre.captures(&l) {
@@ -361,6 +382,11 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
             }
             continue;
         };
+        // Rust の `if c { break; }` は複数行で書かれる前提。ここは単独の break / continue
+        if let Some((None, st)) = loop_jump(&l) {
+            out.push(st);
+            continue;
+        }
         if let Some(c) = forrange.captures(&l) {
             // for i in (a..b).rev() / (a..=b).step_by(k) / (a..b).step_by(k).rev() など
             let (v, a, incl, b, tail) = (&c[1], rust_expr(&c[2]), !c[3].is_empty(), rust_expr(&c[4]), c[5].replace(' ', ""));
@@ -569,6 +595,8 @@ pub fn emit_c(sts: &[St], tag: &str) -> String {
             }
             St::Return(e) => o.push_str(&format!("{ind}return {e};\n")),
             St::Call(c) => o.push_str(&format!("{ind}{c};\n")),
+            St::Break => o.push_str(&format!("{ind}break;\n")),
+            St::Continue => o.push_str(&format!("{ind}continue;\n")),
             St::Todo(l) => o.push_str(&format!("{ind}/* TODO({tag}): {} */\n", l.replace("*/", "* /"))),
         }
     }
@@ -736,6 +764,8 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
             St::Return(e) if e.trim().is_empty() => o.push_str(&format!("{ind}return\n")),
             St::Return(e) => o.push_str(&format!("{ind}rs_ret = {}\n{ind}return\n", f_expr(e))),
             St::Call(c) => o.push_str(&format!("{ind}call {c}\n")),
+            St::Break => o.push_str(&format!("{ind}exit\n")),
+            St::Continue => o.push_str(&format!("{ind}cycle\n")),
             St::Todo(l) => o.push_str(&format!("{ind}! TODO({tag}): {l}\n")),
         }
     }
