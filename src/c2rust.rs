@@ -2014,6 +2014,43 @@ fn literal_printf_formats(src: &str) -> String {
             format!("{i}if ({c}) {{\n{i}    printf({a}{rest});\n{i}}} else {{\n{i}    printf({b}{rest});\n{i}}}")
         })
         .into_owned();
+    // `fmt = c ? "a" : "b";` は if の代入に分ける
+    let pick = Regex::new(&format!(r"(?m)^([ \t]*)((?:(?:static\s+)?(?:const\s+)?char\s*\*\s*(?:const\s+)?)?)(\w+)\s*=\s*([^?\n;,=\x22][^?\n;,\x22]*?)\s*\?\s*({lit})\s*:\s*({lit})\s*;[ \t]*$")).unwrap();
+    out = pick
+        .replace_all(&out, |m: &regex::Captures| {
+            let (i, d, n, c, a, b) = (&m[1], &m[2], &m[3], &m[4], &m[5], &m[6]);
+            if d.is_empty() {
+                format!("{i}if ({c}) {{\n{i}    {n} = {a};\n{i}}} else {{\n{i}    {n} = {b};\n{i}}}")
+            } else {
+                format!("{i}{d}{n} = {b};\n{i}if ({c}) {{\n{i}    {n} = {a};\n{i}}}")
+            }
+        })
+        .into_owned();
+    // 文字列の表を書式にする `printf(tbl[i], ...)` は、添字ごとの分岐にする
+    let table = Regex::new(&format!(r"\bchar\s*\*\s*(?:const\s+)?(\w+)\s*\[\s*\w*\s*\]\s*=\s*\{{\s*({lit}(?:\s*,\s*{lit})*)\s*,?\s*\}}\s*;")).unwrap();
+    let tables: Vec<(String, String)> = table.captures_iter(&out).map(|c| (c[1].to_string(), c[2].to_string())).collect();
+    let one = Regex::new(lit).unwrap();
+    for (name, items) in tables {
+        let texts: Vec<&str> = one.find_iter(&items).map(|m| m.as_str()).collect();
+        let written = Regex::new(&format!(r"\b{name}\s*\[[^\]\n]*\]\s*=[^=]")).unwrap();
+        if written.is_match(&table.replace_all(&out, "")) {
+            continue;
+        }
+        let call = Regex::new(&format!(r"\bprintf\s*\(\s*{name}\s*\[\s*(\w+)\s*\]\s*((?:,[^;\n]*)?)\)\s*;")).unwrap();
+        out = call
+            .replace_all(&out, |m: &regex::Captures| {
+                let arms: Vec<String> = texts
+                    .iter()
+                    .enumerate()
+                    .map(|(k, t)| {
+                        let head = if k + 1 == texts.len() { String::new() } else { format!("if ({} == {k}) ", &m[1]) };
+                        format!("{head}{{\nprintf({t}{});\n}}", &m[2])
+                    })
+                    .collect();
+                if texts.len() == 1 { format!("printf({}{});", texts[0], &m[2]) } else { arms.join(" else ") }
+            })
+            .into_owned();
+    }
     let decl = Regex::new(&format!(r"(?m)^[ \t]*(?:static\s+)?(?:const\s+)?char\s*\*\s*(?:const\s+)?(\w+)\s*=\s*({lit})\s*;")).unwrap();
     let found: Vec<(String, String)> = decl.captures_iter(&out).map(|c| (c[1].to_string(), c[2].to_string())).collect();
     for (name, text) in found {
