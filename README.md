@@ -662,3 +662,7 @@ English: Added `print("a" if cond else "b")` when both branches are string liter
 ## 2026-12-03 py2rust: ternary variables, repeat
 日本語: `print` の三項演算子で分岐が文字列変数でも変換し、数値の三項演算子も確認した。`s[0] * 3`・`s[1:3] * 2` に対応。Python と出力一致(42/42 サンプル)、テスト成功。未対応: `swapcase`、代入文の中の文字列の三項演算子は未確認。
 English: String-variable branches in `print` ternaries now convert, numeric ternaries were checked, and `s[0] * 3` / `s[1:3] * 2` work. Output matches Python (42/42 samples); tests pass. Not yet: `swapcase`; string ternaries in assignments are unchecked.
+
+## 2026-12-03 py2rust: assignment ternary, swapcase
+日本語: 代入文の文字列の三項演算子(`u = "a" if c else "b"`、分岐が文字列変数も可)と `swapcase` に対応。Python と出力一致(新サンプル p43)、既存 42 件も一致。未対応: 分岐に式(連結やメソッド)を書く三項演算子、タイトルケース文字の `swapcase` は Python と異なる可能性(未確認)。
+English: String ternaries in assignments (`u = "a" if c else "b"`, str-variable branches too) and `swapcase` now convert. Output matches Python (new sample p43; the existing 42 also match). Not yet: ternaries with expressions as branches; `swapcase` on titlecase characters may differ from Python (unchecked).
