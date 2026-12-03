@@ -522,6 +522,19 @@ fn registered_programs(lib_rs: &str) -> Vec<String> {
         .collect()
 }
 
+/// EXEC SQL を使う変換済みプログラム名。生成コードは DB ドライバーを持たないので知らせるために使う。
+pub fn sql_programs(out: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(out.join("src/programs")) else { return vec![] };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| std::fs::read_to_string(p).is_ok_and(|s| s.contains("pub fn set_sql_handler")))
+        .filter_map(|p| p.file_stem().map(|n| n.to_string_lossy().into_owned()))
+        .collect();
+    names.sort();
+    names
+}
+
 /// COBOL × go: 変換後の Rust を小さな実行ファイルにし、Go の入口から呼ぶ。
 pub fn scaffold_cobol_go(out: &Path, s: &Stack) -> usize {
     let lib = std::fs::read_to_string(out.join("src/lib.rs")).unwrap_or_default();
@@ -561,6 +574,15 @@ fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn finds_sql_programs() {
+        let d = std::env::temp_dir().join(format!("pl2pl_sql_{}", std::process::id()));
+        std::fs::create_dir_all(d.join("src/programs")).unwrap();
+        std::fs::write(d.join("src/programs/a.rs"), "pub fn set_sql_handler(f: SqlFn) {}").unwrap();
+        std::fs::write(d.join("src/programs/b.rs"), "pub fn run() {}").unwrap();
+        assert_eq!(sql_programs(&d), vec!["a"]);
+        std::fs::remove_dir_all(&d).ok();
+    }
     #[test]
     fn combos() {
         assert!(Stack::new("rust-axum", None, Some("mariadb")).is_ok());

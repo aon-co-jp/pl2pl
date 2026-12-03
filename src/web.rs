@@ -205,6 +205,10 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     if cobol_out.is_dir() {
         let n = if st.backend == "go" { crate::stack::scaffold_cobol_go(&cobol_out, st) } else { crate::stack::scaffold(&cobol_out, st) };
         println!("COBOL: 骨組みを {n} ファイル書きました → {}", cobol_out.display());
+        let sql = crate::stack::sql_programs(&cobol_out);
+        if !sql.is_empty() {
+            println!("注意: EXEC SQL を使うプログラム({})は DB の実行先が未登録です。このままでは SQLCODE=-1 になります。set_sql_handler で登録してください。/ Warning: programs using EXEC SQL ({}) have no database handler; every statement returns SQLCODE -1 until you register one with set_sql_handler.", sql.join(", "), sql.join(", "));
+        }
     }
     if !legacy.is_empty() {
         let lo = out.join("legacy");

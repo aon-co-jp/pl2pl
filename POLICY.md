@@ -1171,3 +1171,21 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は SQL を使う COBOL の Go 出力の確認、文字列変数(`const char *`)の対応、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: checking the Go output for COBOL with SQL, string variables (`const char *`), and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 SQL を使う COBOL の変換結果を知らせる / Warn about converted COBOL that uses SQL
+
+**日本語**
+- 確認(WSL): SQL を使う COBOL の見本 sql1〜7 は go と rust-axum の両方でビルド・起動・呼び出しができるが、DB の実行先が未登録なので SQL 文は失敗する(例: `SQLCODE=-1`)。応答は 200 のまま。
+- 追加: `pl2pl web` が、`EXEC SQL` を使うプログラム名と `set_sql_handler` での登録が必要なことを表示する。
+- 試験: 単体112件と通し試験が WSL で成功。Windows の単体112件も成功(gcc 比較は飛ばす)。警告の表示は sql1 で確認。
+- 未対応: 実 DB への接続コードの生成(`--db` を指定しても COBOL の SQL とはつながらない)。
+
+**English**
+- Checked on WSL: the SQL samples sql1 to sql7 build, start and answer with both go and rust-axum, but no database handler is registered, so SQL statements fail (for example `SQLCODE=-1`) while the response is still 200.
+- Added: `pl2pl web` now names the programs using `EXEC SQL` and says a handler must be registered with `set_sql_handler`.
+- Tests: 112 unit tests and the end-to-end tests pass on WSL; the 112 unit tests also pass on Windows (gcc comparisons are skipped there). The warning was checked with sql1.
+- Unsupported: generating real database connection code (`--db` does not connect to COBOL SQL).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は C の文字列変数(`const char *`)の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: C string variables (`const char *`), and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
