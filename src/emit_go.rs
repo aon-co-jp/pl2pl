@@ -232,12 +232,15 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF), ("pl_arg(", PL_ARG)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
     u.fmt |= ["pl_itoa(", "pl_fmtd(", "pl_fmtl(", "pl_fmtf(", "pl_fmtx(", "pl_fmtlx("].iter().any(|h| funcs.contains(h));
     let pads = funcs.contains("pl_pad(");
-    let reads = funcs.contains("pl_getchar(");
+    let reads = ["pl_getchar(", "pl_fgets(", "pl_more("].iter().any(|h| funcs.contains(h));
     u.os |= reads;
+    let chomps = funcs.contains("pl_chomp(");
+    let stoi = funcs.contains("pl_stoi(");
+    u.strconv |= stoi;
     let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
     u.os |= !helpers.is_empty();
     u.strconv |= num;
-    let imports: Vec<&str> = [(reads, "bufio"), (u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num || pads, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
+    let imports: Vec<&str> = [(reads, "bufio"), (u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num || pads || chomps || stoi, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
     if !imports.is_empty() {
         o.push_str("\nimport (\n");
         for i in imports {
@@ -270,7 +273,22 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         o.push_str("\n// C の符号つき char への代入と同じ回り込み\nfunc pl_char(n int32) int32 {\n\treturn int32(int8(n))\n}\n");
     }
     if reads {
-        o.push_str("\nvar pl_stdin = bufio.NewReader(os.Stdin)\n\n// C の getchar と同じく 1 バイト読む。入力の終わりは -1\nfunc pl_getchar() int32 {\n\tb, err := pl_stdin.ReadByte()\n\tif err != nil {\n\t\treturn -1\n\t}\n\treturn int32(b)\n}\n");
+        o.push_str("\nvar pl_stdin = bufio.NewReader(os.Stdin)\n");
+    }
+    if funcs.contains("pl_getchar(") {
+        o.push_str("\n// C の getchar と同じく 1 バイト読む。入力の終わりは -1\nfunc pl_getchar() int32 {\n\tb, err := pl_stdin.ReadByte()\n\tif err != nil {\n\t\treturn -1\n\t}\n\treturn int32(b)\n}\n");
+    }
+    if funcs.contains("pl_more(") {
+        o.push_str("\n// 入力が残っていれば 1\nfunc pl_more() int32 {\n\tif _, err := pl_stdin.Peek(1); err != nil {\n\t\treturn 0\n\t}\n\treturn 1\n}\n");
+    }
+    if funcs.contains("pl_fgets(") {
+        o.push_str("\n// C の fgets と同じく、改行までか最大 n-1 バイトを読む\nfunc pl_fgets(n int32) string {\n\tvar s []byte\n\tfor len(s) < int(n)-1 {\n\t\tb, err := pl_stdin.ReadByte()\n\t\tif err != nil {\n\t\t\tbreak\n\t\t}\n\t\ts = append(s, b)\n\t\tif b == '\\n' {\n\t\t\tbreak\n\t\t}\n\t}\n\treturn string(s)\n}\n");
+    }
+    if chomps {
+        o.push_str("\n// 最初の改行から後ろを切る\nfunc pl_chomp(s string) string {\n\ts, _, _ = strings.Cut(s, \"\\n\")\n\treturn s\n}\n");
+    }
+    if stoi {
+        o.push_str("\n// C の atoi と同じく、先頭の数字だけを読む(読めなければ 0)\nfunc pl_stoi(s string) int32 {\n\ts = strings.TrimLeft(s, \" \\t\\n\\r\")\n\tn := 0\n\tfor n < len(s) && (s[n] >= '0' && s[n] <= '9' || n == 0 && (s[n] == '+' || s[n] == '-')) {\n\t\tn++\n\t}\n\tv, _ := strconv.ParseInt(s[:n], 10, 32)\n\treturn int32(v)\n}\n");
     }
     if funcs.contains("pl_chr(") {
         o.push_str("\n// C の %c と同じく 1 バイトの文字\nfunc pl_chr(n int32) string {\n\treturn string([]byte{byte(n)})\n}\n");

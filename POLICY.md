@@ -1516,3 +1516,22 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `fgets` を使う行の読み込みへの対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: line input with `fgets`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の fgets による行の読み込みを変換 / C line input with fgets
+
+**日本語**
+- `c2py` と `c2go` が、`fgets(v, sizeof(v), stdin)` を使う文字配列を変換します。`while` と `if` の条件(`!= NULL` あり・なし)、単独の呼び出し、`v[strcspn(v, "\n")] = '\0';`、`atoi(v)` に対応します。入力の終わりでは、C と同じく中身を変えません。
+- 実測: 見本 `fgets.c` を、大きさを超える行・最後の改行なし・空を含む4通りの入力で実行し、gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 注意: 初期化していない配列を何も読めないまま表示する場合、C の中身は不定ですが、変換後は空文字列です。
+- 未対応: `== NULL` の形、添字を使う配列、`scanf` と混ぜるプログラム、標準入力以外、`fgets` の戻り値を変数に入れる形。
+
+**English**
+- `c2py` and `c2go` now convert character arrays read with `fgets(v, sizeof(v), stdin)`: `while` and `if` conditions (with or without `!= NULL`), plain calls, `v[strcspn(v, "\n")] = '\0';` and `atoi(v)`. At end of input the contents stay unchanged, as in C.
+- Verified: the sample `fgets.c` with four inputs (over-long lines, no final newline, empty) gives identical output from gcc and the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Note: printing an uninitialised array when nothing was read is undefined in C; the converted code prints an empty string.
+- Unsupported: the `== NULL` form, indexed arrays, programs mixing `scanf`, streams other than standard input, and storing the result of `fgets`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `fgets(...) == NULL` の形と `scanf("%s", ...)` への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: the `fgets(...) == NULL` form and `scanf("%s", ...)`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

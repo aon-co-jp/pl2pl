@@ -412,6 +412,48 @@ fn lower_getchar(src: &str) -> String {
     head.replace_all(&src, "${1}while (1 == 1) {\n${1}    ${2} = pl_getchar();\n${1}    if (!(${2} ${3})) {\n${1}        break;\n${1}    }").into_owned()
 }
 
+/// `fgets(v, 大きさ, stdin)` だけで書き込む文字配列を文字列変数にする。入力の終わりでは C と同じく
+/// 中身を変えないので、`pl_more()` で残りを確かめてから読む。扱えない使い方があれば変えない。
+fn lower_fgets(src: &str) -> String {
+    if Regex::new(r"\bscanf[ \t]*\(").unwrap().is_match(src) {
+        return src.to_string();
+    }
+    let decl = Regex::new(r"\bchar[ \t]+([A-Za-z_]\w*)[ \t]*\[[ \t]*(\d+)[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;").unwrap();
+    let mut out = src.to_string();
+    for c in decl.captures_iter(src) {
+        let (v, size) = (&c[1], &c[2]);
+        let call = format!(r"fgets[ \t]*\([ \t]*{v}[ \t]*,[ \t]*(?:sizeof[ \t]*\([ \t]*{v}[ \t]*\)|sizeof[ \t]+{v}|{size})[ \t]*,[ \t]*stdin[ \t]*\)");
+        let cond = Regex::new(&format!(r"(?m)^([ \t]*)(while|if)[ \t]*\([ \t]*{call}[ \t]*(?:!=[ \t]*NULL[ \t]*)?\)[ \t]*\{{[ \t\r]*$")).unwrap();
+        let plain = Regex::new(&format!(r"(?m)^([ \t]*){call}[ \t]*;[ \t\r]*$")).unwrap();
+        let chomp = Regex::new(&format!(r#"(?m)^([ \t]*){v}[ \t]*\[[ \t]*strcspn[ \t]*\([ \t]*{v}[ \t]*,[ \t]*"\\n"[ \t]*\)[ \t]*\][ \t]*=[ \t]*0[ \t]*;[ \t\r]*$"#)).unwrap();
+        if !cond.is_match(&out) && !plain.is_match(&out) {
+            continue;
+        }
+        let new = cond.replace_all(&out, |m: &regex::Captures| {
+            let i = &m[1];
+            if &m[2] == "while" {
+                format!("{i}while (1 == 1) {{\n{i}    if (pl_more() == 0) {{\n{i}        break;\n{i}    }}\n{i}    {v} = pl_fgets({size});")
+            } else {
+                format!("{i}if (pl_more() == 1) {{\n{i}    {v} = pl_fgets({size});")
+            }
+        });
+        let new = plain.replace_all(&new, |m: &regex::Captures| {
+            let i = &m[1];
+            format!("{i}if (pl_more() == 1) {{\n{i}    {v} = pl_fgets({size});\n{i}}}")
+        });
+        let new = chomp.replace_all(&new, format!("${{1}}{v} = pl_chomp({v});").as_str());
+        let other = Regex::new(&format!(r"\b{v}[ \t]*\[[^\]]*\][ \t]*(?:[^\]; \t]|;[ \t]*\S)|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
+        let rest = new.replace(&c[0], "");
+        if other.is_match(&rest) || Regex::new(&format!(r"\b{v}[ \t]*\[")).unwrap().is_match(&rest) {
+            continue;
+        }
+        let number = Regex::new(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
+        let new = number.replace_all(&new, format!("pl_stoi({v})").as_str());
+        out = new.replace(&c[0], &format!("const char *{v} = \"\";"));
+    }
+    out
+}
+
 /// 配列 `v`(大きさ `size`)へ書き込む1行の文を代入にする。扱えない形は `None`。
 fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
     let body = line.trim().strip_suffix(");")?;
@@ -568,7 +610,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_putchar(&lower_chars(src)))))));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_putchar(&lower_chars(src))))))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {
