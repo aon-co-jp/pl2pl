@@ -916,3 +916,17 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 - Limits: a timeout answers 200 with `{"output":"error: timed out"}`; no database code is generated; generation on Windows is unverified.
 
 **再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、変換系(2RPoRea、Reaxt、言語間変換、RMojo/Mojo、Windows 上の生成、時間切れの応答コード)を実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md` and keep verifying the converters (2RPoRea, Reaxt, cross-language conversion, RMojo/Mojo, generation on Windows, the timeout status code) until 2026-12-03 21:00 without asking.
+
+## 2026-12-03 生成サーバーの時間切れを 504 に / Generated servers answer 504 on timeout
+
+**日本語**
+- axum・Poem・RPoem の生成サーバーは、呼び出しが30秒を超えると 504(`deadline_exceeded`)を返す。直前の記録の「時間切れは200」はこれで古くなりました。
+- 確認(WSL): 100秒眠る C を3つのサーバーで呼び、いずれも504(約32秒)。C と COBOL の6通りで200・404・413も再確認。
+- 制限: 変換した COBOL はプロセス内で動くため、504 を返した後も処理は止まりません。C などの橋渡しは子プロセスを止めます。
+
+**English**
+- Generated axum, Poem and RPoem servers now answer 504 (`deadline_exceeded`) when a call exceeds 30 s. The earlier note about a 200 response is outdated.
+- Verified on WSL: a C program sleeping 100 s gave 504 on all three servers (about 32 s). 200, 404 and 413 were rechecked for C and COBOL (six combinations).
+- Limit: converted COBOL runs in-process, so it keeps running after the 504. Bridged programs are killed.
+
+**再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、変換系(2RPoRea、Reaxt、言語間変換、RMojo/Mojo、Windows 上の生成、Go と FastAPI の橋渡しの時間制限)を実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md` and keep verifying the converters (2RPoRea, Reaxt, cross-language conversion, RMojo/Mojo, generation on Windows, timeouts in the Go and FastAPI bridges) until 2026-12-03 21:00 without asking.
