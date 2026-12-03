@@ -65,6 +65,24 @@ fn xlang_outputs_match() {
     let r1c = t.join("r1c");
     let b3 = ok(build("gcc", &["-std=c11", "-Wall"], &first_with(&d, "c"), &r1c), &r1c);
     check("rust2c", a3.clone(), b3);
+    // go があるときだけ(go は --version を持たないので version で調べる)
+    if Command::new("go").arg("version").output().map(|o| o.status.success()).unwrap_or(false) {
+        let go_run = |p: PathBuf| {
+            let o = Command::new("go").arg("run").arg(&p).output().map_err(|e| e.to_string())?;
+            if o.status.success() { Ok(o.stdout) } else { Err(format!("go NG {}: {}", p.display(), String::from_utf8_lossy(&o.stderr))) }
+        };
+        let d = convert("c2go", &s.join("c1.c"), &t.join("c2go"));
+        check("c2go", a.clone(), go_run(first_with(&d, "go")));
+        let fnc = root.join("tests/samples/c2f_fn.c");
+        let e = t.join("fnc");
+        let fa = ok(build("gcc", &["-std=c11"], &fnc, &e), &e);
+        let d = convert("c2go", &fnc, &t.join("c2go-fn"));
+        check("c2go fn", fa, go_run(first_with(&d, "go")));
+        let d = convert("rust2go", &s.join("r1.rs"), &t.join("rust2go"));
+        check("rust2go", a3.clone(), go_run(first_with(&d, "go")));
+    } else {
+        eprintln!("未確認: c2go / rust2go(go がありません)");
+    }
     // gfortran があるときだけ
     if have("gfortran") {
         let d = convert("c2f", &s.join("c1.c"), &t.join("c2f"));

@@ -123,7 +123,7 @@ pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
     parse_c_with(src, name, rep, false)
 }
 
-fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
+pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
     let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
     let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*[^)]+|-=\s*[^)]+)\s*\)\s*\{$").unwrap();
@@ -323,7 +323,7 @@ pub fn parse_rust(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
     parse_rust_with(src, name, rep, HashMap::new())
 }
 
-fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, preset: HashMap<String, Ty>) -> Vec<St> {
+pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, preset: HashMap<String, Ty>) -> Vec<St> {
     let retre = Regex::new(r"^return\s*(.*);$").unwrap();
     let mainre = Regex::new(r"^fn\s+main\s*\(\s*\)\s*\{$").unwrap();
     let letre = Regex::new(r"^let\s+(mut\s+)?([A-Za-z_]\w*)\s*(?::\s*(\w+))?\s*(?:=\s*(.+))?;$").unwrap();
@@ -764,7 +764,7 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
     res
 }
 
-fn base(name: &str) -> String {
+pub(crate) fn base(name: &str) -> String {
     let b = name.rsplit('/').next().unwrap_or(name);
     b.rsplit_once('.').map(|x| x.0).unwrap_or(b).to_string()
 }
@@ -774,7 +774,7 @@ fn prog_name(name: &str) -> String {
     if b.chars().next().map(|c| c.is_ascii_alphabetic()).unwrap_or(false) { b } else { format!("p_{b}") }
 }
 
-fn summary(rep: &mut Vec<String>, name: &str, sts: &[St], tag: &str) {
+pub(crate) fn summary(rep: &mut Vec<String>, name: &str, sts: &[St], tag: &str) {
     let n = sts.iter().filter(|s| matches!(s, St::Todo(_))).count();
     if n > 0 {
         rep.push(format!("{name}: 未対応の行 {n} 個(TODO({tag}) として残しました)"));
@@ -792,7 +792,7 @@ pub fn c2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)
 
 
 /// `fn name(a: i32, b: f64) -> i32 { ... }` を含む Rust を C へ(関数ごとに分けて変換)。
-fn rust_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
+pub(crate) fn rust_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
     let sig = Regex::new(r"^(?:pub\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*(\w+))?\s*\{\s*$").unwrap();
     let mut units = vec![];
     let mut cur: Option<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> = None;
@@ -1066,7 +1066,7 @@ mod fn_tests_f {
 }
 
 /// C の関数(`int add(int a, int b) { ... }`)を含むソースの分割。
-fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
+pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
     let sig = Regex::new(r"^(void|int|long long|double|bool)\s+(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
     let ty_of = |t: &str| match t.trim() {
         "long long" => Ty::Long,
