@@ -166,24 +166,46 @@ fn lower_strlen(src: &str) -> String {
     call.replace_all(src, "pl_len($1)").into_owned()
 }
 
-/// `sprintf` の書式を連結の式にする。扱うのは `%s`・`%d`・`%%` だけで、他は `None`。
+/// `sprintf` の書式を連結の式にする。扱うのは `%s`・`%d`・`%ld`・`%lld`・`%f`・`%lf`・`%%` と、
+/// フラグ(`-` `+` 空白 `0`)・幅・小数の桁(`%f` と `%s`)だけで、他(`*`・`#`・`%x` など)は `None`。
 fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
     let text = Regex::new(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
-    let spec = Regex::new(r"%(.?)").unwrap();
+    let spec = Regex::new(r"%([-+ 0]*)(\d{0,3})(\.\d{0,3})?(lld|ld|d|lf|f|s|%)?").unwrap();
     let (mut parts, mut lit, mut last, mut k) = (vec![], String::new(), 0, 0);
     for m in spec.captures_iter(fmt) {
         let w = m.get(0).unwrap();
         lit.push_str(&fmt[last..w.start()]);
         last = w.end();
-        if &m[1] == "%" {
+        let (flags, width) = (&m[1], &m[2]);
+        let prec = m.get(3).map_or("", |p| p.as_str());
+        let conv = m.get(4)?.as_str();
+        if conv == "%" {
+            if w.as_str() != "%%" {
+                return None;
+            }
             lit.push('%');
             continue;
         }
         let a = args.get(k)?;
         k += 1;
-        let part = match &m[1] {
-            "s" if text.is_match(a) => a.clone(),
-            "d" => format!("pl_itoa({a})"),
+        let plain = flags.is_empty() && width.is_empty() && prec.is_empty();
+        let number = |helper: &str, c: &str| format!("{helper}(\"%{flags}{width}{prec}{c}\", {a})");
+        let part = match conv {
+            "s" if text.is_match(a) && flags.chars().all(|c| c == '-') => {
+                // 幅と桁は C と同じくバイト数で数えるので、出力先の書式には任せない
+                let mut s = a.clone();
+                if !prec.is_empty() {
+                    s = format!("pl_trunc({s}, {})", prec[1..].parse::<u32>().unwrap_or(0) + 1);
+                }
+                match width.parse::<u32>() {
+                    Ok(n) => format!("pl_pad({s}, {}{n})", if flags.is_empty() { "" } else { "-" }),
+                    Err(_) => s,
+                }
+            }
+            "d" if plain => format!("pl_itoa({a})"),
+            "d" if prec.is_empty() => number("pl_fmtd", "d"),
+            "ld" | "lld" if prec.is_empty() => number("pl_fmtl", "d"),
+            "f" | "lf" => number("pl_fmtf", "f"),
             _ => return None,
         };
         if !lit.is_empty() {
