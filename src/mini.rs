@@ -426,7 +426,8 @@ fn lower_fgets(src: &str) -> String {
         let cond = Regex::new(&format!(r"(?m)^([ \t]*)(while|if)[ \t]*\([ \t]*{call}[ \t]*(?:!=[ \t]*NULL[ \t]*)?\)[ \t]*\{{[ \t\r]*$")).unwrap();
         let plain = Regex::new(&format!(r"(?m)^([ \t]*){call}[ \t]*;[ \t\r]*$")).unwrap();
         let chomp = Regex::new(&format!(r#"(?m)^([ \t]*){v}[ \t]*\[[ \t]*strcspn[ \t]*\([ \t]*{v}[ \t]*,[ \t]*"\\n"[ \t]*\)[ \t]*\][ \t]*=[ \t]*0[ \t]*;[ \t\r]*$"#)).unwrap();
-        if !cond.is_match(&out) && !plain.is_match(&out) {
+        let eof = Regex::new(&format!(r"(?m)^([ \t]*)if[ \t]*\([ \t]*{call}[ \t]*==[ \t]*NULL[ \t]*\)[ \t]*\{{[ \t\r]*$")).unwrap();
+        if !cond.is_match(&out) && !plain.is_match(&out) && !eof.is_match(&out) {
             continue;
         }
         let new = cond.replace_all(&out, |m: &regex::Captures| {
@@ -436,6 +437,12 @@ fn lower_fgets(src: &str) -> String {
             } else {
                 format!("{i}if (pl_more() == 1) {{\n{i}    {v} = pl_fgets({size});")
             }
+        });
+        // 読めたかを覚えてから読み、読めなかったときの分岐に入る
+        let new = eof.replace_all(&new, |m: &regex::Captures| {
+            let i = &m[1];
+            let got = format!("pl_got_{v}_{}", m.get(0).map_or(0, |x| x.start()));
+            format!("{i}int {got} = pl_more();\n{i}if ({got} == 1) {{\n{i}    {v} = pl_fgets({size});\n{i}}}\n{i}if ({got} == 0) {{")
         });
         let new = plain.replace_all(&new, |m: &regex::Captures| {
             let i = &m[1];
@@ -450,6 +457,24 @@ fn lower_fgets(src: &str) -> String {
         let number = Regex::new(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
         let new = number.replace_all(&new, format!("pl_stoi({v})").as_str());
         out = new.replace(&c[0], &format!("const char *{v} = \"\";"));
+    }
+    out
+}
+
+/// `scanf` の `%s` だけで書き込む文字配列を文字列変数にする。ほかの書き込みや添字があれば変えない。
+fn lower_scan_words(src: &str) -> String {
+    let decl = Regex::new(r"\bchar[ \t]+([A-Za-z_]\w*)[ \t]*\[[ \t]*\w+[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;").unwrap();
+    let mut out = src.to_string();
+    for c in decl.captures_iter(src) {
+        let v = &c[1];
+        let read = Regex::new(&format!(r#"\bscanf[ \t]*\([ \t]*"[^"\n]*%s[^"\n]*"[^;\n]*,[ \t]*{v}[ \t]*[,)]"#)).unwrap();
+        let rest = out.replace(&c[0], "");
+        let other = Regex::new(&format!(r"\b{v}[ \t]*\[|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
+        if !read.is_match(&rest) || other.is_match(&rest) {
+            continue;
+        }
+        let number = Regex::new(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
+        out = number.replace_all(&out, format!("pl_stoi({v})").as_str()).replace(&c[0], &format!("const char *{v} = \"\";"));
     }
     out
 }
@@ -557,7 +582,7 @@ fn string_vars_with(src: &str, funcs: &[String]) -> Vec<String> {
         .filter(|v| {
             let other = format!(r"\b{v}\s*(\[|\+|-|[=!]=\s*[A-Za-z_])|(\+\+|--|\+|[A-Za-z_\)]\s*[=!]=)\s*{v}\b|(?m:^|[(,=;{{])\s*\*\s*{v}\b");
             // 中身を書き換える標準関数に渡す配列は扱わない
-            let write = format!(r"\b(?:strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set)|f?gets)\s*\(\s*{v}\b|\bf?scanf\s*\([^;]*,\s*{v}\b");
+            let write = format!(r"\b(?:strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set)|f?gets)\s*\(\s*{v}\b");
             !Regex::new(&other).unwrap().is_match(&body) && !Regex::new(&write).unwrap().is_match(&body)
         })
         .collect()
@@ -610,7 +635,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_putchar(&lower_chars(src))))))));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_putchar(&lower_chars(src)))))))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {
@@ -702,7 +727,7 @@ fn while_scanf(line: &str) -> Option<St> {
     (c[2].parse() == Ok(vars.len())).then_some(St::WhileRead { vars })
 }
 
-/// 数値だけを読む `scanf`。変数は `&名前` の形に限る(配列や文字列は `None`)。
+/// 数値と単語(`%s`)を読む `scanf`。数値は `&名前`、単語は配列の名前の形に限る。幅の指定は扱わない。
 fn scanf_stmt(line: &str) -> Option<St> {
     let c = Regex::new(r#"^scanf\s*\(\s*"([^"\\]*)"\s*,(.*)\)\s*;$"#).unwrap().captures(line)?;
     let types: Vec<Ty> = c[1]
@@ -715,11 +740,21 @@ fn scanf_stmt(line: &str) -> Option<St> {
             (_, "d" | "i") => Some(Ty::Int),
             (_, "ld" | "lld") => Some(Ty::Long),
             (_, "lf") => Some(Ty::Double),
+            (_, "s") => Some(Ty::Str),
             _ => None,
         })
         .collect::<Option<_>>()?;
     let name = Regex::new(r"^&\s*([A-Za-z_]\w*)$").unwrap();
-    let names: Vec<String> = split_args(&c[2]).iter().map(|a| name.captures(a.trim()).map(|m| m[1].to_string())).collect::<Option<_>>()?;
+    let word = Regex::new(r"^([A-Za-z_]\w*)$").unwrap();
+    let args = split_args(&c[2]);
+    if args.len() != types.len() {
+        return None;
+    }
+    let names: Vec<String> = args
+        .iter()
+        .zip(&types)
+        .map(|(a, t)| if *t == Ty::Str { &word } else { &name }.captures(a.trim()).map(|m| m[1].to_string()))
+        .collect::<Option<_>>()?;
     (!types.is_empty() && types.len() == names.len()).then(|| St::Read { vars: names.into_iter().zip(types).collect() })
 }
 
