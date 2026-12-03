@@ -27,6 +27,8 @@ pub enum St {
     Decl { name: String, ty: Ty, init: Option<String> },
     /// 固定長の 1 次元配列。足りない初期値は 0(C と同じ)。
     Array { name: String, ty: Ty, len: usize, init: Vec<String> },
+    /// 固定長の 2 次元配列。`rows` は行ごとの初期値で、足りない分は 0。
+    Grid { name: String, ty: Ty, dims: (usize, usize), rows: Vec<Vec<String>> },
     Assign { lhs: String, op: String, rhs: String },
     For { var: String, from: String, to: String, incl: bool, down: bool, step: String },
     While(String),
@@ -194,6 +196,28 @@ fn array_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
     (len > 0 && init.len() <= len).then(|| St::Array { name: c[1].to_string(), ty, len, init })
 }
 
+/// `g[3][4]` と `{{..}, {..}}` の初期値を読む。波括弧を省いた書き方は `None`。
+fn grid_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
+    let c = Regex::new(r"^([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\]\s*\[\s*(\d+)\s*\]$").unwrap().captures(decl)?;
+    let dims: (usize, usize) = (c[2].parse().ok()?, c[3].parse().ok()?);
+    let braced = |v: &str| v.trim().strip_prefix('{')?.strip_suffix('}').map(split_args);
+    let mut rows = vec![];
+    if let Some(v) = init {
+        for row in braced(v)? {
+            // `{0}` は全部 0
+            if row.trim() == "0" && rows.is_empty() {
+                break;
+            }
+            let row = braced(&row)?;
+            if row.len() > dims.1 || row.iter().any(|x| x.contains(['{', '"'])) {
+                return None;
+            }
+            rows.push(row);
+        }
+    }
+    (dims.0 > 0 && dims.1 > 0 && rows.len() <= dims.0).then(|| St::Grid { name: c[1].to_string(), ty, dims, rows })
+}
+
 // ---------------- C → 中間表現 ----------------
 
 pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
@@ -209,8 +233,8 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     let elsere = Regex::new(r"^\}\s*else\s*\{$").unwrap();
     let printf = Regex::new(r#"^printf\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?\)\s*;$"#).unwrap();
     let puts = Regex::new(r#"^puts\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*;$"#).unwrap();
-    let assign = Regex::new(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\])?)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
-    let incdec = Regex::new(r"^(?:(\w+(?:\[[^\[\]=]*\])?)\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\])?))\s*;$").unwrap();
+    let assign = Regex::new(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\]){0,2})\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
+    let incdec = Regex::new(r"^(?:(\w+(?:\[[^\[\]=]*\]){0,2})\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\]){0,2}))\s*;$").unwrap();
     let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
     let mut out = vec![];
     let mut in_main = false;
@@ -286,7 +310,7 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
                     None => (v.trim().to_string(), None),
                 };
                 if n.contains('[') && !n.contains('*') {
-                    if let Some(a) = array_decl(&n, ty, init.as_deref()) {
+                    if let Some(a) = array_decl(&n, ty, init.as_deref()).or_else(|| grid_decl(&n, ty, init.as_deref())) {
                         out.push(a);
                         continue;
                     }
@@ -598,7 +622,7 @@ pub fn emit_c(sts: &[St], tag: &str, rep: &mut Vec<String>) -> String {
             St::Decl { name, ty, init } => o.push_str(&format!("{ind}{} {name} = {};\n", c_ty(*ty), init.clone().unwrap_or_else(|| "0".into()))),
             St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{lhs} {op}= {rhs};\n")),
             // guard_bounds で TODO に置き換わる(念のための出力)
-            St::Array { name, .. } => o.push_str(&format!("{ind}/* TODO: array {name} */
+            St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}/* TODO: array {name} */
 ")),
             St::For { var, from, to, incl, down, step } => {
                 let cmp = match (down, incl) {
@@ -746,7 +770,7 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                 };
                 o.push_str(&format!("{ind}{lhs} = {v}\n"));
             }
-            St::Array { name, .. } => o.push_str(&format!("{ind}! TODO: array {name}
+            St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}! TODO: array {name}
 ")),
             St::For { var, from, to, incl, down, step } => {
                 let (f, t, st) = (f_expr(from), f_expr(to), f_expr(step));
@@ -888,6 +912,10 @@ pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<
                 rep.push(format!("配列 {name} は未対応({tag})"));
                 let v = if init.is_empty() { String::new() } else { format!(" = {{{}}}", init.join(", ")) };
                 *s = St::Todo(format!("{} {name}[{len}]{v};", c_ty(*ty)));
+            }
+            if let St::Grid { name, ty, dims, .. } = s {
+                rep.push(format!("配列 {name} は未対応({tag})"));
+                *s = St::Todo(format!("{} {name}[{}][{}];", c_ty(*ty), dims.0, dims.1));
             }
         }
     }

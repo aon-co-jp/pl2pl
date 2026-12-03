@@ -113,6 +113,15 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
 "));
                 }
             }
+            St::Grid { name, ty, dims, rows } => {
+                let t = go_ty(*ty);
+                o.push_str(&format!("{ind}var {name} [][]{t} = make([][]{t}, {})\n", dims.0));
+                o.push_str(&format!("{ind}for r := range {name} {{\n{ind}{name}[r] = make([]{t}, {})\n{ind}}}\n", dims.1));
+                for (r, row) in rows.iter().enumerate() {
+                    let v = row.iter().map(|x| go_expr(x)).collect::<Vec<_>>().join(", ");
+                    o.push_str(&format!("{ind}copy({name}[{r}], []{t}{{{v}}})\n"));
+                }
+            }
             St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{lhs} {op}= {}\n", go_expr(rhs))),
             St::For { var, from, to, incl, down, step } => {
                 let cmp = match (down, incl) {
