@@ -759,7 +759,7 @@ fn __srfind(s: &str, t: &str) -> i64 { s.rfind(t).map_or(-1, |p| s[..p].chars().
 fn __isupper(s: &str) -> bool { s.chars().any(|c| c.is_uppercase()) && s.chars().all(|c| !c.is_lowercase() && !(c.to_lowercase().next() != Some(c) && c.to_uppercase().next() != Some(c))) }
 fn __islower(s: &str) -> bool { s.chars().any(|c| c.is_lowercase()) && s.chars().all(|c| !c.is_uppercase() && !(c.to_lowercase().next() != Some(c) && c.to_uppercase().next() != Some(c))) }
 fn __zfill(s: &str, w: i64) -> String { let n = s.chars().count(); let w = w.max(0) as usize; if n >= w { return s.to_string(); } let (sign, rest) = s.split_at(if s.starts_with(['+', '-']) { 1 } else { 0 }); let z: String = std::iter::repeat('0').take(w - n).collect(); [sign, &z, rest].concat() }
-fn __swapcase(s: &str) -> String { s.chars().map(|c| if c.is_uppercase() { c.to_lowercase().to_string() } else if c.is_lowercase() { c.to_uppercase().to_string() } else { c.to_string() }).collect() }
+fn __swapcase(s: &str) -> String { let low: Vec<char> = s.to_lowercase().chars().collect(); let mut at = 0; let mut o = String::new(); for c in s.chars() { if c == 'Σ' { o.push(low[at]); } else if c.is_uppercase() { o.extend(c.to_lowercase()); } else if c.is_lowercase() { o.extend(c.to_uppercase()); } else { o.push(c); } at += c.to_lowercase().count(); } o }
 fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().count() as i64) }
 ");
     s.push_str("fn __pf(x: f64) -> String {\n    if x.fract() == 0.0 && x.abs() < 1e16 { format!(\"{:.1}\", x) } else { format!(\"{}\", x) }\n}\n\n");
