@@ -668,3 +668,7 @@ English: String-variable branches in `print` ternaries now convert, numeric tern
 ## 2026-12-03 py2rust: assignment ternary, swapcase
 日本語: 代入文の文字列の三項演算子(`u = "a" if c else "b"`、分岐が文字列変数も可)と `swapcase` に対応。Python と出力一致(新サンプル p43)、既存 42 件も一致。未対応: 分岐に式(連結やメソッド)を書く三項演算子、タイトルケース文字の `swapcase` は Python と異なる可能性(未確認)。
 English: String ternaries in assignments (`u = "a" if c else "b"`, str-variable branches too) and `swapcase` now convert. Output matches Python (new sample p43; the existing 42 also match). Not yet: ternaries with expressions as branches; `swapcase` on titlecase characters may differ from Python (unchecked).
+
+## 2026-12-03 py2rust: swapcase check
+日本語: `swapcase` を全コードポイントで Python と照合。語末のシグマ(Σ→ς)の違いを直した。残る差は151文字で、どれも Python 側は変化させない文字(Unicode の版の差と推定、未確認)。43/43 サンプル一致、テスト成功。
+English: Compared `swapcase` with Python over all code points and fixed the Greek final sigma (Σ→ς). 151 differences remain, all on characters Python leaves unchanged (presumably the Unicode version gap, unverified). 43/43 samples match; tests pass.
