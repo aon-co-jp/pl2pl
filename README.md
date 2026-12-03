@@ -1100,3 +1100,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `switch` / `do while` / 三項演算子の変換と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: converting `switch`, `do while` and the ternary operator, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の do while と三項演算子を変換 / C do-while and the ternary operator
+
+**日本語**
+- C の `do { .. } while (c);` と、値全体が三項演算子の代入・初期値・`return`(入れ子も可)を変換する。三項演算子は `if / else` になる。
+- 実測(WSL): 見本 c9.c で gcc と、変換後の Go・Python の標準出力が一致。単体111件と通し試験が成功。Windows の単体111件も成功(gcc 比較は飛ばす)。
+- 制限(TODO とレポート): do-while 自身の `continue`、式の一部だけの三項演算子、`printf` の引数の三項演算子。条件式の中の三項演算子はレポートに出すだけで書き換えない。1行にまとめた do-while は未対応。`switch` は未対応。
+
+**English**
+- C `do { .. } while (c);` and assignments, initialisers and `return` statements whose whole value is a ternary (nested too) are now converted; ternaries become `if / else`.
+- Verified on WSL: for the sample c9.c, gcc output matches the converted Go and Python. 111 unit tests and the end-to-end tests pass; the unit tests also pass on Windows (gcc comparisons are skipped there).
+- Limits (TODO and report): `continue` belonging to a do-while, a ternary that is only part of an expression, and ternaries in `printf` arguments. Ternaries inside conditions are reported but not rewritten. One-line do-while is unsupported. `switch` is unsupported.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `switch` の変換と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: converting `switch`, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.

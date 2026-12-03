@@ -272,6 +272,9 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     let mut out = vec![];
     let mut in_main = false;
     let mut depth = 0usize;
+    // `do {` の位置(`out` の添字)
+    let mut dos: Vec<usize> = vec![];
+    let dowhile = Regex::new(r"^\}\s*while\s*\((.*)\)\s*;$").unwrap();
     for (i, raw) in src.lines().enumerate() {
         let l = raw.split("//").next().unwrap_or("").trim();
         if l.is_empty() || l.starts_with('#') || l.starts_with("/*") || l.starts_with('*') {
@@ -284,6 +287,19 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
             } else {
                 rep.push(format!("{name}:{}: main の外は未対応 `{l}`", i + 1));
             }
+            continue;
+        }
+        if let Some(c) = dowhile.captures(l) {
+            if let Some(start) = dos.pop() {
+                end_do_while(&mut out, start, c[1].trim(), rep, name);
+                depth -= 1;
+                continue;
+            }
+        }
+        if Regex::new(r"^do\s*\{$").unwrap().is_match(l) {
+            dos.push(out.len());
+            out.push(St::While("1 == 1".into()));
+            depth += 1;
             continue;
         }
         let Some(l) = block_line(l, &mut out) else {
@@ -415,6 +431,131 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
             out.push(St::Call(format!("{}({})", &c[1], args.join(", "))));
         } else {
             todo(&mut out, rep, "C", name, i, &l);
+        }
+    }
+    lower_ternaries(out, rep, name)
+}
+
+/// `do { .. } while (c);` を「無限ループの末尾で抜ける」形にする。
+/// このループ自身の `continue` は条件の確認を飛ばしてしまうので TODO にする。
+fn end_do_while(out: &mut Vec<St>, start: usize, cond: &str, rep: &mut Vec<String>, name: &str) {
+    // 内側のブロックごとに「繰り返しかどうか」を積む
+    let mut blocks: Vec<bool> = vec![];
+    for s in out[start + 1..].iter_mut() {
+        match s {
+            St::For { .. } | St::While(_) | St::WhileRead { .. } => blocks.push(true),
+            St::If(_) => blocks.push(false),
+            St::End => {
+                blocks.pop();
+            }
+            St::Continue if !blocks.contains(&true) => {
+                rep.push(format!("{name}: do-while の中の continue は未対応"));
+                *s = St::Todo("do-while の continue".into());
+            }
+            _ => {}
+        }
+    }
+    out.extend([St::If(format!("!({cond})")), St::Break, St::End, St::End]);
+}
+
+/// 文字列・文字の外で、括弧の外にある `c ? a : b` を 3 つに分ける。全体を囲む括弧は外す。
+fn split_ternary(e: &str) -> Option<(String, String, String)> {
+    let e = e.trim();
+    let (mut depth, mut quote, mut esc) = (0i32, None, false);
+    let (mut q, mut nested) = (None, 0);
+    let mut closed_early = false;
+    for (i, ch) in e.char_indices() {
+        if let Some(open) = quote {
+            if esc {
+                esc = false;
+            } else if ch == '\\' {
+                esc = true;
+            } else if ch == open {
+                quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '"' | '\'' => quote = Some(ch),
+            '(' | '[' => depth += 1,
+            ')' | ']' => {
+                depth -= 1;
+                if depth == 0 && i + 1 < e.len() {
+                    closed_early = true;
+                }
+            }
+            '?' if depth == 0 && q.is_none() => q = Some(i),
+            '?' if depth == 0 => nested += 1,
+            ':' if depth == 0 && nested > 0 => nested -= 1,
+            ':' if depth == 0 => {
+                let q = q?;
+                let part = |s: &str| s.trim().to_string();
+                return Some((part(&e[..q]), part(&e[q + 1..i]), part(&e[i + 1..])));
+            }
+            _ => {}
+        }
+    }
+    if e.starts_with('(') && e.ends_with(')') && !closed_early {
+        return split_ternary(&e[1..e.len() - 1]);
+    }
+    None
+}
+
+/// 文字列・文字の外に `?` があるか。
+fn has_ternary(e: &str) -> bool {
+    Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap().replace_all(e, "").contains('?')
+}
+
+/// 値全体が三項演算子の代入・return を `if / else` にする。分けられなければ `None`。
+fn branch(e: &str, make: &dyn Fn(String) -> St) -> Option<Vec<St>> {
+    if !has_ternary(e) {
+        return Some(vec![make(e.to_string())]);
+    }
+    let (c, a, b) = split_ternary(e)?;
+    if has_ternary(&c) {
+        return None;
+    }
+    let mut out = vec![St::If(c)];
+    out.extend(branch(&a, make)?);
+    out.push(St::Else);
+    out.extend(branch(&b, make)?);
+    out.push(St::End);
+    Some(out)
+}
+
+/// 三項演算子を、どの出力先でも書ける形にする。式の一部だけが三項演算子のものは TODO。
+fn lower_ternaries(sts: Vec<St>, rep: &mut Vec<String>, name: &str) -> Vec<St> {
+    let mut out = vec![];
+    let mut unsupported = |out: &mut Vec<St>, e: &str| {
+        rep.push(format!("{name}: 三項演算子の形は未対応 `{e}`"));
+        out.push(St::Todo(format!("三項演算子: {e}")));
+    };
+    for st in sts {
+        match st {
+            St::Assign { lhs, op, rhs } if has_ternary(&rhs) => match branch(&rhs, &|v| St::Assign { lhs: lhs.clone(), op: op.clone(), rhs: v }) {
+                Some(v) => out.extend(v),
+                None => unsupported(&mut out, &rhs),
+            },
+            St::Decl { name: var, ty, init: Some(e) } if has_ternary(&e) => {
+                out.push(St::Decl { name: var.clone(), ty, init: None });
+                match branch(&e, &|v| St::Assign { lhs: var.clone(), op: String::new(), rhs: v }) {
+                    Some(v) => out.extend(v),
+                    None => unsupported(&mut out, &e),
+                }
+            }
+            St::Return(e) if has_ternary(&e) => match branch(&e, &St::Return) {
+                Some(v) => out.extend(v),
+                None => unsupported(&mut out, &e),
+            },
+            St::Print { ref parts, .. } if parts.iter().any(|p| matches!(p, Part::Val { expr, .. } if has_ternary(expr))) => {
+                unsupported(&mut out, "printf の引数")
+            }
+            // ブロックの対応を崩さないよう、条件はそのままにして知らせる
+            St::If(ref c) | St::ElseIf(ref c) | St::While(ref c) if has_ternary(c) && !c.contains("TODO") => {
+                unsupported(&mut vec![], c);
+                out.push(st);
+            }
+            other => out.push(other),
         }
     }
     out
