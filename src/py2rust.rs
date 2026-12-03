@@ -126,8 +126,54 @@ fn strip_hints(src: &str) -> String {
     out
 }
 
+/// 単一継承 `class C(P):` は、C に無い P のメソッドを C に書き写して平らにする(`super()` は未対応のまま)。
+fn flatten_inheritance(src: &str) -> String {
+    let cls = Regex::new(r"^class\s+(\w+)\s*(?:\(\s*(\w+)\s*\))?\s*:\s*$").unwrap();
+    let def = Regex::new(r"^\s+def\s+(\w+)\s*\(").unwrap();
+    // クラスごとのメソッド(名前, 行)
+    let mut methods: HashMap<String, Vec<(String, Vec<String>)>> = HashMap::new();
+    let lines: Vec<&str> = src.lines().collect();
+    let mut out: Vec<String> = vec![];
+    let mut i = 0;
+    while i < lines.len() {
+        let Some(c) = cls.captures(lines[i]) else {
+            out.push(lines[i].to_string());
+            i += 1;
+            continue;
+        };
+        let mut j = i + 1;
+        while j < lines.len() && (lines[j].trim().is_empty() || indent_of(lines[j]) > 0) { j += 1; }
+        let body = &lines[i + 1..j];
+        let step = body.iter().find(|l| !l.trim().is_empty()).map(|l| indent_of(l)).unwrap_or(4);
+        let mut own: Vec<(String, Vec<String>)> = vec![];
+        for l in body {
+            match def.captures(l).filter(|_| indent_of(l) == step) {
+                Some(d) => own.push((d[1].to_string(), vec![l.to_string()])),
+                None => if let Some(last) = own.last_mut() { last.1.push(l.to_string()) },
+            }
+        }
+        let parent = c.get(2).and_then(|p| methods.get(p.as_str())).cloned();
+        match parent {
+            Some(inherited) => {
+                out.push(format!("class {}:", &c[1]));
+                for (n, m) in inherited {
+                    if !own.iter().any(|o| o.0 == n) {
+                        out.extend(m.iter().cloned());
+                        own.push((n, m));
+                    }
+                }
+                out.extend(body.iter().filter(|l| l.trim() != "pass").map(|l| l.to_string()));
+            }
+            None => out.extend(lines[i..j].iter().map(|l| l.to_string())),
+        }
+        methods.insert(c[1].to_string(), own);
+        i = j;
+    }
+    out.join("\n")
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = escape_kw(&strip_hints(src));
+    let src_owned = escape_kw(&flatten_inheritance(&strip_hints(src)));
     let lines: Vec<&str> = src_owned.lines().collect();
     for c in [&LISTS, &FLISTS, &SLISTS, &DICTS, &OBJS, &NORET, &RETLIST, &LPARAMS] { c.with(|v| v.borrow_mut().clear()); }
     TRIES.with(|v| v.borrow_mut().clear());
