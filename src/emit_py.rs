@@ -8,7 +8,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 // ---------------- 式 ----------------
 
 #[derive(Debug)]
-enum Ex {
+pub(crate) enum Ex {
     Atom(String, Ty),
     Name(String),
     Call(String, Vec<Ex>),
@@ -155,7 +155,7 @@ impl Parser {
     }
 }
 
-fn parse(s: &str) -> Option<Ex> {
+pub(crate) fn parse(s: &str) -> Option<Ex> {
     let mut p = Parser { t: lex(s)?, i: 0 };
     let e = p.bin(1)?;
     (p.i == p.t.len()).then_some(e)

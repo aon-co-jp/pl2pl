@@ -1,0 +1,193 @@
+//! Go 出力の型変換。C は int と double を自動で昇格するが Go はしないので、式を構文解析して
+//! 必要な所にだけ `float64(..)` などを入れる。変換が要らない式や型が分からない式は、元の書き方の
+//! まま(後者は Go のビルドエラーになる)。
+use crate::emit_go::{go_expr, go_ty};
+use crate::emit_py::{parse, Ex};
+use crate::mini::{St, Ty, Unit};
+use std::collections::HashMap;
+
+/// 関数名 → (引数の型。配列は `None`、戻り値の型)
+pub(crate) type Sigs = HashMap<String, (Vec<Option<Ty>>, Option<Ty>)>;
+
+pub(crate) struct Types<'a> {
+    sigs: &'a Sigs,
+    /// 同じ名前が違う型で宣言されたものは `None`(変換しない)。
+    vars: HashMap<String, Option<Ty>>,
+    pub ret: Option<Ty>,
+}
+
+/// (Go の式, 型。`None` は型を持たない整数定数, Go の優先順位)
+type Out = (String, Option<Ty>, u8);
+
+const ATOM: u8 = 20;
+
+fn rank(t: Ty) -> u8 {
+    match t {
+        Ty::Int => 1,
+        Ty::Long => 2,
+        Ty::Double => 3,
+        _ => 0,
+    }
+}
+
+/// `o` を型 `want` にする。型を持たない定数はそのまま。
+fn convert(o: Out, want: Ty, changed: &mut bool) -> Out {
+    match o.1 {
+        Some(t) if t != want && rank(t) > 0 && rank(want) > 0 => {
+            *changed = true;
+            (format!("{}({})", go_ty(want), o.0), Some(want), ATOM)
+        }
+        _ => o,
+    }
+}
+
+fn wrap(o: Out, min: u8) -> String {
+    if o.2 < min { format!("({})", o.0) } else { o.0 }
+}
+
+/// Go の二項演算子の優先順位(C と違い、`<< >> &` は `*` と、`| ^` は `+` と同じ)。
+fn prec(op: &str) -> u8 {
+    match op {
+        "*" | "/" | "%" | "<<" | ">>" | "&" => 5,
+        "+" | "-" | "|" | "^" => 4,
+        "&&" => 2,
+        "||" => 1,
+        _ => 3,
+    }
+}
+
+impl<'a> Types<'a> {
+    pub fn signatures(units: &[Unit]) -> Sigs {
+        units
+            .iter()
+            .map(|(n, params, ret, _)| {
+                let p = params.iter().map(|(p, t)| (!p.ends_with("[]")).then_some(*t)).collect();
+                (n.clone(), (p, *ret))
+            })
+            .collect()
+    }
+
+    pub fn new(sigs: &'a Sigs, params: &[(String, Ty)], ret: Option<Ty>, sts: &[St]) -> Self {
+        let mut t = Types { sigs, vars: HashMap::new(), ret };
+        for (p, ty) in params {
+            t.declare(p.trim_end_matches("[]"), *ty);
+        }
+        for s in sts {
+            match s {
+                St::Decl { name, ty, .. } | St::Array { name, ty, .. } | St::Grid { name, ty, .. } => t.declare(name, *ty),
+                St::For { var, .. } => t.declare(var, Ty::Int),
+                _ => {}
+            }
+        }
+        t
+    }
+
+    fn declare(&mut self, name: &str, ty: Ty) {
+        let e = self.vars.entry(name.to_string()).or_insert(Some(ty));
+        if *e != Some(ty) {
+            *e = None;
+        }
+    }
+
+    fn var(&self, name: &str) -> Option<Ty> {
+        self.vars.get(name).copied().flatten()
+    }
+
+    fn render(&self, e: &Ex, fix: bool, changed: &mut bool) -> Option<Out> {
+        Some(match e {
+            Ex::Atom(s, t) => match t {
+                Ty::Bool => (s.to_lowercase(), Some(Ty::Bool), ATOM),
+                Ty::Int => (s.clone(), None, ATOM),
+                Ty::Double if fix => (format!("float64({s})"), Some(Ty::Double), ATOM),
+                t => (s.clone(), Some(*t), ATOM),
+            },
+            Ex::Name(n) => (n.clone(), Some(self.var(n)?), ATOM),
+            Ex::Index(n, idx) => {
+                let t = self.var(n)?;
+                let mut s = n.clone();
+                for i in idx {
+                    s = format!("{s}[{}]", self.render(i, fix, changed)?.0);
+                }
+                (s, Some(t), ATOM)
+            }
+            Ex::Call(f, args) => {
+                let (params, ret) = self.sigs.get(f)?;
+                if params.len() != args.len() {
+                    return None;
+                }
+                let mut v = vec![];
+                for (a, p) in args.iter().zip(params) {
+                    v.push(match (a, p) {
+                        (Ex::Name(n), None) => n.clone(),
+                        (a, Some(p)) => convert(self.render(a, fix, changed)?, *p, changed).0,
+                        _ => return None,
+                    });
+                }
+                (format!("{f}({})", v.join(", ")), Some((*ret)?), ATOM)
+            }
+            Ex::Cast(t, x) => (format!("{}({})", go_ty(*t), self.render(x, fix, changed)?.0), Some(*t), ATOM),
+            Ex::Un(op, x) => {
+                let o = self.render(x, fix, changed)?;
+                let t = o.1;
+                (format!("{op}{}", wrap(o, 6)), t, 6)
+            }
+            Ex::Bin(op, l, r) => {
+                let (mut l, mut r) = (self.render(l, fix, changed)?, self.render(r, fix, changed)?);
+                let p = prec(op);
+                let logic = matches!(*op, "&&" | "||");
+                let shift = matches!(*op, "<<" | ">>");
+                let mut t = l.1;
+                if !logic && !shift {
+                    let top = [l.1, r.1].into_iter().flatten().max_by_key(|t| rank(*t));
+                    if let Some(top) = top {
+                        l = convert(l, top, changed);
+                        r = convert(r, top, changed);
+                    }
+                    t = top;
+                }
+                if p == 3 || logic {
+                    t = Some(Ty::Bool);
+                }
+                (format!("{} {op} {}", wrap(l, p), wrap(r, p + 1)), t, p)
+            }
+        })
+    }
+
+    /// 式を Go にする。`want` は代入先などの型。
+    pub fn expr(&self, src: &str, want: Option<Ty>) -> String {
+        // 小数の定数が 2 つ以上ある式は float64 に固定する(`go_expr` と同じ理由)
+        let fix = regex::Regex::new(r"\d+\.\d*").unwrap().find_iter(src).count() >= 2;
+        let mut changed = false;
+        let out = parse(src).and_then(|e| self.render(&e, fix, &mut changed));
+        let out = out.map(|o| match want {
+            Some(w) => convert(o, w, &mut changed),
+            None => o,
+        });
+        match out {
+            Some(o) if changed => o.0,
+            _ => go_expr(src),
+        }
+    }
+
+    /// 代入。整数に小数を `+=` する場合は、C と同じく小数で計算してから切り捨てる。
+    pub fn assign(&self, lhs: &str, op: &str, rhs: &str) -> String {
+        let ty_of = |s: &str| parse(s).and_then(|e| self.render(&e, false, &mut false)).and_then(|o| o.1);
+        let (l, r) = (ty_of(lhs), ty_of(rhs));
+        match (l, r) {
+            (Some(l @ (Ty::Int | Ty::Long)), Some(Ty::Double)) if !op.is_empty() => {
+                let t = go_ty(l);
+                format!("{lhs} = {t}(float64({lhs}) {op} {})", self.operand(rhs))
+            }
+            _ => format!("{lhs} {op}= {}", self.expr(rhs, l)),
+        }
+    }
+
+    /// 二項演算の右辺に置く式(二項式なら括弧で囲む)。
+    fn operand(&self, src: &str) -> String {
+        let s = self.expr(src, Some(Ty::Double));
+        match parse(src) {
+            Some(Ex::Bin(..)) if !s.starts_with("float64(") => format!("({s})"),
+            _ => s,
+        }
+    }
+}

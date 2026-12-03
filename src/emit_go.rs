@@ -1,10 +1,12 @@
 //! `pl2pl c2go` / `rust2go`: `mini` の中間表現 `St` を Go へ書き出す。
-//! 型の混在(int と float64 など)は Go のビルドエラーになる(黙って違う結果にはしない)。
+//! 型の混在(int と float64 など)は C と同じ昇格で型変換を入れる(`gotype`)。型が分からない式は
+//! そのまま出し、Go のビルドエラーになる(黙って違う結果にはしない)。
 //! 読めない行はコメントの TODO とレポートに残す。
+use crate::gotype::Types;
 use crate::mini::{self, Part, St, Ty};
 use regex::Regex;
 
-fn go_ty(t: Ty) -> &'static str {
+pub(crate) fn go_ty(t: Ty) -> &'static str {
     match t {
         Ty::Int => "int32",
         Ty::Long => "int64",
@@ -15,7 +17,7 @@ fn go_ty(t: Ty) -> &'static str {
 }
 
 /// C の書き方の式の型変換を Go の形へ。
-fn go_expr(e: &str) -> String {
+pub(crate) fn go_expr(e: &str) -> String {
     let cast = Regex::new(r"\(\s*(double|long long|long|int)\s*\)\s*(\([^()]*\)|\w+(?:\([^()]*\))?)").unwrap();
     let e = cast.replace_all(e, |c: &regex::Captures| {
         let t = match &c[1] {
@@ -43,7 +45,7 @@ struct Uses {
     os: bool,
 }
 
-fn print_stmt(parts: &[Part], nl: bool, u: &mut Uses) -> Result<String, ()> {
+fn print_stmt(parts: &[Part], nl: bool, types: &Types, u: &mut Uses) -> Result<String, ()> {
     let (mut f, mut a) = (String::new(), vec![]);
     for p in parts {
         match p {
@@ -54,7 +56,7 @@ fn print_stmt(parts: &[Part], nl: bool, u: &mut Uses) -> Result<String, ()> {
                     return Err(());
                 }
                 let w = width.map(|x| x.to_string()).unwrap_or_default();
-                let e = go_expr(expr);
+                let e = types.expr(expr, None);
                 match ty {
                     Ty::Int | Ty::Long => f.push_str(&format!("%{w}d")),
                     Ty::Bool => f.push_str(&format!("%{w}t")),
@@ -85,7 +87,7 @@ fn print_stmt(parts: &[Part], nl: bool, u: &mut Uses) -> Result<String, ()> {
     })
 }
 
-fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mut Vec<String>) -> String {
+fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut Uses, rep: &mut Vec<String>) -> String {
     let sts: &[St] = &mini::guard_bounds(sts, tag, rep);
     let mut o = String::new();
     let mut d = 1usize;
@@ -93,7 +95,7 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
         let ind = "\t".repeat(d);
         match s {
             St::Decl { name, ty, init } => {
-                let v = init.as_deref().map(go_expr);
+                let v = init.as_deref().map(|x| ty_of.expr(x, Some(*ty)));
                 let t = go_ty(*ty);
                 match v {
                     Some(v) => o.push_str(&format!("{ind}var {name} {t} = {v}\n")),
@@ -108,21 +110,22 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
 {ind}_ = {name}
 "));
                 if !init.is_empty() {
-                    let v = init.iter().map(|x| go_expr(x)).collect::<Vec<_>>().join(", ");
+                    let v = init.iter().map(|x| ty_of.expr(x, Some(*ty))).collect::<Vec<_>>().join(", ");
                     o.push_str(&format!("{ind}copy({name}, []{t}{{{v}}})
 "));
                 }
             }
             St::Grid { name, ty, dims, rows } => {
+                let want = Some(*ty);
                 let t = go_ty(*ty);
                 o.push_str(&format!("{ind}var {name} [][]{t} = make([][]{t}, {})\n", dims.0));
                 o.push_str(&format!("{ind}for r := range {name} {{\n{ind}{name}[r] = make([]{t}, {})\n{ind}}}\n", dims.1));
                 for (r, row) in rows.iter().enumerate() {
-                    let v = row.iter().map(|x| go_expr(x)).collect::<Vec<_>>().join(", ");
+                    let v = row.iter().map(|x| ty_of.expr(x, want)).collect::<Vec<_>>().join(", ");
                     o.push_str(&format!("{ind}copy({name}[{r}], []{t}{{{v}}})\n"));
                 }
             }
-            St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{lhs} {op}= {}\n", go_expr(rhs))),
+            St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{}\n", ty_of.assign(lhs, op, rhs))),
             St::For { var, from, to, incl, down, step } => {
                 let cmp = match (down, incl) {
                     (false, false) => "<",
@@ -133,34 +136,34 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
                 let inc = match (down, step.as_str()) {
                     (false, "1") => format!("{var}++"),
                     (true, "1") => format!("{var}--"),
-                    (false, s) => format!("{var} += {}", go_expr(s)),
-                    (true, s) => format!("{var} -= {}", go_expr(s)),
+                    (false, s) => format!("{var} += {}", ty_of.expr(s, Some(Ty::Int))),
+                    (true, s) => format!("{var} -= {}", ty_of.expr(s, Some(Ty::Int))),
                 };
-                o.push_str(&format!("{ind}for {var} := int32({}); {var} {cmp} {}; {inc} {{\n", go_expr(from), go_expr(to)));
+                o.push_str(&format!("{ind}for {var} := int32({}); {var} {cmp} {}; {inc} {{\n", go_expr(from), ty_of.expr(to, Some(Ty::Int))));
                 d += 1;
             }
             St::While(c) => {
-                o.push_str(&format!("{ind}for {} {{\n", go_expr(c)));
+                o.push_str(&format!("{ind}for {} {{\n", ty_of.expr(c, None)));
                 d += 1;
             }
             St::If(c) => {
-                o.push_str(&format!("{ind}if {} {{\n", go_expr(c)));
+                o.push_str(&format!("{ind}if {} {{\n", ty_of.expr(c, None)));
                 d += 1;
             }
-            St::ElseIf(c) => o.push_str(&format!("{}}} else if {} {{\n", "\t".repeat(d - 1), go_expr(c))),
+            St::ElseIf(c) => o.push_str(&format!("{}}} else if {} {{\n", "\t".repeat(d - 1), ty_of.expr(c, None))),
             St::Else => o.push_str(&format!("{}}} else {{\n", "\t".repeat(d - 1))),
             St::End => {
                 d = d.saturating_sub(1).max(1);
                 o.push_str(&format!("{}}}\n", "\t".repeat(d)));
             }
-            St::Print { parts, nl } => match print_stmt(parts, *nl, u) {
+            St::Print { parts, nl } => match print_stmt(parts, *nl, ty_of, u) {
                 Ok(l) => o.push_str(&format!("{ind}{l}\n")),
                 Err(()) => {
                     rep.push(format!("{name}: 比較式を整数として表示する printf は未対応({tag})"));
                     o.push_str(&format!("{ind}// TODO({tag}): printf of a comparison\n"));
                 }
             },
-            St::Return(e) if !in_main => o.push_str(&format!("{ind}return {}\n", go_expr(e))),
+            St::Return(e) if !in_main => o.push_str(&format!("{ind}return {}\n", ty_of.expr(e, ty_of.ret))),
             St::Return(e) => {
                 let e = e.trim();
                 if !(e.is_empty() || e == "0") {
@@ -176,7 +179,7 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
                 o.push_str(&format!("{ind}fmt.Scan({})
 ", v.join(", ")));
             }
-            St::Call(c) => o.push_str(&format!("{ind}{}\n", go_expr(c))),
+            St::Call(c) => o.push_str(&format!("{ind}{}\n", ty_of.expr(c, None))),
             St::Break => o.push_str(&format!("{ind}break\n")),
             St::Continue => o.push_str(&format!("{ind}continue\n")),
             St::Todo(l) => o.push_str(&format!("{ind}// TODO({tag}): {l}\n")),
@@ -198,6 +201,7 @@ fn gofmt(src: &str) -> Option<String> {
 fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let mut u = Uses::default();
     let mut funcs = String::new();
+    let sigs = Types::signatures(&units);
     for (n, params, ret, sts) in units {
         mini::summary(rep, name, &sts, tag);
         let ps = params.iter().map(|(p, t)| match p.strip_suffix("[]") {
@@ -209,7 +213,8 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
             Some(t) if !main => format!(" {}", go_ty(t)),
             _ => String::new(),
         };
-        let b = body(&sts, name, tag, main, &mut u, rep);
+        let ty_of = Types::new(&sigs, &params, if main { None } else { ret }, &sts);
+        let b = body(&sts, name, tag, main, &ty_of, &mut u, rep);
         funcs.push_str(&format!("\nfunc {n}({ps}){r} {{\n{b}}}\n"));
     }
     let mut o = format!("// {}\npackage main\n", crate::i18n::cm("hdr", &[("tool", tag)]));
@@ -246,6 +251,15 @@ mod tests {
             assert!(t.contains(w), "missing {w}\n{t}");
         }
         assert!(!t.contains("\treturn\n"), "{t}");
+    }
+    #[test]
+    fn c2go_mixed_types_are_converted() {
+        let src = "double scaled(double k, int n) {\n    return n * k;\n}\nint main(void) {\n    int x = 3;\n    double total = 0.0;\n    total += x * 1.5;\n    total += scaled(x, 2);\n    x += 0.9;\n    int y = total / 2;\n    return 0;\n}\n";
+        let mut r = vec![];
+        let t = &c2go(src, "a.c", &mut r)[0].1;
+        for w in ["return float64(n) * k", "total += float64(x) * 1.5", "scaled(float64(x), 2)", "x = int32(float64(x) + 0.9)", "var y int32 = int32(total / 2)"] {
+            assert!(t.contains(w), "missing {w}\n{t}");
+        }
     }
     #[test]
     fn c2go_comparison_print_and_exit_code() {

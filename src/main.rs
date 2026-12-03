@@ -11,6 +11,7 @@ mod f2c;
 mod cxx;
 mod mini;
 mod emit_go;
+mod gotype;
 mod emit_py;
 mod f2rust;
 mod cport;
