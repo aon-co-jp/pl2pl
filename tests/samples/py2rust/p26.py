@@ -22,3 +22,13 @@ s = Scale(2)
 print(s.apply(1.25))
 a = half(7.0)
 print(a)
+
+
+def twice(n: int) -> float:
+    k = n + 1
+    return half(k) + half(n)
+
+
+m = 9
+print(half(m))
+print(twice(3))
