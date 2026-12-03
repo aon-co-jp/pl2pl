@@ -1060,3 +1060,21 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は配列の変換対応、c2py(C→Python)などの未対応の組み合わせ、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: array conversion, missing pairs such as c2py (C to Python), and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-03 C・Rust から Python への変換を追加 / Added C and Rust to Python conversion
+
+**日本語**
+- 追加: `pl2pl c2py` と `pl2pl rust2py`。単純な C / Rust(変数・for・while・if・関数・出力・break / continue)を Python 3 にする。整数の割り算と余りは C / Rust と同じ0方向の切り捨てになる補助関数を使う。
+- 対応外(ライブラリ関数、配列、ポインタ、構造体など)は、実行時に `NotImplementedError` で止まり、レポートにも残る。
+- 実測(WSL): C の見本4本と Rust の見本2本で、gcc / rustc と変換後の Python の標準出力が一致。pl2pl の単体試験108件と通し試験が成功。Windows でも `cargo test` が成功。
+- 制限: 32/64ビット整数の桁あふれは再現しない。`for` の上限は開始時に1回だけ計算するため、本体で上限の変数を変えるプログラムは結果が変わる。
+
+**English**
+- Added `pl2pl c2py` and `pl2pl rust2py` for simple C and Rust (variables, for, while, if, functions, printing, break / continue) to Python 3. Integer division and remainder use helpers that truncate toward zero like C and Rust.
+- Unsupported constructs (library calls, arrays, pointers, structs and so on) stop with `NotImplementedError` at run time and are listed in the report.
+- Verified on WSL: for four C samples and two Rust samples, gcc / rustc stdout matches the converted Python. 108 pl2pl unit tests and the end-to-end tests pass; `cargo test` also passes on Windows.
+- Limits: 32/64-bit integer overflow is not reproduced. A `for` bound is evaluated once at loop start, so programs that change the bound variable inside the loop behave differently.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は配列の変換対応、for の上限を本体で変える場合の検出、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: array conversion, detecting loops that change their own bound, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
