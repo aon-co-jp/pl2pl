@@ -400,30 +400,49 @@ fn cargo_with(cargo: &str, deps: &str) -> String {
     s
 }
 
-/// C / C++ / Fortran の「実行できるプログラム」(main か PROGRAM を持つファイル)を集める。(名前, 言語, 相対パス)
+/// 橋渡しで呼ぶ「実行できるプログラム」を集める。(名前, 言語, 相対パス)
+/// C / C++ / Fortran / Go は main(PROGRAM)を持つファイル、Python / PHP は Web フレームワークを
+/// 使わないディレクトリの、字下げ無しの出力(または `__main__`)を持つスクリプト。
 pub fn legacy_programs(dir: &Path) -> Vec<(String, &'static str, String)> {
-    let mut v = vec![];
-    for (p, rel) in crate::util::files(dir, &["c", "cc", "cpp", "cxx", "f", "for", "f77", "f90", "f95", "f03", "f08"]) {
+    let (_, _, py_frameworks, php_framework_files) = crate::web::detect(dir);
+    let mut v: Vec<(String, &'static str, String)> = vec![];
+    let exts = ["c", "cc", "cpp", "cxx", "f", "for", "f77", "f90", "f95", "f03", "f08", "go", "py", "php"];
+    for (p, rel) in crate::util::files(dir, &exts) {
         let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
         let t = crate::util::read(&p);
-        let (lang, is_main) = match ext.as_str() {
-            "c" => ("c", t.contains("main(") || t.contains("main (")),
-            "cc" | "cpp" | "cxx" => ("cpp", t.contains("main(") || t.contains("main (")),
+        let has_main = t.contains("main(") || t.contains("main (");
+        let top = |starts: &[&str]| t.lines().any(|l| starts.iter().any(|s| l.starts_with(s)));
+        let (lang, runnable) = match ext.as_str() {
+            "c" => ("c", has_main),
+            "cc" | "cpp" | "cxx" => ("cpp", has_main),
+            // Web サーバー(止まらないプログラム)は呼び出しの橋渡しにできない
+            "go" => ("go", top(&["package main"]) && top(&["func main("]) && !t.contains("ListenAndServe")),
+            "py" => ("python", py_frameworks.is_empty() && top(&["print(", "if __name__"])),
+            "php" => ("php", php_framework_files == 0 && t.contains("<?php") && top(&["echo ", "print ", "printf(", "<?php echo "])),
             _ => ("fortran", t.lines().any(|l| l.trim_start().to_lowercase().starts_with("program "))),
         };
-        if !is_main {
+        if !runnable {
             continue;
         }
         let rels = rel.to_string_lossy().replace(char::from(92), "/");
-        let name: String = rels.rsplit('.').nth(1).unwrap_or("prog").replace(['/', '.', '-', ' '], "_");
+        let stem = rels.rsplit_once('.').map_or(rels.as_str(), |(s, _)| s);
+        let mut name: String = stem.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+        while v.iter().any(|(n, _, _)| *n == name) {
+            name = format!("{name}_{lang}"); // hello.c と hello.py のような同名は言語で区別する
+        }
         v.push((name, lang, rels));
     }
     v
 }
 
-/// C/C++/Fortran をそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
+/// build.sh に埋め込むパスを 1 つの引数にする(ファイル名の空白や記号をシェルに解釈させない)。
+fn sh_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+/// 元のプログラムをそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
 pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, String)], s: &Stack) -> usize {
-    let mut build = String::from("#!/bin/sh\n# 元のソースをそのままビルドする(gcc / g++ / gfortran が必要)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
+    let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
     for (name, lang, rel) in progs {
         let from = src.join(rel);
         let to = out.join("legacy").join(rel);
@@ -431,8 +450,20 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
             let _ = std::fs::create_dir_all(d);
         }
         let _ = std::fs::copy(&from, &to);
-        let cc = match *lang { "c" => "gcc", "cpp" => "g++", _ => "gfortran" };
-        build.push_str(&format!("{cc} -O2 legacy/{rel} -o bin/{name}\n"));
+        let source = sh_quote(&format!("legacy/{rel}"));
+        build.push_str(&match *lang {
+            "go" => format!("go build -o bin/{name} {source}\n"),
+            // スクリプトは書き換えず、実行ファイルの代わりになる小さな起動スクリプトを置く
+            "python" | "php" => {
+                let run = if *lang == "python" { "python3" } else { "php" };
+                let script = sh_quote(&format!("#!/bin/sh\nexec {run} \"$(dirname \"$0\")/../legacy/\"{} \"$@\"\n", sh_quote(rel)));
+                format!("command -v {run} >/dev/null\nprintf %s {script} > bin/{name}\nchmod +x bin/{name}\n")
+            }
+            _ => {
+                let cc = match *lang { "c" => "gcc", "cpp" => "g++", _ => "gfortran" };
+                format!("{cc} -O2 {source} -o bin/{name}\n")
+            }
+        });
     }
     w(out, "build.sh", &build);
     let mut n = 1 + progs.len();
@@ -514,6 +545,15 @@ end program h
 ").unwrap();
         let v = legacy_programs(&d);
         assert_eq!(v.len(), 2);
+        std::fs::write(d.join("a.py"), "print('x')\n").unwrap();
+        std::fs::write(d.join("util.py"), "def f():\n    print(1)\n").unwrap();
+        std::fs::write(d.join("w x.php"), "<?php\necho 'x';\n").unwrap();
+        std::fs::write(d.join("g.go"), "package main\nfunc main() {}\n").unwrap();
+        let names: Vec<String> = legacy_programs(&d).into_iter().map(|p| p.0).collect();
+        assert_eq!(names.len(), 5, "{names:?}");
+        assert!(names.contains(&"a_python".to_string()) && names.contains(&"w_x".to_string()));
+        assert_eq!(sh_quote("a'b"), r"'a'\''b'");
+        let _ = std::fs::remove_dir_all(&d);
     }
     #[test]
     fn python_requirements_keep_fastapi() {

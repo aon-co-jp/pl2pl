@@ -187,7 +187,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     let (j, c, py, ph) = detect(dir);
     let mut code = 0;
     if st.backend == "go" && (j + c + py.len() + ph > 0 || legacy.is_empty()) {
-        eprintln!("go は今のところ C/C++/Fortran の橋渡しだけに対応です(COBOL・Java・Python・PHP の変換結果に Go 出力は未実装)。/ The go backend currently supports only the C/C++/Fortran bridge; Go output for COBOL, Java, Python and PHP is not implemented yet.");
+        eprintln!("go は今のところ橋渡し(C/C++/Fortran/Go/Python/PHP のプログラム)だけに対応です(COBOL・Java・Web フレームワークの変換結果に Go 出力は未実装)。/ The go backend currently supports only the program bridge (C/C++/Fortran/Go/Python/PHP); Go output for converted COBOL, Java and web frameworks is not implemented yet.");
         return 2;
     }
     if j + c + py.len() + ph > 0 || legacy.is_empty() {
@@ -195,7 +195,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     }
     if dry || code != 0 {
         if dry && !legacy.is_empty() {
-            println!("[C/C++/Fortran {} 本] 橋渡し(そのままビルドして {} から呼ぶ)", legacy.len(), st.backend);
+            println!("[C/C++/Fortran/Go/Python/PHP {} 本] 橋渡し(そのまま使って {} から呼ぶ)", legacy.len(), st.backend);
         }
         return code;
     }
@@ -207,7 +207,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     if !legacy.is_empty() {
         let lo = out.join("legacy");
         let n = crate::stack::scaffold_legacy(&lo, dir, &legacy, st);
-        println!("C/C++/Fortran {} 本: 橋渡しを {n} ファイル書きました → {}(build.sh で元のソースをビルド)", legacy.len(), lo.display());
+        println!("C/C++/Fortran/Go/Python/PHP {} 本: 橋渡しを {n} ファイル書きました → {}(build.sh で元のソースをビルド)", legacy.len(), lo.display());
     }
     format_rust(&[cobol_out.join("src"), out.join("legacy").join("src")]);
     code
