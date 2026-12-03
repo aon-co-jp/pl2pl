@@ -112,6 +112,19 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
         let find = Regex::new(&format!(r#"(^|[^.\w]){n}\.find\(("[^"]*"|\w+)\)"#)).unwrap();
         o = find.replace_all(&o, format!("${{1}}__sfind(&{n}, &$2)").as_str()).into_owned();
     }
+    for (n, _) in vars.iter().filter(|(_, t)| **t == T::S) {
+        let n = regex::escape(n);
+        let cnt = Regex::new(&format!(r#"(^|[^.\w]){n}\.count\(("[^"]*"|\w+)\)"#)).unwrap();
+        o = cnt.replace_all(&o, format!("${{1}}({n}.matches(&$2[..]).count() as i64)").as_str()).into_owned();
+        for (m, f) in [("isdigit", "__isdigit"), ("isalpha", "__isalpha"), ("title", "__title")] {
+            let re = Regex::new(&format!(r"(^|[^.\w]){n}\.{m}\(\)")).unwrap();
+            o = re.replace_all(&o, format!("${{1}}{f}(&{n})").as_str()).into_owned();
+        }
+        let has = Regex::new(&format!(r#"("[^"]*"|\b\w+)\s+(!\s*|not\s+)?in\s+{n}\b"#)).unwrap();
+        o = has.replace_all(&o, |c: &regex::Captures| format!("{}{n}.contains(&{}[..])", if c.get(2).is_some() { "!" } else { "" }, &c[1])).into_owned();
+        let int = Regex::new(&format!(r"\(\({n}\) as i64\)")).unwrap();
+        o = int.replace_all(&o, format!("{n}.trim().parse::<i64>().unwrap()").as_str()).into_owned();
+    }
     let chain = Regex::new(r"((?:to_string|to_uppercase|to_lowercase)\(\)|\.replace\([^()]*\))\.(upper\(\)|lower\(\)|strip\(\)|startswith\(|endswith\()").unwrap();
     loop {
         let next = chain.replace_all(&o, |c: &regex::Captures| {
@@ -124,11 +137,19 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
     o
 }
 
+/// 文字列の真偽値の式(`x in s`・`s.isdigit()`)かどうか。
+fn is_str_bool(e: &str, vars: &HashMap<String, T>) -> bool {
+    let e = e.trim();
+    let s = |n: &str| vars.get(n) == Some(&T::S);
+    Regex::new(r"^(\w+)\.(isdigit|isalpha)\(\)$").unwrap().captures(e).is_some_and(|c| s(&c[1]))
+        || Regex::new(r#"^("[^"]*"|\w+)\s+(not\s+)?in\s+(\w+)$"#).unwrap().captures(e).is_some_and(|c| s(&c[3]))
+}
+
 /// 添字・スライス・文字列を返すメソッドの式かどうか。
 fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
     if Regex::new(r#"^("[^"]*"|'[^']*')\.join\(\w+\)$"#).unwrap().is_match(e.trim()) { return true; }
     if Regex::new(r"^(\w+)\.join\(\w+\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
-    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip)\(\)|\.replace\([^()]*\))+$")
+    Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|title)\(\)|\.replace\([^()]*\))+$")
         .unwrap()
         .captures(e.trim())
         .is_some_and(|c| vars.get(&c[1]) == Some(&T::S))
@@ -602,6 +623,10 @@ impl {} {{
                     f.push("{}".into());
                     a.push(r);
                 } else
+                if is_str_bool(&x, &vars) {
+                    f.push("{}".into());
+                    a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, T::I, &vars)));
+                } else
                 if (Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) || x.ends_with(')') && x.split_once('(').is_some_and(|(n, _)| fns.get(n) == Some(&T::B) || n.ends_with(".startswith") || n.ends_with(".endswith")) || Regex::new(r"\.(starts|ends)with\([^()]*\)$").unwrap().is_match(&x)) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, ftype(&x, &vars), &vars)));
@@ -703,6 +728,9 @@ fn __dget(d: &Vec<(String, i64)>, k: &str) -> i64 { d.iter().find(|p| p.0 == k).
 fn __dhas(d: &Vec<(String, i64)>, k: &str) -> bool { d.iter().any(|p| p.0 == k) }
 fn __sat(s: &str, i: i64) -> String { let n = s.chars().count() as i64; let k = if i < 0 { i + n } else { i }; if k < 0 || k >= n { panic!(\"string index out of range\"); } s.chars().skip(k as usize).take(1).collect() }
 fn __sslice(s: &str, a: Option<i64>, b: Option<i64>) -> String { let n = s.chars().count() as i64; let fix = |x: i64| (if x < 0 { x + n } else { x }).clamp(0, n); let (i, j) = (a.map_or(0, fix), b.map_or(n, fix)); s.chars().skip(i as usize).take((j - i).max(0) as usize).collect() }
+fn __isdigit(s: &str) -> bool { !s.is_empty() && s.chars().all(|c| c.is_numeric()) }
+fn __isalpha(s: &str) -> bool { !s.is_empty() && s.chars().all(|c| c.is_alphabetic()) }
+fn __title(s: &str) -> String { let mut up = true; let mut o = String::new(); for c in s.chars() { if up { o.extend(c.to_uppercase()); } else { o.extend(c.to_lowercase()); } up = !c.is_alphabetic(); } o }
 fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().count() as i64) }
 ");
     s.push_str("fn __pf(x: f64) -> String {\n    if x.fract() == 0.0 && x.abs() < 1e16 { format!(\"{:.1}\", x) } else { format!(\"{}\", x) }\n}\n\n");
