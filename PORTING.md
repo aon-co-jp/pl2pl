@@ -1414,3 +1414,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は C の文字列変数(`const char *`)の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: C string variables (`const char *`), and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の文字列変数を Python・Go へ変換 / C string variables to Python and Go
+
+**日本語**
+- `c2py` と `c2go` が、文字列定数か引数で初期化した `char *` 変数を変換する(代入、`printf` の `%s`、`strcmp` の一致・不一致)。
+- 実測(WSL): 見本 strvar.c で gcc と、変換後の Python の標準出力が一致(通し試験。go がある環境では Go も比較)。単体112件と通し試験が WSL で成功。Windows の単体112件も成功(gcc 比較は飛ばす)。
+- 対象外(TODO のまま): 添字、ポインタ演算、変数どうしの比較、文字配列(`char s[]`)、関数の引数や戻り値の文字列、`c2f` などほかの出力先。
+
+**English**
+- `c2py` and `c2go` now convert `char *` variables initialised with a string literal or a program argument (assignment, `printf` `%s`, equality tests with `strcmp`).
+- Verified on WSL: for the sample strvar.c, gcc output matches the converted Python (end-to-end test; Go is compared too where go is installed). 112 unit tests and the end-to-end tests pass on WSL; the 112 unit tests also pass on Windows (gcc comparisons are skipped there).
+- Still TODO: indexing, pointer arithmetic, comparing two variables, character arrays (`char s[]`), string parameters and return values, and other targets such as `c2f`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は文字列を受け取る関数の変換と、PHP の実行確認(php-cli の導入許可が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: functions taking strings, and running PHP (needs permission to install php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
