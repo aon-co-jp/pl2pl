@@ -10,6 +10,7 @@ mod cobol;
 mod f2c;
 mod cxx;
 mod mini;
+mod emit_go;
 mod f2rust;
 mod cport;
 mod gpu;
@@ -47,6 +48,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl wp-backup <dir|file> --out <dir>     ワープロ文書・FDイメージのバックアップ(元に書き込まない、SHA-256 と形式推定を WP-MANIFEST.tsv に、複製後に検査)
   pl2pl c2rust <dir|file> --out <dir>        (最初の一歩)単純な C(変数・if/while/for・関数・printf)→ Rust。わからない行は TODO で残す
   pl2pl f2c <dir|file> --out <dir>           (最初の一歩)単純な Fortran → C。わからない行は TODO で残す
+  pl2pl c2go|rust2go <dir|file> --out <dir>  単純な C / Rust(変数・for・while・if・関数・出力)→ Go
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
   pl2pl cpp2c <dir|file> --out <dir>         (最初の一歩)単純な C++(cout・nullptr・bool)→ C。class 等は TODO で残す
@@ -323,6 +325,8 @@ fn main() {
         "cpp2c" => run(&input, &out, &["cpp", "cc", "cxx"], &mut rep, cxx::cpp2c),
         "rust2c" => run(&input, &out, &["rs"], &mut rep, mini::rust2c),
         "rust2f" => run(&input, &out, &["rs"], &mut rep, mini::rust2f),
+        "c2go" => run(&input, &out, &["c"], &mut rep, emit_go::c2go),
+        "rust2go" => run(&input, &out, &["rs"], &mut rep, emit_go::rust2go),
         "basic2rust" => {
             let d = arg(&a, "--dialect").unwrap_or_else(|| "n88".into());
             run(&input, &out, &["bas", "BAS", "n88"], &mut rep, |s, n, r| basic2rust::convert_dialect(s, n, r, &d))
