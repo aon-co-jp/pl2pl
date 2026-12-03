@@ -2338,10 +2338,10 @@ fn rewrite_variadic(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&inline_vsnprintf_wrappers(&inline_vprintf_wrappers(&literal_printf_formats(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))))))))));
+    let src_owned = split_index_incr(&simplify_unsigned(&mask_unsigned32(&rewrite_ptr_params(&rewrite_variadic(&inline_vsnprintf_wrappers(&inline_vprintf_wrappers(&literal_printf_formats(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src)))))))))))))))))));
     // unsigned は i64 で持つので折り返しが起きない。黙って違う値にならないようレポートに出す
     if Regex::new(r"\b(unsigned|uint(8|16|32|64)_t|size_t)\b").unwrap().is_match(src) {
-        rep.push(format!("{name}: unsigned の折り返し(例 3u - 5u)は再現しない。結果を確認してください / unsigned wraparound is not reproduced; check the results"));
+        rep.push(format!("{name}: unsigned の折り返しは 32 ビット変数への代入だけ再現する(式の途中・unsigned long・配列などは未対応)。結果を確認してください / unsigned wraparound is reproduced only on assignment to 32-bit variables; check the results"));
     }
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
@@ -3083,6 +3083,38 @@ fn split_index_incr(src: &str) -> String {
         }
     }
     out.join("\n")
+}
+
+/// 32ビットの `unsigned` のスカラー変数は、代入の行で下位32ビットに丸めて C の折り返しを再現する。
+/// (式の途中の値、`unsigned long`、配列・構造体の要素・引数・戻り値は対象外。)
+fn mask_unsigned32(src: &str) -> String {
+    let decl = Regex::new(r"(?m)^[ \t]*(?:unsigned(?:[ \t]+int)?|uint32_t)[ \t]+(\w+)[ \t]*(?:=[^;,\n]*)?;").unwrap();
+    let mut names: Vec<String> = decl.captures_iter(src).map(|c| c[1].to_string()).collect();
+    names.sort();
+    names.dedup();
+    let mut out = src.to_string();
+    for n in names {
+        // 同じ名前が別の型でも宣言されていれば触らない
+        let other = Regex::new(&format!(r"\b(?:char|int|long|short|float|double|int\d+_t|size_t)[ \t\*]+{n}\b")).unwrap();
+        if other.find_iter(&out).any(|m| !out[..m.start()].trim_end().ends_with("unsigned")) {
+            continue;
+        }
+        let set = Regex::new(&format!(r"(?m)^([ \t]*(?:(?:unsigned(?:[ \t]+int)?|uint32_t)[ \t]+)?){n}[ \t]*(<<|[-+*|^])?=[ \t]*([^=;\n][^;,\n]*);[ \t]*$")).unwrap();
+        out = set
+            .replace_all(&out, |m: &regex::Captures| match m.get(2) {
+                Some(op) => format!("{}{n} = ({n} {} ({})) & 4294967295;", &m[1], op.as_str(), &m[3]),
+                None => format!("{}{n} = ({}) & 4294967295;", &m[1], &m[3]),
+            })
+            .into_owned();
+        let step = Regex::new(&format!(r"(?m)^([ \t]*)(?:{n}[ \t]*(\+\+|--)|(\+\+|--)[ \t]*{n})[ \t]*;[ \t]*$")).unwrap();
+        out = step
+            .replace_all(&out, |m: &regex::Captures| {
+                let op = m.get(2).or(m.get(3)).map_or("+", |x| &x.as_str()[..1]);
+                format!("{}{n} = ({n} {op} 1) & 4294967295;", &m[1])
+            })
+            .into_owned();
+    }
+    out
 }
 
 /// 数値の `typedef unsigned int uint;` を取り除いて名前を元の型に置き換え、整数定数の `u`/`U` 接尾辞と printf の `%u` を符号つきの書き方に直す。
