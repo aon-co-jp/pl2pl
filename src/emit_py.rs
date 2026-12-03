@@ -163,7 +163,7 @@ pub(crate) fn parse(s: &str) -> Option<Ex> {
 
 /// Python の予約語や、生成コードで使う名前と重なるものは末尾に `_` を付ける。
 fn py_name(n: &str) -> String {
-    const R: &[&str] = &["False", "None", "True", "and", "as", "assert", "async", "await", "class", "def", "del", "elif", "except", "finally", "from", "global", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "try", "with", "yield", "print", "range", "int", "float", "bool", "str", "len", "sys"];
+    const R: &[&str] = &["False", "None", "True", "and", "as", "assert", "async", "await", "class", "def", "del", "elif", "except", "finally", "from", "global", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "try", "with", "yield", "print", "range", "int", "float", "bool", "str", "len", "sys", "next", "type", "abs", "bytes", "max", "list", "format", "enumerate"];
     if R.contains(&n) { format!("{n}_") } else { n.to_string() }
 }
 

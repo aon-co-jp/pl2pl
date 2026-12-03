@@ -1569,3 +1569,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `char` の引数と戻り値への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `char` parameters and return values. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の char の引数と戻り値を変換 / C char parameters and return values
+
+**日本語**
+- `c2py` と `c2go` が、`char` の引数と戻り値を、C の符号つき8ビットと同じ回り込みで変換します。関数の `static` は外します。
+- gcc との比較で見つけた不具合を修正: 条件の `&& c` をアドレス演算子と取り違え、回り込みが入らないことがありました。回り込みを入れられない `char` の引数は、黙って `int` にせず TODO を残します。
+- あわせて、利用者の関数名 `next` などが Python の組み込みと重なって変換できない点を直しました。
+- 実測: 見本 `charfn.c` で gcc(x86_64)と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: `unsigned char`、`char` の配列引数の添字、`{` が次の行にある関数定義、`char a, b;`。符号なし `char` の環境とは結果が違います。
+
+**English**
+- `c2py` and `c2go` now convert `char` parameters and return values with C signed 8-bit wrap-around. `static` on such functions is dropped.
+- Bug found by comparing with gcc and fixed: `&& c` in a condition was mistaken for the address-of operator, so wrap-around could be skipped. A `char` parameter that cannot be wrapped now leaves a TODO instead of silently becoming `int`.
+- Also fixed: user function names such as `next` clashed with Python built-ins and failed to convert.
+- Verified: for the sample `charfn.c`, gcc on x86_64 matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported: `unsigned char`, indexing `char` array parameters, function definitions with `{` on the next line, `char a, b;`. Results differ on platforms with unsigned `char`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `getchar` を使う入力ループへの対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: input loops using `getchar`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

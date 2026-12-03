@@ -312,44 +312,86 @@ fn lower_char_vars(src: &str) -> String {
     out.join("\n")
 }
 
+/// `v` への書き込みを `pl_char(..)` にする。読めない形の書き込みがあれば `None`。
+fn wrap_char_writes(unit: &str, v: &str, decl: &Regex) -> Option<String> {
+    let other = Regex::new(&format!(r"\b(?:int|long|double|float|bool|unsigned[ \t]+char)[ \t]+{v}\b|(?m:^|[^&])&[ \t]*{v}\b")).unwrap();
+    if other.is_match(unit) {
+        return None;
+    }
+    let write = Regex::new(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
+    let assign = Regex::new(&format!(r"^([ \t]*){v}[ \t]*([-+*]?)=[ \t]*([^=;][^;]*);([ \t\r]*(?://.*)?)$")).unwrap();
+    let step = Regex::new(&format!(r"^([ \t]*)(?:{v}[ \t]*(\+\+|--)|(\+\+|--)[ \t]*{v})[ \t]*;([ \t\r]*(?://.*)?)$")).unwrap();
+    let lines: Option<Vec<String>> = unit
+        .split('\n')
+        .map(|l| {
+            if let Some(d) = decl.captures(l).filter(|d| &d[2] == v) {
+                Some(match d.get(3) {
+                    Some(init) => format!("{}int {v} = pl_char({});{}", &d[1], init.as_str(), &d[4]),
+                    None => format!("{}int {v};{}", &d[1], &d[4]),
+                })
+            } else if !write.is_match(l) || l.trim_start().starts_with("for") {
+                Some(l.to_string())
+            } else if let Some(a) = assign.captures(l) {
+                let value = if a[2].is_empty() { a[3].to_string() } else { format!("{v} {} ({})", &a[2], &a[3]) };
+                Some(format!("{}{v} = pl_char({value});{}", &a[1], &a[4]))
+            } else {
+                step.captures(l).map(|s| {
+                    let op = s.get(2).or(s.get(3)).map_or("++", |m| m.as_str());
+                    format!("{}{v} = pl_char({v} {} 1);{}", &s[1], &op[..1], &s[4])
+                })
+            }
+        })
+        .collect();
+    lines.map(|l| l.join("\n"))
+}
+
+/// 関数の `char` の引数は `int` にして入口で回り込ませ、`char` の戻り値は `return` で回り込ませる。
+fn char_signature(unit: &str, decl: &Regex) -> String {
+    let sig = Regex::new(r"(?m)^((?:static[ \t]+)?)((?:signed[ \t]+)?char|int|long long|long|void|double)([ \t]+\w+[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap();
+    let Some(c) = sig.captures(unit) else {
+        return unit.to_string();
+    };
+    let whole = c.get(0).unwrap();
+    let mut body = unit[whole.end()..].to_string();
+    let param = Regex::new(r"^([ \t]*)(?:signed[ \t]+)?char[ \t]+([A-Za-z_]\w*)([ \t]*)$").unwrap();
+    let mut entry = String::new();
+    let params: Vec<String> = c[4]
+        .split(',')
+        .map(|p| {
+            let Some(m) = param.captures(p) else {
+                return p.to_string();
+            };
+            let v = &m[2];
+            match wrap_char_writes(&body, v, decl) {
+                Some(new) => {
+                    body = new;
+                    entry.push_str(&format!("\n    {v} = pl_char({v});"));
+                    format!("{}int {v}{}", &m[1], &m[3])
+                }
+                None => {
+                    entry.push_str(&format!("\n    goto unsupported_char_{v};"));
+                    p.to_string()
+                }
+            }
+        })
+        .collect();
+    let mut ret = c[2].to_string();
+    if ret.ends_with("char") {
+        ret = "int".into();
+        let value = Regex::new(r"\breturn\b[ \t]*([^;]+);").unwrap();
+        body = value.replace_all(&body, "return pl_char(${1});").into_owned();
+    }
+    format!("{}{ret}{}{}{}{entry}{body}", &unit[..whole.start()], &c[3], params.join(","), &c[5])
+}
+
 /// 関数 1 つ分の中で `lower_char_vars` の書き換えをする。
 fn char_vars_in(unit: &str) -> String {
     let decl = Regex::new(r"(?m)^([ \t]*)(?:signed[ \t]+)?char[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*([^;,\x22{]+?))?[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
-    let mut out = unit.to_string();
-    for c in decl.captures_iter(unit) {
-        let v = &c[2];
-        let other = Regex::new(&format!(r"\b(?:int|long|double|float|bool|unsigned[ \t]+char)[ \t]+{v}\b|&[ \t]*{v}\b")).unwrap();
-        if other.is_match(unit) {
-            continue;
-        }
-        let write = Regex::new(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
-        let assign = Regex::new(&format!(r"^([ \t]*){v}[ \t]*([-+*]?)=[ \t]*([^=;][^;]*);([ \t\r]*(?://.*)?)$")).unwrap();
-        let step = Regex::new(&format!(r"^([ \t]*)(?:{v}[ \t]*(\+\+|--)|(\+\+|--)[ \t]*{v})[ \t]*;([ \t\r]*(?://.*)?)$")).unwrap();
-        let mut ok = true;
-        let lines: Vec<String> = out
-            .split('\n')
-            .map(|l| {
-                if let Some(d) = decl.captures(l).filter(|d| &d[2] == v) {
-                    match d.get(3) {
-                        Some(init) => format!("{}int {v} = pl_char({});{}", &d[1], init.as_str(), &d[4]),
-                        None => format!("{}int {v};{}", &d[1], &d[4]),
-                    }
-                } else if !write.is_match(l) || l.trim_start().starts_with("for") {
-                    l.to_string()
-                } else if let Some(a) = assign.captures(l) {
-                    let value = if a[2].is_empty() { a[3].to_string() } else { format!("{v} {} ({})", &a[2], &a[3]) };
-                    format!("{}{v} = pl_char({value});{}", &a[1], &a[4])
-                } else if let Some(s) = step.captures(l) {
-                    let op = s.get(2).or(s.get(3)).map_or("++", |m| m.as_str());
-                    format!("{}{v} = pl_char({v} {} 1);{}", &s[1], &op[..1], &s[4])
-                } else {
-                    ok = false;
-                    l.to_string()
-                }
-            })
-            .collect();
-        if ok {
-            out = lines.join("\n");
+    let mut out = char_signature(unit, &decl);
+    let names: Vec<String> = decl.captures_iter(unit).map(|c| c[2].to_string()).collect();
+    for v in names {
+        if let Some(new) = wrap_char_writes(&out, &v, &decl) {
+            out = new;
         }
     }
     // 繰り返しの変数の宣言。範囲を超える回り込みは C でも終わらない形になるので扱わない
