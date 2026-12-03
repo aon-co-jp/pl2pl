@@ -1044,3 +1044,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は c2py(C→Python)などの未対応の組み合わせ、break/continue と配列の対応、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: missing pairs such as c2py (C to Python), break/continue and arrays, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-03 言語間変換に break / continue、OS 向けビルド確認 / break and continue in converters; per-OS build check
+
+**日本語**
+- 追加: `c2go`・`rust2go`・`rust2c`・`rust2f`・`c2f` で `break` / `continue` を変換する(Fortran では `exit` / `cycle`)。C の1行形式 `if (c) break;` も読む。ラベル付きは未対応。
+- 実測(WSL): ループを抜ける C と Rust の見本で、gcc / rustc と変換後(C・Fortran・Go)の出力が一致。pl2pl の単体試験104件と通し試験が成功。Windows でも `cargo test` が成功。
+- OS・CPU 向けの `cargo check`: Windows x86_64(Windows 上)、Linux x86_64 と Linux s390x(ビッグエンディアン、WSL 上)は成功。wasm32 は getrandom の設定がなく失敗。Windows から macOS・Linux・Android 向けは、`ring` の C クロスコンパイラがこの PC に無いため確認できない。確認はビルド検査だけで、s390x などでの実行は未確認。
+
+**English**
+- Added `break` / `continue` to `c2go`, `rust2go`, `rust2c`, `rust2f` and `c2f` (`exit` / `cycle` in Fortran), including the C one-line form `if (c) break;`. Labelled jumps are unsupported.
+- Verified on WSL: for C and Rust samples with early loop exits, gcc / rustc output matches the converted C, Fortran and Go. 104 pl2pl unit tests and the end-to-end tests pass; `cargo test` also passes on Windows.
+- `cargo check` per OS/CPU: Windows x86_64 (on Windows), Linux x86_64 and Linux s390x (big-endian, on WSL) succeed. wasm32 fails (getrandom needs configuration). macOS, Linux and Android targets from Windows could not be checked because no C cross compiler for `ring` is installed. These are build checks only; nothing was run on s390x or other hardware.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は配列の変換対応、c2py(C→Python)などの未対応の組み合わせ、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: array conversion, missing pairs such as c2py (C to Python), and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
