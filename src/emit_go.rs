@@ -102,9 +102,16 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mu
                 o.push_str(&format!("{ind}_ = {name}\n"));
             }
             St::Array { name, ty, len, init } => {
-                let t = format!("[{len}]{}", go_ty(*ty));
-                let v = init.iter().map(|x| go_expr(x)).collect::<Vec<_>>().join(", ");
-                o.push_str(&format!("{ind}var {name} {t} = {t}{{{v}}}\n{ind}_ = {name}\n"));
+                // スライスにすると、関数に渡しても C と同じく呼び出し先の変更が見える
+                let t = go_ty(*ty);
+                o.push_str(&format!("{ind}var {name} []{t} = make([]{t}, {len})
+{ind}_ = {name}
+"));
+                if !init.is_empty() {
+                    let v = init.iter().map(|x| go_expr(x)).collect::<Vec<_>>().join(", ");
+                    o.push_str(&format!("{ind}copy({name}, []{t}{{{v}}})
+"));
+                }
             }
             St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{lhs} {op}= {}\n", go_expr(rhs))),
             St::For { var, from, to, incl, down, step } => {
@@ -178,7 +185,10 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     let mut funcs = String::new();
     for (n, params, ret, sts) in units {
         mini::summary(rep, name, &sts, tag);
-        let ps = params.iter().map(|(p, t)| format!("{p} {}", go_ty(*t))).collect::<Vec<_>>().join(", ");
+        let ps = params.iter().map(|(p, t)| match p.strip_suffix("[]") {
+            Some(base) => format!("{base} []{}", go_ty(*t)),
+            None => format!("{p} {}", go_ty(*t)),
+        }).collect::<Vec<_>>().join(", ");
         let main = n == "main";
         let r = match ret {
             Some(t) if !main => format!(" {}", go_ty(t)),

@@ -89,7 +89,11 @@ fn xlang_outputs_match() {
         let c4 = s.join("c4.c");
         let e = t.join("c4");
         let c4a = ok(build("gcc", &["-std=c11", "-Wall"], &c4, &e), &e);
+        let c5 = s.join("c5.c");
+        let e = t.join("c5");
+        let c5a = ok(build("gcc", &["-std=c11", "-Wall"], &c5, &e), &e);
         let cases = [
+            ("c2py array param", "c2py", c5, c5a),
             ("c2py array", "c2py", c4, c4a),
             ("c2py", "c2py", s.join("c1.c"), a.clone()),
             ("c2py fn", "c2py", fnc, fa),
@@ -123,6 +127,11 @@ fn xlang_outputs_match() {
         let c4g = ok(build("gcc", &["-std=c11", "-Wall"], &c4, &e), &e);
         let d = convert("c2go", &c4, &t.join("c2go-array"));
         check("c2go array", c4g, go_run(first_with(&d, "go")));
+        let c5 = s.join("c5.c");
+        let e = t.join("c5-go-src");
+        let c5g = ok(build("gcc", &["-std=c11", "-Wall"], &c5, &e), &e);
+        let d = convert("c2go", &c5, &t.join("c2go-array-param"));
+        check("c2go array param", c5g, go_run(first_with(&d, "go")));
         let d = convert("rust2go", &s.join("r1.rs"), &t.join("rust2go"));
         check("rust2go", a3.clone(), go_run(first_with(&d, "go")));
         let d = convert("c2go", &c2, &t.join("c2go-jump"));

@@ -1237,7 +1237,15 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
                     ps.split(',')
                         .filter_map(|p| {
                             let p = p.trim();
-                            p.rsplit_once(' ').map(|(t, n)| (n.trim().to_string(), ty_of(t)))
+                            p.rsplit_once(' ').map(|(t, n)| {
+                                // 1 次元配列の引数は `名前[]` にそろえる
+                                let n = n.trim();
+                                let n = match n.split_once('[') {
+                                    Some((base, rest)) if !rest.contains('[') => format!("{base}[]"),
+                                    _ => n.to_string(),
+                                };
+                                (n, ty_of(t))
+                            })
                         })
                         .collect()
                 };
@@ -1266,6 +1274,9 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     for (n, params, ret, lines) in units {
         let is_main = n == "main";
         let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
+        if params.iter().any(|(p, _)| p.ends_with("[]")) {
+            rep.push(format!("{n}: 配列の引数は未対応(c2f)"));
+        }
         let sts = parse_c_with(&text, name, rep, !is_main);
         summary(rep, name, &sts, "c2f");
         let f = emit_f(&sts, "c2f", "u", rep);

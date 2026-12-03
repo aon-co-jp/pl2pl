@@ -196,7 +196,13 @@ fn render(e: &Ex, c: &mut Ctx) -> Option<Out> {
             if !c.funcs.contains_key(f) {
                 return None; // ライブラリ関数は対応が分からないので変換しない
             }
-            let a = args.iter().map(|a| render(a, c).map(|o| o.0)).collect::<Option<Vec<_>>>()?;
+            let a = args
+                .iter()
+                .map(|a| match a {
+                    Ex::Name(n) if c.arrays.contains_key(n) => Some(py_name(n)),
+                    _ => render(a, c).map(|o| o.0),
+                })
+                .collect::<Option<Vec<_>>>()?;
             (format!("{}({})", py_name(f), a.join(", ")), t, ATOM)
         }
         Ex::Cast(t, x) => {
@@ -553,7 +559,23 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     let mut funcs = String::new();
     for (n, params, _, sts) in units {
         mini::summary(rep, name, &sts, tag);
-        c.vars = params.iter().cloned().collect();
+        c.vars.clear();
+        c.arrays.clear();
+        let mut plain = vec![];
+        for (p, t) in &params {
+            // 配列はリストのまま渡す(C と同じく呼び出し先の変更が見える)
+            match p.strip_suffix("[]") {
+                Some(base) => {
+                    c.arrays.insert(base.to_string(), *t);
+                    plain.push((base.to_string(), *t));
+                }
+                None => {
+                    c.vars.insert(p.clone(), *t);
+                    plain.push((p.clone(), *t));
+                }
+            }
+        }
+        let params = plain;
         let ps = params.iter().map(|p| py_name(&p.0)).collect::<Vec<_>>().join(", ");
         let b = body(&sts, name, tag, &params, n == "main", &mut c, rep);
         funcs.push_str(&format!("\n\ndef {}({ps}):\n{b}", py_name(&n)));
