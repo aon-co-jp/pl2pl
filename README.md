@@ -696,3 +696,9 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 - pl2pl itself: added `dependabot.yml` and a daily `cargo audit` workflow; a local `cargo audit` reported nothing.
 - Measured: `cargo test` passes; axum and Poem apps bridging a C program (db=sqlite) build in release, answer the call, return 413 for a 100 KB body and 200 for static files.
 - Unverified / open: building the Go and RPoem output this time, results of the new workflow, moving all repositories to Rust or RPoem/RPoRea, fixing the existing alerts. `sqlx` in the output is declared but unused; the page still loads Bootstrap `@5` from a CDN.
+
+## 2026-12-03 Go・RPoem 生成物の確認 / Go and RPoem output checked
+
+**日本語**: Go の生成物は本文64KiB超に 400 ではなく 413 を返すよう修正。Go 1.22 で `go vet`・ビルドし、呼び出し成功と 413 を確認。`--backend rpoem` の生成物もリリースビルドが通りました(`RPOEM_DIR` に RPoem の場所を指定)。`cargo test` 103件成功。
+
+**English**: Go output now returns 413 (was 400) for bodies over 64 KiB. With Go 1.22 it passes `go vet`, builds, answers the call and returns 413. `--backend rpoem` output also builds in release mode (point `RPOEM_DIR` at RPoem). `cargo test`: 103 passed.
