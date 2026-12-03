@@ -698,3 +698,7 @@ English: `s: str` parameters become String; string-returning functions/methods a
 ## 2026-12-03 c2rust: 書式が変数の printf / printf with non-literal format
 日本語: `printf(c ? "a" : "b", x)` と、一度だけ代入される `char *fmt = ".."` を使う printf を変換できるようにしました。gcc と出力一致、cargo test 全件成功。書き換えられる書式や配列要素の書式は未対応。
 English: c2rust now converts `printf(c ? "a" : "b", x)` and printf with a `char *fmt = ".."` that is never reassigned. Output matches gcc and all tests pass. Reassigned or array-element formats are still unsupported.
+
+## 2026-12-03 py2rust: 文字列の len・比較・str フィールド / str len, compare, fields
+日本語: str の len(文字数)と比較、str を持つクラスのフィールド、bool を返す関数の print(True/False)に対応。28サンプルすべて python3 と一致、cargo test 全件成功。文字列の添字・スライス・メソッドは未確認。
+English: py2rust handles len (character count) and comparison of str, str class fields, and printing bool-returning calls as True/False. All 28 samples match python3 and all tests pass. String indexing, slicing and methods are unverified.
