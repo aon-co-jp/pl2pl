@@ -1,0 +1,55 @@
+"""pl2pl が生成した Web 入口。起動: uvicorn main:web(待ち受けは既定で 127.0.0.1)。
+
+呼び出し: POST /cobol_to.Program/Run  {"program": "名前"}(Connect の JSON 形式)
+"""
+import json
+
+from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app import run_program
+
+MAX_BODY = 64 * 1024
+STATUS = {"invalid_argument": 400, "not_found": 404, "resource_exhausted": 413}
+
+web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def reply(result: dict) -> JSONResponse:
+    return JSONResponse(result, status_code=STATUS.get(result.get("code"), 200))
+
+
+async def read_limited(request: Request) -> bytes | None:
+    """本文を読む。上限を超えたら None(分割送信でも数える)。"""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_BODY:
+            return None
+    return bytes(body)
+
+
+@web.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["x-content-type-options"] = "nosniff"
+    return response
+
+
+@web.post("/cobol_to.Program/Run")
+async def run(request: Request) -> JSONResponse:
+    body = await read_limited(request)
+    if body is None:
+        return reply({"code": "resource_exhausted"})
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return reply({"code": "invalid_argument"})
+    if not isinstance(data, dict) or not isinstance(data.get("program"), str):
+        return reply({"code": "invalid_argument"})
+    return reply(await run_in_threadpool(run_program, data))
+
+
+web.mount("/", StaticFiles(directory="web", html=True, check_dir=False), name="web")

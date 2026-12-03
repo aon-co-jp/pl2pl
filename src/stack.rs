@@ -263,7 +263,26 @@ async fn main() {
 }
 "#;
 
-const PY_MAIN: &str = "from fastapi import FastAPI\nfrom fastapi.staticfiles import StaticFiles\nfrom app import run_program\n\nweb = FastAPI()\n\n\n@web.post(\"/cobol_to.Program/Run\")\ndef run(body: dict):\n    return run_program(body)\n\n\nweb.mount(\"/\", StaticFiles(directory=\"web\", html=True), name=\"web\")\n# 起動: uvicorn main:web\n";
+/// 版の系列を固定(メジャー更新で勝手に壊れないように)。
+const PY_REQUIREMENTS: &str = "fastapi>=0.115,<1\nuvicorn>=0.30,<1\n";
+
+const PY_MAIN: &str = include_str!("templates/fastapi_main.py");
+
+/// 固定した版の一覧に、変換元が足した他の依存を引き継ぐ。
+fn python_requirements(current: &str, database: &str) -> String {
+    let base = format!("{PY_REQUIREMENTS}{database}");
+    let name = |line: &str| line.split(['<', '>', '=', '[', ' ']).next().unwrap_or("").to_string();
+    // rfastapi は PyPI から入る前提にせず、main.py で任意に読み込む
+    let kept: String = current
+        .lines()
+        .filter(|l| !l.is_empty() && name(l) != "rfastapi" && base.lines().all(|b| name(b) != name(l)))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    base + &kept
+}
+
+/// RFastAPI は FastAPI の置き換えではなく高速化の部品なので、あれば使う。
+const RFASTAPI_TAIL: &str = "\n# RFastAPI(任意): 入っていればルート探索を高速化する\ntry:\n    from rfastapi import accelerate\nexcept ImportError:\n    pass\nelse:\n    accelerate(web)\n";
 
 /// 骨組みを `out` に書く。書いたファイル数を返す。
 pub fn scaffold(out: &Path, s: &Stack) -> usize {
@@ -300,14 +319,14 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     if s.is_python() {
         let extra = match s.db.as_str() {
             "none" => "",
-            "mysql" | "mariadb" => "sqlalchemy\npymysql\n",
-            "postgres" => "sqlalchemy\npsycopg[binary]\n",
-            _ => "sqlalchemy\n",
+            "mysql" | "mariadb" => "sqlalchemy>=2,<3\npymysql>=1.1,<2\n",
+            "postgres" => "sqlalchemy>=2,<3\npsycopg[binary]>=3.2,<4\n",
+            _ => "sqlalchemy>=2,<3\n",
         };
         let cur = std::fs::read_to_string(out.join("requirements.txt")).unwrap_or_default();
-        let sep = if cur.is_empty() || cur.ends_with('\n') { "" } else { "\n" };
-        put("requirements.txt", &format!("{cur}{sep}{extra}"));
-        put("main.py", PY_MAIN);
+        put("requirements.txt", &python_requirements(&cur, extra));
+        let main = if s.backend == "rfastapi" { format!("{PY_MAIN}{RFASTAPI_TAIL}") } else { PY_MAIN.to_string() };
+        put("main.py", &main);
         return n;
     }
     // Rust 系
@@ -415,7 +434,7 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         }
         app.push_str("}\n\n\ndef run_program(body: dict) -> dict:\n    p = PROGRAMS.get(body.get(\"program\"))\n    if p is None:\n        return {\"code\": \"not_found\"}\n    r = subprocess.run([os.path.join(BASE, p)], capture_output=True, text=True, timeout=30)\n    return {\"output\": r.stdout, \"exit\": r.returncode}\n");
         w(out, "app.py", &app);
-        w(out, "requirements.txt", "fastapi\nuvicorn\n");
+        w(out, "requirements.txt", PY_REQUIREMENTS);
     } else if s.backend == "go" {
         // Go: 標準ライブラリだけの net/http。Connect 形式 POST /cobol_to.Program/Run、登録表の実行ファイルを呼ぶ。
         let mut m = String::from("package main\n\nimport (\n\t\"encoding/json\"\n\t\"errors\"\n\t\"net/http\"\n\t\"os/exec\"\n\t\"path/filepath\"\n\t\"time\"\n\t\"context\"\n)\n\nvar programs = map[string]string{\n");
@@ -481,6 +500,13 @@ end program h
         let v = legacy_programs(&d);
         assert_eq!(v.len(), 2);
     }
+    #[test]
+    fn python_requirements_keep_fastapi() {
+        let r = python_requirements("rfastapi\nuvicorn\njinja2\n", "");
+        assert!(r.starts_with("fastapi>=") && r.contains("jinja2") && !r.contains("rfastapi"));
+        assert_eq!(r.matches("uvicorn").count(), 1);
+    }
+
     #[test]
     fn cargo_deps_gathered() {
         let c = cargo_with("[package]\nname = \"x\"\n\n[dependencies]\n# c\n", "axum = \"*\"\n");
