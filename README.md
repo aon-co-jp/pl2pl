@@ -558,3 +558,7 @@ English: single inheritance is handled by copying parent methods into the child 
 ## 2026-12-03 py2rust: float params
 日本語: `x: float` の注釈がある引数を f64 にする(関数・メソッド、呼び出し側の整数リテラルは小数化、p26.py)。全26サンプルが python3 と一致、cargo test 全件成功。未対応: float 引数へ整数変数を渡す形、str 引数、コンストラクター(クラスのフィールド)の float。
 English: parameters annotated `x: float` become f64 (functions and methods; integer literals at call sites become floats; p26.py). All 26 samples match python3; all cargo tests pass. Not yet: passing integer variables to float params, str params, float constructor fields.
+
+## 2026-12-03 py2rust: int to float param
+日本語: float 引数へ整数変数を渡す形に対応(`as f64` を付ける)。26サンプルが python3 と一致、cargo test 全件成功。未対応: float 引数へ整数の式を渡す形。
+English: integer variables passed to float parameters are now cast with `as f64`. All 26 samples match python3; all cargo tests pass. Not yet: integer expressions passed to float parameters.
