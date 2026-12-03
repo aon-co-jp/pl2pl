@@ -79,6 +79,9 @@ const SCHEMA: &str = "-- COBOL のプログラムの実行記録(例)。必要�
 const SCHEMA_SQLITE: &str = "CREATE TABLE IF NOT EXISTS program_runs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  program TEXT NOT NULL,\n  output TEXT,\n  ran_at TEXT DEFAULT CURRENT_TIMESTAMP\n);\n";
 const SCHEMA_PG: &str = "CREATE TABLE IF NOT EXISTS program_runs (\n  id BIGSERIAL PRIMARY KEY,\n  program VARCHAR(64) NOT NULL,\n  output TEXT,\n  ran_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);\n";
 
+/// 生成物にも依存の自動更新を付ける(メンテナンスを減らすため)。
+const DEPENDABOT: &str = "version: 2\nupdates:\n  - package-ecosystem: cargo\n    directory: \"/\"\n    schedule:\n      interval: weekly\n    groups:\n      minor-and-patch:\n        update-types: [minor, patch]\n";
+
 const CSS: &str = "body { font-family: system-ui, sans-serif; }\n#out { white-space: pre-wrap; background: #f6f8fa; padding: 1rem; border-radius: .5rem; min-height: 6rem; }\n";
 
 const HTML: &str = r#"<!doctype html>
@@ -99,7 +102,7 @@ const JS: &str = "const go = document.getElementById('go');\nconst name = docume
 
 const TSCONFIG: &str = "{ \"compilerOptions\": { \"target\": \"es2020\", \"lib\": [\"es2020\", \"dom\"], \"strict\": true, \"outDir\": \".\" }, \"files\": [\"app.ts\"] }\n";
 
-const AXUM_MAIN: &str = r#"use axum::{routing::post, Json, Router};
+const AXUM_MAIN: &str = r#"use axum::{extract::DefaultBodyLimit, routing::post, Json, Router};
 use serde_json::{json, Value};
 use tower_http::services::ServeDir;
 
@@ -113,13 +116,13 @@ async fn run(Json(b): Json<Value>) -> Json<Value> {
 
 #[tokio::main]
 async fn main() {
-    let app = Router::new().route("/cobol_to.Program/Run", post(run)).fallback_service(ServeDir::new("web"));
+    let app = Router::new().route("/cobol_to.Program/Run", post(run)).layer(DefaultBodyLimit::max(65536)).fallback_service(ServeDir::new("web"));
     let l = tokio::net::TcpListener::bind("127.0.0.1:8080").await.unwrap();
     axum::serve(l, app).await.unwrap();
 }
 "#;
 
-const POEM_MAIN: &str = r#"use poem::{endpoint::StaticFilesEndpoint, handler, listener::TcpListener, post, web::Json, Route, Server};
+const POEM_MAIN: &str = r#"use poem::{endpoint::StaticFilesEndpoint, handler, listener::TcpListener, middleware::SizeLimit, post, web::Json, EndpointExt, Route, Server};
 use serde_json::{json, Value};
 
 #[handler]
@@ -133,7 +136,7 @@ fn run(Json(b): Json<Value>) -> Json<Value> {
 
 #[tokio::main]
 async fn main() -> Result<(), std::io::Error> {
-    let app = Route::new().at("/cobol_to.Program/Run", post(run)).nest("/", StaticFilesEndpoint::new("web").index_file("index.html"));
+    let app = Route::new().at("/cobol_to.Program/Run", post(run).with(SizeLimit::new(65536))).nest("/", StaticFilesEndpoint::new("web").index_file("index.html"));
     Server::new(TcpListener::bind("127.0.0.1:8080")).run(app).await
 }
 "#;
@@ -281,22 +284,23 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     // Rust 系
     let feat = sqlx_feature(&s.db);
     let (web_dep0, main_rs) = match s.backend.as_str() {
-        "rust-axum" => ("axum = \"*\"\ntower-http = { version = \"*\", features = [\"fs\"] }\nserde_json = \"*\"\n".to_string(), AXUM_MAIN),
-        "rust-poem" => ("poem = { version = \"*\", features = [\"static-files\"] }\nserde_json = \"*\"\n".to_string(), POEM_MAIN),
+        "rust-axum" => ("axum = \"0.8\"\ntower-http = { version = \"0.7\", features = [\"fs\"] }\nserde_json = \"1\"\n".to_string(), AXUM_MAIN),
+        "rust-poem" => ("poem = { version = \"3\", features = [\"static-files\"] }\nserde_json = \"1\"\n".to_string(), POEM_MAIN),
         _ => (rpoem_deps(), RPOEM_MAIN), // RPoem / RPoRea: RPoem の open-runo-connect-server に載せる(置き場所は環境変数 RPOEM_DIR、既定 ../RPoem)
     };
     let web_dep: &str = &web_dep0;
     let mut deps = String::new();
     if matches!(s.backend.as_str(), "rust-axum" | "rust-poem") {
-        deps.push_str("tokio = { version = \"*\", features = [\"full\"] }\n");
+        deps.push_str("tokio = { version = \"1\", features = [\"macros\", \"rt-multi-thread\", \"net\"] }\n");
     }
     deps.push_str(web_dep);
     if s.db != "none" {
-        deps.push_str(&format!("sqlx = {{ version = \"*\", features = [\"runtime-tokio\", \"{feat}\"] }}\n"));
+        deps.push_str(&format!("sqlx = {{ version = \"0.9\", features = [\"runtime-tokio\", \"{feat}\"] }}\n"));
     }
     let cargo = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
     put("Cargo.toml", &cargo_with(&cargo, &deps));
     put("src/main.rs", main_rs);
+    put(".github/dependabot.yml", DEPENDABOT);
     n
 }
 
@@ -382,7 +386,7 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         for (name, _, _) in progs {
             m.push_str(&format!("\t\"{name}\": \"bin/{name}\",\n"));
         }
-        m.push_str("}\n\nfunc run(w http.ResponseWriter, r *http.Request) {\n\tvar b struct {\n\t\tProgram string `json:\"program\"`\n\t}\n\tw.Header().Set(\"content-type\", \"application/json\")\n\tif r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&b) != nil {\n\t\tw.WriteHeader(http.StatusBadRequest)\n\t\tjson.NewEncoder(w).Encode(map[string]any{\"code\": \"invalid_argument\"})\n\t\treturn\n\t}\n\tp, ok := programs[b.Program]\n\tif !ok {\n\t\tw.WriteHeader(http.StatusNotFound)\n\t\tjson.NewEncoder(w).Encode(map[string]any{\"code\": \"not_found\"})\n\t\treturn\n\t}\n\tctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)\n\tdefer cancel()\n\tout, err := exec.CommandContext(ctx, filepath.Clean(p)).Output()\n\tres := map[string]any{\"output\": string(out)}\n\tif err != nil {\n\t\tres[\"error\"] = err.Error()\n\t}\n\tjson.NewEncoder(w).Encode(res)\n}\n\nfunc main() {\n\thttp.HandleFunc(\"/cobol_to.Program/Run\", run)\n\thttp.Handle(\"/\", http.FileServer(http.Dir(\"web\")))\n\thttp.ListenAndServe(\"127.0.0.1:8080\", nil)\n}\n");
+        m.push_str("}\n\nfunc run(w http.ResponseWriter, r *http.Request) {\n\tvar b struct {\n\t\tProgram string `json:\"program\"`\n\t}\n\tw.Header().Set(\"content-type\", \"application/json\")\n\tif r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&b) != nil {\n\t\tw.WriteHeader(http.StatusBadRequest)\n\t\tjson.NewEncoder(w).Encode(map[string]any{\"code\": \"invalid_argument\"})\n\t\treturn\n\t}\n\tp, ok := programs[b.Program]\n\tif !ok {\n\t\tw.WriteHeader(http.StatusNotFound)\n\t\tjson.NewEncoder(w).Encode(map[string]any{\"code\": \"not_found\"})\n\t\treturn\n\t}\n\tctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)\n\tdefer cancel()\n\tout, err := exec.CommandContext(ctx, filepath.Clean(p)).Output()\n\tres := map[string]any{\"output\": string(out)}\n\tif err != nil {\n\t\tres[\"error\"] = err.Error()\n\t}\n\tjson.NewEncoder(w).Encode(res)\n}\n\nfunc main() {\n\thttp.HandleFunc(\"/cobol_to.Program/Run\", run)\n\thttp.Handle(\"/\", http.FileServer(http.Dir(\"web\")))\n\tsrv := &http.Server{Addr: \"127.0.0.1:8080\", ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}\n\tsrv.ListenAndServe()\n}\n");
         w(out, "main.go", &m);
         w(out, "go.mod", "module legacyweb\n\ngo 1.21\n");
     } else {
