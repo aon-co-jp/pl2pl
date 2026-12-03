@@ -275,8 +275,8 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     // `do {` の位置(`out` の添字)
     let mut dos: Vec<usize> = vec![];
     let dowhile = Regex::new(r"^\}\s*while\s*\((.*)\)\s*;$").unwrap();
-    for (i, raw) in src.lines().enumerate() {
-        let l = raw.split("//").next().unwrap_or("").trim();
+    for (i, line) in lower_switches(src, rep, name) {
+        let l = line.trim();
         if l.is_empty() || l.starts_with('#') || l.starts_with("/*") || l.starts_with('*') {
             continue;
         }
@@ -434,6 +434,161 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
         }
     }
     lower_ternaries(out, rep, name)
+}
+
+/// `switch` を `if / else if` の行に書き換える。戻り値は (元の行番号, 行)。
+/// 各 case が `break;` か `return` で終わる形だけ。それ以外はブロックごと 1 行にして TODO に回す。
+fn lower_switches(src: &str, rep: &mut Vec<String>, name: &str) -> Vec<(usize, String)> {
+    let lines: Vec<(usize, String)> = src.lines().enumerate().map(|(i, l)| (i, l.split("//").next().unwrap_or("").trim().to_string())).collect();
+    expand_switches(&lines, rep, name)
+}
+
+fn expand_switches(lines: &[(usize, String)], rep: &mut Vec<String>, name: &str) -> Vec<(usize, String)> {
+    let head = Regex::new(r"^switch\s*\((.*)\)\s*\{$").unwrap();
+    let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+    let braces = |l: &str| {
+        let l = quoted.replace_all(l, "");
+        l.matches('{').count() as i32 - l.matches('}').count() as i32
+    };
+    let mut out = vec![];
+    let mut i = 0;
+    while i < lines.len() {
+        let (no, line) = &lines[i];
+        let Some(c) = head.captures(line) else {
+            out.push(lines[i].clone());
+            i += 1;
+            continue;
+        };
+        let (mut depth, mut end) = (1, i + 1);
+        while end < lines.len() {
+            depth += braces(&lines[end].1);
+            if depth == 0 {
+                break;
+            }
+            end += 1;
+        }
+        if end == lines.len() {
+            out.push(lines[i].clone());
+            i += 1;
+            continue;
+        }
+        let body = expand_switches(&lines[i + 1..end], rep, name);
+        match switch_to_if(c[1].trim(), &body, &braces) {
+            Some(v) => out.extend(v.into_iter().map(|l| (*no, l))),
+            None => {
+                rep.push(format!("{name}:{}: switch の形は未対応", no + 1));
+                out.push((*no, format!("switch ({});", c[1].trim())));
+            }
+        }
+        i = end + 1;
+    }
+    out
+}
+
+fn switch_to_if(expr: &str, body: &[(usize, String)], braces: &dyn Fn(&str) -> i32) -> Option<Vec<String>> {
+    // 条件を何度も評価するので、副作用のない式だけ
+    if !Regex::new(r"^[A-Za-z_]\w*(\s*(%|\+|-|\*|/)\s*(\d+|[A-Za-z_]\w*))?$").unwrap().is_match(expr) {
+        return None;
+    }
+    let label = Regex::new(r"^(?:case\s+(-?\d+)|default)\s*:\s*").unwrap();
+    let brk = Regex::new(r"(^|;|\})\s*break\s*;$").unwrap();
+    let loop_head = Regex::new(r"^(for|while|do)\b").unwrap();
+    struct Arm {
+        values: Vec<String>,
+        default: bool,
+        body: Vec<String>,
+        closed: bool,
+    }
+    let mut arms: Vec<Arm> = vec![];
+    // case の中のブロック。true は繰り返し(その中の break は switch と無関係)
+    let mut blocks: Vec<bool> = vec![];
+    // `case 1: {` のように case 全体を波括弧で囲む形
+    let mut braced = false;
+    for (_, raw) in body {
+        let mut l = raw.as_str();
+        if blocks.is_empty() {
+            while let Some(c) = label.captures(l) {
+                if arms.last().is_none_or(|a| !a.body.is_empty() || a.closed) {
+                    if arms.last().is_some_and(|a| !a.closed) {
+                        return None; // 次の case へ落ちる形
+                    }
+                    arms.push(Arm { values: vec![], default: false, body: vec![], closed: false });
+                }
+                let arm = arms.last_mut()?;
+                match c.get(1) {
+                    Some(v) => arm.values.push(v.as_str().to_string()),
+                    None => arm.default = true,
+                }
+                l = l[c[0].len()..].trim();
+            }
+        }
+        if l.is_empty() {
+            continue;
+        }
+        let arm = arms.last_mut()?;
+        if blocks.is_empty() {
+            if l == "{" && arm.body.is_empty() && !braced {
+                braced = true;
+                continue;
+            }
+            if l == "}" && braced {
+                braced = false;
+                continue;
+            }
+        }
+        if arm.closed {
+            return None;
+        }
+        if blocks.is_empty() {
+            if let Some(c) = brk.captures(l) {
+                let rest = l[..c.get(0)?.start() + c[1].len()].trim();
+                if !rest.is_empty() {
+                    arm.body.push(rest.to_string());
+                }
+                arm.closed = true;
+                continue;
+            }
+            if l.starts_with("return") {
+                arm.closed = true;
+            }
+        }
+        let in_loop = blocks.contains(&true) || loop_head.is_match(l);
+        if !in_loop && Regex::new(r"\bbreak\b").unwrap().is_match(l) {
+            return None; // if の中の break は switch を抜ける意味になる
+        }
+        let n = braces(l);
+        if l.starts_with('}') && n == 0 {
+            // `} else {`
+        } else if n > 0 {
+            blocks.extend((0..n).map(|_| loop_head.is_match(l)));
+        } else {
+            for _ in 0..-n {
+                blocks.pop();
+            }
+        }
+        arm.body.push(l.to_string());
+    }
+    // 最後の case は break がなくてもよい。default は最後に回す
+    let n = arms.len();
+    if arms.iter().take(n.saturating_sub(1)).any(|a| !a.closed) {
+        return None;
+    }
+    arms.sort_by_key(|a| a.default);
+    let mut out = vec![];
+    for (k, a) in arms.iter().enumerate() {
+        let cond = a.values.iter().map(|v| format!("{expr} == {v}")).collect::<Vec<_>>().join(" || ");
+        match (k, a.default) {
+            (0, true) => out.push("if (1 == 1) {".to_string()),
+            (0, false) => out.push(format!("if ({cond}) {{")),
+            (_, true) => out.push("} else {".to_string()),
+            (_, false) => out.push(format!("}} else if ({cond}) {{")),
+        }
+        out.extend(a.body.iter().cloned());
+    }
+    if n > 0 {
+        out.push("}".to_string());
+    }
+    Some(out)
 }
 
 /// `do { .. } while (c);` を「無限ループの末尾で抜ける」形にする。
