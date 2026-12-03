@@ -900,3 +900,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 - Unverified: running Fortran and C++ outputs after formatting, and generation on Windows.
 
 **再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、変換系(Fortran・C++ の出力、DB 付きの出力、2RPoRea、Reaxt、言語間変換)を生成物を実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md` and keep verifying converter outputs (Fortran and C++, outputs with a database, 2RPoRea, Reaxt, cross-language conversion) until 2026-12-03 21:00 without asking.
+
+## 2026-12-03 生成する Rust サーバーをテンプレート化し安全側に / Safer, template-based generated Rust servers
+
+**日本語**
+- 生成する axum・Poem のサーバーと橋渡しの `lib.rs` を `src/templates/` の読めるファイルにした。
+- 橋渡しで呼ぶプログラムは30秒で停止し、出力は1MiBまで。無い名前は404。使っていない `sqlx` は依存に入れず、コメント行にした。
+- 確認(WSL): 試験104件成功。C と COBOL × rust-axum・rust-poem・rpoem の6通りで、呼び出し200・無い名前404・100KBの本文413・`nosniff`。時間切れは rust-axum で約32秒を実測(他の2つは時間切れの実測なし)。
+- 制限: 時間切れの応答は 200 と `{"output":"error: timed out"}`。DB に接続するコードは生成しない。Windows 上の生成は未確認。
+
+**English**
+- The generated axum and Poem servers and the bridge `lib.rs` are now readable files under `src/templates/`.
+- Bridged programs are stopped after 30 s and output is capped at 1 MiB; unknown names return 404; the unused `sqlx` dependency is now a commented line.
+- Verified on WSL: 104 tests pass. C and COBOL with rust-axum, rust-poem and rpoem: call 200, unknown name 404, 100 KB body 413, `nosniff`. The timeout was measured on rust-axum (about 32 s), not on the other two.
+- Limits: a timeout answers 200 with `{"output":"error: timed out"}`; no database code is generated; generation on Windows is unverified.
+
+**再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾を読み、変換系(2RPoRea、Reaxt、言語間変換、RMojo/Mojo、Windows 上の生成、時間切れの応答コード)を実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。 / Continuing: read the end of `F:\runo\PORTING.md` and keep verifying the converters (2RPoRea, Reaxt, cross-language conversion, RMojo/Mojo, generation on Windows, the timeout status code) until 2026-12-03 21:00 without asking.
