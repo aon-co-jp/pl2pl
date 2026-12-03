@@ -6,9 +6,11 @@ use axum::{
     Json, Router,
 };
 use serde_json::{json, Value};
+use std::time::Duration;
 use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 const MAX_BODY: usize = 64 * 1024;
+const TIMEOUT: Duration = Duration::from_secs(30);
 
 async fn run(Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
     let name = body["program"].as_str().unwrap_or("");
@@ -16,11 +18,15 @@ async fn run(Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
         return (StatusCode::NOT_FOUND, Json(json!({ "code": "not_found" })));
     };
     // 変換したプログラムは同期処理なので、非同期の実行スレッドを塞がない場所で動かす
-    match tokio::task::spawn_blocking(program).await {
-        Ok(output) => (StatusCode::OK, Json(json!({ "output": output }))),
-        Err(_) => (
+    match tokio::time::timeout(TIMEOUT, tokio::task::spawn_blocking(program)).await {
+        Ok(Ok(output)) => (StatusCode::OK, Json(json!({ "output": output }))),
+        Ok(Err(_)) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "code": "internal" })),
+        ),
+        Err(_) => (
+            StatusCode::GATEWAY_TIMEOUT,
+            Json(json!({ "code": "deadline_exceeded" })),
         ),
     }
 }
