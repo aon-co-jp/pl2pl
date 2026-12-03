@@ -13,7 +13,7 @@ from app import run_program
 
 MAX_BODY = 64 * 1024
 TIMEOUT = 30
-STATUS = {"invalid_argument": 400, "not_found": 404, "resource_exhausted": 413, "deadline_exceeded": 504}
+STATUS = {"invalid_argument": 400, "not_found": 404, "resource_exhausted": 413, "internal": 500, "deadline_exceeded": 504}
 
 web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 

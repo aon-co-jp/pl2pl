@@ -7,10 +7,8 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_OUTPUT: u64 = 1024 * 1024;
 
 fn run(bin: &str) -> String {
-    run_limited(bin).unwrap_or_else(|e| match e.kind() {
-        io::ErrorKind::NotFound => format!("error: {e} (build.sh を先に実行してください)"),
-        _ => format!("error: {e}"),
-    })
+    // 起動できないときは panic にして、入口に 500(時間切れは 504)を返させる。詳細はサーバーのログへ
+    run_limited(bin).unwrap_or_else(|e| panic!("{bin}: {e} (build.sh を先に実行してください)"))
 }
 
 fn run_limited(bin: &str) -> io::Result<String> {
@@ -23,14 +21,21 @@ fn run_limited(bin: &str) -> io::Result<String> {
             .map(|_| output)
     });
     let started = Instant::now();
-    while child.try_wait()?.is_none() {
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
         if started.elapsed() > TIMEOUT {
             child.kill()?;
             child.wait()?;
             return Err(io::ErrorKind::TimedOut.into());
         }
         std::thread::sleep(Duration::from_millis(5));
-    }
+    };
     let output = reader.join().expect("reader thread")?;
+    // 起動用の sh が、呼ぶ先(php など)を実行できなかった
+    if matches!(status.code(), Some(126 | 127)) && output.is_empty() {
+        return Err(io::Error::other("the program could not be started"));
+    }
     Ok(String::from_utf8_lossy(&output).into_owned())
 }
