@@ -945,3 +945,19 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は引数・標準入力を持つプログラムの試験と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: tests for programs with arguments or stdin, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の標準入力(scanf)を Python・Go へ変換 / C scanf to Python and Go
+
+**日本語**
+- `c2py` と `c2go` が、数値を読む `scanf`(`%d` `%ld` `%lld` `%lf`、`&変数` の形)を変換する。
+- 実測(WSL): 標準入力を読む見本を、空・途中で切れる入力を含む4通りで実行し、gcc と Python・Go の出力が一致。試験 `tests/stdin_e2e.rs` を追加。単体110件と通し試験が成功。Windows は gcc が無いため標準入力の通し試験は飛ばす(単体と他の試験は成功)。
+- 制限: 文字列・文字・配列要素への読み込み、`scanf` の戻り値を使う書き方は未対応。数値でない入力では C と結果が違うことがある(`%d` に `3.5` など)。`c2f`・`rust2c`・`c2cpp` は TODO とレポート。int と double を混ぜた式は Go でビルドエラーになる(`(double)x` が必要)。
+
+**English**
+- `c2py` and `c2go` now convert numeric `scanf` calls (`%d`, `%ld`, `%lld`, `%lf`, arguments written as `&name`).
+- Verified on WSL: a sample reading stdin was run with four inputs, including empty and truncated ones, and gcc, Python and Go output match. Added `tests/stdin_e2e.rs`. 110 unit tests and the end-to-end tests pass. On Windows the stdin test is skipped because gcc is absent.
+- Limits: reading strings, characters or array elements, and using the return value of `scanf`, are unsupported. Non-numeric input (such as `3.5` for `%d`) may behave differently from C. `c2f`, `rust2c` and `c2cpp` report a TODO. Mixed int and double expressions fail to build in Go (write `(double)x`).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Go で int と double が混ざる式の型変換、`while (scanf(...) == 1)` の対応、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: Go type conversion for mixed int and double expressions, `while (scanf(...) == 1)`, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.

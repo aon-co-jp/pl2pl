@@ -463,6 +463,16 @@ fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> O
         }
         St::Call(s) => Some(expr(s, c)?.0),
         St::Break => Some("break".into()),
+        St::Read { vars } => {
+            // 宣言済みで型が合う変数だけ(型は読み込み時の変換に使う)
+            if vars.iter().any(|(n, t)| c.vars.get(n) != Some(t)) {
+                return None;
+            }
+            c.helpers.insert("sys");
+            c.helpers.insert("_scan");
+            let names: Vec<String> = vars.iter().map(|v| py_name(&v.0)).collect();
+            Some(format!("[{}] = _scan({})", names.join(", "), names.join(", ")))
+        }
         St::Continue => Some("continue".into()),
         _ => return None,
     })
@@ -579,6 +589,7 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 }
 
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
+const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、読めない所からは元の値を残す。\"\"\"\n    new = list(old)\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n        except (StopIteration, ValueError):\n            break\n    return new\n";
 const IDIV: &str = "def _idiv(a, b):\n    \"\"\"Integer division that truncates toward zero, as in C and Rust.\"\"\"\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\n";
 const IMOD: &str = "def _imod(a, b):\n    \"\"\"Remainder that takes the sign of the dividend, as in C and Rust.\"\"\"\n    r = abs(a) % abs(b)\n    return r if a >= 0 else -r\n";
 const F64: &str = "def _f64(x):\n    \"\"\"Shortest round-trip form without an exponent, like Rust's `{}`.\"\"\"\n    s = format(Decimal(repr(float(x))), \"f\")\n    return s[:-2] if s.endswith(\".0\") else s\n";
@@ -620,7 +631,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     if c.helpers.contains("_f64") {
         o.push_str("from decimal import Decimal\n");
     }
-    for (h, src) in [("_todo", TODO), ("_idiv", IDIV), ("_imod", IMOD), ("_f64", F64)] {
+    for (h, src) in [("_todo", TODO), ("_idiv", IDIV), ("_imod", IMOD), ("_f64", F64), ("_scan", SCAN)] {
         if c.helpers.contains(h) {
             o.push_str("\n\n");
             o.push_str(src);
