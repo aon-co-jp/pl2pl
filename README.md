@@ -1186,3 +1186,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は出力引数(`*p` と `&x`)の対応、pl2pl 本体のコンパイル警告の解消、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: out-parameters (`*p` and `&x`), fixing compiler warnings in pl2pl itself, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-04 C の出力引数(*p と &x) / C out-parameters (*p and &x)
+
+**日本語**
+- `c2py` と `c2go` が、`*p` で読み書きする出力引数と、`&x` を渡す呼び出しを、長さ1の配列にして変換する。配列の要素を引数にした呼び出し文も変換できるようにした。
+- 実測(WSL): 見本 c14.c で gcc と、変換後の Go・Python の標準出力が一致。単体111件と通し試験が成功。Windows の単体111件も成功(gcc 比較は飛ばす)。
+- 未対応: ポインタ演算、NULL 判定、`*p++`、`scanf` で読む変数を他の関数へ `&x` で渡す形。
+
+**English**
+- `c2py` and `c2go` now convert out-parameters used through `*p`, and calls passing `&x`, by boxing them in one-element arrays. Call statements with array elements as arguments are also converted.
+- Verified on WSL: for the sample c14.c, gcc output matches the converted Go and Python. 111 unit tests and the end-to-end tests pass; the unit tests also pass on Windows (gcc comparisons are skipped there).
+- Unsupported: pointer arithmetic, NULL checks, `*p++`, and passing `&x` of a variable that is also read by `scanf` to another function.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は pl2pl 本体のコンパイル警告の解消、プログラム引数の試験、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: fixing compiler warnings in pl2pl, testing program arguments, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
