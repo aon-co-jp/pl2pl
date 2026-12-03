@@ -205,7 +205,8 @@ impl Service for Programs {
             return Err(Status::new(code::NOT_FOUND, "program not found"));
         };
         // 同期処理なので別スレッドで実行する(panic も JoinError になる)
-        let out = tokio::task::spawn_blocking(*f).await.map_err(|_| Status::new(code::INTERNAL, "program failed (see server log)"))?;
+        let job = tokio::time::timeout(std::time::Duration::from_secs(30), tokio::task::spawn_blocking(*f));
+        let out = job.await.map_err(|_| Status::new(code::DEADLINE_EXCEEDED, "program timed out"))?.map_err(|_| Status::new(code::INTERNAL, "program failed (see server log)"))?;
         Ok(Output::unary(RunReply { output: out }.encode_to_vec()))
     }
 }
@@ -305,7 +306,7 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     let web_dep: &str = &web_dep0;
     let mut deps = String::new();
     if matches!(s.backend.as_str(), "rust-axum" | "rust-poem") {
-        deps.push_str("tokio = { version = \"1\", features = [\"macros\", \"rt-multi-thread\", \"net\"] }\n");
+        deps.push_str("tokio = { version = \"1\", features = [\"macros\", \"rt-multi-thread\", \"net\", \"time\"] }\n");
     }
     deps.push_str(web_dep);
     if s.db != "none" {
