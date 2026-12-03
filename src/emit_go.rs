@@ -51,12 +51,8 @@ fn print_stmt(parts: &[Part], nl: bool, types: &Types, u: &mut Uses) -> Result<S
         match p {
             Part::Lit(t) => f.push_str(&t.replace('%', "%%")),
             Part::Val { expr, ty, width, prec, g } => {
-                // C の %d に比較式を渡すと 0/1 だが、Go では bool になって表示が変わるので変換しない
-                if matches!(ty, Ty::Int | Ty::Long) && Regex::new(r"==|!=|<=|>=|&&|\|\||[^-<>]>[^>]|[^<]<[^<]|^!").unwrap().is_match(expr) {
-                    return Err(());
-                }
                 let w = width.map(|x| x.to_string()).unwrap_or_default();
-                let e = types.expr(expr, None);
+                let e = types.value(expr, *ty);
                 match ty {
                     Ty::Int | Ty::Long => f.push_str(&format!("%{w}d")),
                     Ty::Bool => f.push_str(&format!("%{w}t")),
@@ -143,7 +139,7 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                 d += 1;
             }
             St::While(c) => {
-                o.push_str(&format!("{ind}for {} {{\n", ty_of.expr(c, None)));
+                o.push_str(&format!("{ind}for {} {{\n", ty_of.expr(c, Some(Ty::Bool))));
                 d += 1;
             }
             St::WhileRead { vars } => {
@@ -154,10 +150,10 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                 d += 1;
             }
             St::If(c) => {
-                o.push_str(&format!("{ind}if {} {{\n", ty_of.expr(c, None)));
+                o.push_str(&format!("{ind}if {} {{\n", ty_of.expr(c, Some(Ty::Bool))));
                 d += 1;
             }
-            St::ElseIf(c) => o.push_str(&format!("{}}} else if {} {{\n", "\t".repeat(d - 1), ty_of.expr(c, None))),
+            St::ElseIf(c) => o.push_str(&format!("{}}} else if {} {{\n", "\t".repeat(d - 1), ty_of.expr(c, Some(Ty::Bool)))),
             St::Else => o.push_str(&format!("{}}} else {{\n", "\t".repeat(d - 1))),
             St::End => {
                 d = d.saturating_sub(1).max(1);
@@ -234,6 +230,9 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         o.push_str(")\n");
     }
     o.push_str(&funcs);
+    if funcs.contains("b2i(") {
+        o.push_str("\n// C と同じく、真は 1、偽は 0\nfunc b2i(b bool) int32 {\n\tif b {\n\t\treturn 1\n\t}\n\treturn 0\n}\n");
+    }
     let o = gofmt(&o).unwrap_or(o);
     vec![(format!("{}.go", mini::base(name)), o)]
 }
@@ -273,6 +272,6 @@ mod tests {
         let mut r = vec![];
         let src = "int main(void) {\n    int a = 1;\n    printf(\"%d\\n\", a == 1);\n    return 3;\n}\n";
         let t = &c2go(src, "a.c", &mut r)[0].1;
-        assert!(t.contains("TODO(c2go)") && t.contains("os.Exit(int(3))") && !r.is_empty(), "{t}\n{r:?}");
+        assert!(t.contains("b2i(a == 1)") && t.contains("os.Exit(int(3))") && t.contains("func b2i("), "{t}\n{r:?}");
     }
 }
