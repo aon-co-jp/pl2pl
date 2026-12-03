@@ -676,3 +676,7 @@ English: Compared `swapcase` with Python over all code points and fixed the Gree
 ## 2026-12-03 py2rust: isupper/islower check
 日本語: `isupper`・`islower` を全コードポイントで Python と照合した。差は273件で、Python で割り当て済みの文字は U+0295 の1件だけ(Unicode の版の差と推定、未確認)。コード変更なし。
 English: Compared `isupper`/`islower` with Python over all code points: 273 differences, only one (U+0295) on a character assigned in Python (presumably the Unicode version gap, unverified). No code change.
+
+## 2026-12-03 py2rust: strip whitespace
+日本語: `strip`・`lstrip`・`rstrip` が Python と同じく U+001C〜U+001F も取り除くようにした。新サンプル p44 を含め 44 件が Python と一致、テスト成功。引数なしの `split` などの同じ違いは未確認。
+English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does. All 44 samples including p44 match Python; tests pass. The same difference in no-argument `split` etc. is unchecked.
