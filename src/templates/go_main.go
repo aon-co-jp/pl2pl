@@ -24,6 +24,8 @@ func reply(w http.ResponseWriter, status int, body map[string]any) {
 	json.NewEncoder(w).Encode(body)
 }
 
+var errNotStarted = errors.New("the program could not be started")
+
 // call は元のプログラムを実行する。出力は maxOutput まで読み、残りは捨てる。
 func call(ctx context.Context, path string) (string, error) {
 	cmd := exec.CommandContext(ctx, path)
@@ -32,12 +34,16 @@ func call(ctx context.Context, path string) (string, error) {
 		return "", err
 	}
 	if err := cmd.Start(); err != nil {
-		return "", err
+		return "", errors.Join(errNotStarted, err)
 	}
 	out, err := io.ReadAll(io.LimitReader(pipe, maxOutput))
 	io.Copy(io.Discard, pipe)
 	if waitErr := cmd.Wait(); waitErr != nil {
 		err = waitErr
+	}
+	// 起動用の sh が、呼ぶ先(php など)を実行できなかった
+	if code := cmd.ProcessState.ExitCode(); (code == 126 || code == 127) && len(out) == 0 {
+		err = errors.Join(errNotStarted, err)
 	}
 	return string(out), err
 }
@@ -69,6 +75,11 @@ func run(w http.ResponseWriter, r *http.Request) {
 	out, err := call(ctx, path)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		reply(w, http.StatusGatewayTimeout, map[string]any{"code": "deadline_exceeded"})
+		return
+	}
+	if errors.Is(err, errNotStarted) {
+		log.Printf("%s: %v (build.sh を先に実行してください)", path, err)
+		reply(w, http.StatusInternalServerError, map[string]any{"code": "internal"})
 		return
 	}
 	res := map[string]any{"output": out}
