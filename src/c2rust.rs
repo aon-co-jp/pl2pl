@@ -2339,6 +2339,10 @@ fn rewrite_variadic(src: &str) -> String {
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&inline_vsnprintf_wrappers(&inline_vprintf_wrappers(&literal_printf_formats(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))))))))));
+    // unsigned は i64 で持つので折り返しが起きない。黙って違う値にならないようレポートに出す
+    if Regex::new(r"\b(unsigned|uint(8|16|32|64)_t|size_t)\b").unwrap().is_match(src) {
+        rep.push(format!("{name}: unsigned の折り返し(例 3u - 5u)は再現しない。結果を確認してください / unsigned wraparound is not reproduced; check the results"));
+    }
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
     let multi = Regex::new(&format!(r"^({TYPES})\s+(.+);$")).unwrap();
@@ -2942,7 +2946,7 @@ mod tests {
         let src = "int main(void){\n unsigned long h = 5381;\n const char *s = \"ab\";\n while (*s) { h = h * 33 + (unsigned char)*s++; }\n return 0;\n}\n";
         let (r, rep) = conv(src);
         assert!(!r.contains("// TODO(c2rust):"), "{r}");
-        assert!(rep.is_empty());
+        assert!(rep.len() == 1 && rep[0].contains("unsigned"), "{rep:?}");
         assert!(r.contains("let mut h: i64 = 5381;"), "{r}");
     }
 
