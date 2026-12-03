@@ -728,12 +728,12 @@ fn __dget(d: &Vec<(String, i64)>, k: &str) -> i64 { d.iter().find(|p| p.0 == k).
 fn __dhas(d: &Vec<(String, i64)>, k: &str) -> bool { d.iter().any(|p| p.0 == k) }
 fn __sat(s: &str, i: i64) -> String { let n = s.chars().count() as i64; let k = if i < 0 { i + n } else { i }; if k < 0 || k >= n { panic!(\"string index out of range\"); } s.chars().skip(k as usize).take(1).collect() }
 fn __sslice(s: &str, a: Option<i64>, b: Option<i64>) -> String { let n = s.chars().count() as i64; let fix = |x: i64| (if x < 0 { x + n } else { x }).clamp(0, n); let (i, j) = (a.map_or(0, fix), b.map_or(n, fix)); s.chars().skip(i as usize).take((j - i).max(0) as usize).collect() }
-fn __title(s: &str) -> String { let mut up = true; let mut o = String::new(); for c in s.chars() { if up { o.extend(c.to_uppercase()); } else { o.extend(c.to_lowercase()); } up = !c.is_alphabetic(); } o }
 fn __sfind(s: &str, t: &str) -> i64 { s.find(t).map_or(-1, |p| s[..p].chars().count() as i64) }
 ");
     s.push_str("fn __pf(x: f64) -> String {\n    if x.fract() == 0.0 && x.abs() < 1e16 { format!(\"{:.1}\", x) } else { format!(\"{}\", x) }\n}\n\n");
     if fn_out.contains("__isdigit(") || main_out.contains("__isdigit(") { s.push_str(include_str!("py_isdigit.in")); }
     if fn_out.contains("__isalpha(") || main_out.contains("__isalpha(") { s.push_str(include_str!("py_isalpha.in")); }
+    if fn_out.contains("__title(") || main_out.contains("__title(") { s.push_str(include_str!("py_title.in")); }
     s.push_str(&fn_out);
     s.push_str("\nfn main() {\n");
     s.push_str(&main_out);
