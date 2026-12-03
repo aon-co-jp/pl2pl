@@ -86,6 +86,7 @@ fn print_stmt(parts: &[Part], nl: bool, u: &mut Uses) -> Result<String, ()> {
 }
 
 fn body(sts: &[St], name: &str, tag: &str, in_main: bool, u: &mut Uses, rep: &mut Vec<String>) -> String {
+    let sts: &[St] = &mini::guard_bounds(sts, tag, rep);
     let mut o = String::new();
     let mut d = 1usize;
     for (i, s) in sts.iter().enumerate() {

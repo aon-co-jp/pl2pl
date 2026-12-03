@@ -950,3 +950,21 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は配列の変換対応、for の上限を本体で変える場合の検出、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: array conversion, detecting loops that change their own bound, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-03 for の上限を本体で変えるループを検出 / Detect loops that change their own bound
+
+**日本語**
+- C の `for` は上限を毎回評価し、Rust の範囲は最初の1回だけ評価する。本体で上限や増分の変数を変えるループを、評価の仕方が違う言語へ変換する場合(`c2py`・`c2f`・`rust2c`・`rust2go`)は、ループの前に TODO を入れてレポートに残す。`c2py` では実行時に `NotImplementedError` で止まる。
+- `c2f`・`rust2c`・`rust2go` の TODO はコメントなので、レポートを見て `while` に直す必要がある。
+- 検出するのはループ本体の代入だけで、関数やポインタ経由の変更は検出しない。
+- 試験: WSL で単体109件と通し試験が成功。Windows でも `cargo test` が成功。
+
+**English**
+- C re-evaluates a `for` bound on every iteration; a Rust range evaluates it once. When a loop body changes a bound or step variable and the target evaluates differently (`c2py`, `c2f`, `rust2c`, `rust2go`), a TODO is placed before the loop and reported. In `c2py` it raises `NotImplementedError` at run time.
+- In `c2f`, `rust2c` and `rust2go` the TODO is only a comment, so check the report and rewrite as `while`.
+- Only assignments in the loop body are detected, not changes made through functions or pointers.
+- Tests: 109 unit tests and the end-to-end tests pass on WSL; `cargo test` passes on Windows.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は配列の変換対応と PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: array conversion and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.

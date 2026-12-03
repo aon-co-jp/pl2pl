@@ -408,6 +408,7 @@ fn range(from: &str, to: &str, incl: bool, down: bool, step: &str, c: &mut Ctx) 
 }
 
 fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: bool, c: &mut Ctx, rep: &mut Vec<String>) -> String {
+    let sts: &[St] = &mini::guard_bounds(sts, tag, rep);
     let mut o = String::new();
     let mut blocks = vec![Block::new(None)];
     blocks[0].names = params.iter().map(|p| p.0.clone()).collect();
@@ -567,6 +568,16 @@ mod tests {
         let src = "int main(void) {\n    int a = 1;\n    if (a == 0) {\n        a = 2;\n    } else if (rand()) {\n        a = 3;\n    }\n    return 0;\n}\n";
         let t = &c2py(src, "a.c", &mut rep)[0].1;
         assert!(t.contains("elif _todo(") && t.contains("def _todo(") && !rep.is_empty(), "{t}");
+    }
+    #[test]
+    fn loop_changing_its_bound_is_flagged() {
+        let mut rep = vec![];
+        let src = "int main(void) {\n    int n = 5;\n    for (int i = 0; i < n; i++) {\n        n -= 1;\n    }\n    return 0;\n}\n";
+        let t = &c2py(src, "a.c", &mut rep)[0].1;
+        assert!(t.contains("raise NotImplementedError") && !rep.is_empty(), "{t}");
+        let mut other = vec![];
+        let sts = mini::c_program(src, "a.c", &mut other).remove(0).3;
+        assert_eq!(mini::guard_bounds(&sts, "c2go", &mut other).len(), sts.len());
     }
     #[test]
     fn comparison_nesting_keeps_parentheses() {
