@@ -216,6 +216,7 @@ fn c_fopen(path: *mut u8, mode: *mut u8) -> *mut CFile {
 fn c_fclose(f: *mut CFile) -> i32 { if !f.is_null() { unsafe { drop(Box::from_raw(f)); } } 0 }
 fn c_fputs(f: *mut CFile, s: &str) -> i32 { use std::io::Write; match unsafe { (*f).w.as_mut() } { Some(w) => { let _ = w.write_all(s.as_bytes()); 0 } None => -1 } }
 fn c_sprintf(d: *mut u8, s: &str) { unsafe { for (i, b) in s.bytes().enumerate() { *d.add(i) = b; } *d.add(s.len()) = 0; } }
+fn c_snprintf(d: *mut u8, n: usize, s: &str) { if n == 0 { return; } let len = s.len().min(n - 1); unsafe { for (i, b) in s.bytes().take(len).enumerate() { *d.add(i) = b; } *d.add(len) = 0; } }
 fn c_fputs_p(s: *mut u8, f: *mut CFile) -> i32 { c_fputs(f, c_str(s)) }
 fn c_fgets(buf: *mut u8, n: i32, f: *mut CFile) -> *mut u8 {
     use std::io::BufRead;
@@ -2001,6 +2002,44 @@ fn rewrite_ptr_params(src: &str) -> String {
     out.join("\n")
 }
 
+/// `void f(char *b, size_t n, const char *fmt, ...)` のように vsnprintf / vsprintf へ渡すだけの関数は、呼び出し側の snprintf / sprintf へ展開する。
+fn inline_vsnprintf_wrappers(src: &str) -> String {
+    let def = Regex::new(r"(?m)^void\s+(\w+)\s*\(\s*char\s*\*\s*(\w+)\s*,\s*(?:size_t\s+(\w+)\s*,\s*)?(?:const\s+)?char\s*\*\s*(\w+)\s*,\s*\.\.\.\s*\)\s*\{[ \t]*\r?\n((?:[^}\n][^\n]*\n|\n)*)\}[ \t]*(?:\r?\n|$)").unwrap();
+    let mut out = src.to_string();
+    for c in def.captures_iter(src) {
+        let (name, buf, fmt) = (&c[1], &c[2], &c[4]);
+        let size = c.get(3).map(|m| m.as_str());
+        let want = match size {
+            Some(n) => format!("vsnprintf({buf},{n},{fmt},"),
+            None => format!("vsprintf({buf},{fmt},"),
+        };
+        let body: Vec<String> = c[5]
+            .lines()
+            .map(|l| l.replace(char::is_whitespace, ""))
+            .filter(|t| !(t.is_empty() || t.starts_with("va_list") || t.starts_with("va_start") || t.starts_with("va_end")))
+            .collect();
+        if body.len() != 1 || !body[0].starts_with(&want) {
+            continue;
+        }
+        let rest = out.replacen(&c[0], "", 1);
+        // 先頭の引数(バッファと、あれば大きさ)。sizeof(a) のような1段の括弧は許す
+        let arg = r"((?:[^,;()\n]|\([^()\n]*\))+),\s*";
+        let lead = if size.is_some() { format!("{arg}{arg}") } else { arg.to_string() };
+        let call = Regex::new(&format!(r#"(?m)^([ \t]*){name}\s*\(\s*{lead}("(?:[^"\\\n]|\\.)*"[^\n]*)\)\s*;"#)).unwrap();
+        let uses = Regex::new(&format!(r"\b{name}\s*\(")).unwrap();
+        if uses.find_iter(&rest).count() != call.find_iter(&rest).count() {
+            continue;
+        }
+        out = call
+            .replace_all(&rest, |m: &regex::Captures| match size {
+                Some(_) => format!("{}snprintf({}, {}, {});", &m[1], &m[2], &m[3], &m[4]),
+                None => format!("{}sprintf({}, {});", &m[1], &m[2], &m[3]),
+            })
+            .into_owned();
+    }
+    out
+}
+
 /// `void f(const char *fmt, ...)` が `va_start` / `vprintf(fmt, ap)` / `va_end` と、`fmt` を使わない `printf` 文だけの
 /// ラッパーのとき、書式が文字列リテラルの呼び出し `f("..", a)` を `printf("..", a)` に展開して関数を消す。
 /// 条件に合わない呼び出しが1つでもあれば何も変えない。
@@ -2195,7 +2234,7 @@ fn rewrite_variadic(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&inline_vprintf_wrappers(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src))))))))))))))));
+    let src_owned = split_index_incr(&simplify_unsigned(&rewrite_ptr_params(&rewrite_variadic(&inline_vsnprintf_wrappers(&inline_vprintf_wrappers(&rewrite_void_cmp(&rewrite_sizeof_deref(&hoist_static_locals(&split_one_liners(&split_one_liners(&join_multiline(&expand_oneline_struct(&expand_enums(&expand_typedef_structs(&expand_fn_macros(&strip_block_comments(src)))))))))))))))));
     let src: &str = &src_owned;
     let func = Regex::new(&format!(r"^({TYPES}|void)(?:\s+|\s*(\*)\s*)(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*\{{?\s*$")).unwrap();
     let multi = Regex::new(&format!(r"^({TYPES})\s+(.+);$")).unwrap();
@@ -2606,14 +2645,20 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = sprintf_re.captures(l) {
             // sprintf(buf, "...", 引数...) → c_sprintf(buf, &format!(...))
             let mut parts = split_args(&c[1]);
-            if l.trim_start().starts_with("snprintf") && parts.len() >= 3 { parts.remove(1); }
+            let limit = if l.trim_start().starts_with("snprintf") && parts.len() >= 3 { Some(parts.remove(1)) } else { None };
             if parts.len() >= 2 {
                 let rest = parts[1..].join(",");
-                emit = fmt(&rest).and_then(|f| match ex(parts[0].trim()) {
-                    Some((e, T::Arr(el, _))) | Some((e, T::Slice(el))) if *el == T::Char => Some(format!("c_sprintf({e}.as_mut_ptr(), &format!({f}));")),
-                    Some((e, T::Raw(el))) if *el == T::Char => Some(format!("c_sprintf({e}, &format!({f}));")),
+                emit = fmt(&rest).and_then(|f| {
+                    // snprintf は大きさで切り詰める(大きさを式にできないときは TODO に残す)
+                    let (func, size) = match &limit {
+                        Some(n) => ("c_snprintf", format!("({}) as usize, ", ex(n.trim())?.0)),
+                        None => ("c_sprintf", String::new()),
+                    };
+                    match ex(parts[0].trim()) {
+                    Some((e, T::Arr(el, _))) | Some((e, T::Slice(el))) if *el == T::Char => Some(format!("{func}({e}.as_mut_ptr(), {size}&format!({f}));")),
+                    Some((e, T::Raw(el))) if *el == T::Char => Some(format!("{func}({e}, {size}&format!({f}));")),
                     _ => None,
-                });
+                }});
             }
         } else if let Some(c) = scanf_re.captures(l) {
             // scanf("%d %lf", &a, &b); → 変数へ代入(`&名前` だけ。空白区切りの数値)
@@ -2751,7 +2796,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     let mut out = annotate_hotspots(&out);
-    let rt_used = ["c_strlen(", "c_strcpy(", "c_strcat(", "c_strcmp(", "c_atoi(", "c_str(", "c_malloc(", "c_calloc(", "c_realloc(", "c_memcpy(", "c_memmove(", "c_memcmp(", "c_strstr(", "c_free(", "c_fopen(", "c_fclose(", "c_fputs", "c_fgets(", "CFile", "c_scan_", "c_alt(", "c_altz(", "c_sprintf("];
+    let rt_used = ["c_strlen(", "c_strcpy(", "c_strcat(", "c_strcmp(", "c_atoi(", "c_str(", "c_malloc(", "c_calloc(", "c_realloc(", "c_memcpy(", "c_memmove(", "c_memcmp(", "c_strstr(", "c_free(", "c_fopen(", "c_fclose(", "c_fputs", "c_fgets(", "CFile", "c_scan_", "c_alt(", "c_altz(", "c_sprintf(", "c_snprintf("];
     if rt_used.iter().any(|k| out.contains(k)) {
         out.push_str(RUNTIME);
     }
