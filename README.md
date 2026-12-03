@@ -604,3 +604,7 @@ English: The earlier approximation differed on 964 (isdigit) and 1458 (isalpha) 
 ## 2026-12-03 py2rust title
 日本語: `str.title()` を Python と同じ規則(大小文字の有無・タイトルケース・語末シグマ)にした。全文字の比較で差は 8 文字(upper も 8 文字、lower は 0)。差の文字は Rust の Unicode が Python(15.0.0)より新しいためと推定(未確認)。34 本すべて一致、cargo test 成功。
 English: `str.title()` now follows Python rules (cased characters, titlecase, final sigma). Over all code points 8 differ (upper: 8, lower: 0), presumably because Rust has newer Unicode data than Python 15.0.0 (unverified). All 34 samples match; cargo test passes.
+
+## 2026-12-03 py2rust title sigma
+日本語: 前回未確認だった語末シグマを確認し、アポストロフィなど「大小文字の判定で無視する文字」を挟む場合の不一致を直した(p35 で Python と一致)。35 本の一括確認は次の実行まで p1〜p34 の 34 本が一致。
+English: Checked the previously unverified final-sigma case and fixed the mismatch when case-ignorable characters (e.g. apostrophe) intervene (p35 matches Python). The batch run covered p1-p34: all 34 match.
