@@ -139,6 +139,8 @@ fn str_ops(e: &str, vars: &HashMap<String, T>) -> String {
         let int = Regex::new(&format!(r"\(\({n}\) as i64\)")).unwrap();
         o = int.replace_all(&o, format!("{n}.trim().parse::<i64>().unwrap()").as_str()).into_owned();
     }
+    // `s[0] * 3`・`s[1:3] * 2` は繰り返し
+    o = Regex::new(r"(__(?:sat|sslice)\((?:[^()]|\([^()]*\))*\))\s*\*\s*(\d+)\b").unwrap().replace_all(&o, "$1.repeat($2)").into_owned();
     let chain = Regex::new(r"((?:to_string|to_uppercase|to_lowercase)\(\)|\.replace\([^()]*\))\.(upper\(\)|lower\(\)|strip\(\)|startswith\(|endswith\()").unwrap();
     loop {
         let next = chain.replace_all(&o, |c: &regex::Captures| {
@@ -161,6 +163,7 @@ fn is_str_bool(e: &str, vars: &HashMap<String, T>) -> bool {
 
 /// 添字・スライス・文字列を返すメソッドの式かどうか。
 fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
+    if Regex::new(r"^(\w+)\[[^\[\]]*\]\s*\*\s*\d+$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
     if Regex::new(r#"^("[^"]*"|'[^']*')\.join\(\w+\)$"#).unwrap().is_match(e.trim()) { return true; }
     if Regex::new(r"^(\w+)\.join\(\w+\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
     Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^\w+\s*\*\s*\d+$")
@@ -633,10 +636,12 @@ impl {} {{
                 else { pargs.push(x); }
             }
             for x in pargs {
-                // `"a" if 条件 else "b"`(両方とも文字列リテラル)
-                if let Some(c) = Regex::new(r#"^("[^"{}\\]*"|'[^'"{}\\]*')\s+if\s+(.+?)\s+else\s+("[^"{}\\]*"|'[^'"{}\\]*')$"#).unwrap().captures(&x) {
+                // `"a" if 条件 else "b"`(分岐は文字列リテラルか str 変数)
+                if let Some(c) = Regex::new(r#"^("[^"{}\\]*"|'[^'"{}\\]*'|\w+)\s+if\s+(.+?)\s+else\s+("[^"{}\\]*"|'[^'"{}\\]*'|\w+)$"#).unwrap().captures(&x).filter(|c| [&c[1], &c[3]].iter().all(|b| b.starts_with(['"', '\'']) || vars.get(*b) == Some(&T::S))) {
                     f.push("{}".into());
-                    a.push(format!("(if {} {{ \"{}\" }} else {{ \"{}\" }})", conv_expr(&Regex::new(r#"'([^'"\\]{2,})'"#).unwrap().replace_all(&c[2], "\"$1\""), T::I, &vars), &c[1][1..c[1].len() - 1], &c[3][1..c[3].len() - 1]));
+                    let br = |b: &str| if b.starts_with(['"', '\'']) { format!("\"{}\"", &b[1..b.len() - 1]) } else { format!("&{b}[..]") };
+                    let cond = Regex::new(r#"'([^'"\\]{2,})'"#).unwrap().replace_all(&c[2], "\"$1\"").into_owned();
+                    a.push(format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&cond, T::I, &vars), br(&c[1]), br(&c[3])));
                 } else
                 if let Some(r) = list_repr(&x) {
                     f.push("{}".into());
