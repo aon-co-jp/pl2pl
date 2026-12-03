@@ -834,3 +834,37 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **日本語**: Go の生成物は本文64KiB超に 400 ではなく 413 を返すよう修正。Go 1.22 で `go vet`・ビルドし、呼び出し成功と 413 を確認。`--backend rpoem` の生成物もリリースビルドが通りました(`RPOEM_DIR` に RPoem の場所を指定)。`cargo test` 103件成功。
 
 **English**: Go output now returns 413 (was 400) for bodies over 64 KiB. With Go 1.22 it passes `go vet`, builds, answers the call and returns 413. `--backend rpoem` output also builds in release mode (point `RPOEM_DIR` at RPoem). `cargo test`: 103 passed.
+
+## 方針: 変換後のソースの品質 / Policy: quality of converted source (2026-12-03)
+
+**日本語**(ユーザー指示。pl2pl の出力と pl2pl 自体の両方に適用)
+- 読みやすさと保守: 人が読んで直せる形にする。小さい関数、意味の分かる名前、必要な所だけの短いコメント、整形済み(`rustfmt` などで通る形)。
+- 高速: 不要な依存や処理を足さない。Rust・RPoem・RPoRea・RMojo などの速い組み合わせを優先して選べるようにする。
+- 高セキュリティ: 依存は版の系列を固定し、本文の大きさの上限、待ち受けは 127.0.0.1、`nosniff`、秘密を書かない、新しい REST は作らない(Connect のみ)。
+- 開発効率: そのままビルドして動き、手直しの場所が分かること。変換できない所は黙って捨てず報告する。
+- 現状: 既存の出力すべてがこの方針を満たすことは未確認です。出力を直すたびに実際にビルド・実行して確かめます。
+
+**English** (user instruction; applies to pl2pl's output and to pl2pl itself)
+- Readable and maintainable: people must be able to read and change it. Small functions, meaningful names, short comments only where needed, formatter-clean.
+- Fast: no unneeded dependencies or work; prefer making fast stacks (Rust, RPoem, RPoRea, RMojo) selectable.
+- Secure: pinned release lines, request body limits, bind to 127.0.0.1, `nosniff`, no secrets, no new REST (Connect only).
+- Productive: builds and runs as generated, with clear places to edit; anything not converted is reported, never silently dropped.
+- Status: not every existing output has been checked against this. Each change to an output is verified by building and running it.
+
+## 2026-12-03 RPoem・RPoRea の生成物の不具合を修正 / Fixed generated RPoem and RPoRea apps
+
+**日本語**
+- 画面が配信されなかった(`/` が400)ので、`web/` をバイナリに埋め込んで配るようにした。
+- 大きすぎる本文を拒否していなかったので、64KiB の上限を追加した。
+- COBOL からの経路で `Cargo.toml` の `[lib]` が重複してビルドできなかったのを直した。
+- WSL で確認: C の橋渡し(rpoem・rporea)と COBOL(rpoem)をビルドして呼び出し成功、画面200、超過は413(分割送信は429)。Go の生成物もビルドして呼び出し・413・画面200。試験103件成功。
+- 注意: Linux の COBOL→RPoem は環境変数 `RPOEM_DIR` が必要(COBOL_to の既定が `F:/RPoem`)。生成物は RPoem などを隣のフォルダーに置く前提。整形(`rustfmt`)は未確認。
+
+**English**
+- The web page was not served (`/` returned 400); `web/` is now embedded in the binary and served.
+- Oversized bodies were accepted; added a 64 KiB limit.
+- The COBOL path produced a duplicate `[lib]` in `Cargo.toml` and could not build; fixed.
+- Verified on WSL: the C bridge (rpoem, rporea) and COBOL (rpoem) build and answer calls, the page returns 200, oversized bodies get 413 (chunked ones 429). The Go output also builds, answers, returns 413 and serves the page. 103 tests pass.
+- Note: COBOL to RPoem on Linux needs `RPOEM_DIR` (COBOL_to defaults to `F:/RPoem`). The output expects RPoem and siblings next to it. `rustfmt` cleanliness is unverified.
+
+**再開メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` の末尾と pl2pl の POLICY を読み、変換系(RFastAPI+RMojo、RPoem、RPoRea、2RPoRea、Reaxt、言語間変換)を優先して、生成物を実際にビルド・実行して確かめながら 2026-12-03 21:00 まで確認なしで進めてください。残り: 生成物の整形、COBOL_to の `F:/RPoem` 既定、rfastapi・fastapi の出力確認、脆弱性通知(後回し)。 / Continuing: read the end of `F:\runo\PORTING.md` and pl2pl's POLICY, prioritize the converters, verifying outputs by building and running them, until 2026-12-03 21:00 without asking. Open: formatting of outputs, COBOL_to's `F:/RPoem` default, checking rfastapi/fastapi output, dependency alerts (lower priority).
