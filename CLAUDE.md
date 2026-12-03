@@ -746,3 +746,7 @@ English: Added `printf(tbl[i], ...)` with a string-literal table (index a variab
 ## 2026-12-03 c2rust table index expressions
 日本語: 書式の配列の添字に、副作用の無い式(例 `rows[(j + 1) % 3]`)を使えるようにした。tblfmt.c で gcc と出力一致、cargo test 成功。`++`・関数呼び出し・入れ子の添字は未対応。
 English: Side-effect-free expression indexes into format tables (e.g. `rows[(j + 1) % 3]`) now work. tblfmt.c matches gcc output; cargo test passes. `++`, function calls and nested indexing are not supported.
+
+## 2026-12-03 py2rust floor division
+日本語: 小数の式の中の `//` が通常の割り算になる誤りを直した(床への切り捨て)。float 注釈の引数に整数の式を渡す形も確認(p36)。37 本すべて一致、cargo test 成功。未対応: float 引数へ `abs(n) // 2` のように整数関数を含む式を渡す形。
+English: Fixed `//` inside float expressions turning into plain division (now floors). Integer expressions passed to float-annotated parameters checked (p36). All 37 samples match; cargo test passes. Not supported: passing expressions with integer functions, e.g. `abs(n) // 2`, to float parameters.
