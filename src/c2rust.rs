@@ -3088,6 +3088,18 @@ fn split_index_incr(src: &str) -> String {
 /// 32ビットの `unsigned` のスカラー変数は、代入の行で下位32ビットに丸めて C の折り返しを再現する。
 /// (式の途中の値、`unsigned long`、配列・構造体の要素・引数・戻り値は対象外。)
 fn mask_unsigned32(src: &str) -> String {
+    // `unsigned int` は `unsigned` に揃え、`unsigned a = 1, b;` と `x -= 1; y++;` は1行1文に分ける(括弧・文字列の無い行だけ)
+    // 行頭の宣言だけ(`typedef unsigned int X;` は後段の別名処理が必要とするので触らない)
+    let src = Regex::new(r"(?m)^([ \t]*)unsigned[ \t]+int\b").unwrap().replace_all(src, "${1}unsigned").into_owned();
+    let multi = Regex::new(r#"(?m)^([ \t]*)(unsigned|uint32_t)[ \t]+([^;(){}\[\]"'*\n]+,[^;(){}\[\]"'*\n]*(?:\*[^;(){}\[\]"'\n]*)?);[ \t]*$"#).unwrap();
+    let src = multi
+        .replace_all(&src, |c: &regex::Captures| c[3].split(',').map(|d| format!("{}{} {};", &c[1], &c[2], d.trim())).collect::<Vec<_>>().join("\n"))
+        .into_owned();
+    let stmts = Regex::new(r#"(?m)^([ \t]*)([^;(){}"'#/\n]+;(?:[ \t]*[^;(){}"'#/\n]+;)+)[ \t]*$"#).unwrap();
+    let src = stmts
+        .replace_all(&src, |c: &regex::Captures| c[2].split(';').map(str::trim).filter(|s| !s.is_empty()).map(|s| format!("{}{s};", &c[1])).collect::<Vec<_>>().join("\n"))
+        .into_owned();
+    let src = src.as_str();
     let decl = Regex::new(r"(?m)^[ \t]*(?:unsigned(?:[ \t]+int)?|uint32_t)[ \t]+(\w+)[ \t]*(?:=[^;,\n]*)?;").unwrap();
     let mut names: Vec<String> = decl.captures_iter(src).map(|c| c[1].to_string()).collect();
     names.sort();
