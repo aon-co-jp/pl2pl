@@ -2036,9 +2036,12 @@ fn literal_printf_formats(src: &str) -> String {
         if written.is_match(&table.replace_all(&out, "")) {
             continue;
         }
-        let call = Regex::new(&format!(r"\bprintf\s*\(\s*{name}\s*\[\s*(\w+)\s*\]\s*((?:,[^;\n]*)?)\)\s*;")).unwrap();
+        let call = Regex::new(&format!(r"\bprintf\s*\(\s*{name}\s*\[\s*((?:\w|\s|[-+*/%()])+?)\s*\]\s*((?:,[^;\n]*)?)\)\s*;")).unwrap();
         out = call
             .replace_all(&out, |m: &regex::Captures| {
+                if m[1].contains("++") || m[1].contains("--") || Regex::new(r"[A-Za-z_]\w*\s*\(").unwrap().is_match(&m[1]) {
+                    return m[0].to_string();
+                }
                 let arms: Vec<String> = texts
                     .iter()
                     .enumerate()
