@@ -76,6 +76,9 @@ impl<'a> Types<'a> {
         ("pl_fmtd", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
         ("pl_fmtl", vec![Some(Ty::Str), Some(Ty::Long)], Ty::Str),
         ("pl_fmtf", vec![Some(Ty::Str), Some(Ty::Double)], Ty::Str),
+        ("pl_fmtx", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
+        ("pl_fmtlx", vec![Some(Ty::Str), Some(Ty::Long)], Ty::Str),
+        ("pl_chr", vec![Some(Ty::Int)], Ty::Str),
         ("pl_pad", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
         ("pl_trunc", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str), ("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double), ("pl_arg", vec![Some(Ty::Int)], Ty::Str)];
         units

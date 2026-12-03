@@ -166,11 +166,11 @@ fn lower_strlen(src: &str) -> String {
     call.replace_all(src, "pl_len($1)").into_owned()
 }
 
-/// `sprintf` の書式を連結の式にする。扱うのは `%s`・`%d`・`%ld`・`%lld`・`%f`・`%lf`・`%%` と、
-/// フラグ(`-` `+` 空白 `0`)・幅・小数の桁(`%f` と `%s`)だけで、他(`*`・`#`・`%x` など)は `None`。
+/// `sprintf` の書式を連結の式にする。扱うのは `%s`・`%c`・`%d`・`%ld`・`%lld`・`%x`・`%X`(`l`・`ll` 付きも)・
+/// `%f`・`%lf`・`%%` と、フラグ(`-` `+` 空白 `0`)・幅・小数の桁(`%f` と `%s`)だけで、他(`*`・`#` など)は `None`。
 fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
     let text = Regex::new(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
-    let spec = Regex::new(r"%([-+ 0]*)(\d{0,3})(\.\d{0,3})?(lld|ld|d|lf|f|s|%)?").unwrap();
+    let spec = Regex::new(r"%([-+ 0]*)(\d{0,3})(\.\d{0,3})?(lld|ld|d|llx|llX|lx|lX|x|X|lf|f|s|c|%)?").unwrap();
     let (mut parts, mut lit, mut last, mut k) = (vec![], String::new(), 0, 0);
     for m in spec.captures_iter(fmt) {
         let w = m.get(0).unwrap();
@@ -191,6 +191,23 @@ fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
         let plain = flags.is_empty() && width.is_empty() && prec.is_empty();
         let number = |helper: &str, c: &str| format!("{helper}(\"%{flags}{width}{prec}{c}\", {a})");
         let part = match conv {
+            "c" if prec.is_empty() && flags.chars().all(|c| c == '-') => {
+                // 文字定数はそのまま文字列にする。式は1バイトの文字にする
+                let ch = Regex::new(r#"^'([ !#-&(-\[\]-~])'$"#).unwrap();
+                let s = match ch.captures(a) {
+                    Some(c) => format!("\"{}\"", &c[1]),
+                    None if a.starts_with('\'') => return None,
+                    None => format!("pl_chr({a})"),
+                };
+                match width.parse::<u32>() {
+                    Ok(n) => format!("pl_pad({s}, {}{n})", if flags.is_empty() { "" } else { "-" }),
+                    Err(_) => s,
+                }
+            }
+            "x" | "X" | "lx" | "lX" | "llx" | "llX" if prec.is_empty() && flags.chars().all(|c| c == '-' || c == '0') => {
+                let helper = if conv.len() == 1 { "pl_fmtx" } else { "pl_fmtlx" };
+                number(helper, &conv[conv.len() - 1..])
+            }
             "s" if text.is_match(a) && flags.chars().all(|c| c == '-') => {
                 // 幅と桁は C と同じくバイト数で数えるので、出力先の書式には任せない
                 let mut s = a.clone();
