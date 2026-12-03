@@ -186,12 +186,14 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     }
     let (j, c, py, ph) = detect(dir);
     let mut code = 0;
-    if st.backend == "go" && (j + c + py.len() + ph > 0 || legacy.is_empty()) {
-        eprintln!("go は今のところ橋渡し(C/C++/Fortran/Go/Python/PHP のプログラム)だけに対応です(COBOL・Java・Web フレームワークの変換結果に Go 出力は未実装)。/ The go backend currently supports only the program bridge (C/C++/Fortran/Go/Python/PHP); Go output for converted COBOL, Java and web frameworks is not implemented yet.");
+    if st.backend == "go" && (j + py.len() + ph > 0 || (c == 0 && legacy.is_empty())) {
+        eprintln!("go は COBOL とプログラムの橋渡し(C/C++/Fortran/Go/Python/PHP)に対応です(Java・Web フレームワークの変換結果に Go 出力は未実装)。/ The go backend currently supports COBOL and the program bridge (C/C++/Fortran/Go/Python/PHP); Go output for converted Java and web frameworks is not implemented yet.");
         return 2;
     }
     if j + c + py.len() + ph > 0 || legacy.is_empty() {
-        code = run(dir, out, st.converter_target(), dry);
+        // go の COBOL は Rust に変換してから Go の入口で呼ぶ
+        let target = if st.backend == "go" { "rust-poem" } else { st.converter_target() };
+        code = run(dir, out, target, dry);
     }
     if dry || code != 0 {
         if dry && !legacy.is_empty() {
@@ -201,7 +203,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     }
     let cobol_out = out.join("cobol");
     if cobol_out.is_dir() {
-        let n = crate::stack::scaffold(&cobol_out, st);
+        let n = if st.backend == "go" { crate::stack::scaffold_cobol_go(&cobol_out, st) } else { crate::stack::scaffold(&cobol_out, st) };
         println!("COBOL: 骨組みを {n} ファイル書きました → {}", cobol_out.display());
     }
     if !legacy.is_empty() {

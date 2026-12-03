@@ -477,18 +477,8 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         w(out, "app.py", &app);
         w(out, "requirements.txt", PY_REQUIREMENTS);
     } else if s.backend == "go" {
-        // Go: 標準ライブラリだけの net/http。Connect 形式 POST /cobol_to.Program/Run、登録表の実行ファイルを呼ぶ。
-        let mut m = String::from(include_str!("templates/go_main.go"));
-        m.push_str("var programs = map[string]string{\n");
-        // gofmt と同じく、値の列をそろえる
-        let width = progs.iter().map(|(name, _, _)| name.chars().count()).max().unwrap_or(0);
-        for (name, _, _) in progs {
-            let pad = " ".repeat(width - name.chars().count());
-            m.push_str(&format!("\t\"{name}\": {pad}\"bin/{name}\",\n"));
-        }
-        m.push_str("}\n");
-        w(out, "main.go", &m);
-        w(out, "go.mod", "module legacyweb\n\ngo 1.21\n");
+        let names: Vec<&str> = progs.iter().map(|(name, _, _)| name.as_str()).collect();
+        write_go_entry(out, &names);
     } else {
         let mut lib = String::from(include_str!("templates/legacy_lib.rs"));
         lib.push_str("pub const PROGRAMS: &[(&str, fn() -> String)] = &[\n");
@@ -505,6 +495,54 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
     }
     n += scaffold(out, s);
     n
+}
+
+/// Go の入口: 標準ライブラリだけの net/http。Connect 形式 POST /cobol_to.Program/Run、登録表の実行ファイル(bin/名前)を呼ぶ。
+fn write_go_entry(out: &Path, names: &[&str]) {
+    let mut m = String::from(include_str!("templates/go_main.go"));
+    m.push_str("var programs = map[string]string{\n");
+    // gofmt と同じく、値の列をそろえる
+    let width = names.iter().map(|name| name.chars().count()).max().unwrap_or(0);
+    for name in names {
+        let pad = " ".repeat(width - name.chars().count());
+        m.push_str(&format!("\t\"{name}\": {pad}\"bin/{name}\",\n"));
+    }
+    m.push_str("}\n");
+    w(out, "main.go", &m);
+    w(out, "go.mod", "module legacyweb\n\ngo 1.21\n");
+}
+
+/// COBOL_to の登録表(`    ("hello", programs::hello::run),`)からプログラム名を読む。
+fn registered_programs(lib_rs: &str) -> Vec<String> {
+    lib_rs
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("(\"")?.split_once("\", programs::"))
+        .map(|(name, _)| name.to_string())
+        .filter(|name| name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-'))
+        .collect()
+}
+
+/// COBOL × go: 変換後の Rust を小さな実行ファイルにし、Go の入口から呼ぶ。
+pub fn scaffold_cobol_go(out: &Path, s: &Stack) -> usize {
+    let lib = std::fs::read_to_string(out.join("src/lib.rs")).unwrap_or_default();
+    let names = registered_programs(&lib);
+    w(out, "src/bin/runner.rs", include_str!("templates/cobol_runner.rs"));
+    let cargo = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
+    // 親フォルダーの workspace に巻き込まれないようにする
+    w(out, "Cargo.toml", &format!("{}\n\n[lib]\nname = \"cobol_to_out\"\n\n[workspace]\n", cargo.trim_end()));
+    let mut build = String::from("#!/bin/sh\n# 変換した COBOL(Rust)をビルドする(cargo が必要)\nset -e\ncd \"$(dirname \"$0\")\"\ncargo build --release --bin runner --target-dir target\nmkdir -p bin\n");
+    for name in &names {
+        build.push_str(&format!("printf '#!/bin/sh\\nexec \"$(dirname \"$0\")/../target/release/runner\" {name}\\n' > bin/{name}\nchmod +x bin/{name}\n"));
+    }
+    w(out, "build.sh", &build);
+    write_go_entry(out, &names.iter().map(String::as_str).collect::<Vec<_>>());
+    // 画面と DB の雛形だけを足す(Rust の入口は作らない)
+    let web = Stack { backend: "rust-axum".into(), frontend: s.frontend.clone(), db: s.db.clone() };
+    let converted = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
+    let n = scaffold(out, &web);
+    let _ = std::fs::remove_file(out.join("src/main.rs"));
+    w(out, "Cargo.toml", &converted);
+    n + 4
 }
 
 /// Go の backend は main.go を自分で書くので、画面(web/)と DB の雛形だけを足す。
@@ -554,6 +592,11 @@ end program h
         assert!(names.contains(&"a_python".to_string()) && names.contains(&"w_x".to_string()));
         assert_eq!(sh_quote("a'b"), r"'a'\''b'");
         let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test]
+    fn registry_names() {
+        let lib = "pub const PROGRAMS: &[(&str, fn() -> String)] = &[\n    (\"hello\", programs::hello::run),\n    (\"a;b\", programs::a::run),\n];\n";
+        assert_eq!(registered_programs(lib), ["hello"]);
     }
     #[test]
     fn python_requirements_keep_fastapi() {

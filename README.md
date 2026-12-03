@@ -864,3 +864,19 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL × go、PHP の実行確認(試験環境に php-cli が必要)、引数・入力・混在プロジェクトの試験です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 02:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: COBOL with go, running the PHP bridge (needs php-cli in the test environment), and tests with arguments, input and mixed projects. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 02:00.
+
+## 2026-12-03 COBOL × go に対応 / COBOL with the go backend
+
+**日本語**
+- `pl2pl web <dir> --backend go` が COBOL に対応。COBOL_to で Rust に変換し、小さな実行ファイルにして Go の入口から呼ぶ。`sh build.sh` のあと `go run .`。実行には cargo と go の両方が必要。
+- 実測(WSL): COBOL × go と C × go が呼び出し200・無い名前404・画面200・大きい本文413。rust-axum も再確認。pl2pl の単体試験102件成功。直前までの記録の「COBOL × go は未対応」はこれで解消。
+- 未対応・未確認: Java と Web フレームワークの変換結果の go 出力は未対応。PHP の実行は未確認(試験環境に PHP なし)。ファイル入出力や SQL を使う COBOL の go 出力は未確認。
+
+**English**
+- `pl2pl web <dir> --backend go` now handles COBOL: COBOL_to converts it to Rust, which is built into a small executable and called from the Go entry point. Run `sh build.sh`, then `go run .`. Both cargo and go are required.
+- Verified on WSL: COBOL and C with go give call 200, unknown name 404, page 200 and large body 413; rust-axum rechecked. 102 pl2pl unit tests pass. This resolves the earlier "COBOL with go is unsupported".
+- Unsupported / unverified: go output for converted Java and web frameworks; running the PHP bridge (no PHP in the test environment); COBOL using file I/O or SQL with go.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は引数・入力を持つプログラム、複数言語の混在、ファイル入出力や SQL を使う COBOL の試験、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 02:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: programs with arguments or input, mixed-language projects, COBOL with file I/O or SQL, and running the PHP bridge (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 02:00.
