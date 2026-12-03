@@ -6,6 +6,8 @@ use std::process::{Command, Stdio};
 
 /// 組がそろう間だけ繰り返す loop.c 用
 const LOOP_INPUTS: [&str; 4] = ["1 2\n3 4\n-1 9\n5 5\n", "7 8 9", "", "1 2 x"];
+/// getc.c 用。日本語(複数バイト)と区切りの `!` を含む
+const GETC_INPUTS: [&str; 4] = ["abc 123\nde f9\n", "x日本語 7\n!残り EOF\n", "", "q"];
 /// 空・途中で切れる・改行と空白が混ざる入力
 const INPUTS: [&str; 4] = ["3 1.5\n1 2 3\n42\n", "2 2\n10\n\n   20", "", "4 1.0\n5\n"];
 
@@ -37,6 +39,7 @@ fn stdin_outputs_match() {
     for (name, inputs) in [("sum", INPUTS), ("loop", LOOP_INPUTS), ("strvar", INPUTS), ("strfn", INPUTS), ("strret", INPUTS), ("chararr", INPUTS), ("strlen", INPUTS), ("strcpy", INPUTS), ("sprintf", INPUTS), ("sprintffmt", INPUTS), ("sprintfxc", INPUTS), ("sprintfuog", INPUTS), ("printffmt", INPUTS), ("charlit", INPUTS), ("charvar", INPUTS), ("charfn", INPUTS), ("strncpy", INPUTS)] {
         compare(name, inputs);
     }
+    compare("getc", GETC_INPUTS);
 }
 
 fn compare(name: &str, inputs: [&str; 4]) {

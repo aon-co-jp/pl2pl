@@ -609,7 +609,8 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
 const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
 /// `mini::lower_args` が使う補助関数: (名前, 戻り値の型, 定義)
-const ARGS: [(&str, Ty, &str); 16] = [
+const ARGS: [(&str, Ty, &str); 17] = [
+    ("pl_getchar", Ty::Int, "# keep raw bytes intact when they are written back one at a time\nsys.stdout.reconfigure(errors=\"surrogateescape\")\n\n\ndef pl_getchar():\n    \"\"\"One byte from stdin like C getchar, -1 at end of input.\"\"\"\n    b = sys.stdin.buffer.read(1)\n    return b[0] if b else -1\n"),
     ("pl_char", Ty::Int, "def pl_char(n):\n    \"\"\"Wrap like assigning to a C signed char.\"\"\"\n    return ((int(n) + 128) & 0xFF) - 128\n"),
     ("pl_fmtx", Ty::Str, "def pl_fmtx(f, n):\n    \"\"\"Like C %x: a negative int shows as 32-bit two's complement.\"\"\"\n    return f % (n & 0xFFFFFFFF)\n"),
     ("pl_fmtlx", Ty::Str, "def pl_fmtlx(f, n):\n    \"\"\"Like C %lx: a negative long shows as 64-bit two's complement.\"\"\"\n    return f % (n & 0xFFFFFFFFFFFFFFFF)\n"),

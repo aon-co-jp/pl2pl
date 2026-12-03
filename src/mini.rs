@@ -398,6 +398,20 @@ fn char_vars_in(unit: &str) -> String {
     Regex::new(r"\bfor[ \t]*\([ \t]*char[ \t]+").unwrap().replace_all(&out, "for (int ").into_owned()
 }
 
+/// `getchar()` と `EOF` を `pl_getchar()`(読めなければ -1)にし、`while ((c = getchar()) != EOF) {` の形は
+/// 先頭で読んで条件が外れたら抜ける繰り返しにする。`scanf` と混ぜると読み位置がずれるので変えない。
+fn lower_getchar(src: &str) -> String {
+    let call = Regex::new(r"\bgetchar[ \t]*\([ \t]*\)").unwrap();
+    if !call.is_match(src) || Regex::new(r"\bscanf[ \t]*\(").unwrap().is_match(src) {
+        return src.to_string();
+    }
+    let eof = Regex::new(r#""(?:[^"\\\n]|\\.)*"|\bEOF\b"#).unwrap();
+    let src = eof.replace_all(src, |c: &regex::Captures| if &c[0] == "EOF" { "-1".to_string() } else { c[0].to_string() });
+    let src = call.replace_all(&src, "pl_getchar()");
+    let head = Regex::new(r"(?m)^([ \t]*)while[ \t]*\([ \t]*\([ \t]*([A-Za-z_]\w*)[ \t]*=[ \t]*pl_getchar\(\)[ \t]*\)[ \t]*([!=<>]=?[^{]*)\)[ \t]*\{[ \t\r]*$").unwrap();
+    head.replace_all(&src, "${1}while (1 == 1) {\n${1}    ${2} = pl_getchar();\n${1}    if (!(${2} ${3})) {\n${1}        break;\n${1}    }").into_owned()
+}
+
 /// 配列 `v`(大きさ `size`)へ書き込む1行の文を代入にする。扱えない形は `None`。
 fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
     let body = line.trim().strip_suffix(");")?;
@@ -554,7 +568,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_putchar(&lower_chars(src))))));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_putchar(&lower_chars(src)))))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {
