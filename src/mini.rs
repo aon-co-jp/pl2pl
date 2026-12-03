@@ -147,6 +147,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 
 /// C のプログラム全体を関数ごとに読む(`main` だけのときは `main` 1 つ)。
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
+    let src = &expand_defines(src, name, rep);
     let units = c_units(src);
     if units.len() < 2 {
         return vec![("main".to_string(), vec![], None, parse_c_with(src, name, rep, true))];
@@ -253,14 +254,73 @@ fn scanf_stmt(line: &str) -> Option<St> {
 
 // ---------------- C → 中間表現 ----------------
 
+/// 数値の `#define 名前 値` を、使う場所へ書き込む(行数は変えない)。
+/// 引数つきマクロ、数値の式でない値、同じ名前の再定義や `#undef` は書き換えずに知らせる。
+pub(crate) fn expand_defines(src: &str, name: &str, rep: &mut Vec<String>) -> String {
+    let define = Regex::new(r"^\s*#\s*define\s+([A-Za-z_]\w*)(\(?)(.*)$").unwrap();
+    let undef = Regex::new(r"^\s*#\s*undef\s+([A-Za-z_]\w*)").unwrap();
+    let number = Regex::new(r"^(\d+(\.\d+)?|\.\d+)$").unwrap();
+    let simple = Regex::new(r"^[-+*/%() \t.0-9A-Za-z_]+$").unwrap();
+    // 文字列・文字は読み飛ばし、名前だけを置き換える
+    let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d[\w.]*|\b[A-Za-z_]\w*"#).unwrap();
+    let word = Regex::new(r"\b[A-Za-z_]\w*").unwrap();
+    let mut values: HashMap<String, String> = HashMap::new();
+    let mut banned: Vec<String> = undef_names(src, &define, &undef);
+    banned.dedup();
+    let mut out = String::new();
+    for (i, line) in src.lines().enumerate() {
+        let replace = |t: &str, values: &HashMap<String, String>| token.replace_all(t, |c: &regex::Captures| values.get(&c[0]).cloned().unwrap_or_else(|| c[0].to_string())).into_owned();
+        if let Some(c) = define.captures(line) {
+            let key = c[1].to_string();
+            let body = c[3].split("//").next().unwrap_or("").split("/*").next().unwrap_or("").trim();
+            if !body.is_empty() {
+                let value = replace(body, &values);
+                let known = word.find_iter(&value).all(|m| value[..m.start()].ends_with(|ch: char| ch.is_ascii_digit()));
+                if c[2].is_empty() && !banned.contains(&key) && simple.is_match(&value) && known {
+                    let value = if number.is_match(&value) { value } else { format!("({value})") };
+                    values.insert(key, value);
+                } else {
+                    rep.push(format!("{name}:{}: #define は未対応 `{key}`", i + 1));
+                }
+            }
+        } else if line.trim_start().starts_with('#') {
+            out.push_str(line);
+        } else {
+            out.push_str(&replace(line, &values));
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// `#undef` される名前と、2 回以上定義される名前。
+fn undef_names(src: &str, define: &Regex, undef: &Regex) -> Vec<String> {
+    let mut seen: Vec<String> = vec![];
+    let mut bad = vec![];
+    for line in src.lines() {
+        if let Some(c) = define.captures(line) {
+            let key = c[1].to_string();
+            if seen.contains(&key) {
+                bad.push(key);
+            } else {
+                seen.push(key);
+            }
+        } else if let Some(c) = undef.captures(line) {
+            bad.push(c[1].to_string());
+        }
+    }
+    bad.sort();
+    bad
+}
+
 pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
-    parse_c_with(src, name, rep, false)
+    parse_c_with(&expand_defines(src, name, rep), name, rep, false)
 }
 
 pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
     let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
-    let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*[^)]+|-=\s*[^)]+)\s*\)\s*\{$").unwrap();
+    let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*(?:\([^()]*\)|[^()]+)|-=\s*(?:\([^()]*\)|[^()]+))\s*\)\s*\{$").unwrap();
     let whilere = Regex::new(r"^while\s*\((.*)\)\s*\{$").unwrap();
     let ifre = Regex::new(r"^(\}\s*else\s+)?if\s*\((.*)\)\s*\{$").unwrap();
     let elsere = Regex::new(r"^\}\s*else\s*\{$").unwrap();
@@ -331,6 +391,12 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
             let step = match s {
                 "++" | "--" => "1".to_string(),
                 _ => s[2..].trim().to_string(),
+            };
+            // `i += -2` は `i -= 2` と同じ
+            let negative = step.trim_matches(['(', ')']).trim().strip_prefix('-').map(|n| n.trim().to_string());
+            let step = match negative {
+                Some(n) if !n.is_empty() && n.chars().all(|ch| ch.is_ascii_digit()) => n,
+                _ => step,
             };
             out.push(St::For { var: v.into(), from: a.into(), to: b.into(), incl: cmp.ends_with('='), down, step });
             depth += 1;
@@ -1643,6 +1709,7 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
 }
 
 pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String> {
+    let src = &expand_defines(src, name, rep);
     let units = c_units(src);
     if units.len() < 2 {
         return None;
