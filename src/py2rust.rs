@@ -81,6 +81,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         if want == T::F { format!("f64::powf({}, {} as f64)", &c[1], &c[2]) } else { format!("i64::pow({}, {} as u32)", &c[1], &c[2]) }
     }).into_owned();
     s = Regex::new(r"(-?\w+|\([^()]*\))\s*%\s*(\w+)").unwrap().replace_all(&s, "i64::rem_euclid($1, $2)").into_owned();
+    let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| if vars.get(&c[1]) == Some(&T::S) { format!("({}.chars().count() as i64)", &c[1]) } else { c[0].to_string() }).into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
     str_args(&list_fix(&fill_defaults(&s)))
 }
@@ -150,6 +151,10 @@ fn strip_hints(src: &str) -> String {
             .map(|p| p.split_once(':').is_some_and(|(_, t)| t.split('=').next().unwrap_or("").trim() == "float")).collect();
         let sl: Vec<bool> = c[2].split(',').map(str::trim).filter(|p| !p.is_empty() && *p != "self")
             .map(|p| p.split_once(':').is_some_and(|(_, t)| t.split('=').next().unwrap_or("").trim() == "str")).collect();
+        if &c[1] == "__init__" {
+            let names: Vec<&str> = c[2].split(',').map(|p| p.split([':', '=']).next().unwrap_or("").trim()).filter(|p| !p.is_empty() && *p != "self").collect();
+            SPARAMS.with(|m| m.borrow_mut().insert(format!("__init__:{}", names.join(",")), sl.clone()));
+        }
         SPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), sl));
         FPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), fl));
     }
@@ -259,6 +264,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 let mut idx = vec![];
                 for (k, p) in c[2].split(',').map(|x| x.trim().split('=').next().unwrap().trim()).filter(|x| !x.is_empty()).enumerate() {
                     let e = regex::escape(p);
+                    if is_sparam(&c[1], k) { continue; }
                     if Regex::new(&format!(r"len\({e}\)|\b{e}\[|for\s+\w+\s+in\s+{e}\s*:|\b{e}\.append\(|sum\({e}\)")).unwrap().is_match(&body) { idx.push(k); }
                 }
                 if !idx.is_empty() { LISTPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), idx)); }
@@ -294,6 +300,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         }
                         let key = format!("{}::new", &c[1]);
                         DEFAULTS.with(|m| m.borrow_mut().insert(key.clone(), dflt));
+                        let ik = format!("__init__:{}", params.join(","));
+                        let sl: Vec<bool> = (0..params.len()).map(|k| is_sparam(&ik, k)).collect();
+                        SPARAMS.with(|m| m.borrow_mut().insert(key.clone(), sl));
                         PNAMES.with(|m| m.borrow_mut().insert(key, names));
                         let ib = indent_of(l2);
                         let mut k = j + 1;
@@ -356,8 +365,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         let pad = if joined { String::new() } else { "    ".repeat(depth + if infn { 0 } else { 1 }) };
         let pad = if joined { pad } else { pad };
         if let Some(c) = clsre.captures(t) {
-            let (_, fields) = &classes[&c[1].to_string()];
-            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') { "String" } else { "i64" })).collect();
+            let (ps, fields) = &classes[&c[1].to_string()];
+            let key = format!("{}::new", &c[1]);
+            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else { "i64" })).collect();
             fn_out.push_str(&format!("#[derive(Clone)]
 struct {} {{ {} }}
 impl {} {{
@@ -373,8 +383,9 @@ impl {} {{
                 // 直前の class の new を作る
                 let (cn, (_, fields)) = classes.iter().find(|(_, (p, _))| *p == ps).map(|(k, v)| (k.clone(), v.clone())).unwrap();
                 let _ = cn;
-                let plist: Vec<String> = ps.iter().map(|p| format!("{p}: i64")).collect();
-                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else { format!("{f}: {e}") }).collect();
+                let key = format!("{cn}::new");
+                let plist: Vec<String> = ps.iter().enumerate().map(|(k, p)| format!("{p}: {}", if is_sparam(&key, k) { "String" } else { "i64" })).collect();
+                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else { format!("{f}: {e}") }).collect();
                 fn_out.push_str(&format!("fn new({}) -> Self {{ Self {{ {} }} }}
 ", plist.join(", "), init.join(", ")));
                 skip_ind = Some(ind);
@@ -419,7 +430,7 @@ impl {} {{
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\((.*)\)$").unwrap().captures(t).filter(|c| classes.contains_key(&c[2].to_string())) {
             let args: Vec<String> = split_args(&c[3]).iter().map(|x| conv_expr(x, T::I, &vars)).collect();
             OBJS.with(|o| o.borrow_mut().push(c[1].to_string()));
-            let call = fill_defaults(&format!("{}::new({})", &c[2], args.join(", ")));
+            let call = str_args(&fill_defaults(&format!("{}::new({})", &c[2], args.join(", "))));
             sink.push_str(&format!("{pad}let mut {} = {call};
 ", &c[1]));
         } else if let Some(c) = Regex::new(r"^(\w+\.\w+)\s*(\+|-|\*|//|/|%)?=\s*(.+)$").unwrap().captures(t).filter(|c| c[1].starts_with("self.") || OBJS.with(|o| o.borrow().contains(&c[1].split('.').next().unwrap().to_string()))) {
@@ -532,7 +543,7 @@ impl {} {{
                     f.push("{}".into());
                     a.push(r);
                 } else
-                if Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
+                if (Regex::new(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) || x.ends_with(')') && x.split_once('(').is_some_and(|(n, _)| fns.get(n) == Some(&T::B))) && !x.starts_with('"') && !Regex::new(r"\sif\s").unwrap().is_match(&x) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, ftype(&x, &vars), &vars)));
                 } else
