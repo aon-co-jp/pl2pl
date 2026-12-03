@@ -201,6 +201,10 @@ fn gofmt(src: &str) -> Option<String> {
     o.status.success().then(|| String::from_utf8(o.stdout).ok()).flatten()
 }
 
+const PL_ARGC: &str = "\nfunc pl_argc() int32 {\n\treturn int32(len(os.Args))\n}\n";
+const PL_ATOI: &str = "\n// C の atoi と同じく、先頭の数字だけを読む(読めなければ 0)\nfunc pl_atoi(i int32) int32 {\n\ts := strings.TrimLeft(os.Args[i], \" \\t\\n\")\n\tn := 0\n\tfor n < len(s) && (s[n] >= '0' && s[n] <= '9' || n == 0 && (s[n] == '+' || s[n] == '-')) {\n\t\tn++\n\t}\n\tv, _ := strconv.ParseInt(s[:n], 10, 32)\n\treturn int32(v)\n}\n";
+const PL_ATOF: &str = "\n// C の atof と同じく、数として読める先頭部分を使う(読めなければ 0)\nfunc pl_atof(i int32) float64 {\n\ts := strings.TrimLeft(os.Args[i], \" \\t\\n\")\n\tfor n := len(s); n > 0; n-- {\n\t\tif v, err := strconv.ParseFloat(s[:n], 64); err == nil {\n\t\t\treturn v\n\t\t}\n\t}\n\treturn 0\n}\n";
+
 fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let mut u = Uses::default();
     let mut funcs = String::new();
@@ -221,7 +225,11 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         funcs.push_str(&format!("\nfunc {n}({ps}){r} {{\n{b}}}\n"));
     }
     let mut o = format!("// {}\npackage main\n", crate::i18n::cm("hdr", &[("tool", tag)]));
-    let imports: Vec<&str> = [(u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv")].iter().filter(|x| x.0).map(|x| x.1).collect();
+    let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
+    let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
+    u.os |= !helpers.is_empty();
+    u.strconv |= num;
+    let imports: Vec<&str> = [(u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
     if !imports.is_empty() {
         o.push_str("\nimport (\n");
         for i in imports {
@@ -230,6 +238,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         o.push_str(")\n");
     }
     o.push_str(&funcs);
+    helpers.iter().for_each(|h| o.push_str(h));
     if funcs.contains("b2i(") {
         o.push_str("\n// C と同じく、真は 1、偽は 0\nfunc b2i(b bool) int32 {\n\tif b {\n\t\treturn 1\n\t}\n\treturn 0\n}\n");
     }
@@ -238,7 +247,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
 }
 
 pub fn c2go(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::c_program(src, name, rep), name, "c2go", rep)
+    emit(mini::c_program(&mini::lower_args(src), name, rep), name, "c2go", rep)
 }
 
 pub fn rust2go(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {

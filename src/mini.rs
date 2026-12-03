@@ -142,6 +142,21 @@ fn push_jump(out: &mut Vec<St>, cond: Option<String>, st: St) {
     }
 }
 
+/// `main(int argc, char *argv[])` の `argc`・`atoi(argv[i])`・`atof(argv[i])` を、
+/// 出力先が補助関数を用意する呼び出しに置き換える。文字列としての `argv` は対象外(TODO になる)。
+pub(crate) fn lower_args(src: &str) -> String {
+    let head = Regex::new(r"\bmain\s*\(\s*int\s+argc\s*,\s*(?:const\s+)?char\s*(?:\*\s*argv\s*\[\s*\]|\*\s*\*\s*argv)\s*\)").unwrap();
+    if !head.is_match(src) {
+        return src.to_string();
+    }
+    let src = head.replace(src, "main(void)");
+    let num = Regex::new(r"\b(atoi|atof)\s*\(\s*argv\s*\[([^\[\]]*)\]\s*\)").unwrap();
+    let src = num.replace_all(&src, "pl_${1}(${2})");
+    // 文字列の中の "argc" は書き換えない
+    let word = Regex::new(r#""(?:[^"\\]|\\.)*"|\bargc\b"#).unwrap();
+    word.replace_all(&src, |c: &regex::Captures| if &c[0] == "argc" { "pl_argc()".to_string() } else { c[0].to_string() }).into_owned()
+}
+
 /// 関数ごとの中間表現: (名前, 引数, 戻り値の型, 本体)
 pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 

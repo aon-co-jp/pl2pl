@@ -608,6 +608,12 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
 const SCAN: &str = "_tokens = (w for line in sys.stdin for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
+/// `mini::lower_args` が使う補助関数: (名前, 戻り値の型, 定義)
+const ARGS: [(&str, Ty, &str); 3] = [
+    ("pl_argc", Ty::Int, "def pl_argc():\n    return len(sys.argv)\n"),
+    ("pl_atoi", Ty::Int, "def pl_atoi(i):\n    \"\"\"Leading integer like C atoi, 0 if there is none.\"\"\"\n    s = sys.argv[i].lstrip()\n    n = 0\n    while n < len(s) and (s[n] in \"0123456789\" or (n == 0 and s[n] in \"+-\")):\n        n += 1\n    try:\n        return int(s[:n])\n    except ValueError:\n        return 0\n"),
+    ("pl_atof", Ty::Double, "def pl_atof(i):\n    \"\"\"Longest leading number like C atof, 0.0 if there is none.\"\"\"\n    s = sys.argv[i].lstrip()\n    for n in range(len(s), 0, -1):\n        try:\n            return float(s[:n])\n        except ValueError:\n            pass\n    return 0.0\n"),
+];
 const IDIV: &str = "def _idiv(a, b):\n    \"\"\"Integer division that truncates toward zero, as in C and Rust.\"\"\"\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\n";
 const IMOD: &str = "def _imod(a, b):\n    \"\"\"Remainder that takes the sign of the dividend, as in C and Rust.\"\"\"\n    r = abs(a) % abs(b)\n    return r if a >= 0 else -r\n";
 const F64: &str = "def _f64(x):\n    \"\"\"Shortest round-trip form without an exponent, like Rust's `{}`.\"\"\"\n    s = format(Decimal(repr(float(x))), \"f\")\n    return s[:-2] if s.endswith(\".0\") else s\n";
@@ -616,6 +622,9 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     let mut c = Ctx::default();
     for (n, _, r, _) in &units {
         c.funcs.insert(n.clone(), r.unwrap_or(Ty::Int));
+    }
+    for (n, t, _) in ARGS {
+        c.funcs.insert(n.to_string(), t);
     }
     let mut funcs = String::new();
     for (n, params, _, sts) in units {
@@ -642,6 +651,10 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         let b = body(&sts, name, tag, &params, n == "main", &mut c, rep);
         funcs.push_str(&format!("\n\ndef {}({ps}):\n{b}", py_name(&n)));
     }
+    let used: Vec<&str> = ARGS.iter().filter(|a| funcs.contains(&format!("{}(", a.0))).map(|a| a.2).collect();
+    if !used.is_empty() {
+        c.helpers.insert("sys");
+    }
     let mut o = format!("# {}\n", crate::i18n::cm("hdr", &[("tool", tag)]));
     if c.helpers.contains("sys") {
         o.push_str("import sys\n");
@@ -655,13 +668,17 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
             o.push_str(src);
         }
     }
+    for src in used {
+        o.push_str("\n\n");
+        o.push_str(src);
+    }
     o.push_str(&funcs);
     o.push_str("\n\nif __name__ == \"__main__\":\n    main()\n");
     vec![(format!("{}.py", mini::base(name)), o)]
 }
 
 pub fn c2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::c_program(src, name, rep), name, "c2py", rep)
+    emit(mini::c_program(&mini::lower_args(src), name, rep), name, "c2py", rep)
 }
 
 pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
