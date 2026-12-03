@@ -628,3 +628,7 @@ English: Fixed `//` inside float expressions turning into plain division (now fl
 ## 2026-12-03 py2rust abs in float context
 日本語: 小数の式の中の `abs()` が整数版になる誤りを直し、`abs(n) // 2` を float の引数へ渡せるようにした(前項の未対応を解消、p38)。38 本すべて一致、cargo test 成功。
 English: Fixed `abs()` using the integer version inside float expressions; `abs(n) // 2` can now be passed to float parameters (resolves the previous limitation, p38). All 38 samples match; cargo test passes.
+
+## 2026-12-03 py2rust floor mod
+日本語: 割る数が負のときの `//` と `%` が Python と違う結果になる誤りを直した(以前は `7 % -3` が 1、正しくは -2)。`//=` `%=`、小数の `%`、引数3つ以上の max/min も対応(p39)。39 本すべて一致、cargo test 成功。
+English: Fixed wrong results for `//` and `%` with a negative divisor (e.g. `7 % -3` gave 1 instead of -2). `//=`, `%=`, float `%`, and max/min with 3+ arguments also work (p39). All 39 samples match; cargo test passes.
