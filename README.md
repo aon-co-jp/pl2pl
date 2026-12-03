@@ -898,3 +898,23 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は引数・入力を持つプログラム、SQL を使う COBOL の go 出力、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: programs with arguments or input, COBOL using SQL with go, and running the PHP bridge (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
+
+## 2026-12-03 C・Rust から Go への変換を追加 / Added C and Rust to Go conversion
+
+**日本語**
+- 追加: `pl2pl c2go` と `pl2pl rust2go`。単純な C / Rust(変数・for・while・if・関数・出力)を Go にする。`gofmt` があれば整える。
+- 実測(WSL): C の見本2本と Rust の見本1本で、元と変換後の標準出力が一致。pl2pl の単体試験104件と言語間変換の通し試験が成功。
+- 直した点: Go は定数の計算を高精度で行うため `0.1 + 0.2` の表示が元と違った。小数の定数が複数ある式は `float64` に固定した。
+- 制限: 配列・ポインタ・構造体・break などは未対応(TODO とレポート)。int と小数の混在は Go のビルドエラーになる。
+- 相互変換の現状(C・COBOL・Go・PHP・Python): ソース同士の変換は、C→Go(今回)、Python→Rust など一部だけ。Go・PHP・Python を元にした C・Go・COBOL への変換はない。組み合わせの全部には対応していない。Web 生成の橋渡し(元のプログラムをそのまま呼ぶ)は5言語とも rust-axum・rust-poem・rpoem などで利用できる(PHP の実行は未確認)。
+
+**English**
+- Added `pl2pl c2go` and `pl2pl rust2go` for simple C and Rust (variables, for, while, if, functions, printing). Output is formatted with `gofmt` when available.
+- Verified on WSL: for two C samples and one Rust sample the original and converted stdout match. 104 pl2pl unit tests and the cross-language end-to-end test pass.
+- Fixed: Go evaluates constant arithmetic at high precision, so `0.1 + 0.2` printed differently; expressions with several float constants are pinned to `float64`.
+- Limits: arrays, pointers, structs, break and so on are unsupported (TODO plus report). Mixing int and float fails the Go build.
+- Cross-conversion status (C, COBOL, Go, PHP, Python): source-to-source covers only some pairs such as C to Go (new) and Python to Rust. There is no conversion from Go, PHP or Python to C, Go or COBOL, so not every pair is supported. The web bridge, which calls the original program unchanged, works for all five languages (running PHP is unverified).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は c2py(C→Python)などの未対応の組み合わせ、break/continue と配列の対応、PHP の実行確認(php-cli が必要)です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。期限は 2026-12-04 07:00。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: missing pairs such as c2py (C to Python), break/continue and arrays, and running PHP (needs php-cli). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese. Deadline 2026-12-04 07:00.
