@@ -2463,3 +2463,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `strncpy`・`strncat` と、`%s`・`%d` だけの `sprintf`・`snprintf` です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `strncpy` and `strncat` in `c2f`, and `sprintf` / `snprintf` with `%s` and `%d`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 c2f の sprintf・snprintf・strncpy・strncat / sprintf family in c2f
+
+**日本語**
+- `c2f` が、ローカルの文字配列への `sprintf`・`snprintf`(書式は `%s`・`%d`・`%%`、幅は `%s` だけ)と、`strncpy`・`strncat` を変換します。`strncpy` は、次の行が長さの位置を終端している場合だけです(`c2py` などと同じ条件)。
+- 不具合を修正: `c2f` の長い代入や式が gfortran の132桁を超えてビルドできない場合があったので、`&` で行を継続します。
+- 実測: 見本 `fsprintf.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 注意: `sprintf`・`strcpy`・`strcat` は配列の大きさを超えても切り詰めません。
+- 未対応: `c2f` の `sprintf` の `%ld`・`%f`・`%d` の幅など(TODO とレポート)、文字列の引数と戻り値。
+
+**English**
+- `c2f` now converts `sprintf` and `snprintf` into local character arrays (`%s`, `%d` and `%%`; widths only on `%s`), and `strncpy` and `strncat`. `strncpy` requires the next line to terminate at that length (the same rule as `c2py`).
+- Bug fixed: long assignments in `c2f` output could exceed gfortran's 132-column limit and fail to build; lines are now continued with `&`.
+- Verified: for the sample `fsprintf.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Note: `sprintf`, `strcpy` and `strcat` never truncate on overflow.
+- Unsupported in `c2f`: `%ld`, `%f` and `%d` widths in `sprintf` (TODO and report), and string parameters and return values.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `sprintf` の `%d` の幅・フラグと `%ld`、その後に文字列を受け取る関数です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `%d` widths, flags and `%ld` in `c2f` `sprintf`, then functions taking strings. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
