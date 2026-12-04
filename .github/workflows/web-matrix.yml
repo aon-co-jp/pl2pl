@@ -74,3 +74,10 @@ jobs:
           export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
           export PL2PL="$HOME/bin/pl2pl" RPOEM_DIR="$GITHUB_WORKSPACE/RPoem" CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-python-target"
           bash pl2pl/scripts/matrix-python.sh
+      - name: DB 指定と画面なしの組み合わせ
+        if: success() || failure()
+        run: |
+          export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
+          export PL2PL="$HOME/bin/pl2pl" RPOEM_DIR="$GITHUB_WORKSPACE/RPoem" RPOREA_DIR="$GITHUB_WORKSPACE/RPoRea" CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-target"
+          bash pl2pl/scripts/matrix.sh -l "c cobol" -x "--db postgres --frontend none"
+          bash pl2pl/scripts/matrix.sh -l "c cobol" -x "--db sqlite"
