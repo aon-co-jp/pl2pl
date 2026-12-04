@@ -79,7 +79,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl config [llm <auto|off|モデルID>]        LLM の自動導入を外す(off)/ 既定(auto)/ モデル固定。PL2PL_NO_LLM=1 でも外せる
   pl2pl watch [--registry F] [--repo DIR] [--vc version-control] [--dry-run]
                                               言語・FWの新版を検知→通し試験→自動追従→version-controlで修正→メール/LINE通知(毎晩・毎朝に実行)
-  pl2pl ir <dir> --out <dir> [--format json|openapi|fastapi|sinatra|aspnet|fsharp|mojolicious]   (試作)共通の中間表現: 多くの言語のルートを JSON / OpenAPI / 骨組みへ
+  pl2pl ir <dir> --out <dir> [--format json|openapi|fastapi|sinatra|aspnet|fsharp|mojolicious|mojo]   (試作)共通の中間表現: 多くの言語のルートを JSON / OpenAPI / 骨組みへ
   pl2pl maturity [--repo DIR] [--llm URL] [--apply]
                                               含んでいるが互換が未完成の物(Tauri・Cosmo 互換など)を試験で判定。完成なら『選べない』側へ(--apply で台帳に反映)
   pl2pl info [ui|nojs|json|connect|shared] [--lang ja|en|zh-CN|zh-TW|ko|de|ru|fr|it|ar|fa] [--html]
@@ -242,6 +242,7 @@ fn main() {
             println!("pl2pl ir: ルートを検出しなかったファイル {} 件(ルートが無いか、未対応の書き方): {}", silent.len(), silent.iter().take(5).cloned().collect::<Vec<_>>().join(", "));
         }
         let skeleton = match fmt.as_str() {
+            "mojo" => Some(ir_skel::mojo(&eps)),
             "mojolicious" => Some(ir_skel::mojolicious(&eps)),
             "sinatra" => Some(ir_skel::sinatra(&eps)),
             "aspnet" => Some(ir_skel::csharp(&eps)),

@@ -1,4 +1,4 @@
-//! `pl2pl ir` の出力側(追加分): Perl(Mojolicious::Lite)・Ruby(Sinatra)・C#・F#(どちらも ASP.NET Core の minimal API)の骨組み。
+//! `pl2pl ir` の出力側(追加分): Mojo・Perl(Mojolicious::Lite)・Ruby(Sinatra)・C#・F#(どちらも ASP.NET Core の minimal API)の骨組み。
 //! 各ルートは 501 と元の場所を返すだけで、本体は移植していない。待ち受けは 127.0.0.1、本文は 64KiB まで。
 use crate::ir::{split_params, Endpoint};
 
@@ -56,6 +56,15 @@ pub fn mojolicious(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
     vec![("app.pl", app), ("cpanfile", "requires 'Mojolicious', '>= 9.0';\n".to_string())]
 }
 
+pub fn mojo(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
+    let mut app = String::new();
+    for (verb, path, place) in routes(eps) {
+        app.push_str(&format!("    if verb == \"{}\" and matches(\"{}\", path):\n        return String(\"{}\")\n", verb.to_uppercase(), quoted(&path), quoted(&place)));
+    }
+    let app = include_str!("templates/mojo_server.mojo").replace("# {routes}\n", &app);
+    vec![("server.mojo", app), ("pl2pl_host.py", include_str!("templates/mojo_host.py").to_string())]
+}
+
 fn project(compile: &str) -> String {
     format!("<Project Sdk=\"Microsoft.NET.Sdk.Web\">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n{compile}</Project>\n")
 }
@@ -96,5 +105,7 @@ mod tests {
         assert!(fsharp(&eps)[0].1.contains("[| \"POST\" |]"));
         let p = &mojolicious(&[ep("delete", "/p/{id}", "a", "a.pl", 1)])[0].1;
         assert!(p.contains("del '/p/:id' => todo('a.pl:1');"));
+        let m = &mojo(&[ep("get", "/p/{id}", "a", "a.go", 1)])[0].1;
+        assert!(m.contains("if verb == \"GET\" and matches(\"/p/{id}\", path):"));
     }
 }
