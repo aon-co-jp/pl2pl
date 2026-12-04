@@ -141,5 +141,16 @@ assert len(ids) == 2 and ids == sorted(ids), ids
 assert c.get("/search?q=hi").json() == {"q": "hi"} and c.get("/search").json() == {"q": "none"}
 paths = {r.path for r in app.routes}
 assert "/users/{id}" in paths and "/api/items/{item}" in paths, paths
+# 安全の部品: 説明ページは非公開、nosniff、大きい本文は 413(分割送信でも)
+assert c.get("/docs").status_code == 404 and c.get("/openapi.json").status_code == 404
+assert c.get("/health").headers["x-content-type-options"] == "nosniff"
+big = c.post("/users", content=b"x" * 100000, headers={"content-type": "application/json"})
+assert big.status_code == 413 and big.headers["x-content-type-options"] == "nosniff", big.text
+assert c.post("/users", content=iter([b"x" * 40000, b"x" * 40000])).status_code == 413
+@app.get("/__unported")
+def unported():
+    raise NotImplementedError("secret detail")
+n = c.get("/__unported")
+assert n.status_code == 501 and "secret" not in n.text, n.text
 print("php e2e OK", len(paths))
 PYEOF

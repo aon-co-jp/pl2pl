@@ -1015,7 +1015,9 @@ pub fn generate(all_files: &[(String, String)], target: &str, rep: &mut Vec<Stri
     if routes.is_empty() {
         rep.push("ルートが見つかりませんでした(Laravel の `Route::`、Symfony の `#[Route]` が対象)".into());
     }
-    let mut outf = vec![("main.py".to_string(), m), ("requirements.txt".to_string(), "fastapi\nuvicorn\n".to_string())];
+    // 本文の上限・nosniff・未移植は 501。自動の説明ページは公開しない(ほかの差し込みの後に行う)
+    m = m.replacen("app = FastAPI()\n", "from safety import protect\n\napp = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)\nprotect(app)\n", 1);
+    let mut outf = vec![("safety.py".to_string(), include_str!("templates/fastapi_safety.py").to_string()), ("main.py".to_string(), m), ("requirements.txt".to_string(), "fastapi\nuvicorn\n".to_string())];
     let ir_models: Vec<crate::ir::Model> = models
         .iter()
         .map(|m| {
@@ -1026,7 +1028,7 @@ pub fn generate(all_files: &[(String, String)], target: &str, rep: &mut Vec<Stri
     if !models.is_empty() {
         outf.push(("db.py".to_string(), crate::ir_emit::DB_PY.to_string()));
         outf.push(("models.py".to_string(), crate::ir_emit::models_py(&ir_models)));
-        outf[1].1 = "fastapi\nuvicorn\nsqlalchemy\n".to_string();
+        outf[2].1 = "fastapi\nuvicorn\nsqlalchemy\n".to_string();
     }
     if !mwreg.is_empty() {
         outf.push(("middleware.py".to_string(), crate::ir_emit::middleware_py(&mwreg.defs())));
@@ -1035,11 +1037,11 @@ pub fn generate(all_files: &[(String, String)], target: &str, rep: &mut Vec<Stri
     if has_tpl {
         outf.extend(crate::ir_emit::templates(&crate::ir::from_blade(&blade_files, &crate::blade::collect_class_components(files, rep), rep)));
         rep.push(format!("Blade {} 枚を Jinja2(templates/)へ変換(@php・@auth・@can・@push 等は TODO として残し、上のレポートに列挙)", blade_files.len()));
-        outf[1].1 = format!("{}jinja2\n", outf[1].1);
+        outf[2].1 = format!("{}jinja2\n", outf[2].1);
     }
     if target == "rfastapi" {
         outf.push(("run_rfastapi.py".to_string(), "import rfastapi\nfrom main import app\n\nrfastapi.accelerate(app)\n\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n".to_string()));
-        outf[1].1 = format!("{}rfastapi\n", outf[1].1);
+        outf[2].1 = format!("{}rfastapi\n", outf[2].1);
     }
     rep.push(format!("ルート {} 本を FastAPI へ写しました(ミドルウェアと、変換できない文を含む本体は TODO として報告)", routes.len()));
     outf
@@ -1080,8 +1082,8 @@ mod tests {
         ];
         let mut rep = vec![];
         let out = generate(&files, "fastapi", &mut rep);
-        assert!(out[0].1.contains("def user_controller_show(id: int):"));
-        assert!(out[0].1.contains("NotImplementedError"));
+        assert!(out[1].1.contains("def user_controller_show(id: int):") && out[1].1.contains("protect(app)"));
+        assert!(out[1].1.contains("NotImplementedError"));
     }
 
     #[test]
