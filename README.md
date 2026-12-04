@@ -1725,3 +1725,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次はビット演算で値を指定する `enum` と `#define` への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `enum` and `#define` values given with bit operations. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 ビット演算の定数と、2つの不具合の修正 / Bit-operation constants and two bug fixes
+
+**日本語**
+- `c2py` と `c2go` が、ビット演算(`<<` `>>` `|` `&` `^`)や16進で値を指定する `#define` と `enum`、`|=` `&=` `^=` `<<=` `>>=` に対応しました。
+- 不具合を修正(1): Go は `&` や `<<` が `+` より強いため、`100 & (MASK + 1)` のような式の結果が C と違っていました。括弧を付け直します。
+- 不具合を修正(2): ループの外で宣言した変数を、ループの後で使うと値が C と違っていました(Python は最後の値のまま、Go は別の変数になり元のまま)。
+- 実測: 見本 `bits.c`・`loopvar.c` で gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: `~`、32ビットを超える定数、Fortran など他の出力先の同じ2点(今回は Python・Go だけ)。整数の桁あふれは再現しません。
+
+**English**
+- `c2py` and `c2go` now support `#define` and `enum` values given with bit operations (`<<` `>>` `|` `&` `^`) or hex, and the operators `|=` `&=` `^=` `<<=` `>>=`.
+- Bug fixed (1): Go binds `&` and `<<` tighter than `+`, so expressions such as `100 & (MASK + 1)` gave different results from C. Parentheses are now rebuilt.
+- Bug fixed (2): a variable declared outside a loop and used after it had a different value from C (Python kept the last value; Go created a separate variable and left the outer one unchanged).
+- Verified: for the samples `bits.c` and `loopvar.c`, gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported: `~`, constants wider than 32 bits, and the same two points in other targets such as Fortran (only Python and Go were changed). Integer overflow is not reproduced.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `~` 演算子と、他の出力先(Rust への変換など)でのループ後の変数の値の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: the `~` operator, and checking loop-variable values after loops in other targets such as Rust. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
