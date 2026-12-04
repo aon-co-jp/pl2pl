@@ -4,6 +4,11 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,6 +34,27 @@ __ENTRIES__
         return b.append('"').toString();
     }
 
+    // プログラムは別スレッドで動かす。例外は 500、30秒で終わらなければ 504(そのスレッドは残る)。
+    static final ExecutorService RUN = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r);
+        t.setDaemon(true);
+        return t;
+    });
+
+    static String[] run(Supplier<String> program) {
+        try {
+            return new String[] { "200", "{\"output\":" + json(RUN.submit(program::get).get(30, TimeUnit.SECONDS)) + "}" };
+        } catch (TimeoutException e) {
+            return new String[] { "504", "{\"code\":\"deadline_exceeded\"}" };
+        } catch (ExecutionException e) {
+            System.err.println("program failed: " + e.getCause());
+            return new String[] { "500", "{\"code\":\"internal\"}" };
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new String[] { "500", "{\"code\":\"internal\"}" };
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "3004"));
         HttpServer srv = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
@@ -41,16 +67,20 @@ __ENTRIES__
             } else {
                 byte[] in = ex.getRequestBody().readNBytes(64 * 1024 + 1);
                 Matcher m = prog.matcher(new String(in, StandardCharsets.UTF_8));
-                if (in.length > 64 * 1024 || !m.matches()) {
+                if (in.length > 64 * 1024) {
+                    code = 413; body = "{\"code\":\"resource_exhausted\"}";
+                } else if (!m.matches()) {
                     code = 400; body = "{\"code\":\"invalid_argument\"}";
                 } else if (!PROGRAMS.containsKey(m.group(1))) {
                     code = 404; body = "{\"code\":\"not_found\"}";
                 } else {
-                    code = 200; body = "{\"output\":" + json(PROGRAMS.get(m.group(1)).get()) + "}";
+                    String[] r = run(PROGRAMS.get(m.group(1)));
+                    code = Integer.parseInt(r[0]); body = r[1];
                 }
             }
             byte[] out = body.getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().set("content-type", "application/json");
+            ex.getResponseHeaders().set("x-content-type-options", "nosniff");
             ex.sendResponseHeaders(code, out.length);
             ex.getResponseBody().write(out);
             ex.close();

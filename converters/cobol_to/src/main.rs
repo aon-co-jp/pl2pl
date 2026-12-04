@@ -20,7 +20,7 @@ impl Target {
             Target::MFastApi => "最新Python + 最新RFastAPI + HTML5/CSS3(Bootstrap・TypeScript・Node.js は任意で、推薦はしません)",
             Target::RustPoem => "最新Rust + 最新Poem",
             Target::RPoem => "最新Rust + 最新RPoem (Rust→WASM。Bootstrap・TypeScript・Node.js は使わない設計。詳しくは pl2pl info nojs)",
-            Target::Java => "Java 17 以上(JDK 標準のみ。ファイル入出力・SORT・EXEC SQL・範囲つき INSPECT は未対応で TODO を残す)",
+            Target::Java => "Java 17 以上(JDK 標準のみ。EXEC SQL はハンドラ登録が必要、CALL の呼び先も登録が必要)",
         }
     }
     fn slug(self) -> &'static str {
