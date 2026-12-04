@@ -3263,3 +3263,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡しの Python / PHP スクリプトが同じフォルダーの別ファイルを読み込む場合の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check bridged Python / PHP scripts that load other files from the same folder. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 橋渡しのスクリプトが読み込む別ファイルも写す / Files imported by bridged scripts are copied too
+
+**日本語**
+- 不具合: `pl2pl web` の橋渡しは、実行するスクリプトだけを写していたため、同じプロジェクトの別ファイルを `import` する Python は動きませんでした。
+- 直した内容: Python の橋渡しがあるときはすべての `.py` を、PHP のときは `.php` と `.inc` を、同じ相対位置に写します。ソース探索から `venv`・`.venv`・`site-packages` を除きます。
+- 実測(WSL): 別ファイルと下位パッケージを `import` する Python がビルドでき、正しい出力を返すことを確認。`venv` の中は写りません。Python × 6つの backend の総当たりは合格。pl2pl の試験は Windows(単体127件ほか)と WSL で成功。
+- 未確認: PHP の実行(試験環境に PHP が無いため、PHP の総当たりは `build.sh` で失敗します)。スクリプトが読むデータファイルは写しません。
+- 前回 push の CI(test)は、確認時点でまだ終わっていませんでした。
+
+**English**
+- Bug: the `pl2pl web` bridge copied only the runnable scripts, so Python importing other files of the project failed.
+- Fix: when Python is bridged every `.py` is copied, and for PHP every `.php` and `.inc`, keeping relative paths. `venv`, `.venv` and `site-packages` are excluded from source scanning.
+- Verified (WSL): a Python script importing a sibling file and a sub-package builds and prints the right output; the `venv` contents are not copied. The Python matrix over six backends passes. pl2pl tests pass on Windows (127 unit tests and the others) and WSL.
+- Unverified: running PHP (there is no PHP in the test environment, so the PHP matrix fails at `build.sh`). Data files read by scripts are not copied.
+- The CI (test) of the previous push had not finished when checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡しのスクリプトが相対パスで読むデータファイルの扱いの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check how data files read by relative path in bridged scripts are handled. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
