@@ -2001,3 +2001,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の固定長の1次元配列への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: fixed-size one-dimensional arrays in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 c2f: 固定長の1次元配列 / c2f: fixed-size one-dimensional arrays
+
+**日本語**
+- `c2f` が、固定長の1次元配列(`int a[6] = {5, 2};`、`a[i] = x`、`a[i] += x`、`a[a[3]]`)を Fortran の `a(0:5)` に変換します。足りない初期値は C と同じく0です。関数の中の配列にも対応します。
+- 実測: 見本 `farray.c` で gcc と `c2f`(gfortran)の出力が WSL で一致。同じ見本は `c2py`・`c2go` でも一致しました。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 見つかった不具合(まだ直していません): `for (j = 0; j + 1 < n; j++)` のように条件がループの変数で始まらない形は、どの変換でも TODO になり、その後の行の対応も崩れます(レポートには出ます)。
+- 未対応: 2次元配列、配列を引数に渡す関数、`sizeof` を使う長さの計算(いずれも `c2f`)。
+
+**English**
+- `c2f` now converts fixed-size one-dimensional arrays (`int a[6] = {5, 2};`, `a[i] = x`, `a[i] += x`, `a[a[3]]`) to Fortran `a(0:5)`. Missing initialisers are zero, as in C. Arrays inside functions work too.
+- Verified: for the sample `farray.c`, gcc output matches the `c2f` (gfortran) build on WSL; `c2py` and `c2go` match on the same sample. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Bug found (not fixed yet): a `for` whose condition does not start with the loop variable, such as `for (j = 0; j + 1 < n; j++)`, becomes a TODO in every converter and the following lines get out of step (it is reported).
+- Unsupported in `c2f`: two-dimensional arrays, passing arrays to functions, and lengths computed with `sizeof`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、条件がループの変数で始まらない `for`(`j + 1 < n` など)の変換です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert `for` loops whose condition does not start with the loop variable (such as `j + 1 < n`). Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
