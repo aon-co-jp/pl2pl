@@ -1953,3 +1953,20 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `while (i++ < n)` のような `while` の条件の `++` の変換です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert `++` in `while` conditions such as `while (i++ < n)`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 while の条件の ++ / -- / ++ and -- in while conditions
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`while (i++ < n)`、`while (--j > 3)`、`while (k--)` を変換します。`while (1)` と `break` に開き、後置の形は条件を抜けるときも C と同じく1回増減します。
+- 実測: 見本 `whileinc.c`(`continue`・`break`・波括弧の無い本体を含む)で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応(レポートに出ます): 条件に `&&`・`||`・`?:` がある形、同じ変数が2回現れる形、`do ... while (i++ < n);`、`if (x++ > 0)`。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert `while (i++ < n)`, `while (--j > 3)` and `while (k--)`. The loop is opened into `while (1)` with `break`; the postfix form also steps once when the condition fails, as in C.
+- Verified: for the sample `whileinc.c` (with `continue`, `break` and a braceless body), gcc output matches all three on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported (reported): conditions with `&&`, `||` or `?:`, the variable used twice, `do ... while (i++ < n);` and `if (x++ > 0)`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `if (x++ > 0)` と `do ... while (i++ < n);` の変換です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert `if (x++ > 0)` and `do ... while (i++ < n);`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
