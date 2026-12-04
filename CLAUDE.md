@@ -3400,3 +3400,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2Poem`、`2FastAPI`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Java_to に試験の CI を追加すること。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `2Poem`, `2FastAPI` and `runo` and read the end of `runo/PORTING.md`. Next: add a test workflow to Java_to. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 Java_to に試験の CI を追加 / Added a test workflow to Java_to
+
+**日本語**
+- 追加: Java_to(`.github/workflows/test.yml`)に、push・PR・毎日の試験を入れました。単体試験(Linux・Windows・macOS)、変換した FastAPI アプリの通し試験、見本4種の rust-poem・rpoem 出力のビルド検査です。
+- 実測: 初回の実行(`34a4d65` の次の `3e57eff`)で5つのジョブがすべて成功。手元(WSL)でも通し試験8件と8通りのビルド検査が成功。
+- 整理: Java_to と pl2pl で誤って管理されていた Python のキャッシュファイルを、管理から外しました。
+- 2Poem の前回の CI は、残っていた macOS の分も含めて成功。
+
+**English**
+- Added a test workflow to Java_to (`.github/workflows/test.yml`) on push, PR and daily: unit tests (Linux, Windows, macOS), end-to-end tests of the converted FastAPI apps, and compile checks of the rust-poem and rpoem outputs of the four samples.
+- Verified: all five jobs of the first run (`3e57eff`) succeeded. Locally (WSL) the 8 end-to-end tests and 8 compile checks also pass.
+- Cleanup: Python cache files that were tracked by mistake in Java_to and pl2pl are no longer tracked.
+- The previous 2Poem CI succeeded, including the remaining macOS job.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`Java_to`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to にも同じ試験の CI があるかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `Java_to`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: check whether COBOL_to has a similar test workflow. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
