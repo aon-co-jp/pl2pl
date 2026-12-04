@@ -669,11 +669,41 @@ fn copy_script_modules(out: &Path, src: &Path, progs: &[(String, &'static str, S
     }
 }
 
+/// プログラムが相対パスで読むことの多いデータファイルを写す。秘密が入りやすい形式(json や env など)は写さない。
+fn copy_data_files(out: &Path, src: &Path) -> usize {
+    let mut n = 0;
+    for (p, rel) in crate::util::files(src, &["txt", "csv", "tsv", "dat"]) {
+        if std::fs::metadata(&p).map_or(true, |m| m.len() > 1024 * 1024) {
+            continue;
+        }
+        let to = out.join("legacy").join(rel);
+        if let Some(d) = to.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        if std::fs::copy(&p, to).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// 実行用の小さな起動スクリプトを bin/名前 に置く。元のソースがあるフォルダーを作業場所にする
+/// (元のプログラムが相対パスで読むファイルを見つけられるように)。
+fn launcher(name: &str, rel: &str, command: &str) -> String {
+    let dir = rel.rsplit_once('/').map_or(String::new(), |(d, _)| format!("/{d}"));
+    let script = format!("#!/bin/sh\nbin=$(cd \"$(dirname \"$0\")\" && pwd)\ncd \"$bin\"/../legacy{} && exec {command} \"$@\"\n", if dir.is_empty() { String::new() } else { sh_quote(&dir) });
+    format!("printf %s {} > bin/{name}\nchmod +x bin/{name}\n", sh_quote(&script))
+}
+
 /// 元のプログラムをそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
 pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, String)], s: &Stack) -> usize {
     let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
     let links = companion_objects(out, src, progs, &mut build);
     copy_script_modules(out, src, progs);
+    let data = copy_data_files(out, src);
+    if data > 0 {
+        println!("データファイル(txt / csv / tsv / dat、1MiB 以下){data} 個を legacy/ に写しました。/ Copied {data} data file(s) (txt, csv, tsv, dat up to 1 MiB) into legacy/.");
+    }
     for (name, lang, rel) in progs {
         let from = src.join(rel);
         let to = out.join("legacy").join(rel);
@@ -682,23 +712,26 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         }
         let _ = std::fs::copy(&from, &to);
         let source = sh_quote(&format!("legacy/{rel}"));
+        let compiled = format!("\"$bin\"/{name}.bin");
         build.push_str(&match *lang {
-            "go" => format!("go build -o bin/{name} {source}{}\n", go_companions(out, src, rel)),
-            // スクリプトは書き換えず、実行ファイルの代わりになる小さな起動スクリプトを置く
+            "go" => format!("go build -o bin/{name}.bin {source}{}\n", go_companions(out, src, rel)) + &launcher(name, rel, &compiled),
+            // スクリプトは書き換えず、起動スクリプトから呼ぶ
             "python" | "php" => {
                 let run = if *lang == "python" { "python3" } else { "php" };
-                let script = sh_quote(&format!("#!/bin/sh\nexec {run} \"$(dirname \"$0\")/../legacy/\"{} \"$@\"\n", sh_quote(rel)));
-                format!("command -v {run} >/dev/null\nprintf %s {script} > bin/{name}\nchmod +x bin/{name}\n")
+                let file = rel.rsplit_once('/').map_or(rel.as_str(), |(_, f)| f);
+                format!("command -v {run} >/dev/null\n") + &launcher(name, rel, &format!("{run} {}", sh_quote(&format!("./{file}"))))
             }
             _ => {
                 let cc = match *lang { "c" => "gcc", "cpp" => "g++", _ => "gfortran" };
-                match links.get(rel) {
+                let target = format!("bin/{name}.bin");
+                let compile = match links.get(rel) {
                     // まず main のファイルだけでリンクする。足りない時だけ全部を足すので、
                     // 無関係なファイルの同名の関数が黙って使われることはない(重複はエラーになる)
-                    Some((includes, with)) if !with.is_empty() => format!("{cc} -O2{includes} {source} -o bin/{name} -lm 2>/dev/null ||\n  {cc} -O2{includes} {source}{with} -o bin/{name} -lm\n"),
-                    Some((includes, _)) => format!("{cc} -O2{includes} {source} -o bin/{name} -lm\n"),
-                    None => format!("{cc} -O2 {source} -o bin/{name}\n"),
-                }
+                    Some((includes, with)) if !with.is_empty() => format!("{cc} -O2{includes} {source} -o {target} -lm 2>/dev/null ||\n  {cc} -O2{includes} {source}{with} -o {target} -lm\n"),
+                    Some((includes, _)) => format!("{cc} -O2{includes} {source} -o {target} -lm\n"),
+                    None => format!("{cc} -O2 {source} -o {target}\n"),
+                };
+                compile + &launcher(name, rel, &compiled)
             }
         });
     }
