@@ -237,7 +237,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF), ("pl_arg(", PL_ARG)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
     u.fmt |= ["pl_itoa(", "pl_fmtd(", "pl_fmtl(", "pl_fmtf(", "pl_fmtx(", "pl_fmtlx("].iter().any(|h| funcs.contains(h));
     let pads = funcs.contains("pl_pad(");
-    let reads = ["pl_getchar(", "pl_fgets(", "pl_more("].iter().any(|h| funcs.contains(h));
+    let reads = ["pl_getchar(", "pl_fgets(", "pl_more(", "pl_skip(", "pl_word("].iter().any(|h| funcs.contains(h));
     u.os |= reads;
     let chomps = funcs.contains("pl_chomp(");
     let stoi = funcs.contains("pl_stoi(");
@@ -286,6 +286,15 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
     }
     if funcs.contains("pl_more(") {
         o.push_str("\n// 入力が残っていれば 1\nfunc pl_more() int32 {\n\tif _, err := pl_stdin.Peek(1); err != nil {\n\t\treturn 0\n\t}\n\treturn 1\n}\n");
+    }
+    if funcs.contains("pl_skip(") {
+        o.push_str("\n// ASCII の空白を読み飛ばす。入力が残っていれば 1\nfunc pl_skip() int32 {\n\tfor {\n\t\tb, err := pl_stdin.Peek(1)\n\t\tif err != nil {\n\t\t\treturn 0\n\t\t}\n\t\tif !pl_space(b[0]) {\n\t\t\treturn 1\n\t\t}\n\t\tpl_stdin.Discard(1)\n\t}\n}\n");
+    }
+    if funcs.contains("pl_word(") {
+        o.push_str("\n// C の scanf の %Ns と同じく、次の語を最大 n バイト読む\nfunc pl_word(n int32) string {\n\tvar s []byte\n\tfor len(s) < int(n) {\n\t\tb, err := pl_stdin.Peek(1)\n\t\tif err != nil || pl_space(b[0]) {\n\t\t\tbreak\n\t\t}\n\t\ts = append(s, b[0])\n\t\tpl_stdin.Discard(1)\n\t}\n\treturn string(s)\n}\n");
+    }
+    if funcs.contains("pl_skip(") || funcs.contains("pl_word(") {
+        o.push_str("\n// C の isspace と同じ ASCII の空白\nfunc pl_space(b byte) bool {\n\treturn b == ' ' || b >= '\\t' && b <= '\\r'\n}\n");
     }
     if funcs.contains("pl_fgets(") {
         o.push_str("\n// C の fgets と同じく、改行までか最大 n-1 バイトを読む\nfunc pl_fgets(n int32) string {\n\tvar s []byte\n\tfor len(s) < int(n)-1 {\n\t\tb, err := pl_stdin.ReadByte()\n\t\tif err != nil {\n\t\t\tbreak\n\t\t}\n\t\ts = append(s, b)\n\t\tif b == '\\n' {\n\t\t\tbreak\n\t\t}\n\t}\n\treturn string(s)\n}\n");
