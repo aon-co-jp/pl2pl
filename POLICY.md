@@ -1932,3 +1932,24 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は式の中の `++i`・`i++` を、安全に書き換えられる単純な形から変換することです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert simple, safely rewritable uses of `++i` and `i++` inside expressions. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 式の中の ++ / -- の変換 / Converting ++ and -- inside expressions
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`a[n++] = 3;`、`s += ++i > 0;`、`s = s + twice(k--);`、`if (++i > 1) {` のような形を、別の文に分けて変換します。
+- 書き換えるのは安全な形だけです: その変数がその文に1回だけ現れ、`&&`・`||`・`?:` が無いもの。`if` の条件は前置だけです。
+- 実測: 見本 `increments.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応(レポートに出ます): 同じ変数が2回現れる式、`while` の条件、`return x++;`、`if (x++ > 0)`、配列の要素や `*p` への式の中の `++`。
+- 注意: 同じ文で呼ぶ関数が、増やす対象の大域変数を読む場合は、順序が変わることがあります。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert forms such as `a[n++] = 3;`, `s += ++i > 0;`, `s = s + twice(k--);` and `if (++i > 1) {` by splitting them into separate statements.
+- Only safe forms are rewritten: the variable appears exactly once in the statement and there is no `&&`, `||` or `?:`. In `if` conditions only the prefix form is rewritten.
+- Verified: for the sample `increments.c`, gcc output matches all three on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported (reported): expressions using the variable twice, `while` conditions, `return x++;`, `if (x++ > 0)`, and `++` on array elements or `*p` inside expressions.
+- Note: if a function called in the same statement reads a global that is being incremented, the order may differ.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `while (i++ < n)` のような `while` の条件の `++` の変換です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert `++` in `while` conditions such as `while (i++ < n)`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
