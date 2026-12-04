@@ -223,6 +223,27 @@ fn xlang_outputs_match() {
     } else {
         eprintln!("未確認: c2f / rust2f / f2c(gfortran がありません)");
     }
+    // Rust の整数の `!`(ビット反転)。bool の `!` は論理否定のまま
+    let src = s.join("rust_bitnot.rs");
+    let e = t.join("bitnot");
+    let want = ok(build("rustc", &["-O"], &src, &e), &e);
+    let d = convert("rust2c", &src, &t.join("bitnot-c"));
+    let e = t.join("bitnot-cexe");
+    check("rust2c bit not", want.clone(), ok(build("gcc", &["-std=c11"], &first_with(&d, "c"), &e), &e));
+    for (sub, ext, tool) in [("rust2py", "py", "python3"), ("rust2go", "go", "go")] {
+        let d = convert(sub, &src, &t.join(sub.to_string() + "-bitnot"));
+        let args: &[&str] = if tool == "go" { &["run"] } else { &[] };
+        match Command::new(tool).args(args).arg(first_with(&d, ext)).output() {
+            Ok(o) if o.status.success() => check(sub, want.clone(), Ok(o.stdout)),
+            Ok(o) => check(sub, want.clone(), Err(format!("{sub} bit not NG: {}", String::from_utf8_lossy(&o.stderr)))),
+            Err(_) => eprintln!("未確認: {sub}({tool} がありません)"),
+        }
+    }
+    if have("gfortran") {
+        let d = convert("rust2f", &src, &t.join("bitnot-f"));
+        let e = t.join("bitnot-fexe");
+        check("rust2f bit not", want, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
+    }
     let _ = std::fs::remove_dir_all(&t);
     assert!(bad.is_empty(), "xlang 通し試験の失敗:\n{}", bad.join("\n"));
 }
