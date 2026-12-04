@@ -695,6 +695,58 @@ fn launcher(name: &str, rel: &str, command: &str) -> String {
     format!("printf %s {} > bin/{name}\nchmod +x bin/{name}\n", sh_quote(&script))
 }
 
+/// 橋渡しの出力の使い方(起動のしかた・呼び方・応答・写るファイル)。
+fn legacy_readme(progs: &[(String, &'static str, String)], backend: &str) -> String {
+    let start = match backend {
+        "fastapi" | "rfastapi" => "pip install -r requirements.txt\nuvicorn main:web --host 127.0.0.1 --port 8080",
+        "go" => "go run .",
+        _ => "cargo run --release",
+    };
+    let needs = match backend {
+        "rpoem" => "\n- 依存の場所 / dependency location: `RPOEM_DIR`(生成時の指定、既定 `../RPoem`)",
+        "rporea" => "\n- 依存の場所 / dependency location: `RPOREA_DIR`(生成時の指定、既定 `../RPoRea`)",
+        _ => "",
+    };
+    let list: String = progs.iter().map(|(name, lang, rel)| format!("| `{name}` | {lang} | `legacy/{rel}` |\n")).collect();
+    let first = progs.first().map_or("hello", |(name, _, _)| name.as_str());
+    format!(
+        "# pl2pl web: 橋渡し / program bridge ({backend})
+
+元のソースは書き換えず、そのままビルドして呼び出します。/ The original sources are built unchanged and called.
+
+## 起動 / Run
+
+```sh
+sh build.sh
+{start}
+```
+
+- 待ち受け / listens on `127.0.0.1:8080`{needs}
+
+## 呼び方 / Call
+
+```sh
+curl -H 'content-type: application/json' -H 'x-reaxt: 1' \\
+  -d '{{\"program\":\"{first}\"}}' http://127.0.0.1:8080/cobol_to.Program/Run
+```
+
+- 応答 / reply: `output`(標準出力、1MiB まで / stdout up to 1 MiB)。終了コードが0以外なら `exit` / `exit` when the code is not 0(Python backend は常に返します / the Python backends always return it; Go は `error` も / Go also returns `error`)
+- 404: 無い名前 / unknown name。413 または 429: 64KiB を超える要求 / request over 64 KiB。500: 異常終了や未ビルド / crash or not built。504 など時間切れ: 30秒 / timeout after 30 s
+
+## プログラム / Programs
+
+| 名前 / name | 言語 / language | ソース / source |
+|---|---|---|
+{list}
+## 作業場所とファイル / Working directory and files
+
+- 各プログラムは元のソースがある `legacy/` の下のフォルダーで動きます。相対パスで書き出すファイルもそこにできます。/ Each program runs in its source folder under `legacy/`; files it writes by relative path appear there.
+- `txt`・`csv`・`tsv`・`dat`(1MiB 以下)は自動で写します。`json` や `.env` など他のファイルは、必要なら同じ場所へ手で置いてください。/ `txt`, `csv`, `tsv` and `dat` files up to 1 MiB are copied. Place other files such as `json` or `.env` by hand if needed.
+- プログラムの引数と標準入力は渡しません。/ No arguments or stdin are passed to the programs.
+"
+    )
+}
+
 /// 元のプログラムをそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
 pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, String)], s: &Stack) -> usize {
     let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
@@ -736,7 +788,8 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         });
     }
     w(out, "build.sh", &build);
-    let mut n = 1 + progs.len();
+    w(out, "README.md", &legacy_readme(progs, &s.backend));
+    let mut n = 2 + progs.len();
     if s.is_python() {
         let mut app = String::from(include_str!("templates/legacy_app.py"));
         app.push_str("PROGRAMS = {\n");

@@ -3177,3 +3177,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡しの出力の README に使い方(build.sh、作業場所、写るファイル)を書き出すこと。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: write usage notes (build.sh, working directory, copied files) into a README in the bridge output. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 橋渡しの出力に README を追加・標準入力を引き継がない / Bridge output gets a README; stdin is no longer inherited
+
+**日本語**
+- 追加: `pl2pl web` の橋渡しの出力に `legacy/README.md` を書き出します(起動の手順、呼び方、応答、プログラムの一覧、作業場所と写るファイル)。
+- 直した不具合: Rust と Python の橋渡しは、サーバーの標準入力を呼び出すプログラムに引き継いでいました。空の入力にしました(Go はもともと空)。
+- 実測(WSL): rust-axum・rporea・fastapi・go の4つで、README に書いた起動と `curl` の手順どおりに呼び出しが成功し、標準入力が空であることを確認。C・Python × 6つの backend の総当たりは合格、pl2pl の試験は Windows と WSL で成功。
+- 未確認: rust-poem・rpoem・rfastapi の README の手順そのもの、PHP の実行。
+
+**English**
+- Added: the `pl2pl web` bridge output now writes `legacy/README.md` (how to start and call it, replies, the program list, working directory and copied files).
+- Fixed: the Rust and Python bridges passed the server's stdin to the called programs. They now get empty input (Go already did).
+- Verified (WSL): on rust-axum, rporea, fastapi and go, following the README's start command and `curl` call works, and stdin is empty. The C and Python matrix over six backends passes; pl2pl tests pass on Windows and WSL.
+- Unverified: following the README steps on rust-poem, rpoem and rfastapi, and running PHP.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL の web 出力にも同じような使い方の説明があるかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check that the COBOL web output has similar usage notes. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
