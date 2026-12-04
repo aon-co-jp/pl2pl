@@ -182,19 +182,42 @@ struct RunRequest {
 struct RunReply {
     #[prost(string, tag = "1")]
     output: String,
+    /// 元のプログラムの終了コード(0 は省かれる)
+    #[prost(int32, tag = "2")]
+    exit: i32,
 }
 
-fn field(name: &str) -> FieldDescriptorProto {
-    FieldDescriptorProto { name: Some(name.into()), number: Some(1), label: Some(Label::Optional as i32), r#type: Some(Type::String as i32), json_name: Some(name.into()), ..Default::default() }
+/// 登録表の戻り値: 文字列(変換した COBOL)か、(出力, 終了コード)(元のプログラムの橋渡し)
+trait Outcome {
+    fn split(self) -> (String, i32);
+}
+
+impl Outcome for String {
+    fn split(self) -> (String, i32) {
+        (self, 0)
+    }
+}
+
+impl Outcome for (String, i32) {
+    fn split(self) -> (String, i32) {
+        self
+    }
+}
+
+fn field(name: &str, number: i32, kind: Type) -> FieldDescriptorProto {
+    FieldDescriptorProto { name: Some(name.into()), number: Some(number), label: Some(Label::Optional as i32), r#type: Some(kind as i32), json_name: Some(name.into()), ..Default::default() }
 }
 
 fn pool() -> DescriptorPool {
-    let msg = |n: &str, f: &str| DescriptorProto { name: Some(n.into()), field: vec![field(f)], ..Default::default() };
+    let msg = |n: &str, fields: Vec<FieldDescriptorProto>| DescriptorProto { name: Some(n.into()), field: fields, ..Default::default() };
     let file = FileDescriptorProto {
         name: Some("cobol_to/program.proto".into()),
         package: Some("cobol_to".into()),
         syntax: Some("proto3".into()),
-        message_type: vec![msg("RunRequest", "program"), msg("RunReply", "output")],
+        message_type: vec![
+            msg("RunRequest", vec![field("program", 1, Type::String)]),
+            msg("RunReply", vec![field("output", 1, Type::String), field("exit", 2, Type::Int32)]),
+        ],
         service: vec![ServiceDescriptorProto {
             name: Some("Program".into()),
             method: vec![MethodDescriptorProto { name: Some("Run".into()), input_type: Some(".cobol_to.RunRequest".into()), output_type: Some(".cobol_to.RunReply".into()), ..Default::default() }],
@@ -229,7 +252,8 @@ impl Service for Programs {
         // 同期処理なので別スレッドで実行する(panic も JoinError になる)
         let job = tokio::time::timeout(std::time::Duration::from_secs(30), tokio::task::spawn_blocking(*f));
         let out = job.await.map_err(|_| Status::new(code::DEADLINE_EXCEEDED, "program timed out"))?.map_err(|_| Status::new(code::INTERNAL, "program failed (see server log)"))?;
-        Ok(Output::unary(RunReply { output: out }.encode_to_vec()))
+        let (output, exit) = out.split();
+        Ok(Output::unary(RunReply { output, exit }.encode_to_vec()))
     }
 }
 
@@ -481,7 +505,7 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         write_go_entry(out, &names);
     } else {
         let mut lib = String::from(include_str!("templates/legacy_lib.rs"));
-        lib.push_str("pub const PROGRAMS: &[(&str, fn() -> String)] = &[\n");
+        lib.push_str("pub const PROGRAMS: &[(&str, fn() -> (String, i32))] = &[\n");
         for (name, _, _) in progs {
             lib.push_str(&format!("    (\"{name}\", || run(\"bin/{name}\")),\n"));
         }

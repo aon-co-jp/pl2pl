@@ -11,6 +11,31 @@ use std::time::Duration;
 const MAX_BODY: usize = 64 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
 
+/// 登録表の戻り値: 文字列(変換した COBOL)か、(出力, 終了コード)(元のプログラムの橋渡し)
+trait Outcome {
+    fn split(self) -> (String, i32);
+}
+
+impl Outcome for String {
+    fn split(self) -> (String, i32) {
+        (self, 0)
+    }
+}
+
+impl Outcome for (String, i32) {
+    fn split(self) -> (String, i32) {
+        self
+    }
+}
+
+/// 終了コードは 0 以外のときだけ応答に入れる
+fn reply(result: impl Outcome) -> serde_json::Value {
+    match result.split() {
+        (output, 0) => serde_json::json!({ "output": output }),
+        (output, exit) => serde_json::json!({ "output": output, "exit": exit }),
+    }
+}
+
 fn run(ctx: &Ctx, body: &str) -> Result<String, Denied> {
     if body.len() > MAX_BODY {
         return Err(Denied::new(413, "body too large"));
@@ -34,7 +59,7 @@ fn run(ctx: &Ctx, body: &str) -> Result<String, Denied> {
         rx.recv_timeout(TIMEOUT)
     });
     match result {
-        Ok(output) => Ok(serde_json::json!({ "output": output }).to_string()),
+        Ok(result) => Ok(reply(result).to_string()),
         Err(mpsc::RecvTimeoutError::Timeout) => Err(Denied::new(504, "program timed out")),
         Err(mpsc::RecvTimeoutError::Disconnected) => Err(Denied::new(500, "program failed (see server log)")),
     }
