@@ -51,6 +51,7 @@ fn stdin_outputs_match() {
     compare("words", WORD_INPUTS);
     compare("scanc", SCANC_INPUTS);
     compare("structs", INPUTS);
+    compare("enums", INPUTS);
 }
 
 fn compare(name: &str, inputs: [&str; 4]) {

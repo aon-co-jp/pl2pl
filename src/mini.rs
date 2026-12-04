@@ -539,6 +539,69 @@ fn lower_byte_scans(src: &str) -> String {
     out
 }
 
+/// `enum` の定数を値に、型の名前を `int` にする。値が整数か「前の定数 ± 整数」でない定義や、
+/// 定数と同じ名前の変数があるプログラムは変えない(TODO のまま)。
+fn lower_enums(src: &str) -> String {
+    let def = Regex::new(r"(?m)^[ \t]*(typedef[ \t\r\n]+)?enum(?:[ \t]+(\w+))?\s*\{([^{}]*)\}[ \t]*(\w*)[ \t]*;[ \t\r]*$").unwrap();
+    let comment = Regex::new(r"//[^\n]*|/\*(?s:.*?)\*/").unwrap();
+    let value = Regex::new(r"^(?:(-?\d+)|([A-Za-z_]\w*)(?:\s*([+-])\s*(\d+))?)$").unwrap();
+    let mut consts: Vec<(String, i64)> = vec![];
+    let mut types: Vec<String> = vec![];
+    let out = def.replace_all(src, |c: &regex::Captures| {
+        // `enum T { .. } 変数;` の形は扱わない
+        if c.get(1).is_none() && !c[4].is_empty() {
+            return c[0].to_string();
+        }
+        let body = comment.replace_all(&c[3], "");
+        let mut found: Vec<(String, i64)> = vec![];
+        let mut next = 0i64;
+        for item in body.split(',').map(str::trim).filter(|i| !i.is_empty()) {
+            let (name, init) = match item.split_once('=') {
+                Some((n, v)) => (n.trim(), Some(v.trim())),
+                None => (item, None),
+            };
+            let v = match init {
+                None => Some(next),
+                Some(i) => value.captures(i).and_then(|m| match m.get(1) {
+                    Some(n) => n.as_str().parse().ok(),
+                    None => {
+                        let base = consts.iter().chain(&found).find(|k| k.0 == m[2])?.1;
+                        let by: i64 = m.get(4).map_or(Ok(0), |x| x.as_str().parse()).ok()?;
+                        if m.get(3).is_some_and(|o| o.as_str() == "-") { base.checked_sub(by) } else { base.checked_add(by) }
+                    }
+                }),
+            };
+            let Some(v) = v else {
+                return c[0].to_string();
+            };
+            next = v.saturating_add(1);
+            found.push((name.to_string(), v));
+        }
+        consts.extend(found);
+        if let Some(tag) = c.get(2) {
+            types.push(format!(r"enum[ \t]+{}", tag.as_str()));
+        }
+        if !c[4].is_empty() {
+            types.push(c[4].to_string());
+        }
+        // 行番号を保つ
+        "\n".repeat(c[0].matches('\n').count())
+    });
+    let mut out = out.into_owned();
+    let shadowed = consts.iter().any(|(n, _)| Regex::new(&format!(r"\b(?:int|long|double|float|char)[ \t*]+{n}\b")).unwrap().is_match(&out));
+    if shadowed {
+        return src.to_string();
+    }
+    for t in types {
+        out = outside_strings(&out, &format!(r"\b{t}\b"), "int");
+    }
+    for (n, v) in consts {
+        let v = if v < 0 { format!("({v})") } else { v.to_string() };
+        out = outside_strings(&out, &format!(r"\b{n}\b"), &v);
+    }
+    out
+}
+
 /// 構造体の型: (宣言に使う書き方, (型, 項目名) の列)
 type Struct = (String, Vec<(String, String)>);
 
@@ -819,7 +882,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_byte_scans(&lower_putchar(&lower_structs(&lower_chars(src)))))))))));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_byte_scans(&lower_putchar(&lower_structs(&lower_enums(&lower_chars(src))))))))))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {
