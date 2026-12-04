@@ -3196,3 +3196,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL の web 出力にも同じような使い方の説明があるかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check that the COBOL web output has similar usage notes. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 COBOL の web 出力の README を実際の手順に / COBOL web output README now matches the real steps
+
+**日本語**
+- 不具合: `pl2pl web` の COBOL 出力の README は変換器のままで、起動手順が無く、rust-axum を選んでも「rust-poem」と書かれていました。
+- 直した内容: 選んだ backend の起動手順、呼び方、応答、プログラムの一覧(EXEC SQL を使う場合はその注意)に書き直します。
+- 実測(WSL): rust-axum・rust-poem・rpoem・rporea・fastapi・rfastapi・go の7つで、README の起動と `curl` の手順どおりに呼び出しが成功。pl2pl の試験は Windows と WSL で成功。
+- 未確認: SQL の注意文が出る例での表示、今回の push の CI。
+
+**English**
+- Bug: the README of the `pl2pl web` COBOL output was the converter's own, with no start steps, and said "rust-poem" even for rust-axum.
+- Fix: it is rewritten with the start steps of the chosen backend, how to call it, replies and the program list (plus a note when programs use EXEC SQL).
+- Verified (WSL): on rust-axum, rust-poem, rpoem, rporea, fastapi, rfastapi and go, following the README's start command and `curl` call works. pl2pl tests pass on Windows and WSL.
+- Unverified: the SQL note on a sample that uses it, and the CI of this push.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Java の web 出力(java_to)の README が実際の手順と合っているかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check that the README of the Java web output (java_to) matches the real steps. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.

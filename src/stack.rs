@@ -695,6 +695,63 @@ fn launcher(name: &str, rel: &str, command: &str) -> String {
     format!("printf %s {} > bin/{name}\nchmod +x bin/{name}\n", sh_quote(&script))
 }
 
+/// COBOL の web 出力の使い方で README.md を書き直す(変換器の README には選んだ組み合わせの起動手順が無い)。
+pub fn write_cobol_readme(out: &Path, s: &Stack) {
+    let read = |p: &str| std::fs::read_to_string(out.join(p)).unwrap_or_default();
+    let names = if s.is_python() {
+        read("app.py")
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix('"')?.split_once("\": ").filter(|(_, v)| v.ends_with(".run,")).map(|(n, _)| n.to_string()))
+            .collect()
+    } else {
+        registered_programs(&read("src/lib.rs"))
+    };
+    let start = match s.backend.as_str() {
+        "fastapi" | "rfastapi" => "pip install -r requirements.txt\nuvicorn main:web --host 127.0.0.1 --port 8080",
+        "go" => "sh build.sh\ngo run .",
+        _ => "cargo run --release",
+    };
+    let needs = match s.backend.as_str() {
+        "rpoem" => "\n- 依存の場所 / dependency location: `RPOEM_DIR`(生成時の指定、既定 `../RPoem`)",
+        "rporea" => "\n- 依存の場所 / dependency location: `RPOREA_DIR`(生成時の指定、既定 `../RPoRea`)",
+        _ => "",
+    };
+    let list: String = names.iter().map(|n| format!("- `{n}`\n")).collect();
+    let first = names.first().map_or("hello", String::as_str);
+    let sql = if sql_programs(out).is_empty() {
+        ""
+    } else {
+        "\n- EXEC SQL を使うプログラムは、`set_sql_handler` で DB の実行先を登録するまで SQLCODE -1 になります。/ Programs using EXEC SQL return SQLCODE -1 until you register a handler with `set_sql_handler`."
+    };
+    w(out, "README.md", &format!(
+        "# pl2pl web: COBOL ({backend})
+
+COBOL_to が変換したプログラムを呼び出します。判定の結果は `COBOL_to-REPORT.md`。/ Calls the programs converted by COBOL_to; see `COBOL_to-REPORT.md` for the detection report.
+
+## 起動 / Run
+
+```sh
+{start}
+```
+
+- 待ち受け / listens on `127.0.0.1:8080`{needs}{sql}
+
+## 呼び方 / Call
+
+```sh
+curl -H 'content-type: application/json' -H 'x-reaxt: 1' \\
+  -d '{{\"program\":\"{first}\"}}' http://127.0.0.1:8080/cobol_to.Program/Run
+```
+
+- 応答 / reply: `output`。404: 無い名前 / unknown name。413 または 429: 64KiB を超える要求 / request over 64 KiB。500: プログラムの失敗 / program failure。504 など時間切れ: 30秒 / timeout after 30 s
+
+## プログラム / Programs
+
+{list}",
+        backend = s.backend
+    ));
+}
+
 /// 橋渡しの出力の使い方(起動のしかた・呼び方・応答・写るファイル)。
 fn legacy_readme(progs: &[(String, &'static str, String)], backend: &str) -> String {
     let start = match backend {
