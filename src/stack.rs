@@ -461,7 +461,7 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
         let rels = rel.to_string_lossy().replace(char::from(92), "/");
         if !runnable {
             let why = match lang {
-                "c" | "cpp" => "main が無い / no main",
+                "c" | "cpp" => "main が無い(同じフォルダーのプログラムで必要なら一緒にリンクします) / no main (linked into programs in the same folder when needed)",
                 "fortran" => "PROGRAM 文が無い / no PROGRAM statement",
                 "go" => "単独で終わる main が無い / no main that terminates",
                 "python" if py_frameworks.is_empty() => "字下げ無しの print や __main__ が無い / no top-level print or __main__",
@@ -486,9 +486,76 @@ fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
+/// C / C++ の分割されたソース: main を持たないファイルを、同じフォルダーのプログラム用に先にコンパイルする。ヘッダーも写す。
+/// 返り値は main のパスごとの (include 指定, 一緒にリンクするオブジェクトの指定)。
+fn companion_objects(out: &Path, src: &Path, progs: &[(String, &'static str, String)], build: &mut String) -> std::collections::HashMap<String, (String, String)> {
+    let copy = |p: &Path, rel: &str| {
+        let to = out.join("legacy").join(rel);
+        if let Some(d) = to.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::copy(p, to);
+    };
+    let slash = |p: &Path| p.to_string_lossy().replace(char::from(92), "/");
+    let dir_of = |rel: &str| rel.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
+    let mut links = std::collections::HashMap::new();
+    if !progs.iter().any(|(_, lang, _)| matches!(*lang, "c" | "cpp")) {
+        return links;
+    }
+    let mut include_dirs = std::collections::BTreeSet::new();
+    for (p, rel) in crate::util::files(src, &["h", "hh", "hpp", "hxx", "inc"]) {
+        let rel = slash(&rel);
+        copy(&p, &rel);
+        let d = dir_of(&rel);
+        include_dirs.insert(if d.is_empty() { "legacy".to_string() } else { format!("legacy/{d}") });
+    }
+    let includes: String = include_dirs.iter().map(|d| format!(" -I{}", sh_quote(d))).collect();
+    // (フォルダー, C++ か) → main を持たないソース
+    let mut parts: std::collections::BTreeMap<(String, bool), Vec<String>> = Default::default();
+    for (p, rel) in crate::util::files(src, &["c", "cc", "cpp", "cxx"]) {
+        let text = crate::util::read(&p);
+        if text.contains("main(") || text.contains("main (") {
+            continue;
+        }
+        let rel = slash(&rel);
+        copy(&p, &rel);
+        let cpp = !rel.to_lowercase().ends_with(".c");
+        parts.entry((dir_of(&rel), cpp)).or_default().push(rel);
+    }
+    let mut objects: std::collections::BTreeMap<(String, bool), String> = Default::default();
+    for (k, (key, files)) in parts.into_iter().enumerate() {
+        build.push_str("mkdir -p obj\n");
+        for (i, rel) in files.iter().enumerate() {
+            let cc = if key.1 { "g++" } else { "gcc" };
+            let obj = format!("obj/{k}_{i}.o");
+            // 単独でコンパイルできないファイル(別のファイルに取り込まれる断片など)があっても止めない
+            build.push_str(&format!("rm -f {obj}\n{cc} -O2{includes} -c {} -o {obj} || echo 'skipped a source without main' >&2\n", sh_quote(&format!("legacy/{rel}"))));
+        }
+        objects.insert(key, format!("obj/{k}_*.o"));
+    }
+    for (_, lang, rel) in progs {
+        let cpp = match *lang {
+            "c" => false,
+            "cpp" => true,
+            _ => continue,
+        };
+        let d = dir_of(rel);
+        // C++ のプログラムは、同じフォルダーの C のソースも使える
+        let globs: Vec<&str> = [(d.clone(), true), (d.clone(), false)]
+            .iter()
+            .filter(|key| cpp || !key.1)
+            .filter_map(|key| objects.get(key).map(String::as_str))
+            .collect();
+        let with = if globs.is_empty() { String::new() } else { format!(" $(ls {} 2>/dev/null)", globs.join(" ")) };
+        links.insert(rel.clone(), (includes.clone(), with));
+    }
+    links
+}
+
 /// 元のプログラムをそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
 pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, String)], s: &Stack) -> usize {
     let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
+    let links = companion_objects(out, src, progs, &mut build);
     for (name, lang, rel) in progs {
         let from = src.join(rel);
         let to = out.join("legacy").join(rel);
@@ -507,7 +574,13 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
             }
             _ => {
                 let cc = match *lang { "c" => "gcc", "cpp" => "g++", _ => "gfortran" };
-                format!("{cc} -O2 {source} -o bin/{name}\n")
+                match links.get(rel) {
+                    // まず main のファイルだけでリンクする。足りない時だけ全部を足すので、
+                    // 無関係なファイルの同名の関数が黙って使われることはない(重複はエラーになる)
+                    Some((includes, with)) if !with.is_empty() => format!("{cc} -O2{includes} {source} -o bin/{name} -lm 2>/dev/null ||\n  {cc} -O2{includes} {source}{with} -o bin/{name} -lm\n"),
+                    Some((includes, _)) => format!("{cc} -O2{includes} {source} -o bin/{name} -lm\n"),
+                    None => format!("{cc} -O2 {source} -o bin/{name}\n"),
+                }
             }
         });
     }
@@ -620,6 +693,22 @@ fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn c_sources_without_main_are_linked_into_the_program() {
+        let d = std::env::temp_dir().join(format!("pl2pl-multi-{}", std::process::id()));
+        let (src, out) = (d.join("in"), d.join("out"));
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("app.c"), "#include \"add.h\"\nint main(void) { return add(1, 2) - 3; }\n").unwrap();
+        std::fs::write(src.join("add.c"), "int add(int a, int b) { return a + b; }\n").unwrap();
+        std::fs::write(src.join("add.h"), "int add(int a, int b);\n").unwrap();
+        let progs = legacy_programs(&src);
+        scaffold_legacy(&out, &src, &progs, &Stack::new("rust-axum", None, None).unwrap());
+        let build = std::fs::read_to_string(out.join("build.sh")).unwrap();
+        assert!(build.contains("-c 'legacy/add.c'") && build.contains("obj/0_*.o"), "{build}");
+        assert!(out.join("legacy/add.h").is_file(), "{build}");
+        std::fs::remove_dir_all(&d).ok();
+    }
 
     #[test]
     fn skipped_sources_are_reported() {
