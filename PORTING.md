@@ -3636,3 +3636,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は pl2pl の試験の CI(`14e1fcc`)の確認と、他の未対応(Java・Web フレームワークの go 出力)の検討。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the pl2pl test CI (`14e1fcc`) and consider other gaps (go output for converted Java and web frameworks). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 ヘルプに go と橋渡しの対象を追記 / Help now lists the go backend and the bridge
+
+**日本語**
+- `pl2pl --help` の web の説明に、`go` の出力先と、書き換えずに呼ぶ橋渡しの対象(C/C++/Fortran/Go/Python/PHP/Ruby/Perl)を追記(`27bee50`)。Java・Web フレームワークの go 出力は未実装のままです。
+- 単体試験130件と試験の CI は成功。説明文だけの変更です。web-matrix はこの記録の時点では実行中(未確認)。
+
+**English**
+- The `web` section of `pl2pl --help` now lists the `go` backend and the languages called unchanged by the bridge (C/C++/Fortran/Go/Python/PHP/Ruby/Perl) (`27bee50`). Go output for converted Java and web frameworks is still not implemented.
+- 130 unit tests and the test CI pass; this is a text-only change. The web-matrix run was still in progress (unverified) when this was written.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は web-matrix(`27bee50`)の結果確認と、残る未対応(Java・Web フレームワークの go 出力)の検討。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the web-matrix run for `27bee50` and consider the remaining gap (go output for converted Java and web frameworks). Whether to close the old url PRs is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
