@@ -150,12 +150,13 @@ fn lower_strcmp(src: &str) -> String {
     for v in string_vars(src) {
         operand.push_str(&format!(r"|\b{v}\b"));
     }
+    operand.push_str(&string_call_operands(src));
     let call = format!(r"\bstrcmp\s*\(\s*({operand})\s*,\s*({operand})\s*\)");
     let compared = Regex::new(&format!(r"{call}\s*([=!]=)\s*0\b")).unwrap();
     let negated = Regex::new(&format!(r"!\s*{call}")).unwrap();
     // 変数どうしの比較は、そのまま `a == b` にすると C のアドレス比較と区別できなくなるので、右辺に印を付ける
     let variable = Regex::new(r"^[A-Za-z_]\w*$").unwrap();
-    let equal = |a: &str, op: &str, b: &str| if variable.is_match(a) && variable.is_match(b) { format!("{a} {op} (pl_same({b}))") } else { format!("{a} {op} {b}") };
+    let equal = |a: &str, op: &str, b: &str| if !b.starts_with('"') && (variable.is_match(a) && variable.is_match(b) || a.ends_with(')') || b.ends_with(')')) { format!("{a} {op} (pl_same({b}))") } else { format!("{a} {op} {b}") };
     let src = compared.replace_all(src, |c: &regex::Captures| equal(&c[1], &c[3], &c[2]));
     negated.replace_all(&src, |c: &regex::Captures| equal(&c[1], "==", &c[2])).into_owned()
 }
@@ -166,6 +167,7 @@ fn lower_strlen(src: &str) -> String {
     for v in string_vars(src) {
         operand.push_str(&format!(r"|\b{v}\b"));
     }
+    operand.push_str(&string_call_operands(src));
     let call = Regex::new(&format!(r"\bstrlen\s*\(\s*({operand})\s*\)")).unwrap();
     call.replace_all(src, "pl_len($1)").into_owned()
 }
@@ -941,6 +943,15 @@ fn string_vars_with(src: &str, funcs: &[String]) -> Vec<String> {
 fn string_funcs(src: &str) -> Vec<String> {
     let sig = Regex::new(r"(?m)^(?:const\s+)?char\s*\*\s*(\w+)\s*\([^)]*\)\s*\{").unwrap();
     sig.captures_iter(src).map(|c| format!("{}()", &c[1])).collect()
+}
+
+/// `strcmp`・`strlen` の対象にできる、文字列を返す関数の呼び出し(引数に括弧の入れ子が無いもの)。無ければ空。
+fn string_call_operands(src: &str) -> String {
+    let names: Vec<String> = string_funcs(src).iter().map(|f| f.trim_end_matches("()").to_string()).collect();
+    if names.is_empty() {
+        return String::new();
+    }
+    format!(r#"|\b(?:{})\s*\((?:[^()"]|"(?:[^"\\]|\\.)*")*\)"#, names.join("|"))
 }
 
 /// 式全体が、文字列を返す関数の呼び出しか。
@@ -2964,6 +2975,7 @@ fn f_lower_string_calls(src: &str) -> String {
     for v in string_vars(src) {
         operand.push_str(&format!(r"|\b{v}\b"));
     }
+    operand.push_str(&string_call_operands(src));
     let length = Regex::new(&format!(r"\bstrlen\s*\(\s*({operand})\s*\)")).unwrap();
     let call = format!(r"\bstrcmp\s*\(\s*({operand})\s*,\s*({operand})\s*\)");
     let compared = Regex::new(&format!(r"{call}\s*([=!])=\s*0\b")).unwrap();
