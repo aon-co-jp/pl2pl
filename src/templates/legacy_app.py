@@ -24,6 +24,10 @@ def run_program(body: dict) -> dict:
             return {"code": "internal"}
         out.seek(0)
         text = out.read(MAX_OUTPUT).decode("utf-8", errors="replace")
+    # シグナルで落ちた(戻り値が負)ときは成功にしない
+    if done.returncode < 0:
+        print(f"{path}: the program crashed (signal {-done.returncode})", file=sys.stderr)
+        return {"code": "internal"}
     # 起動用の sh が、呼ぶ先(php など)を実行できなかった
     if done.returncode in (126, 127) and not text:
         return {"code": "internal"}

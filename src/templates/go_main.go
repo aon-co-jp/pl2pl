@@ -25,6 +25,7 @@ func reply(w http.ResponseWriter, status int, body map[string]any) {
 }
 
 var errNotStarted = errors.New("the program could not be started")
+var errCrashed = errors.New("the program crashed")
 
 // call は元のプログラムを実行する。出力は maxOutput まで読み、残りは捨てる。
 func call(ctx context.Context, path string) (string, error) {
@@ -40,6 +41,10 @@ func call(ctx context.Context, path string) (string, error) {
 	io.Copy(io.Discard, pipe)
 	if waitErr := cmd.Wait(); waitErr != nil {
 		err = waitErr
+	}
+	// シグナルで落ちた(終了コードが -1)ときは成功にしない
+	if cmd.ProcessState.ExitCode() == -1 {
+		err = errors.Join(errCrashed, err)
 	}
 	// 起動用の sh が、呼ぶ先(php など)を実行できなかった
 	if code := cmd.ProcessState.ExitCode(); (code == 126 || code == 127) && len(out) == 0 {
@@ -75,6 +80,11 @@ func run(w http.ResponseWriter, r *http.Request) {
 	out, err := call(ctx, path)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		reply(w, http.StatusGatewayTimeout, map[string]any{"code": "deadline_exceeded"})
+		return
+	}
+	if errors.Is(err, errCrashed) {
+		log.Printf("%s: %v", path, err)
+		reply(w, http.StatusInternalServerError, map[string]any{"code": "internal"})
 		return
 	}
 	if errors.Is(err, errNotStarted) {
