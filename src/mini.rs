@@ -1360,7 +1360,8 @@ fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
 
 /// 式の中の `++i`・`i++`(`--` も)を、別の文に分けて同じ意味になる形だけ書き換える。
 /// 対象は、その変数がその文に 1 回だけ現れ、`&&`・`||`・`?:` が無いもの。前置は文の前、後置は文の後に出す。
-/// `if (..) {` の条件は前置だけ。`while`・`for`・`return`(後置)などはそのまま残し、レポートに出る。
+/// `if (..) {` の条件は前置だけ。`while (..) {` の条件は `while (1)` と `break` に開く。
+/// `for`・`do ... while`・`return`(後置)などはそのまま残し、レポートに出る。
 fn lower_increments(src: &str) -> String {
     let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
     let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?:(\+\+|--)\s*([A-Za-z_]\w*))|(?:\b([A-Za-z_]\w*)(\+\+|--))"#).unwrap();
@@ -1373,10 +1374,11 @@ fn lower_increments(src: &str) -> String {
         let code = quoted.replace_all(t, "\"\"").to_string();
         let is_if = code.starts_with("if ") || code.starts_with("if(");
         let simple = code.ends_with(';') && code.matches(';').count() == 1 && !code.contains('{') && !is_if;
+        let is_while = (code.starts_with("while ") || code.starts_with("while(")) && code.ends_with('{');
         let found: Vec<regex::Captures> = token.captures_iter(t).filter(|c| c.get(2).is_some() || c.get(3).is_some()).collect();
         let usable = found.len() == 1
-            && (simple || (is_if && code.ends_with('{')))
-            && !other.is_match(&code)
+            && (simple || ((is_if || is_while) && code.ends_with('{')))
+            && (is_while || !other.is_match(&code))
             && !alone.is_match(&code)
             && !["&&", "||", "?"].iter().any(|x| code.contains(x));
         let rewritten = usable.then(|| {
@@ -1398,6 +1400,15 @@ fn lower_increments(src: &str) -> String {
             }
             let body = format!("{}{var}{}", &t[..all.start()], &t[all.end()..]);
             let step = format!("{var}{op};");
+            if is_while {
+                // 条件は毎回、先頭で調べる。後置は、条件を抜けるときも 1 回増える
+                let cond = body.strip_prefix("while")?.trim().strip_suffix('{')?.trim_end().strip_prefix('(')?.strip_suffix(')')?;
+                return Some(if prefix {
+                    format!("while (1) {{\n{step}\nif (!({cond})) {{\nbreak;\n}}")
+                } else {
+                    format!("while (1) {{\nif (!({cond})) {{\n{step}\nbreak;\n}}\n{step}")
+                });
+            }
             Some(if prefix { format!("{step}\n{body}") } else { format!("{body}\n{step}") })
         });
         match rewritten.flatten() {
