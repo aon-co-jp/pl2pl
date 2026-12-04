@@ -77,6 +77,36 @@ fn print_found(f: &[Found]) {
     }
 }
 
+/// 出力の使い方(起動のしかた・待ち受け・ルート一覧)。
+fn readme(target: &str, eps: &[endpoints::Endpoint], todo: usize) -> String {
+    let (start, port) = match target {
+        "fastapi" => ("pip install -r requirements.txt\nuvicorn main:app --host 127.0.0.1 --port 8000", 8000),
+        "rfastapi" => ("pip install -r requirements.txt\npython run_rfastapi.py", 8000),
+        _ => ("cargo run --release", 3000),
+    };
+    let list: String = eps.iter().map(|e| format!("| {} | `{}` | `{}.{}` |\n", e.verb.to_uppercase(), e.path, e.class, e.method)).collect();
+    format!(
+        "# Java_to 変換結果 / converted app ({target})
+
+## 起動 / Run
+
+```sh
+{start}
+```
+
+- 待ち受け / listens on `127.0.0.1:{port}`。本文は 64KiB まで / request bodies up to 64 KiB
+- 手作業が要る箇所 / places needing manual work: {todo}。詳しくは `JAVA_to-REPORT.md` / see `JAVA_to-REPORT.md`
+- 移植できなかった処理のルートは 501 を返すか、レポートに TODO として載ります。/ Routes whose bodies were not ported answer 501 or are listed as TODO in the report.
+- URL は元の Java アプリのままです。/ URLs are kept from the original Java application.
+
+## ルート / Routes
+
+| method | path | 元 / source |
+|---|---|---|
+{list}"
+    )
+}
+
 fn report(src: &Path, target: &str, found: &[Found], eps: &[endpoints::Endpoint], warnings: &[String], skipped: &[String], todo: usize, files: usize) -> String {
     let mut r = String::new();
     r.push_str(&format!("# Java_to 変換レポート / Conversion report\n\n- 入力 / Input: `{}`\n- 変換先 / Target: `{}`\n- Java ファイル数 / Java files: {}\n- ルート数 / Routes: {}\n- 手作業が要る箇所 / TODO(Java_to) notes: {}\n\n", src.display(), target, files, eps.len(), todo));
@@ -172,6 +202,7 @@ fn main() {
             let mut files = result.files;
             let rep = report(&dir, &target, &found, &eps, &warnings, &l.skipped, result.todo_count, l.units.len());
             files.push(("JAVA_to-REPORT.md".into(), rep));
+            files.push(("README.md".into(), readme(&target, &eps, result.todo_count)));
             if let Err(e) = write_all(&out, &files) {
                 eprintln!("java_to: 書き出せません: {e}");
                 std::process::exit(1);

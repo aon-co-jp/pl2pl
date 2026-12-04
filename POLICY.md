@@ -3124,3 +3124,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Java の web 出力(java_to)の README が実際の手順と合っているかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check that the README of the Java web output (java_to) matches the real steps. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 Java の変換: 出力に README・未移植の Poem ルートは 501 / Java conversion: output README; unported Poem routes answer 501
+
+**日本語**
+- 不具合: `--target rust-poem` の出力は、本体を移植できなかったルートでも 200 の成功応答(`todo`)を返していました。501 を返すように直しました(rpoem はもともと 501)。
+- 追加: 出力に `README.md`(起動手順、待ち受け、手作業が要る箇所の数、ルート一覧)を書き出します。java_to と pl2pl 同梱版の両方です。
+- 実測(WSL): Spring の見本で、fastapi・rfastapi は README の手順どおりに起動して 200、rust-poem・rpoem は起動して未移植の一覧ルートが 501。見本4種(JAX-RS・Servlet・Spark・Spring)の rust-poem・rpoem 出力はすべて `cargo check` が成功。java_to の試験は両方44件成功。
+- 注意: Rust 向けの出力は骨組みで、単純な return 以外の本体は手で移植が必要です。
+- CI: 1回、macOS の実行機が割り当てられず `test` が失敗扱いになりました(コードの失敗ではありません)。その次の push は3つの OS で成功しています。
+
+**English**
+- Bug: the `--target rust-poem` output answered 200 success (with `todo`) even for routes whose bodies were not ported. It now answers 501 (rpoem already did).
+- Added: the output now includes `README.md` (start steps, listen address, number of places needing manual work, route list), in both java_to and the copy bundled in pl2pl.
+- Verified (WSL): on the Spring sample, fastapi and rfastapi start by following the README and answer 200; rust-poem and rpoem start and the unported list route answers 501. The rust-poem and rpoem outputs of all four samples (JAX-RS, Servlet, Spark, Spring) pass `cargo check`. 44 java_to tests pass in both copies.
+- Note: Rust outputs are skeletons; bodies beyond simple returns need manual porting.
+- CI: one `test` run was marked failed because a macOS runner was never assigned (not a code failure). The next push succeeded on all three systems.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は 2Poem など他の変換経路で、未移植の処理が成功応答になっていないかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check that other conversion paths such as 2Poem do not answer success for unported code. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
