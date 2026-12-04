@@ -2549,3 +2549,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` を返す関数への対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: functions returning `unsigned`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 unsigned を返す関数 / Functions returning unsigned
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`unsigned`(`unsigned int`)を返す関数を変換します。対象は、ソース内のすべての呼び出しが「`unsigned` の変数への代入」(`x = f(..);` と宣言時の初期値)で、すべての `return` が読める形の場合だけです。ほかの使い方があれば型を変えず、違う値を黙って出さないようにします。
+- 実測: 見本 `ureturn.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: `printf` の引数・条件・式の中で直接呼ぶ形、引数の中に括弧がある呼び出し、プロトタイプ宣言のある `unsigned` 関数、`unsigned` の配列・大域変数、`unsigned long`。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert functions returning `unsigned` (`unsigned int`), only when every call in the source assigns to an `unsigned` variable (`x = f(..);` or a declaration initialiser) and every `return` is readable. Otherwise the type is left alone to avoid silently different values.
+- Verified: for the sample `ureturn.c`, gcc output matches all three converters on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: calls directly inside `printf` arguments, conditions or expressions, calls with parentheses in their arguments, `unsigned` functions with prototypes, `unsigned` arrays and globals, and `unsigned long`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `printf` の引数で `unsigned` の関数を直接呼ぶ形です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: calling an `unsigned` function directly in a `printf` argument. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
