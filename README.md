@@ -2973,3 +2973,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Java・Rust 出力の SQL にハンドラを登録した場合の Python との一致確認、open-web-server-wire の非推奨警告(rustls の default_provider)の調査。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入と RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: compare SQL results of the Java and Rust outputs with Python once a handler is registered, and look into the deprecation warning in open-web-server-wire (rustls default_provider). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, or publish RFastAPI, until permitted.
+
+
+## 2026-12-04 COBOL の Rust 出力の SQL はハンドラ登録で Python と一致 / COBOL SQL in the Rust output matches Python with a handler
+
+**日本語**
+- 実測(Windows): Rust 出力に SQLite の実行先を登録すると、SQL の見本7本(sql1〜sql7)の出力がすべて Python 出力と一致。直前の記録の差は、実行先が未登録だったためでした。
+- 登録の例を `docs/SQL-HANDLER.md`(pl2pl では `converters/cobol_to/docs/`)に置きました。生成コード自体は変えていません。
+- 未確認: Java 出力への実行先の登録(SQLite 用の JDBC ドライバーのダウンロードが必要なため行っていません)。
+- 記録: RPoem 版のビルドで、open-web-server-wire に rustls の `ring::default_provider` が非推奨(耐量子の方式に未対応)という警告が出ます。暗号の部品の入れ替えはビルド条件が変わるため、今回は変えていません。
+- 前回 push の CI(pl2pl の test)は成功。
+
+**English**
+- Verified (Windows): with a SQLite handler registered, the Rust output of all seven SQL samples (sql1 to sql7) matches the Python output. The earlier differences came from the missing handler.
+- An example is in `docs/SQL-HANDLER.md` (`converters/cobol_to/docs/` in pl2pl). The generated code is unchanged.
+- Unverified: registering a handler in the Java output (it needs downloading a SQLite JDBC driver, which was not done).
+- Note: building the RPoem output shows a warning in open-web-server-wire that rustls `ring::default_provider` is deprecated (no post-quantum support). Swapping the crypto provider changes build requirements, so it was left unchanged.
+- The CI of the previous push (pl2pl test) succeeded.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL 以外の言語の出力の内容比較(Java→各出力、Fortran・C の web 出力)の抜けの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: look for gaps in output comparisons for other languages (Java conversions, Fortran and C web outputs). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
