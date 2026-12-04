@@ -880,6 +880,9 @@ fn f_integer_formats(line: &str) -> String {
                 let precision: u32 = c.get(3).map_or(6, |p| p.as_str().parse().unwrap_or(0));
                 format!("rs_fmtf((double)({}), {width}, {precision}, {bits})", &s[start..end])
             }
+            // `pl_fmtx("%d", ..)` は C の `%u`・`%lu`
+            "d" if c[0].starts_with("pl_fmtx") => format!("rs_fmtd(rs_u32({}), {width}, {bits})", &s[start..end]),
+            "d" if c[0].starts_with("pl_fmtlx") => format!("rs_fmtul((long)({}), {width}, {bits})", &s[start..end]),
             "d" => format!("rs_fmtd((long)({}), {width}, {bits})", &s[start..end]),
             // 16進と8進は、負の値の 2 の補数の桁数が型で変わる
             conversion => {
@@ -897,7 +900,7 @@ fn f_integer_formats(line: &str) -> String {
     s
 }
 
-/// `plain`(`c2f`)なら、書式の指定が `%s`・`%c`・`%d`・`%ld`・`%x`・`%X`・`%o`・`%f`(幅・桁・フラグも)で済む書き込みの配列に限る。
+/// `plain`(`c2f`)なら、書式の指定が `%s`・`%c`・`%d`・`%ld`・`%u`・`%x`・`%X`・`%o`・`%f`(幅・桁・フラグも)で済む書き込みの配列に限る。
 fn lower_buffer_writes(src: &str, plain: bool) -> String {
     let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
     let mut out = src.to_string();
@@ -1885,7 +1888,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
             let fmt = &c[1];
             let args = c.get(2).map(|m| split_args(m.as_str())).unwrap_or_default();
             // `c2f`: `%x`・`%c` などを含む書式は、連結の式にして Fortran の補助関数で組み立てられる場合に使う
-            let joined = if fortran && Regex::new(r"%[-+ 0]*\d*(?:ll|l)?[xXoc]|%[-+ 0]+\d*(?:\.\d*)?l?f").unwrap().is_match(fmt) {
+            let joined = if fortran && Regex::new(r"%[-+ 0]*\d*(?:ll|l)?[xXocu]|%[-+ 0]+\d*(?:\.\d*)?l?f").unwrap().is_match(fmt) {
                 format_expr(fmt, &args).map(|e| f_integer_formats(&e)).filter(|e| !e.contains("pl_fmt"))
             } else {
                 None
@@ -3094,6 +3097,44 @@ const RS_FMTF_F: &str = r"  ! C の printf の %f・%.2f・%-8.3f などと同�
   end function rs_fmtf
 ";
 
+/// C の `%u`: 32 ビットの値を符号なしにする。
+const RS_U32_F: &str = r"  ! C の %u と同じ符号なしの値
+  function rs_u32(v) result(r)
+    integer, intent(in) :: v
+    integer(8) :: r
+    intrinsic :: iand, int
+    r = iand(int(v, 8), 4294967295_8)
+  end function rs_u32
+";
+
+/// C の `%lu`。64 ビットの符号なしは `integer(8)` に入らないので、最後の 1 桁を分けて書く。
+const RS_FMTUL_F: &str = r"  ! C の printf の %lu と同じ文字列
+  function rs_fmtul(v, w, flags) result(r)
+    integer(8), intent(in) :: v
+    integer, intent(in) :: w, flags
+    character(len=:), allocatable :: r
+    character(len=32) :: b
+    integer(8) :: q
+    intrinsic :: len, trim, repeat, iand, ishft
+    if (v >= 0) then
+      write(b, '(i0)') v
+    else
+      q = ishft(v, -1) / 5_8
+      write(b, '(i0,i0)') q, v - q * 10_8
+    end if
+    r = trim(b)
+    if (len(r) < w) then
+      if (iand(flags, 1) /= 0) then
+        r = r // repeat(' ', w - len(r))
+      else if (iand(flags, 2) /= 0) then
+        r = repeat('0', w - len(r)) // r
+      else
+        r = repeat(' ', w - len(r)) // r
+      end if
+    end if
+  end function rs_fmtul
+";
+
 const PL_CHR_F: &str = r"  ! C の %c と同じ 1 バイトの文字
   function pl_chr(c) result(r)
     integer, intent(in) :: c
@@ -3392,6 +3433,12 @@ fn f_helpers(code: &str) -> String {
     }
     if code.contains("rs_len(") {
         h.push_str(RS_LEN_F);
+    }
+    if code.contains("rs_u32(") {
+        h.push_str(RS_U32_F);
+    }
+    if code.contains("rs_fmtul(") {
+        h.push_str(RS_FMTUL_F);
     }
     if code.contains("rs_fmtf(") {
         h.push_str(RS_FMTF_F);
