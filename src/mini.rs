@@ -914,8 +914,26 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let from = rep.len();
     let units = c_program_units(src, name, rep);
+    units.iter().for_each(|u| report_inner_increments(&u.3, name, rep));
     original_lines(src, &mut rep[from..]);
     units
+}
+
+/// 式の中の `++` / `--` は変換していない。出力にそのまま残る(ビルドできない)か TODO になるので、必ず知らせる。
+fn report_inner_increments(sts: &[St], name: &str, rep: &mut Vec<String>) {
+    let op = Regex::new(r#""(?:[^"\\]|\\.)*"|(\+\+|--)"#).unwrap();
+    for s in sts {
+        let exprs: Vec<&String> = match s {
+            St::Assign { rhs, .. } => vec![rhs],
+            St::Decl { init: Some(i), .. } => vec![i],
+            St::If(c) | St::ElseIf(c) | St::While(c) | St::Return(c) | St::Call(c) => vec![c],
+            St::Print { parts, .. } => parts.iter().filter_map(|p| match p { Part::Val { expr, .. } => Some(expr), _ => None }).collect(),
+            _ => vec![],
+        };
+        for e in exprs.into_iter().filter(|e| op.captures_iter(e).any(|c| c.get(1).is_some())) {
+            rep.push(format!("{name}:0: 式の中の ++ / -- は未対応。前後の別の文に分けてください `{e}`"));
+        }
+    }
 }
 
 /// レポートの行番号を元のソースの行に合わせる。変換前の書き換え(波括弧の補い、`for` の展開、関数ごとの分割)で
@@ -2986,6 +3004,7 @@ fn c2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, S
     }
     let sts = parse_c(src, name, rep);
     summary(rep, name, &sts, "c2f");
+    report_inner_increments(&sts, name, rep);
     vec![(format!("{}.f90", base(name)), emit_f(&sts, "c2f", &prog_name(name), rep))]
 }
 
@@ -3145,6 +3164,17 @@ mod tests {
             convert(src, "n.rs", &mut r);
             assert!(r.iter().any(|x| x.starts_with("n.rs:5:") && x.contains("vec!")), "{r:?}");
         }
+    }
+    #[test]
+    fn increments_inside_expressions_are_reported() {
+        let src = "#include <stdio.h>\nint main(void) {\n    int i = 0;\n    int s = 0;\n    s += ++i > 0;\n    printf(\"a--b %d\\n\", s);\n    return 0;\n}\n";
+        let mut r = vec![];
+        c2f(src, "n.c", &mut r);
+        let hits: Vec<&String> = r.iter().filter(|x| x.contains("++ / --")).collect();
+        assert!(hits.len() == 1 && hits[0].starts_with("n.c:5:"), "{r:?}");
+        let mut r = vec![];
+        c_program(src, "n.c", &mut r);
+        assert!(r.iter().any(|x| x.contains("++i")), "{r:?}");
     }
     #[test]
     fn c2f_todo_kept() {
@@ -3524,6 +3554,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         }
         let sts = parse_c_with(&text, name, rep, !is_main);
         summary(rep, name, &sts, "c2f");
+        report_inner_increments(&sts, name, rep);
         let f = emit_f(&sts, "c2f", "u", rep);
         helper |= f.contains("rs_f64(");
         let a = f.find("  implicit none\n").map(|i| i + "  implicit none\n".len()).unwrap_or(0);
