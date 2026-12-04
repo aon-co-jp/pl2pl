@@ -3989,15 +3989,16 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     let (mut main_o, mut funcs, mut helpers) = (String::new(), String::new(), String::new());
     // 値を返す関数(名前、Fortran の型、中で出力するか)
     let rets = f_value_funcs(&units);
-    let signatures: Vec<(String, Vec<Ty>, Option<Ty>)> = units.iter().map(|u| (u.0.clone(), u.1.iter().map(|p| p.1).collect(), u.2)).collect();
+    // 配列の引数は型変換の対象外
+    let signatures: Vec<(String, Vec<Ty>, Option<Ty>)> = units.iter().map(|u| (u.0.clone(), u.1.iter().map(|p| if p.0.contains('[') { Ty::Str } else { p.1 }).collect(), u.2)).collect();
     for (n, params, ret, lines) in units {
         let is_main = n == "main";
         let doubles = f_double_names(&params, &lines);
         let longs = f_long_names(&params, &lines);
         let lines: Vec<String> = lines.iter().map(|l| f_cast_args(l, &signatures, &doubles, &longs)).collect();
         let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
-        if params.iter().any(|(p, _)| p.ends_with("[]")) {
-            rep.push(format!("{n}: 配列の引数は未対応(c2f)"));
+        if params.iter().any(|(p, t)| p.contains('[') && (!p.ends_with("[]") || *t == Ty::Str)) {
+            rep.push(format!("{n}: 多次元・文字列の配列の引数は未対応(c2f)"));
         }
         if params.iter().any(|p| p.1 == Ty::Str) {
             rep.push(format!("{n}: 文字列の引数は未対応(c2f)"));
@@ -4025,7 +4026,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
                 stmts.push_str(&format!("  {l}\n"));
             }
         }
-        let pn = params.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>().join(", ");
+        let pn = params.iter().map(|(p, _)| p.trim_end_matches("[]").to_string()).collect::<Vec<_>>().join(", ");
         // 戻り値なし(void)は subroutine、ある場合は function(`call 名前(...)` と対応する)
         if ret.is_none() {
             funcs.push_str(&format!("  ! {}\n  subroutine {n}({pn})\n", crate::i18n::cm_f("fn_from_void", &[("from", "C"), ("n", &n), ("tool", "c2f")], "  ")));
@@ -4033,7 +4034,11 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
             funcs.push_str(&format!("  ! {}\n  function {n}({pn}) result(rs_ret)\n", crate::i18n::cm_f("fn_from", &[("from", "C"), ("n", &n), ("tool", "c2f")], "  ")));
         }
         for (p, t) in &params {
-            funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t)));
+            // 配列は C と同じく 0 始まりで長さを持たない。書き換えは呼び出し元に反映されるので intent は付けない
+            match p.strip_suffix("[]") {
+                Some(a) => funcs.push_str(&format!("    {} :: {a}(0:*)\n", f_ty(*t))),
+                None => funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t))),
+            }
         }
         if ret.is_none() {
             funcs.push_str(&format!("{decls}{stmts}  end subroutine {n}\n\n"));
