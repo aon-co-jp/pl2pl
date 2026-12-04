@@ -16,7 +16,7 @@ def run_program(body: dict) -> dict:
     # 出力はメモリではなく一時ファイルに受け、先頭の MAX_OUTPUT だけを読む
     with tempfile.TemporaryFile() as out:
         try:
-            done = subprocess.run([os.path.join(BASE, path)], stdout=out, timeout=TIMEOUT)
+            done = subprocess.run([os.path.join(BASE, path)], stdin=subprocess.DEVNULL, stdout=out, timeout=TIMEOUT)
         except subprocess.TimeoutExpired:
             return {"code": "deadline_exceeded"}
         except OSError as error:

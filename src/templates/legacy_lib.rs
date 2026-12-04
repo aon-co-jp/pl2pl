@@ -12,7 +12,10 @@ fn run(bin: &str) -> (String, i32) {
 }
 
 fn run_limited(bin: &str) -> io::Result<(String, i32)> {
-    let mut child = Command::new(bin).stdout(Stdio::piped()).spawn()?;
+    let mut child = Command::new(bin)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()?;
     let pipe = child.stdout.take().expect("stdout is piped");
     let reader = std::thread::spawn(move || {
         let mut pipe = pipe;
