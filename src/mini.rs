@@ -850,7 +850,35 @@ fn lower_strcpy(src: &str) -> String {
     lower_buffer_writes(src, false)
 }
 
-/// `plain`(`c2f`)なら、書式の指定が `%s` と `%d`(幅は `%s` だけ)で済む書き込みの配列に限る。
+/// `pl_fmtd("%-5d", x)`・`pl_fmtl("%d", x)` を、`c2f` の補助関数 `rs_fmtd` の呼び出しにする。
+fn f_integer_formats(line: &str) -> String {
+    let head = Regex::new(r#"\bpl_fmt[dl]\("%([-+ 0]*)(\d*)d", "#).unwrap();
+    let mut s = line.to_string();
+    // 内側から置き換えると外側の位置がずれないので、後ろから見る
+    while let Some(c) = head.captures_iter(&s).last() {
+        let m = c.get(0).unwrap();
+        let bits: i32 = [('-', 1), ('0', 2), ('+', 4), (' ', 8)].iter().filter(|(f, _)| c[1].contains(*f)).map(|(_, b)| b).sum();
+        let width: u32 = c[2].parse().unwrap_or(0);
+        let (from, start) = (m.start(), m.end());
+        let (mut depth, mut quote) = (1, false);
+        let Some(end) = s[start..].char_indices().find_map(|(i, ch)| {
+            match ch {
+                '"' => quote = !quote,
+                '(' if !quote => depth += 1,
+                ')' if !quote => depth -= 1,
+                _ => {}
+            }
+            (depth == 0).then_some(start + i)
+        }) else {
+            break;
+        };
+        let new = format!("rs_fmtd((long)({}), {width}, {bits})", &s[start..end]);
+        s.replace_range(from..=end, &new);
+    }
+    s
+}
+
+/// `plain`(`c2f`)なら、書式の指定が `%s`・`%d`・`%ld`(幅とフラグも)で済む書き込みの配列に限る。
 fn lower_buffer_writes(src: &str, plain: bool) -> String {
     let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
     let mut out = src.to_string();
@@ -867,7 +895,7 @@ fn lower_buffer_writes(src: &str, plain: bool) -> String {
                 lines.push(l.to_string());
                 continue;
             }
-            let new = lower_write(l, v, size);
+            let new = lower_write(l, v, size).map(|n| if plain { f_integer_formats(&n) } else { n });
             if l.trim_start().starts_with("strncpy") {
                 ok &= it.next().is_some_and(|next| terminates(next, v, l));
             }
@@ -2918,6 +2946,8 @@ pub fn f_expr(e: &str) -> String {
     s = Regex::new(r"\bfalse\b").unwrap().replace_all(&s, ".false.").to_string();
     // 1.5 → 1.5d0(倍精度)。指数付き 1e3 → 1d3
     s = Regex::new(r"\b(\d+\.\d*)([eE]([-+]?\d+))?").unwrap().replace_all(&s, |c: &regex::Captures| format!("{}d{}", &c[1], c.get(3).map(|m| m.as_str()).unwrap_or("0"))).to_string();
+    // C の `1000L` `5LL` は 8 バイトの整数
+    s = Regex::new(r"\b(\d+)[lL]{1,2}\b").unwrap().replace_all(&s, "${1}_8").to_string();
     // int に収まらない整数リテラルは 8 バイト(_8)に
     s = Regex::new(r"\b\d{10,}\b").unwrap().replace_all(&s, |c: &regex::Captures| if c[0].parse::<i64>().map(|v| v > i32::MAX as i64).unwrap_or(true) { format!("{}_8", &c[0]) } else { c[0].to_string() }).to_string();
     let mut s = Regex::new(r"\s+").unwrap().replace_all(s.trim(), " ").to_string();
