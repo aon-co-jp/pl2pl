@@ -3010,3 +3010,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は rpoem 出力の本文の上限、同じ安全対策を元の `Java_to` にも反映、`pl2pl web --target` の他の出力(2FastAPI・2Poem・cobol_to)の待ち受けアドレス確認です。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: a body limit for rpoem output, the same fix in the original `Java_to`, and checking bind addresses of the other `pl2pl web --target` outputs (2FastAPI, 2Poem, cobol_to). Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
+
+
+## 2026-12-04 RPoem 出力の経路を修正し本文上限を追加、元の Java_to へ反映 / RPoem output routes fixed and limited; original Java_to updated
+
+**日本語**
+- pl2pl に同梱の Java_to は元の `Java_to` より古く、RPoem 向け出力のパスが `{id}` のままでした(RPoem の経路は `:id` 形式だけを解釈)。元の修正(`:id` への変換、PATCH、パス引数名、未移植は 501)を取り込みました。
+- RPoem 出力にも本文 64KiB の上限(長さの無い分割送信は 411)と `nosniff` を追加。
+- 同じ安全対策を元の `Java_to` にも反映して push(`c6d5830`)。
+- 実測(WSL): `/api/users/7` が 501、413、411、`nosniff`、127.0.0.1 のみの待ち受けを確認。Python の通し試験8件(両リポジトリ)、rust-poem 4見本と rpoem 2見本の `cargo check`、java_to の単体43件が成功。VPS には `Java_to` 単体のクローンはなく、pl2pl 内の同梱分が反映先です。
+
+**English**
+- The Java_to bundled in pl2pl was older than the original `Java_to`: RPoem output kept `{id}` paths, which the RPoem router does not interpret (only `:id`). The original fixes (`:id` conversion, PATCH, path parameter names, 501 for unported) are now merged in.
+- RPoem output also gets the 64 KiB body limit (411 for chunked bodies) and `nosniff`.
+- The same safety changes were applied to the original `Java_to` and pushed (`c6d5830`).
+- Verified (WSL): `/api/users/7` answers 501; 413, 411, `nosniff` and local-only listening checked. 8 Python end-to-end tests (both repositories), `cargo check` of 4 rust-poem and 2 rpoem samples and 43 java_to unit tests pass. The VPS has no standalone `Java_to` clone; the copy inside pl2pl is what is deployed.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は pl2pl の同梱 `cobol_to` と元の `COBOL_to` の差の確認、RFastAPI・RMojo・RPoRea・Reaxt・RPoem の CI と生成物の安全確認です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: compare the bundled `cobol_to` with the original `COBOL_to`, and check CI and output safety for RFastAPI, RMojo, RPoRea, Reaxt and RPoem. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
