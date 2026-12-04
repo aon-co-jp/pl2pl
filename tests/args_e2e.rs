@@ -24,6 +24,7 @@ fn args_outputs_match() {
     let exe = t.join("a");
     stdout({
         let mut c = Command::new("gcc");
+        c.arg("-fsigned-char");
         c.arg("-o").arg(&exe).arg(&src);
         c
     });
