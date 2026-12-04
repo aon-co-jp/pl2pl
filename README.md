@@ -1983,3 +1983,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `/* */` コメントのある C と `do 文; while (c);` の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check C with `/* */` comments and `do statement; while (c);`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 ブロックコメントと、波括弧の無い do-while / Block comments and braceless do-while
+
+**日本語**
+- 不具合を修正: `/* */` のコメントがある行(宣言や `if` の行末など)が TODO になっていました。行数を変えずにコメントを除いてから変換します(`c2py`・`c2go`・`c2f`)。文字列の中の `/* */` は残します。
+- 波括弧の無い `do 文; while (c);` に対応しました。
+- 実測: 見本 `comments.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 見つかった不具合(まだ直していません): `s += ++i > 0` のように式の中で `++` を使う行は、`c2go` と `c2f` がそのまま出力してビルドできず、レポートにも出ません。
+- 注意: 変換後の出力には元の `/* */` コメントは残りません。
+
+**English**
+- Bug fixed: lines with `/* */` comments (declarations, trailing comments on `if` lines and so on) became TODO. Comments are now removed without changing the line count before conversion (`c2py`, `c2go`, `c2f`). `/* */` inside strings is kept.
+- Braceless `do statement; while (c);` is now supported.
+- Verified: for the sample `comments.c`, gcc output matches all three on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Bug found (not fixed yet): lines using `++` inside an expression, such as `s += ++i > 0`, are copied unchanged by `c2go` and `c2f`; the output does not build and the line is not reported.
+- Note: the original `/* */` comments are not carried into the output.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は式の中の `++`・`--` を TODO にしてレポートに出すことです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: turn `++` and `--` inside expressions into reported TODOs. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
