@@ -327,7 +327,7 @@ fn lower_unsigned(src: &str) -> String {
         .lines()
         .filter_map(|l| signature.captures(l).map(|c| (c[2].to_string(), c[3].split(',').map(|p| unsigned_param(p).is_some()).collect())))
         .collect();
-    // `unsigned` を返す関数は、すべての呼び出しが `unsigned` の変数への代入である場合だけ扱う
+    // `unsigned` を返す関数は、すべての呼び出しが `unsigned` の変数への代入か、`printf` の `%u` などの引数である場合だけ扱う
     let returns: Vec<String> = src
         .lines()
         .filter_map(|l| signature.captures(l).filter(|c| c[1].contains("unsigned") && c[1].find("unsigned") < c[1].find(&c[2])).map(|c| c[2].to_string()))
@@ -336,6 +336,7 @@ fn lower_unsigned(src: &str) -> String {
             let assigned = Regex::new(&format!(r"^[ \t]*(unsigned(?:[ \t]+int)?[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*{f}[ \t]*\([^()]*\)[ \t]*;")).unwrap();
             src.lines().filter(|l| call.is_match(l)).all(|l| {
                 signature.captures(l).is_some_and(|c| &c[2] == f.as_str())
+                    || printed_only(l, f)
                     || assigned.captures(l).is_some_and(|c| c.get(1).is_some() || Regex::new(&format!(r"\bunsigned(?:[ \t]+int)?[ \t]+{}\b", &c[2])).unwrap().is_match(src))
             })
         })
@@ -358,6 +359,47 @@ fn lower_unsigned(src: &str) -> String {
         out.push(unit.join("\n"));
     }
     out.join("\n")
+}
+
+/// 1 行の `printf` を、書式の前・書式・引数・後ろに分ける。引数は括弧の外のカンマで区切る。
+fn printf_parts(line: &str) -> Option<(String, String, Vec<String>, String)> {
+    let print = Regex::new(r#"^([ \t]*printf[ \t]*\([ \t]*)"((?:[^"\\]|\\.)*)"[ \t]*,(.*)\)[ \t]*;([ \t\r]*(?://.*)?)$"#).unwrap();
+    let c = print.captures(line)?;
+    if c[3].contains(['"', '\'']) {
+        return None;
+    }
+    let (mut args, mut current, mut depth) = (Vec::new(), String::new(), 0i32);
+    for ch in c[3].chars() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                args.push(std::mem::take(&mut current).trim().to_string());
+                continue;
+            }
+            _ => {}
+        }
+        if depth < 0 {
+            return None;
+        }
+        current.push(ch);
+    }
+    args.push(current.trim().to_string());
+    (depth == 0).then(|| (c[1].to_string(), c[2].to_string(), args, c[4].to_string()))
+}
+
+/// `printf` の書式の指定。
+fn printf_spec() -> Regex {
+    Regex::new(r"%([-+ 0#]*\d*(?:\.\d*)?)((?:ll|l)?)([a-zA-Z%])").unwrap()
+}
+
+/// `printf` の行で、`f` の呼び出しがすべて「引数そのもの」で、書式が `%u`・`%x`・`%X`・`%o` か。
+fn printed_only(line: &str, f: &str) -> bool {
+    let Some((_, format, args, _)) = printf_parts(line) else { return false };
+    let conversions: Vec<String> = printf_spec().captures_iter(&format).filter(|c| &c[3] != "%").map(|c| c[3].to_string()).collect();
+    let call = Regex::new(&format!(r"\b{f}[ \t]*\(")).unwrap();
+    let whole = Regex::new(&format!(r"^{f}[ \t]*\([^()]*\)$")).unwrap();
+    conversions.len() == args.len() && args.iter().zip(&conversions).all(|(a, s)| !call.is_match(a) || (whole.is_match(a) && matches!(s.as_str(), "u" | "x" | "X" | "o")))
 }
 
 /// `void`・`int`・`unsigned` を返す関数の定義の行。
@@ -433,6 +475,13 @@ fn unsigned_in(unit: &[&str], functions: &Functions) -> String {
         let bare = Regex::new(r#"^[ \t]*#.*|"(?:[^"\\]|\\.)*"|//.*"#).unwrap().replace_all(line, "\"\"");
             let used: Vec<&String> = names.iter().zip(&words).filter(|(_, w)| w.is_match(&bare)).map(|(n, _)| n).collect();
             if used.is_empty() {
+                // `unsigned` を返す関数を表示する行は、書式を 64 ビット用にする
+                if functions.returns.iter().any(|f| Regex::new(&format!(r"\b{f}[ \t]*\(")).unwrap().is_match(&bare)) && printf_parts(line).is_some() {
+                    if let Some(new) = unsigned_line(line, &names, unit, functions) {
+                        lines.push(new);
+                        continue;
+                    }
+                }
                 lines.push(line.to_string());
                 continue;
             }
@@ -508,23 +557,21 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
     if let Some(c) = condition.captures(line) {
         return Some(format!("{}{}{}", &c[1], unsigned_condition(&c[2], names, unit)?, &c[3]));
     }
-    // `printf` の引数は、変数そのものか `v / 7` のような形で、書式が `%u`・`%x`・`%X`・`%o` のものだけ
-    let print = Regex::new(r#"^([ \t]*printf[ \t]*\([ \t]*)"((?:[^"\\]|\\.)*)"[ \t]*,(.*)\)[ \t]*;([ \t\r]*(?://.*)?)$"#).unwrap();
-    let c = print.captures(line)?;
-    let args: Vec<&str> = c[3].split(',').map(str::trim).collect();
-    if args.iter().any(|a| a.contains(['(', '"', '\''])) {
+    // `printf` の引数は、変数そのものか `v / 7` のような形、または `unsigned` を返す関数の呼び出しで、
+    // 書式が `%u`・`%x`・`%X`・`%o` のものだけ
+    let (head, format, args, tail) = printf_parts(line)?;
+    let single = Regex::new(r"^([A-Za-z_]\w*)(?:[ \t]*(?:/|%|>>)[ \t]*[1-9]\d*)?$").unwrap();
+    if args.iter().any(|a| a.contains('(') && unsigned_call(a, names, functions).is_none() && names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(a))) {
         return None;
     }
-    let spec = Regex::new(r"%([-+ 0#]*\d*(?:\.\d*)?)((?:ll|l)?)([a-zA-Z%])").unwrap();
-    let single = Regex::new(r"^([A-Za-z_]\w*)(?:[ \t]*(?:/|%|>>)[ \t]*[1-9]\d*)?$").unwrap();
     let (mut k, mut ok) = (0, true);
-    let format = spec.replace_all(&c[2], |s: &regex::Captures| {
+    let format = printf_spec().replace_all(&format, |s: &regex::Captures| {
         if &s[3] == "%" {
             return s[0].to_string();
         }
-        let arg = args.get(k).copied().unwrap_or("");
+        let arg = args.get(k).map_or("", |a| a.as_str());
         k += 1;
-        let ours = single.captures(arg).is_some_and(|a| names.iter().any(|n| n == &a[1]));
+        let ours = single.captures(arg).is_some_and(|a| names.iter().any(|n| n == &a[1])) || unsigned_call(arg, names, functions).is_some();
         let mentions = names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(arg));
         if ours && matches!(&s[3], "u" | "x" | "X" | "o") {
             return format!("%{}l{}", &s[1], &s[3]);
@@ -532,7 +579,7 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
         ok &= !mentions;
         s[0].to_string()
     });
-    (ok && k == args.len()).then(|| format!("{}\"{format}\", {}){};{}", &c[1], args.join(", "), "", &c[4]))
+    (ok && k == args.len()).then(|| format!("{head}\"{format}\", {});{tail}", args.join(", ")))
 }
 
 /// `unsigned` の変数を使う条件。`&&`・`||` で区切った各項が、比較か、値そのもの(0 かどうか)の形だけ。
