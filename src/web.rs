@@ -11,16 +11,14 @@ pub struct Job {
 }
 
 /// 検出結果: (Java 件数, COBOL 件数, Python のフレームワーク, PHP フレームワーク(Laravel/Symfony)の件数)
-/// Ruby(.rb)と Perl(.pl / .pm)の本数。変換はまだ無く、見つけたことを知らせるためだけに数える。
-pub fn detect_scripts(dir: &Path) -> (usize, usize) {
-    let (mut rb, mut pl) = (0, 0);
-    for (p, _) in crate::util::files(dir, &["rb", "pl", "pm"]) {
-        match p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default().as_str() {
-            "rb" => rb += 1,
-            _ => pl += 1,
-        }
-    }
-    (rb, pl)
+/// Ruby / Perl のファイルが Web フレームワークを使っているか(使うものは橋渡しの対象外)。
+pub fn uses_script_framework(ext: &str, text: &str) -> bool {
+    let marks: &[&str] = if ext == "rb" {
+        &["require 'sinatra", "require \"sinatra", "Sinatra::", "Rails.", "ActionController", "Rack::"]
+    } else {
+        &["use Mojolicious", "use Mojo::Base", "use Dancer", "use Catalyst", "use Plack", "use CGI"]
+    };
+    text.lines().map(str::trim_start).filter(|l| !l.starts_with('#')).any(|l| marks.iter().any(|m| l.contains(m)))
 }
 
 pub fn detect(dir: &Path) -> (usize, usize, Vec<&'static str>, usize) {
@@ -266,10 +264,6 @@ Route::get('/', fn() => 1);
 pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) -> i32 {
     println!("組み合わせ / stack: backend={} frontend={} db={}", st.backend, st.frontend, st.db);
     let legacy = crate::stack::legacy_programs(dir);
-    let (rb, pl) = detect_scripts(dir);
-    if rb + pl > 0 {
-        println!("検出のみ(変換は未実装): Ruby {rb} 本・Perl {pl} 本。/ Detected only (conversion not implemented yet): Ruby {rb}, Perl {pl}.");
-    }
     let skipped = crate::stack::skipped_programs(dir);
     if !skipped.is_empty() {
         println!("橋渡しの対象外 {} 本(呼び出せるプログラムにはなりません)。/ {} file(s) not bridged (they get no callable program):", skipped.len(), skipped.len());
@@ -288,7 +282,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     }
     let mut code = 0;
     if st.backend == "go" && (j + py.len() + ph > 0 || (c == 0 && legacy.is_empty())) {
-        eprintln!("go は COBOL とプログラムの橋渡し(C/C++/Fortran/Go/Python/PHP)に対応です(Java・Web フレームワークの変換結果に Go 出力は未実装)。/ The go backend currently supports COBOL and the program bridge (C/C++/Fortran/Go/Python/PHP); Go output for converted Java and web frameworks is not implemented yet.");
+        eprintln!("go は COBOL とプログラムの橋渡し(C/C++/Fortran/Go/Python/PHP/Ruby/Perl)に対応です(Java・Web フレームワークの変換結果に Go 出力は未実装)。/ The go backend currently supports COBOL and the program bridge (C/C++/Fortran/Go/Python/PHP/Ruby/Perl); Go output for converted Java and web frameworks is not implemented yet.");
         return 2;
     }
     if j + c + py.len() + ph > 0 || legacy.is_empty() {
@@ -298,7 +292,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     }
     if dry || code != 0 {
         if dry && !legacy.is_empty() {
-            println!("[C/C++/Fortran/Go/Python/PHP {} 本] 橋渡し(そのまま使って {} から呼ぶ)", legacy.len(), st.backend);
+            println!("[C/C++/Fortran/Go/Python/PHP/Ruby/Perl {} 本] 橋渡し(そのまま使って {} から呼ぶ)", legacy.len(), st.backend);
         }
         return code;
     }
@@ -315,7 +309,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     if !legacy.is_empty() {
         let lo = out.join("legacy");
         let n = crate::stack::scaffold_legacy(&lo, dir, &legacy, st);
-        println!("C/C++/Fortran/Go/Python/PHP {} 本: 橋渡しを {n} ファイル書きました → {}(build.sh で元のソースをビルド)", legacy.len(), lo.display());
+        println!("C/C++/Fortran/Go/Python/PHP/Ruby/Perl {} 本: 橋渡しを {n} ファイル書きました → {}(build.sh で元のソースをビルド)", legacy.len(), lo.display());
     }
     format_rust(&[cobol_out.join("src"), out.join("legacy").join("src")]);
     code
