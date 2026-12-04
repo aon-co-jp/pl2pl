@@ -3236,3 +3236,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to の macOS の CI の確認(実行機の割り当て待ちで再実行中)と、総当たりに Java と Web フレームワークの変換出力を加えること。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: check the COBOL_to macOS CI job (rerun waiting for a runner) and add Java and web-framework conversions to the matrix. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 Java の変換で RPOEM_DIR を反映し、総当たりに追加 / RPOEM_DIR honoured for Java; Java added to the matrix
+
+**日本語**
+- 修正(`8494bf0`): `pl2pl web --backend rpoem` で Java を変換すると `RPOEM_DIR` が無視され、`../RPoem` が書かれていました。java_to と 2poem へ `--rpoem-path` として渡すようにしました(2poem の出力は今回未実行)。
+- Java / Python は rust-axum を選ぶと Poem、rporea を選ぶと RPoem で出力されます。実行時にその注意を表示するようにしました。
+- `scripts/matrix-java.sh` を追加。Java の見本4種(spring・jaxrs・servlet・spark)× 6出力先を起動し、無い URL が 404、実在するルートへの 100KB の本文が 413 になることを確認します。
+- 結果: 手元(WSL)で24通りすべて成功、単体128件成功。CI の web-matrix(言語の総当たりと Java)も成功。
+- 補足: RPoem の出力は、無い URL への大きい本文には本文を調べず 404 を返します。確認していないこと: 各ルートの応答の中身。
+
+**English**
+- Fixed (`8494bf0`): converting Java with `pl2pl web --backend rpoem` ignored `RPOEM_DIR` and wrote `../RPoem`. It is now passed to java_to and 2poem as `--rpoem-path` (the 2poem output was not run this time).
+- For Java and Python, rust-axum emits Poem and rporea emits RPoem; pl2pl now says so when run.
+- Added `scripts/matrix-java.sh`: starts the four Java samples (spring, jaxrs, servlet, spark) with six backends and checks 404 for an unknown URL and 413 for a 100 KB body on a real route.
+- Results: all 24 combinations and 128 unit tests pass locally (WSL); the web-matrix CI (languages and Java) succeeds.
+- Note: the RPoem output answers 404 without checking the body size for unknown URLs. Not checked: the response content of each route.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Python(Flask・Django)の web 出力を起動まで確かめる総当たり。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: a matrix that starts the Python (Flask, Django) web outputs. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
