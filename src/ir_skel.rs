@@ -58,15 +58,18 @@ pub fn mojolicious(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
 
 /// 名前の無いワイルドカード(Spring の `**` と `{*p}`、Express の `*`)を、Go の骨組みの `{..}` にする。
 /// Java の `*` は 1 区切り、それ以外の `*` は 1 区切り以上。
+/// Java の `**` と `{*p}` は区切りが 0 個にも一致するので `{p*...}` にする。
 fn wildcards(path: &str, source: &str) -> String {
     let one = source.ends_with(".java") || source.ends_with(".kt");
     let segments: Vec<String> = path
         .split('/')
         .map(|s| match s {
+            "**" if one => "{rest*...}".to_string(),
             "**" => "{rest...}".to_string(),
             "*" if one => "{any}".to_string(),
             "*" => "{rest...}".to_string(),
             s => match s.strip_prefix("{*").and_then(|r| r.strip_suffix('}')) {
+                Some(name) if one => format!("{{{name}*...}}"),
                 Some(name) => format!("{{{name}...}}"),
                 None => s.to_string(),
             },
@@ -142,8 +145,8 @@ mod tests {
         assert!(g.contains("\t{\"DELETE\", \"/p/{id}\", \"a\\\"b.rb:1\"},\n") && !g.contains("// {routes}"));
         let g = &go(&[ep("get", "/f/{path:p}", "a", "a.py", 1), ep("get", "/f/{id}", "b", "a.py", 2)])[0].1;
         assert!(g.find("\"/f/{id}\"").unwrap() < g.find("\"/f/{p...}\"").unwrap());
-        assert_eq!(wildcards("/a/**", "A.java"), "/a/{rest...}");
-        assert_eq!(wildcards("/a/*/{*p}", "A.java"), "/a/{any}/{p...}");
+        assert_eq!(wildcards("/a/**", "A.java"), "/a/{rest*...}");
+        assert_eq!(wildcards("/a/*/{*p}", "A.java"), "/a/{any}/{p*...}");
         assert_eq!(wildcards("/a/*", "app.js"), "/a/{rest...}");
         let m = &mojo(&[ep("get", "/p/{id}", "a", "a.go", 1)])[0].1;
         assert!(m.contains("if verb == \"GET\" and matches(\"/p/{id}\", path):"));
