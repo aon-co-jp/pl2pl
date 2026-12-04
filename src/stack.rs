@@ -133,7 +133,7 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::{body::Incoming, service::service_fn, HeaderMap};
-use hyper_util::rt::TokioIo;
+use hyper_util::{rt::{TokioExecutor, TokioIo}, server::conn::auto};
 use open_runo_connect_server::{handle, proto_core::{code, Status}, MethodInfo, Output, Service};
 use prost::Message;
 use prost_reflect::DescriptorPool;
@@ -270,7 +270,8 @@ async fn main() {
                 let svc = svc.clone();
                 async move { Ok::<_, std::convert::Infallible>(route(&svc, req).await) }
             });
-            let _ = hyper::server::conn::http1::Builder::new().serve_connection(TokioIo::new(s), f).await;
+            // HTTP/1.1 と h2c(素の gRPC)を同じ口で受ける
+            let _ = auto::Builder::new(TokioExecutor::new()).serve_connection(TokioIo::new(s), f).await;
         });
     }
 }
@@ -387,7 +388,7 @@ tokio = {{ version = \"1\", features = [\"macros\", \"rt-multi-thread\"] }}
 
 fn rpoem_deps() -> String {
     let r = std::env::var("RPOEM_DIR").unwrap_or_else(|_| "../RPoem".into()).replace(char::from(92), "/");
-    format!("open-runo-connect-server = {{ path = \"{r}/crates/open-runo-connect-server\" }}\nasync-trait = \"0.1\"\nbytes = \"1\"\nhttp-body-util = \"0.1\"\nhyper = {{ version = \"1\", features = [\"server\", \"http1\"] }}\nhyper-util = {{ version = \"0.1\", features = [\"tokio\"] }}\nprost = \"0.14\"\nprost-types = \"0.14\"\nprost-reflect = \"0.16\"\ntokio = {{ version = \"1\", features = [\"full\"] }}\n") 
+    format!("open-runo-connect-server = {{ path = \"{r}/crates/open-runo-connect-server\" }}\nasync-trait = \"0.1\"\nbytes = \"1\"\nhttp-body-util = \"0.1\"\nhyper = {{ version = \"1\", features = [\"server\", \"http1\", \"http2\"] }}\nhyper-util = {{ version = \"0.1\", features = [\"tokio\", \"server-auto\"] }}\nprost = \"0.14\"\nprost-types = \"0.14\"\nprost-reflect = \"0.16\"\ntokio = {{ version = \"1\", features = [\"full\"] }}\n") 
 }
 
 /// 変換器が作った Cargo.toml に、[lib]・[[bin]] と依存を足す(`[dependencies]` の中身は保つ)。
