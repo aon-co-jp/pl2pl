@@ -11,7 +11,7 @@ pub fn files(input: &Path, exts: &[&str]) -> Vec<(PathBuf, PathBuf)> {
     }
     let w = walkdir::WalkDir::new(input).into_iter().filter_entry(|e| {
         let n = e.file_name().to_string_lossy();
-        !(e.file_type().is_dir() && matches!(n.as_ref(), "target" | ".git" | "node_modules" | "build" | "__pycache__"))
+        !(e.file_type().is_dir() && matches!(n.as_ref(), "target" | ".git" | "node_modules" | "build" | "__pycache__" | "venv" | ".venv" | "site-packages"))
     });
     for e in w.filter_map(|e| e.ok()).filter(|e| e.file_type().is_file()) {
         let ext = e.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();

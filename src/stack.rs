@@ -464,8 +464,8 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
                 "c" | "cpp" => "main が無い(同じフォルダーのプログラムで必要なら一緒にリンクします) / no main (linked into programs in the same folder when needed)",
                 "fortran" => "PROGRAM 文が無い(同じフォルダーのプログラムで必要なら一緒にリンクします) / no PROGRAM statement (linked into programs in the same folder when needed)",
                 "go" => "単独で終わる main が無い(package main の分割ファイルは一緒にビルドします) / no main that terminates (split package main files are built together)",
-                "python" if py_frameworks.is_empty() => "字下げ無しの print や __main__ が無い / no top-level print or __main__",
-                "php" if php_framework_files == 0 => "字下げ無しの出力が無い / no top-level output",
+                "python" if py_frameworks.is_empty() => "字下げ無しの print や __main__ が無い(import 用には写します) / no top-level print or __main__ (still copied for import)",
+                "php" if php_framework_files == 0 => "字下げ無しの出力が無い(読み込み用には写します) / no top-level output (still copied for require)",
                 _ => continue,
             };
             skipped.push((rels, why));
@@ -647,10 +647,33 @@ fn go_companions(out: &Path, src: &Path, rel: &str) -> String {
     with
 }
 
+/// Python / PHP のスクリプトが読み込む別ファイル(import / require)を、同じ相対位置に写す。
+fn copy_script_modules(out: &Path, src: &Path, progs: &[(String, &'static str, String)]) {
+    let used = |lang: &str| progs.iter().any(|(_, l, _)| *l == lang);
+    let mut exts: Vec<&str> = vec![];
+    if used("python") {
+        exts.push("py");
+    }
+    if used("php") {
+        exts.extend(["php", "inc"]);
+    }
+    if exts.is_empty() {
+        return;
+    }
+    for (p, rel) in crate::util::files(src, &exts) {
+        let to = out.join("legacy").join(rel);
+        if let Some(d) = to.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::copy(p, to);
+    }
+}
+
 /// 元のプログラムをそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
 pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, String)], s: &Stack) -> usize {
     let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
     let links = companion_objects(out, src, progs, &mut build);
+    copy_script_modules(out, src, progs);
     for (name, lang, rel) in progs {
         let from = src.join(rel);
         let to = out.join("legacy").join(rel);
@@ -788,6 +811,19 @@ fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn modules_used_by_scripts_are_copied() {
+        let d = std::env::temp_dir().join(format!("pl2pl-mods-{}", std::process::id()));
+        let (src, out) = (d.join("in"), d.join("out"));
+        std::fs::create_dir_all(src.join("pkg")).unwrap();
+        std::fs::write(src.join("app.py"), "from pkg import greet\nprint(greet.hi())\n").unwrap();
+        std::fs::write(src.join("pkg/greet.py"), "def hi():\n    return 'hi'\n").unwrap();
+        let progs = legacy_programs(&src);
+        scaffold_legacy(&out, &src, &progs, &Stack::new("rust-axum", None, None).unwrap());
+        assert!(out.join("legacy/pkg/greet.py").is_file());
+        std::fs::remove_dir_all(&d).ok();
+    }
 
     #[test]
     fn split_fortran_and_go_sources_are_built_together() {
