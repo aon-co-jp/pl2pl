@@ -2755,3 +2755,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` の繰り返しの `--` と `+=` の増分です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `--` and `+=` steps in `unsigned` loops. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 unsigned の繰り返しの -- と += と、17:00 の停止 / -- and += steps in unsigned loops, and the 17:00 stop
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`unsigned` の数え下げ(`v--`)と、定数の増分・減分(`+= k`・`-= k`)の繰り返しを変換します。回り込みが起きないと言える場合だけです(定数の増減は上限・下限も定数)。
+- 実測: 見本 `ufor.c` で gcc と3つの出力が WSL で一致。全試験(単体115件と通し試験)が WSL で成功し、Windows の `cargo test` も成功(Windows は gcc などが無い比較を飛ばします)。
+- 時間の都合で、2026-12-04 17:00 を期限とする自動の繰り返しはこの回で止めました。
+- 未対応: 回り込みが起こりうる繰り返し(`i >= 0; i--` など)、`unsigned` の配列・大域変数、`unsigned long`、波括弧の無い `for`。PHP の実行確認は php-cli の導入許可が無いため行っていません。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert `unsigned` countdown loops (`v--`) and loops with constant steps (`+= k`, `-= k`), only when wrap-around cannot occur (constant steps need a constant bound).
+- Verified: for the sample `ufor.c`, gcc output matches all three converters on WSL. All tests (115 unit tests and the end-to-end tests) pass on WSL and `cargo test` passes on Windows (comparisons needing gcc and others are skipped on Windows).
+- For lack of time before the 2026-12-04 17:00 deadline, the automatic loop stopped with this iteration.
+- Unsupported: loops that can wrap (such as `i >= 0; i--`), `unsigned` arrays and globals, `unsigned long`, and `for` without braces. PHP was not run because installing php-cli has not been permitted.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` の大域変数と配列の確認です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。PHP の実行確認は php-cli の導入許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: checking `unsigned` globals and arrays. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese. Do not run PHP until installing php-cli is permitted.

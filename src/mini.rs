@@ -628,13 +628,19 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
     (ok && k == args.len()).then(|| format!("{head}\"{format}\", {});{tail}", args.join(", ")))
 }
 
-/// `unsigned` の変数を使う `for`。回り込みが起きないと言える `for (v = A; v < B; v++)` の形だけで、
-/// `A` は負でない定数か `unsigned` の変数、`B` は同じもの(`<=` は定数だけ)。
+/// `unsigned` の変数を使う `for`。回り込みが起きないと言える形だけ。
+/// 数え上げは `v < B`(`<=` は定数)で `v++`、定数の増分は `B` も定数。数え下げは `v > B`(`>=` は 1 以上の定数)で
+/// `v--`、定数の減分は `B` も定数。`A`・`B` は負でない定数か `unsigned` の変数。
 fn unsigned_for(line: &str, names: &[String], unit: &[&str]) -> Option<String> {
-    let header = Regex::new(r"^([ \t]*for[ \t]*\([ \t]*)(unsigned(?:[ \t]+int)?[ \t]+|int[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*(\w+)[ \t]*;[ \t]*([A-Za-z_]\w*)[ \t]*(<=?)[ \t]*(\w+)[ \t]*;[ \t]*(?:([A-Za-z_]\w*)[ \t]*\+\+|\+\+[ \t]*([A-Za-z_]\w*))[ \t]*(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
+    let header = Regex::new(r"^([ \t]*for[ \t]*\([ \t]*)(unsigned(?:[ \t]+int)?[ \t]+|int[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*(\w+)[ \t]*;[ \t]*([A-Za-z_]\w*)[ \t]*(<=?|>=?)[ \t]*(\w+)[ \t]*;[ \t]*(?:([A-Za-z_]\w*)[ \t]*(\+\+|--|\+=|-=)[ \t]*(\d*)|(\+\+|--)[ \t]*([A-Za-z_]\w*))[ \t]*(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
     let c = header.captures(line)?;
     let v = &c[3];
-    if &c[5] != v || c.get(8).or_else(|| c.get(9))?.as_str() != v {
+    if &c[5] != v || c.get(8).or_else(|| c.get(12))?.as_str() != v {
+        return None;
+    }
+    let op = c.get(9).or_else(|| c.get(11))?.as_str();
+    let amount = c.get(10).map_or("", |m| m.as_str());
+    if op.ends_with('=') == amount.is_empty() {
         return None;
     }
     let ours = |s: &str| names.iter().any(|n| n == s);
@@ -650,7 +656,22 @@ fn unsigned_for(line: &str, names: &[String], unit: &[&str]) -> Option<String> {
         Some(if n <= i32::MAX as u32 { n.to_string() } else { format!("{n}L") })
     };
     let (start, end) = (bound(&c[4])?, bound(&c[7])?);
-    if &c[6] == "<=" && constant(&c[7]).is_none_or(|n| n == u32::MAX) {
+    let (compare, limit) = (&c[6], constant(&c[7]));
+    let up = op.starts_with('+');
+    if up != compare.starts_with('<') {
+        return None;
+    }
+    let step: u32 = if amount.is_empty() { 1 } else { amount.parse().ok().filter(|n| *n > 0 && !amount.starts_with('0'))? };
+    // 繰り返しの中で `v` がとる最後の値の次が、32 ビットに収まるか
+    let safe = match (compare, limit) {
+        ("<", Some(n)) => u64::from(n) + u64::from(step) <= u64::from(u32::MAX) + 1,
+        ("<=", Some(n)) => u64::from(n) + u64::from(step) <= u64::from(u32::MAX),
+        (">", Some(n)) => u64::from(n) + 1 >= u64::from(step),
+        (">=", Some(n)) => n >= step,
+        ("<" | ">", None) => step == 1,
+        _ => false,
+    };
+    if !safe {
         return None;
     }
     let kind = c.get(2).map(|m| m.as_str());
@@ -670,7 +691,8 @@ fn unsigned_for(line: &str, names: &[String], unit: &[&str]) -> Option<String> {
     if unit.iter().any(|l| !l.trim_start().starts_with("for") && !declaration.is_match(l) && write.is_match(l)) {
         return None;
     }
-    Some(format!("{}{declared}{v} = {start}; {v} {} {end}; {v}++{}", &c[1], &c[6], &c[10]))
+    let next = if amount.is_empty() { format!("{v}{op}") } else { format!("{v} {op} {step}") };
+    Some(format!("{}{declared}{v} = {start}; {v} {compare} {end}; {next}{}", &c[1], &c[13]))
 }
 
 /// `unsigned` の変数を使う条件。`&&`・`||` で区切った各項が、比較か、値そのもの(0 かどうか)の形だけ。
