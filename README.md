@@ -1945,3 +1945,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次はレポートの行番号を元のソースに合わせることと、複数行の条件の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: make report line numbers match the original source, and check multi-line conditions. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 レポートの行番号を元のソースに合わせる(C) / Report line numbers match the C source
+
+**日本語**
+- 不具合を修正: `c2py`・`c2go`・`c2f` のレポートの行番号は、波括弧の補いや `for` の展開、関数ごとの分割のせいで元のソースとずれていました。引用した行を元のソースから探し直して番号を付けます。見つからない行は番号を付けません。
+- 実測: 追加した単体試験(波括弧の補いと関数の分割があるソースで9行目を指すこと)を含め、全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 注意: 同じ内容の行が複数あると、出てきた順に対応させるので、一部だけが未対応の場合は別の同じ行を指すことがあります。
+- 未対応: `rust2*` のレポートの行番号(複数の関数があると関数内の番号になります)。
+
+**English**
+- Bug fixed: `c2py`, `c2go` and `c2f` report line numbers were off because of added braces, expanded `for` loops and per-function splitting. The quoted line is now looked up in the original source; if it cannot be found, no number is shown.
+- Verified: all tests, including a new unit test (a source with added braces and several functions must point at line 9), pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Note: identical lines are matched in order of appearance, so if only some of them are unsupported a different identical line may be named.
+- Unsupported: line numbers in `rust2*` reports (with several functions they are relative to the function).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `rust2*` のレポートの行番号と、複数行の条件の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: line numbers in `rust2*` reports, and multi-line conditions. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

@@ -912,6 +912,40 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 
 /// C のプログラム全体を関数ごとに読む(`main` だけのときは `main` 1 つ)。
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
+    let from = rep.len();
+    let units = c_program_units(src, name, rep);
+    original_lines(src, &mut rep[from..]);
+    units
+}
+
+/// レポートの行番号を元のソースの行に合わせる。変換前の書き換え(波括弧の補い、`for` の展開、関数ごとの分割)で
+/// 番号がずれるので、引用した行を元のソースから探し直す。見つからないときは番号を外す(誤った番号は出さない)。
+fn original_lines(src: &str, rep: &mut [String]) {
+    let numbered = Regex::new(r"^([^`]*?):(\d+): ([^`]*`(.*)`.*)$").unwrap();
+    let lines: Vec<String> = src.lines().map(bare_code).collect();
+    let mut used: HashMap<String, usize> = HashMap::new();
+    for r in rep {
+        let Some(c) = numbered.captures(r) else { continue };
+        let quoted = bare_code(&c[4]);
+        let short = quoted.strip_suffix('{').unwrap_or(&quoted).trim();
+        let short = short.strip_prefix('}').unwrap_or(short).trim();
+        let find = |after: usize| {
+            let exact = (after..lines.len()).find(|&i| lines[i] == quoted);
+            exact.or_else(|| (after..lines.len()).find(|&i| !short.is_empty() && lines[i].contains(short)))
+        };
+        // 同じ内容の行が複数あるときは、出てきた順に対応させる
+        let after = used.get(&quoted).copied().unwrap_or(0);
+        *r = match find(after).or_else(|| find(0)) {
+            Some(i) => {
+                used.insert(quoted.clone(), i + 1);
+                format!("{}:{}: {}", &c[1], i + 1, &c[3])
+            }
+            None => format!("{}: {}", &c[1], &c[3]),
+        };
+    }
+}
+
+fn c_program_units(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
     let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_byte_scans(&lower_putchar(&lower_structs(&lower_enums(&lower_chars(src)).0))))))))));
@@ -2864,6 +2898,13 @@ pub fn c2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)
 }
 
 fn c2f_files(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let from = rep.len();
+    let files = c2f_converted(src, name, rep);
+    original_lines(src, &mut rep[from..]);
+    files
+}
+
+fn c2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     if let Some(c) = c2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
     }
@@ -2997,6 +3038,14 @@ mod tests {
             assert!(t.contains(want), "missing {want}\n{t}");
         }
         assert!(r.is_empty(), "{r:?}");
+    }
+    #[test]
+    fn report_lines_point_at_the_original_source() {
+        // 波括弧の補いと関数の分割があっても、行番号は元のソースのもの
+        let src = "#include <stdio.h>\nint twice(int x) {\n    return x * 2;\n}\nint main(void) {\n    int i;\n    for (i = 0; i < 3; i++)\n        printf(\"%d\\n\", twice(i));\n    foo(&i);\n    return 0;\n}\n";
+        let mut r = vec![];
+        c2f(src, "n.c", &mut r);
+        assert!(r.iter().any(|x| x.starts_with("n.c:9:") && x.contains("foo(&i);")), "{r:?}");
     }
     #[test]
     fn c2f_todo_kept() {
