@@ -1889,3 +1889,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、記録した不具合2件(`c2rust` のループ後の変数、Rust の整数の `!`)を直します。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: fix the two recorded bugs (loop variables after loops in `c2rust`, and Rust integer `!`). Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 c2rust: ループの後で使う変数の値を修正 / c2rust: loop variable values after loops
+
+**日本語**
+- 不具合を修正: `c2rust` は、ループの外で宣言した変数(`for (i = 0; ...)`)を後で使うと、値が C と違っていました。後で値を読むループだけを `while` に開きます。使わないループは今までどおり Rust の `for` になります。
+- 実測: 見本 `loopvar.c`・`loopvar_allman.c` で gcc と変換後の Rust の出力が一致。c2rust の通し試験を含む全試験が WSL で成功し、Windows の試験も成功(Windows は gcc 比較を飛ばします)。
+- 注意: 「後で読むか」は行の並びで判定する簡易な方法です。外側のループの次の周回で、内側のループより前の行がその変数を読むような形は確認していません。`while` に開けない形(本体に `continue;` と内側のループがある)は TODO の行を出します(この形は実測していません)。
+- 未修正: Rust の整数の `!`(`rust2py`・`rust2go`・`rust2c`・`rust2f`)。
+
+**English**
+- Bug fixed: with `c2rust`, a variable declared outside a loop (`for (i = 0; ...)`) and used afterwards had a different value from C. Only loops whose variable is read later are now opened into `while`; others still become Rust `for`.
+- Verified: for the samples `loopvar.c` and `loopvar_allman.c`, gcc output matches the converted Rust. All tests including the c2rust end-to-end test pass on WSL, and the Windows tests pass (gcc comparisons are skipped on Windows).
+- Note: "read later" is decided from line order, a simple method. A case where an outer loop's next iteration reads the variable before the inner loop was not checked. A loop that cannot be opened (with `continue;` and a nested loop) gets a TODO line (this case was not exercised).
+- Not fixed yet: Rust integer `!` in `rust2py`, `rust2go`, `rust2c` and `rust2f`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust の整数の `!`(ビット反転)を `rust2py`・`rust2go`・`rust2c`・`rust2f` で正しく変換することです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert Rust integer `!` (bitwise not) correctly in `rust2py`, `rust2go`, `rust2c` and `rust2f`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
