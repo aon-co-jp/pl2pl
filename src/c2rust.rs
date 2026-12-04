@@ -1742,15 +1742,59 @@ fn split_one_liners(src: &str) -> String {
     /// 一般形の `for (初期化; 条件; 更新)` を、`初期化; while (条件) { 本体; 更新; }` に開く。
     /// 単純な形(`for (i = a; i < b; i++)`)は後の変換が Rust の for にするので、ここでは開かない。
     /// 本体に `continue;` があるときは更新を飛ばしてしまうので開かない(false を返す)。
+    /// `lines[bs..be]` が本体の繰り返しより後で、`var` の値が読まれるか。
+    /// 次に現れるのが、同じ深さの `for (var = ...` なら値は上書きされる。関数の中で宣言が無い(大域変数)ときは「読まれる」とする。
+    fn used_after_loop(lines: &[String], bs: usize, be: usize, var: &str) -> bool {
+        let strings = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+        let net = |l: &str| {
+            let l = strings.replace_all(l, "");
+            l.matches('{').count() as i32 - l.matches('}').count() as i32
+        };
+        let (mut depth, mut start) = (0, 0);
+        for (i, l) in lines[..bs].iter().enumerate() {
+            depth += net(l);
+            if depth == 0 {
+                start = i + 1;
+            }
+        }
+        let declared = Regex::new(&format!(r"\b(?:int|long)\b[^;()]*\b{var}\b")).unwrap();
+        if !lines[start..bs].iter().any(|l| declared.is_match(l)) {
+            return true;
+        }
+        // 波括弧つきの本体なら、閉じ括弧の行を飛ばす
+        let braced = bs > 0 && net(&lines[bs - 1]) > 0 && lines.get(be).is_some_and(|l| l.trim() == "}");
+        let after = if braced { be + 1 } else { be };
+        if braced {
+            depth -= 1;
+        }
+        let word = Regex::new(&format!(r"\b{var}\b")).unwrap();
+        let reset = Regex::new(&format!(r"^\s*for\s*\(\s*{var}\s*=([^;=]+);")).unwrap();
+        let level = depth;
+        for l in &lines[after..] {
+            if word.is_match(&strings.replace_all(l, "")) {
+                return !(depth == level && reset.captures(l).is_some_and(|c| !word.is_match(&c[1])));
+            }
+            depth += net(l);
+            if depth <= 0 {
+                break;
+            }
+        }
+        false
+    }
     fn for_general(inner: &str, lines: &[String], bs: usize, be: usize, out: &mut Vec<String>, brace: &mut i32) -> bool {
-        let simple = Regex::new(r"^\s*(?:int|long)?\s*(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<)\s*([^;]+);\s*(\w+)(\+\+|\s*\+=\s*1)\s*$").unwrap();
-        if simple.is_match(inner) {
+        let simple = Regex::new(r"^\s*(int\s+|long\s+)?(\w+)\s*=\s*[^;]+;\s*\w+\s*(?:<=|<)\s*[^;]+;\s*\w+(?:\+\+|\s*\+=\s*1)\s*$").unwrap();
+        // 単純な形でも、外で宣言した変数をループの後で使うときは `while` に開く(Rust の `for` では値が残らない)
+        let keeps_value = simple.captures(inner).map(|c| c.get(1).is_none() && used_after_loop(lines, bs, be, &c[2]));
+        if keeps_value == Some(false) {
             return false;
         }
         let parts = split_top(inner, ';');
         let has_cont = lines[bs..be].iter().any(|l| l.contains("continue"));
         let nested = lines[bs..be].iter().any(|l| { let t = l.trim(); ["for", "while", "do"].iter().any(|k| t.strip_prefix(k).map_or(false, |r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))) });
         if parts.len() != 3 || (has_cont && nested) {
+            if keeps_value == Some(true) {
+                out.push("// TODO(c2rust): このループの変数は、終了後の値が C と違います / the loop variable differs from C after this loop".to_string());
+            }
             return false;
         }
         if !parts[0].is_empty() {
