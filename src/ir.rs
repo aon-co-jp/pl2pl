@@ -218,25 +218,46 @@ pub fn to_json(eps: &[Endpoint]) -> String {
 
 /// 出力側 2: OpenAPI 3 の骨組み(`{id}` 形式のパス。本体の型は分からないので説明にだけ元の場所を書く)
 pub fn to_openapi(eps: &[Endpoint]) -> String {
+    // OpenAPI では、引数の名前や型の書き方だけが違うパスは同じパス。1 つにまとめ、名前は最初のものを使う
+    let shape = |p: &str| p.split('/').map(|s| if s.starts_with('{') { "{}" } else { s }).collect::<Vec<_>>().join("/");
+    let normal = |p: &str| {
+        let p = split_params(p).0;
+        if p.starts_with('/') { p } else { format!("/{p}") }
+    };
     let mut paths: Vec<(String, Vec<&Endpoint>)> = vec![];
-    for e in eps {
-        match paths.iter_mut().find(|(p, _)| *p == e.path) {
+    for e in eps.iter().filter(|e| ["get", "post", "put", "patch", "delete", "head", "options"].contains(&e.verb.as_str())) {
+        let path = normal(&e.path);
+        match paths.iter_mut().find(|(p, _)| shape(p) == shape(&path)) {
             Some((_, v)) => v.push(e),
-            None => paths.push((e.path.clone(), vec![e])),
+            None => paths.push((path, vec![e])),
         }
     }
     let body: Vec<String> = paths
         .iter()
         .map(|(p, v)| {
-            let ops: Vec<String> = v
-                .iter()
-                .filter(|e| ["get", "post", "put", "patch", "delete", "head", "options"].contains(&e.verb.as_str()))
-                .map(|e| {
-                    let params: Vec<String> = split_params(&e.path).1.iter().map(|(n, t)| format!("{{\"name\": {}, \"in\": \"path\", \"required\": true, \"schema\": {{\"type\": \"{}\"}}}}", q(n), t)).collect();
-                    format!("      {}: {{\"summary\": {}, \"description\": {}, \"parameters\": [{}], \"responses\": {{\"200\": {{\"description\": \"OK\"}}}}}}", q(&e.verb), q(&e.name), q(&format!("{}:{}", e.source, e.line)), params.join(", "))
-                })
-                .collect();
-            format!("    {}: {{\n{}\n    }}", q(&split_params(p).0), ops.join(",\n"))
+            let names: Vec<String> = split_params(p).1.into_iter().map(|x| x.0).collect();
+            let mut verbs: Vec<&str> = vec![];
+            let mut ops: Vec<String> = vec![];
+            for e in v {
+                if verbs.contains(&e.verb.as_str()) {
+                    continue;
+                }
+                verbs.push(&e.verb);
+                // 同じ操作が複数の場所にあるときは、全部の場所を説明に残す
+                let places: Vec<String> = v.iter().filter(|x| x.verb == e.verb).map(|x| format!("{}:{}", x.source, x.line)).collect();
+                let types = split_params(&e.path).1;
+                let mut done: Vec<&String> = vec![];
+                let mut params: Vec<String> = vec![];
+                for (i, n) in names.iter().enumerate() {
+                    if !done.contains(&n) {
+                        done.push(n);
+                        let kind = types.get(i).map(|x| x.1).unwrap_or("string");
+                        params.push(format!("{{\"name\": {}, \"in\": \"path\", \"required\": true, \"schema\": {{\"type\": \"{}\"}}}}", q(n), kind));
+                    }
+                }
+                ops.push(format!("      {}: {{\"summary\": {}, \"description\": {}, \"parameters\": [{}], \"responses\": {{\"200\": {{\"description\": \"OK\"}}}}}}", q(&e.verb), q(&e.name), q(&places.join(", ")), params.join(", ")));
+            }
+            format!("    {}: {{\n{}\n    }}", q(p), ops.join(",\n"))
         })
         .collect();
     format!("{{\n  \"openapi\": \"3.0.3\",\n  \"info\": {{\"title\": \"pl2pl ir\", \"version\": \"0.1.0\"}},\n  \"paths\": {{\n{}\n  }}\n}}\n", body.join(",\n"))
@@ -377,6 +398,13 @@ public class S extends HttpServlet {
         let f = to_fastapi(&eps);
         assert!(f.find("@app.get(\"/l\")").unwrap() < f.find("@app.get(\"/u/{id}\")").unwrap() && f.contains("return todo(\"a.py:3\")"), "{f}");
         assert!(f.contains("@app.get(\"/u/{id}\")") && f.contains("def show(id: int):") && f.contains("def show_2():") && f.contains("def route_9bad_name():") && f.contains("def lambda_():"), "{f}");
+    }
+
+    #[test]
+    fn openapi_merges_same_paths() {
+        let o = to_openapi(&[ep("get", "/u/{int:id}", "a", "a.py", 1), ep("get", "/u/{n}", "b", "a.py", 4), ep("post", "/u/{id}", "c", "a.py", 7)]);
+        assert_eq!(o.matches("\"/u/{id}\"").count(), 1, "{o}");
+        assert!(o.contains("a.py:1, a.py:4") && !o.contains("\"{n}\"") && !o.contains("\"n\""), "{o}");
     }
 
     #[test]
