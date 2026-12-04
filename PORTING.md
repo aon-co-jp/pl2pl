@@ -3389,3 +3389,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は 2Poem と Java_to の CI の確認と、2FastAPI の出力の未移植の応答の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: check the CI of 2Poem and Java_to, and how 2FastAPI outputs answer unported code. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 CI の結果と 2FastAPI の未変換部分の確認 / CI results; how 2FastAPI treats unconverted code
+
+**日本語**
+- CI: pl2pl の `test`(`6ee0c45`)は成功。2Poem(`81762a5`)は、生成した Rust(Poem・RPoem)のビルドの検査と、Linux・Windows・macOS の試験が成功し、macOS の1件だけ確認時点で待ち行列でした。Java_to には試験の CI がありません(文書の同期だけ)。
+- 2FastAPI の確認(WSL): 変換できない呼び出し(例 `render_template_string`)がある Flask の見本では、行番号つきの警告が出て、その呼び出しは出力にそのまま残ります。偽の成功応答に置き換えることはしません。`app.run()` は `uvicorn.run(app)`(既定は `127.0.0.1`)になります。コードは変えていません。
+- 未確認: 残った呼び出しが実行時に実際どの応答になるかは、今回は起動して確かめていません。
+
+**English**
+- CI: the pl2pl `test` run (`6ee0c45`) succeeded. For 2Poem (`81762a5`) the compile checks of the generated Rust (Poem and RPoem) and the Linux, Windows and macOS tests succeeded; one macOS job was still queued when checked. Java_to has no test workflow (documentation sync only).
+- 2FastAPI check (WSL): for a Flask sample with a call it cannot convert (such as `render_template_string`), warnings with line numbers are printed and the call stays in the output as written; it is not replaced with a fake success. `app.run()` becomes `uvicorn.run(app)` (listening on `127.0.0.1` by default). No code was changed.
+- Unverified: the actual response of the leftover call at run time (the app was not started this time).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2Poem`、`2FastAPI`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Java_to に試験の CI を追加すること。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `2Poem`, `2FastAPI` and `runo` and read the end of `runo/PORTING.md`. Next: add a test workflow to Java_to. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
