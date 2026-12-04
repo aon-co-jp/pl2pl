@@ -1358,6 +1358,57 @@ fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
     next
 }
 
+/// 式の中の `++i`・`i++`(`--` も)を、別の文に分けて同じ意味になる形だけ書き換える。
+/// 対象は、その変数がその文に 1 回だけ現れ、`&&`・`||`・`?:` が無いもの。前置は文の前、後置は文の後に出す。
+/// `if (..) {` の条件は前置だけ。`while`・`for`・`return`(後置)などはそのまま残し、レポートに出る。
+fn lower_increments(src: &str) -> String {
+    let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+    let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?:(\+\+|--)\s*([A-Za-z_]\w*))|(?:\b([A-Za-z_]\w*)(\+\+|--))"#).unwrap();
+    let alone = Regex::new(r"^(?:(?:\+\+|--)\s*[\w\[\]]+|[\w\[\]]+\s*(?:\+\+|--))\s*;$").unwrap();
+    let other = Regex::new(r"^(?:for|while|do|else|case|default|switch|goto)\b|^\}").unwrap();
+    let mut out = String::new();
+    for line in src.lines() {
+        let l = strip_comment(line);
+        let t = l.trim();
+        let code = quoted.replace_all(t, "\"\"").to_string();
+        let is_if = code.starts_with("if ") || code.starts_with("if(");
+        let simple = code.ends_with(';') && code.matches(';').count() == 1 && !code.contains('{') && !is_if;
+        let found: Vec<regex::Captures> = token.captures_iter(t).filter(|c| c.get(2).is_some() || c.get(3).is_some()).collect();
+        let usable = found.len() == 1
+            && (simple || (is_if && code.ends_with('{')))
+            && !other.is_match(&code)
+            && !alone.is_match(&code)
+            && !["&&", "||", "?"].iter().any(|x| code.contains(x));
+        let rewritten = usable.then(|| {
+            let c = &found[0];
+            let all = c.get(0)?;
+            let (var, op, prefix) = match c.get(2) {
+                Some(v) => (v.as_str(), &c[1], true),
+                None => (c.get(3)?.as_str(), &c[4], false),
+            };
+            let before = t[..all.start()].trim_end();
+            let after = t[all.end()..].trim_start();
+            // 配列の要素・構造体の欄・ポインタに付く `++` は扱わない
+            if after.starts_with(['[', '.', '(']) || after.starts_with("->") || before.ends_with(['.', '*', '&']) || before.ends_with("->") {
+                return None;
+            }
+            let uses = Regex::new(&format!(r"\b{var}\b")).unwrap().find_iter(&code).count();
+            if uses != 1 || (!prefix && (is_if || code.starts_with("return"))) {
+                return None;
+            }
+            let body = format!("{}{var}{}", &t[..all.start()], &t[all.end()..]);
+            let step = format!("{var}{op};");
+            Some(if prefix { format!("{step}\n{body}") } else { format!("{body}\n{step}") })
+        });
+        match rewritten.flatten() {
+            Some(r) => out.push_str(&r),
+            None => out.push_str(line),
+        }
+        out.push('\n');
+    }
+    out
+}
+
 /// 丸括弧が閉じていない行(複数行にわたる条件や呼び出し)は、閉じる行までを 1 行にまとめる。
 /// ブロックコメントが関わる行と、20 行を超えて閉じないものはまとめない。
 fn join_conditions(src: &str) -> Vec<String> {
@@ -1531,7 +1582,7 @@ fn lower_general_for(src: &str) -> String {
 
 /// `outer` は、この本体の外(関数の引数)で宣言された文字列の名前。
 fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool, outer: &[String]) -> Vec<St> {
-    let src = &lower_general_for(&add_braces(src));
+    let src = &lower_general_for(&lower_increments(&add_braces(src)));
     let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
     let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*(?:\([^()]*\)|[^()]+)|-=\s*(?:\([^()]*\)|[^()]+))\s*\)\s*\{$").unwrap();
@@ -3167,14 +3218,14 @@ mod tests {
     }
     #[test]
     fn increments_inside_expressions_are_reported() {
-        let src = "#include <stdio.h>\nint main(void) {\n    int i = 0;\n    int s = 0;\n    s += ++i > 0;\n    printf(\"a--b %d\\n\", s);\n    return 0;\n}\n";
+        let src = "#include <stdio.h>\nint main(void) {\n    int i = 0;\n    int s = 0;\n    s += ++i + i;\n    printf(\"a--b %d\\n\", s);\n    return 0;\n}\n";
         let mut r = vec![];
         c2f(src, "n.c", &mut r);
         let hits: Vec<&String> = r.iter().filter(|x| x.contains("++ / --")).collect();
         assert!(hits.len() == 1 && hits[0].starts_with("n.c:5:"), "{r:?}");
         let mut r = vec![];
         c_program(src, "n.c", &mut r);
-        assert!(r.iter().any(|x| x.contains("++i")), "{r:?}");
+        assert!(r.iter().any(|x| x.contains("++i + i")), "{r:?}");
     }
     #[test]
     fn c2f_todo_kept() {
