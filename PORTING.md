@@ -3615,3 +3615,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は 2Poem の CI(実行 47409007605)の macOS の再実行結果の確認。pl2pl と COBOL_to の古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: check the rerun of the macOS job in the 2Poem CI (run 47409007605). Whether to close the old url PRs in pl2pl and COBOL_to is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 Ruby と Perl のスクリプトを呼べるように / Plain Ruby and Perl scripts can now be called
+
+**日本語**
+- `pl2pl web` の橋渡しに Ruby と Perl を追加(`ca975eb`・`14e1fcc`)。**書き換えずに** `ruby` / `perl` でそのまま実行し、標準出力と終了コードを返します。Rust などへの変換ではありません。これまでの「Ruby・Perl は検出のみ」はこの範囲で変わりました。
+- 対象: 字下げ無しの出力(`puts`・`print`・`say` など)があるファイル。同じフォルダーの `.rb`・`.pm` は読み込み用に写し、Perl には `-I.` を付けます。実行する環境に ruby / perl が必要です。
+- 対象外: Web フレームワーク(Sinatra・Rails・Rack・Mojolicious・Dancer・Catalyst・Plack・CGI)を使うファイル。理由を表示します。出力の形が Perl でない `.pl`(Prolog など)も呼び出し先にしません。
+- 結果: 単体試験130件成功。web-matrix の CI は127通りすべて成功(Ruby 3.2.3・Perl 5.38.2 を含む各7出力先)。手元の Ruby の総当たりは WSL に ruby が無いため未実施で、CI で確認しました。
+- 判定は簡単な目印によるもので、すべての書き方を正しく振り分けるとは限りません。
+
+**English**
+- Added Ruby and Perl to the `pl2pl web` bridge (`ca975eb`, `14e1fcc`). They run **unchanged** with `ruby` / `perl`, returning stdout and the exit code; nothing is converted to Rust. This changes the earlier "Ruby and Perl are detected only" within this scope.
+- Included: files with unindented output (`puts`, `print`, `say` and so on). Neighbouring `.rb` and `.pm` files are copied for loading, and Perl gets `-I.`. ruby / perl must be installed where the app runs.
+- Excluded: files using web frameworks (Sinatra, Rails, Rack, Mojolicious, Dancer, Catalyst, Plack, CGI), with the reason shown. `.pl` files without Perl-style output (such as Prolog) are not made callable.
+- Results: 130 unit tests pass; all 127 combinations of the web-matrix CI pass, including Ruby 3.2.3 and Perl 5.38.2 with seven backends each. The Ruby matrix was not run locally (no ruby in WSL); it was verified in CI.
+- Detection relies on simple markers and may not classify every style correctly.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は pl2pl の試験の CI(`14e1fcc`)の確認と、他の未対応(Java・Web フレームワークの go 出力)の検討。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the pl2pl test CI (`14e1fcc`) and consider other gaps (go output for converted Java and web frameworks). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
