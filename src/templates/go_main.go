@@ -96,6 +96,11 @@ func run(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		res["error"] = err.Error()
 	}
+	// 0 以外の終了コードは、ほかの出力と同じ名前でも返す
+	var exited *exec.ExitError
+	if errors.As(err, &exited) {
+		res["exit"] = exited.ExitCode()
+	}
 	reply(w, http.StatusOK, res)
 }
 
