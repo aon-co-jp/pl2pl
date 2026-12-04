@@ -2831,3 +2831,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は本体まで訳す経路(PHP・Python → FastAPI)の実行確認、OpenAPI 出力の検査、余白のブレークポイント付きクラスです。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: run the paths that translate bodies (PHP/Python to FastAPI), validate the OpenAPI output, and add breakpoint spacing classes. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
+
+
+## 2026-12-04 PHP→FastAPI の出力を安全側に / Safer PHP-to-FastAPI output
+
+**日本語**
+- `pl2pl php` の出力に `safety.py` を追加しました: 本文は 64KiB まで(分割送信でも 413)、`nosniff`、自動の説明ページ(`/docs`・`/openapi.json`)は非公開、未移植のルート(`NotImplementedError`)は内容を漏らさず 501。以前はどれもなく、未移植は 500 でした。
+- 説明ページが必要な場合は、生成された `main.py` の `docs_url=None` などを消してください。本文の上限は `safety.py` の `MAX_BODY` です。
+- 実測: PHP の通し試験(`tests/run-php.sh`、WSL、本体を訳した見本、ルートの確認を含む)が上の安全の確認を加えて成功。単体122件と通し試験(WSL)、Windows の `cargo test` が成功。前回の「本体を訳した出力の実行は未確認」はこれで確認できました。
+- 注意: `tests/run-php.sh` は FastAPI などが入った環境が必要で、CI では実行していません。
+
+**English**
+- `pl2pl php` output now includes `safety.py`: 64 KiB body limit (413 even when chunked), `nosniff`, the automatic docs pages (`/docs`, `/openapi.json`) are not exposed, and unported routes (`NotImplementedError`) answer 501 without leaking details. None of this existed before, and unported routes answered 500.
+- To expose the docs, remove `docs_url=None` and friends in the generated `main.py`. The limit is `MAX_BODY` in `safety.py`.
+- Verified: the PHP end-to-end test (`tests/run-php.sh`, WSL, samples with translated bodies) passes with these safety checks added. 122 unit tests and end-to-end tests on WSL and `cargo test` on Windows pass. This covers the earlier "running translated output is unverified".
+- Note: `tests/run-php.sh` needs an environment with FastAPI and friends and is not run in CI.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は PHP の通し試験を CI に入れること、OpenAPI 出力の検査、余白のブレークポイント付きクラスです。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: run the PHP end-to-end test in CI, validate the OpenAPI output, and add breakpoint spacing classes. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
