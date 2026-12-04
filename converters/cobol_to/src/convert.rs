@@ -812,7 +812,7 @@ impl P {
         let mut v: Vec<String> = vec![];
         while let Some(t) = self.peek() {
             let u = t.s.to_uppercase();
-            if is_starter(&u) || stops.contains(&u.as_str()) || t.s == ")" || self.at_size_clause() {
+            if is_starter(&u) || u == "NOT" || stops.contains(&u.as_str()) || t.s == ")" || self.at_size_clause() {
                 break;
             }
             let (s, d) = (t.s.clone(), t.dot);
@@ -864,7 +864,7 @@ impl P {
         loop {
             let Some(t) = self.peek() else { break };
             let u = t.s.to_uppercase();
-            if is_starter(&u) || stops.contains(&u.as_str()) || self.ended && !v.is_empty() || self.at_size_clause() {
+            if is_starter(&u) || u == "NOT" || stops.contains(&u.as_str()) || self.ended && !v.is_empty() || self.at_size_clause() {
                 break;
             }
             if self.ended && v.is_empty() {
@@ -2548,6 +2548,7 @@ pub fn parse(src: &str, free: bool) -> Program {
 enum Lang {
     Py,
     Rs,
+    Jv,
 }
 
 fn p10(k: u32) -> String {
@@ -2616,14 +2617,15 @@ fn rescale(code: &str, from: u32, to: u32, rounded: bool, l: Lang) -> String {
         return code.to_string();
     }
     if to > from {
-        return format!("({code} * {})", p10(to - from));
+        return format!("({code} * {}{})", p10(to - from), if l == Lang::Jv { "L" } else { "" });
     }
     let d = p10(from - to);
+    let d = if l == Lang::Jv { format!("{d}L") } else { d };
     match (rounded, l) {
         (true, Lang::Py) => format!("_rdiv({code}, {d})"),
-        (true, Lang::Rs) => format!("rdiv({code}, {d})"),
+        (true, _) => format!("rdiv({code}, {d})"),
         (false, Lang::Py) => format!("_tdiv({code}, {d})"),
-        (false, Lang::Rs) => format!("({code} / {d})"),
+        (false, _) => format!("({code} / {d})"),
     }
 }
 
@@ -2633,6 +2635,7 @@ fn disp(p: &Program, e: &Expr, l: Lang) -> String {
         match l {
             Lang::Py => format!("_fmt({c}, {s})"),
             Lang::Rs => format!("fmt_dec({c}, {s})"),
+            Lang::Jv => format!("fmtDec({c}, {s})"),
         }
     } else {
         c
@@ -2642,7 +2645,10 @@ fn disp(p: &Program, e: &Expr, l: Lang) -> String {
 /// 式 → (コード, 小数桁)。数値は 10^桁 倍した整数。
 fn sx(p: &Program, e: &Expr, l: Lang) -> (String, u32) {
     match e {
-        Expr::Num(n) => lit_num(n),
+        Expr::Num(n) => {
+            let (c, k) = lit_num(n);
+            if l == Lang::Jv { (format!("{c}L"), k) } else { (c, k) }
+        }
         Expr::Str(s) => (format!("{s:?}"), 0),
         Expr::Var(v) => {
             let (b, _, _) = split_lv(v);
@@ -2656,6 +2662,7 @@ fn sx(p: &Program, e: &Expr, l: Lang) -> (String, u32) {
                 match l {
                     Lang::Py => format!("self.{c}[({ic}) - 1]"),
                     Lang::Rs => format!("self.{c}[(({ic}) - 1) as usize]"),
+                    Lang::Jv => format!("self.{c}[(int) (({ic}) - 1)]"),
                 },
                 scale_of(p, &b),
             )
@@ -2671,6 +2678,8 @@ fn sx(p: &Program, e: &Expr, l: Lang) -> (String, u32) {
                     (Lang::Py, None) => format!("str(self.{c})[({sa}) - 1:]"),
                     (Lang::Rs, Some(n)) => format!("format!(\"{{}}\", self.{c}).chars().skip((({sa}) - 1) as usize).take(({n}) as usize).collect::<String>()"),
                     (Lang::Rs, None) => format!("format!(\"{{}}\", self.{c}).chars().skip((({sa}) - 1) as usize).collect::<String>()"),
+                    (Lang::Jv, Some(n)) => format!("sub(S(self.{c}), {sa}, {n})"),
+                    (Lang::Jv, None) => format!("sub(S(self.{c}), {sa}, -1L)"),
                 },
                 0,
             )
@@ -2698,13 +2707,14 @@ fn sx(p: &Program, e: &Expr, l: Lang) -> (String, u32) {
                     if sa == 0 && sb == 0 {
                         match l {
                             Lang::Py => (format!("_tdiv({ca}, {cb})"), 0),
-                            Lang::Rs => (format!("({ca} / {cb})"), 0),
+                            _ => (format!("({ca} / {cb})"), 0),
                         }
                     } else {
                         let k = 4 + sb;
                         match l {
                             Lang::Py => (format!("_tdiv({ca} * {}, {cb})", p10(k)), sa + 4),
                             Lang::Rs => (format!("({ca} * {} / {cb})", p10(k)), sa + 4),
+                            Lang::Jv => (format!("({ca} * {}L / {cb})", p10(k)), sa + 4),
                         }
                     }
                 }
@@ -2716,6 +2726,7 @@ fn sx(p: &Program, e: &Expr, l: Lang) -> (String, u32) {
                     match l {
                         Lang::Py => (format!("({ca} ** {cb})"), sc),
                         Lang::Rs => (format!("({ca}).pow(({cb}) as u32)"), sc),
+                        Lang::Jv => (format!("pow({ca}, {cb})"), sc),
                     }
                 }
             }
@@ -2728,6 +2739,25 @@ fn func(p: &Program, n: &str, args: &[Expr], l: Lang) -> (String, u32) {
     let a0 = a.first().cloned().unwrap_or(("0".into(), 0));
     let list = a.iter().map(|x| x.0.clone()).collect::<Vec<_>>().join(", ");
     let py = l == Lang::Py;
+    if l == Lang::Jv {
+        let x = &a0.0;
+        let len_known = match args.first() {
+            Some(Expr::Var(v) | Expr::Idx(v, _)) => var_of(p, &split_lv(v).0).map(|q| q.width).filter(|w| *w > 0),
+            _ => None,
+        };
+        return match n {
+            "LENGTH" => match len_known { Some(w) => (format!("{w}L"), 0), None => (format!("((long) S({x}).length())"), 0) },
+            "UPPER-CASE" => (format!("S({x}).toUpperCase()"), 0),
+            "LOWER-CASE" => (format!("S({x}).toLowerCase()"), 0),
+            "REVERSE" => (format!("new StringBuilder(S({x})).reverse().toString()"), 0),
+            "MAX" => (format!("max({list})"), a0.1),
+            "MIN" => (format!("min({list})"), a0.1),
+            "ABS" => (format!("Math.abs({x})"), a0.1),
+            "MOD" => (format!("Math.floorMod({x}, {})", a.get(1).map(|q| q.0.clone()).unwrap_or("1L".into())), 0),
+            "NUMVAL" => (format!("num(S({x}))"), 0),
+            _ => (a0.0, 0),
+        };
+    }
     match n {
         "LENGTH" => {
             if let Some(Expr::Var(v) | Expr::Idx(v, _)) = args.first() {
@@ -2760,6 +2790,9 @@ fn cond(p: &Program, c: &Cond, l: Lang) -> String {
         Cond::Cmp(o, a, b) => {
             let (ca, sa) = sx(p, a, l);
             let (cb, sb) = sx(p, b, l);
+            if l == Lang::Jv && !(is_numeric(p, a) && is_numeric(p, b)) {
+                return format!("(S({ca}).compareTo(S({cb})) {o} 0)");
+            }
             if sa != sb && is_numeric(p, a) && is_numeric(p, b) {
                 let s = sa.max(sb);
                 format!("{} {o} {}", rescale(&ca, sa, s, false, l), rescale(&cb, sb, s, false, l))
@@ -2781,6 +2814,7 @@ fn cond(p: &Program, c: &Cond, l: Lang) -> String {
                 (Lang::Rs, "ALPHABETIC-LOWER") => format!("format!(\"{{}}\", {c}).chars().all(|ch| ch.is_lowercase() || ch == ' ')"),
                 (Lang::Rs, "ALPHABETIC-UPPER") => format!("format!(\"{{}}\", {c}).chars().all(|ch| ch.is_uppercase() || ch == ' ')"),
                 (Lang::Rs, _) => format!("format!(\"{{}}\", {c}).chars().all(|ch| ch.is_alphabetic() || ch == ' ')"),
+                (Lang::Jv, k) => format!("isClass(S({c}), {k:?})"),
             }
         }
     }
@@ -2796,6 +2830,7 @@ fn lv(p: &Program, t: &str, l: Lang) -> String {
             match l {
                 Lang::Py => format!("self.{c}[({ic}) - 1]"),
                 Lang::Rs => format!("self.{c}[(({ic}) - 1) as usize]"),
+                Lang::Jv => format!("self.{c}[(int) (({ic}) - 1)]"),
             }
         }
         None => format!("self.{c}"),
@@ -2814,6 +2849,7 @@ fn val_for(p: &Program, t: &str, e: &Expr, l: Lang) -> String {
             match l {
                 Lang::Py => format!("_num({c})"),
                 Lang::Rs => format!("{c}.trim().parse::<i64>().unwrap_or(0)"),
+                Lang::Jv => format!("num(S({c}))"),
             }
         }
     } else {
@@ -2821,6 +2857,7 @@ fn val_for(p: &Program, t: &str, e: &Expr, l: Lang) -> String {
         match l {
             Lang::Py => d,
             Lang::Rs => format!("{d}.to_string()"),
+            Lang::Jv => format!("S({d})"),
         }
     }
 }
@@ -2832,6 +2869,7 @@ fn str_for(p: &Program, t: &str, s: String, l: Lang) -> String {
         match l {
             Lang::Py => format!("_num({s})"),
             Lang::Rs => format!("{s}.trim().parse::<i64>().unwrap_or(0)"),
+            Lang::Jv => format!("num(S({s}))"),
         }
     } else {
         s
@@ -2839,10 +2877,10 @@ fn str_for(p: &Program, t: &str, s: String, l: Lang) -> String {
 }
 
 fn semi(l: Lang) -> &'static str {
-    if l == Lang::Rs {
-        ";"
-    } else {
+    if l == Lang::Py {
         ""
+    } else {
+        ";"
     }
 }
 
@@ -2897,8 +2935,10 @@ fn size_emit(p: &Program, inner: &Stmt, err: &[Stmt], ok: &[Stmt], l: Lang, ind:
     let mut divs = vec![];
     divisors(p, e, l, &mut divs);
     let zero = divs.iter().map(|d| format!("{d} == 0")).collect::<Vec<_>>().join(if py { " or " } else { " || " });
+    let jv = l == Lang::Jv;
+    let _ = jv;
     let over = |v: &str| match width {
-        Some(w) => if py { format!("abs({v}) >= 10 ** {w}") } else { format!("{v}.abs() >= 10i64.pow({w})") },
+        Some(w) => if py { format!("abs({v}) >= 10 ** {w}") } else if l == Lang::Jv { format!("Math.abs({v}) >= pow(10L, {w}L)") } else { format!("{v}.abs() >= 10i64.pow({w})") },
         None => if py { "False".to_string() } else { "false".to_string() },
     };
     if py {
@@ -2912,6 +2952,18 @@ fn size_emit(p: &Program, inner: &Stmt, err: &[Stmt], ok: &[Stmt], l: Lang, ind:
         emit(p, err, l, ind + 1, o);
         o.push_str(&format!("{pad}else:\n{pad}    {tg} = _sv\n"));
         emit(p, ok, l, ind + 1, o);
+    } else if l == Lang::Jv {
+        o.push_str(&format!("{pad}{{\n{pad}long size_v = 0L;\n{pad}boolean size_e;\n"));
+        if zero.is_empty() {
+            o.push_str(&format!("{pad}size_v = {value}; size_e = {};\n", over("size_v")));
+        } else {
+            o.push_str(&format!("{pad}if ({zero}) {{ size_e = true; }} else {{ size_v = {value}; size_e = {}; }}\n", over("size_v")));
+        }
+        o.push_str(&format!("{pad}if (size_e) {{\n"));
+        emit(p, err, l, ind + 1, o);
+        o.push_str(&format!("{pad}}} else {{\n{pad}    {tg} = size_v;\n"));
+        emit(p, ok, l, ind + 1, o);
+        o.push_str(&format!("{pad}}}\n{pad}}}\n"));
     } else {
         o.push_str(&format!("{pad}let mut size_v: i64 = 0;\n"));
         let inner_calc = format!("{{ size_v = {value}; {} }}", over("size_v"));
@@ -2935,6 +2987,7 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
         return;
     }
     let py = l == Lang::Py;
+    let jv = l == Lang::Jv;
     for s in ss {
         match s {
             Stmt::Display(a) | Stmt::DisplayNoNl(a) => {
@@ -2943,16 +2996,17 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                 match l {
                     Lang::Py => o.push_str(&format!("{pad}self.out += \"\".join(str(x) for x in [{}]){}\n", items.join(", "), if nl { " + \"\\n\"" } else { "" })),
                     Lang::Rs => o.push_str(&format!("{pad}self.out += &format!(\"{}{}\", {});\n", "{}".repeat(a.len()), if nl { "\\n" } else { "" }, items.join(", "))),
+                    Lang::Jv => o.push_str(&format!("{pad}self.out.append(\"\"{}){};\n", items.iter().map(|x| format!(" + {x}")).collect::<String>(), if nl { ".append('\\n')" } else { "" })),
                 }
             }
             Stmt::Accept(t) => {
                 let tg = lv(p, t, l);
-                let src = if py { "_accept()".to_string() } else { "read_line()".to_string() };
+                let src = if py { "_accept()".to_string() } else if jv { "readLine()".to_string() } else { "read_line()".to_string() };
                 o.push_str(&format!("{pad}{tg} = {}{}\n", str_for(p, t, src, l), semi(l)));
             }
             Stmt::AcceptSys(t, kind) => {
                 let tg = lv(p, t, l);
-                let src = if py { format!("_sys({kind:?})") } else { format!("sys_val({kind:?})") };
+                let src = if py { format!("_sys({kind:?})") } else if jv { format!("sysVal({kind:?})") } else { format!("sys_val({kind:?})") };
                 o.push_str(&format!("{pad}{tg} = {}{}\n", str_for(p, t, src, l), semi(l)));
             }
             Stmt::Move(src, tg) => {
@@ -2984,13 +3038,14 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                 match l {
                     Lang::Py => o.push_str(&format!("{pad}if {}:\n", cond(p, c, l))),
                     Lang::Rs => o.push_str(&format!("{pad}if {} {{\n", cond(p, c, l))),
+                    Lang::Jv => o.push_str(&format!("{pad}if ({}) {{\n", cond(p, c, l))),
                 }
                 emit(p, th, l, ind + 1, o);
                 if !el.is_empty() {
                     o.push_str(&format!("{pad}{}\n", if py { "else:" } else { "} else {" }));
                     emit(p, el, l, ind + 1, o);
                 }
-                if l == Lang::Rs {
+                if !py {
                     o.push_str(&format!("{pad}}}\n"));
                 }
             }
@@ -2999,6 +3054,21 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                 (Loop::Times(n), Lang::Py) => {
                     o.push_str(&format!("{pad}for _ in range({}):\n", sx(p, n, l).0));
                     emit(p, body, l, ind + 1, o);
+                }
+                (Loop::Times(n), Lang::Jv) => {
+                    o.push_str(&format!("{pad}for (long t{ind} = 0; t{ind} < ({}); t{ind}++) {{\n", sx(p, n, l).0));
+                    emit(p, body, l, ind + 1, o);
+                    o.push_str(&format!("{pad}}}\n"));
+                }
+                (Loop::Until(c), Lang::Jv) => {
+                    o.push_str(&format!("{pad}while (!({})) {{\n", cond(p, c, l)));
+                    emit(p, body, l, ind + 1, o);
+                    o.push_str(&format!("{pad}}}\n"));
+                }
+                (Loop::Varying { var, from, by, until }, Lang::Jv) => {
+                    o.push_str(&format!("{pad}{} = {};\n{pad}while (!({})) {{\n", lv(p, var, l), val_for(p, var, from, l), cond(p, until, l)));
+                    emit(p, body, l, ind + 1, o);
+                    o.push_str(&format!("{pad}    {} += {};\n{pad}}}\n", lv(p, var, l), val_for(p, var, by, l)));
                 }
                 (Loop::Times(n), Lang::Rs) => {
                     o.push_str(&format!("{pad}for _ in 0..({}) {{\n", sx(p, n, l).0));
@@ -3028,6 +3098,7 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
             Stmt::Call(n) => match l {
                 Lang::Py => o.push_str(&format!("{pad}_r = self.p_{n}()\n{pad}if _r:\n{pad}    return _r\n")),
                 Lang::Rs => o.push_str(&format!("{pad}{{ let r = self.p_{n}(); if r != 0 {{ return r; }} }}\n")),
+                Lang::Jv => o.push_str(&format!("{pad}{{ int r = self.p_{n}(); if (r != 0) {{ return r; }} }}\n")),
             },
             Stmt::Thru(a, b) => {
                 let ia = p.paragraphs.iter().position(|x| &x.0 == a);
@@ -3043,6 +3114,7 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
             Stmt::Goto(n) => match l {
                 Lang::Py => o.push_str(&format!("{pad}self.goto = {n:?}\n{pad}return 2\n")),
                 Lang::Rs => o.push_str(&format!("{pad}self.goto = {n:?}.to_string();\n{pad}return 2;\n")),
+                Lang::Jv => o.push_str(&format!("{pad}self.gotoP = {n:?};\n{pad}if (true) return 2;\n")),
             },
             Stmt::Initialize(names) => {
                 for n in names {
@@ -3064,9 +3136,11 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                         (None, Lang::Rs) => format!("format!(\"{{}}\", {})", disp(p, e, l)),
                         (Some(d), Lang::Py) => format!("_upto(str({}), str({}))", disp(p, e, l), sx(p, d, l).0),
                         (Some(d), Lang::Rs) => format!("upto(&format!(\"{{}}\", {}), &format!(\"{{}}\", {}))", disp(p, e, l), sx(p, d, l).0),
+                        (None, Lang::Jv) => format!("S({})", disp(p, e, l)),
+                        (Some(d), Lang::Jv) => format!("upto(S({}), S({}))", disp(p, e, l), sx(p, d, l).0),
                     })
                     .collect();
-                let joined = if py { format!("\"\".join([{}])", items.join(", ")) } else { format!("[{}].concat()", items.join(", ")) };
+                let joined = if py { format!("\"\".join([{}])", items.join(", ")) } else if jv { format!("(\"\" + {})", items.join(" + ")) } else { format!("[{}].concat()", items.join(", ")) };
                 o.push_str(&format!("{pad}{} = {}{}\n", lv(p, tg, l), str_for(p, tg, joined, l), semi(l)));
             }
             Stmt::Unstring(src, d, all, tgs) => {
@@ -3082,6 +3156,13 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                             o.push_str(&format!("{pad}if len(_u) > {k}:\n{pad}    {} = {}\n", lv(p, t, l), str_for(p, t, format!("_u[{k}]"), l)));
                         }
                     }
+                    Lang::Jv => {
+                        o.push_str(&format!("{pad}{{\n{pad}    java.util.List<String> u = split(S({cs}), S({cd}), {all});\n"));
+                        for (k, t) in tgs.iter().enumerate() {
+                            o.push_str(&format!("{pad}    if (u.size() > {k}) {{ {} = {}; }}\n", lv(p, t, l), str_for(p, t, format!("u.get({k})"), l)));
+                        }
+                        o.push_str(&format!("{pad}}}\n"));
+                    }
                     Lang::Rs => {
                         o.push_str(&format!("{pad}{{\n{pad}    let ss = format!(\"{{}}\", {cs});\n{pad}    let dd = format!(\"{{}}\", {cd});\n"));
                         o.push_str(&format!("{pad}    let u: Vec<String> = ss.split(dd.as_str()).filter(|x| {}).map(|x| x.to_string()).collect();\n", if *all { "!x.is_empty()" } else { "true" }));
@@ -3096,6 +3177,10 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                 let t = format!("self.{}", canon(p, tg));
                 let s = |e: &Expr| sx(p, e, l).0;
                 match (op, l) {
+                    (Inspect::Tally(c, pat, lead), Lang::Jv) => o.push_str(&format!("{pad}self.{} += tally(S({t}), {}, {lead});\n", canon(p, c), pat.as_ref().map(|e| format!("S({})", s(e))).unwrap_or("null".into()))),
+                    (Inspect::Replace { lead: true, from, to, .. }, Lang::Jv) => o.push_str(&format!("{pad}{t} = replaceLead(S({t}), S({}), S({}));\n", s(from), s(to))),
+                    (Inspect::Replace { first, from, to, .. }, Lang::Jv) => o.push_str(&format!("{pad}{t} = replaceLit(S({t}), S({}), S({}), {first});\n", s(from), s(to))),
+                    (Inspect::Convert(a, b), Lang::Jv) => o.push_str(&format!("{pad}{t} = convert(S({t}), S({}), S({}));\n", s(a), s(b))),
                     (Inspect::Tally(c, pat, lead), Lang::Py) => o.push_str(&format!("{pad}self.{} += {}\n", canon(p, c), tally_expr(true, &format!("str({t})"), pat.as_ref().map(|e| s(e)).as_deref(), *lead))),
                     (Inspect::Tally(c, pat, lead), Lang::Rs) => o.push_str(&format!("{pad}self.{} += {};\n", canon(p, c), tally_expr(false, &format!("format!(\"{{}}\", {t})"), pat.as_ref().map(|e| s(e)).as_deref(), *lead))),
                     (Inspect::Replace { lead: true, from, to, .. }, Lang::Py) => o.push_str(&format!("{pad}{t} = {}\n", replace_lead(true, &format!("str({t})"), &s(from), &s(to)))),
@@ -3143,6 +3228,28 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                             o.push_str(&format!("{pad}{t} = _t[:_s] + _m + _t[_e:]\n"));
                         }
                     }
+                } else if jv {
+                    o.push_str(&format!("{pad}{{\n{pad}    String t0 = S({t}); int s0 = 0; int e0 = t0.length();\n"));
+                    if let Some(a) = after {
+                        o.push_str(&format!("{pad}    String a0 = S({}); int i0 = t0.indexOf(a0); s0 = i0 >= 0 ? i0 + a0.length() : t0.length();\n", s(a)));
+                    }
+                    if let Some(b) = before {
+                        o.push_str(&format!("{pad}    int j0 = t0.indexOf(S({}), s0); e0 = j0 >= 0 ? j0 : t0.length();\n", s(b)));
+                    }
+                    o.push_str(&format!("{pad}    String m0 = t0.substring(s0, e0);\n"));
+                    let m1 = match op {
+                        Inspect::Tally(c, pat, lead) => {
+                            o.push_str(&format!("{pad}    self.{} += tally(m0, {}, {lead});\n", canon(p, c), pat.as_ref().map(|e| format!("S({})", s(e))).unwrap_or("null".into())));
+                            None
+                        }
+                        Inspect::Replace { lead: true, from, to, .. } => Some(format!("replaceLead(m0, S({}), S({}))", s(from), s(to))),
+                        Inspect::Replace { first, from, to, .. } => Some(format!("replaceLit(m0, S({}), S({}), {first})", s(from), s(to))),
+                        Inspect::Convert(a, b) => Some(format!("convert(m0, S({}), S({}))", s(a), s(b))),
+                    };
+                    if let Some(m) = m1 {
+                        o.push_str(&format!("{pad}    {t} = t0.substring(0, s0) + {m} + t0.substring(e0);\n"));
+                    }
+                    o.push_str(&format!("{pad}}}\n"));
                 } else {
                     o.push_str(&format!("{pad}{{\n{pad}    let t0 = format!(\"{{}}\", {t}); let mut s0 = 0usize; let mut e0 = t0.len();\n"));
                     if let Some(a) = after {
@@ -3176,16 +3283,22 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
             }
             Stmt::CallExt(name, args) => match l {
                 Lang::Py => o.push_str(&format!("{pad}self.call_ext({name:?}, [{}])\n", args.iter().map(|e| disp(p, e, l)).collect::<Vec<_>>().join(", "))),
+                Lang::Jv => o.push_str(&format!(
+                    "{pad}if (self.ext == null) {{ throw new IllegalStateException(\"COBOL_to: CALL {name} は未登録(runWith で登録する)\"); }}\n{pad}self.ext.call({name:?}, new String[] {{ {} }});\n",
+                    args.iter().map(|e| format!("S({})", disp(p, e, l))).collect::<Vec<_>>().join(", ")
+                )),
                 Lang::Rs => o.push_str(&format!(
                     "{pad}match self.ext {{ Some(f) => f({name:?}, vec![{}]), None => panic!(\"COBOL_to: CALL {name} は未登録(run_with で登録する)\") }}\n",
                     args.iter().map(|e| format!("format!(\"{{}}\", {})", disp(p, e, l))).collect::<Vec<_>>().join(", ")
                 )),
             },
             Stmt::Open(f, mode) => match l {
+                Lang::Jv => o.push_str(&format!("{pad}self.fo_{f}({mode:?});\n")),
                 Lang::Py => o.push_str(&format!("{pad}self.f_open({f:?}, {mode:?})\n")),
                 Lang::Rs => o.push_str(&format!("{pad}self.fo_{f}({mode:?});\n")),
             },
             Stmt::Close(f) => match l {
+                Lang::Jv => o.push_str(&format!("{pad}self.fc_{f}();\n")),
                 Lang::Py => o.push_str(&format!("{pad}self.f_close({f:?})\n")),
                 Lang::Rs => o.push_str(&format!("{pad}self.fc_{f}();\n")),
             },
@@ -3199,6 +3312,13 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                 }
                 ok.extend(not_at_end.iter().cloned());
                 match l {
+                    Lang::Jv => {
+                        o.push_str(&format!("{pad}if (self.rd_{f}()) {{\n"));
+                        emit(p, &ok, l, ind + 1, o);
+                        o.push_str(&format!("{pad}}} else {{\n"));
+                        emit(p, at_end, l, ind + 1, o);
+                        o.push_str(&format!("{pad}}}\n"));
+                    }
                     Lang::Py => {
                         o.push_str(&format!("{pad}if self.f_read({f:?}):\n"));
                         emit(p, &ok, l, ind + 1, o);
@@ -3224,6 +3344,7 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                     }
                 }
                 match l {
+                    Lang::Jv => o.push_str(&format!("{pad}self.wr_{f}();\n")),
                     Lang::Py => o.push_str(&format!("{pad}self.f_write({f:?})\n")),
                     Lang::Rs => o.push_str(&format!("{pad}self.wr_{f}();\n")),
                 }
@@ -3266,6 +3387,32 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                 };
                 if let Some(k) = missing {
                     o.push_str(&format!("{pad}{} TODO(COBOL_to): SORT のキー {k} がレコードの項目に無い\n", if py { "#" } else { "//" }));
+                } else if jv {
+                    let jpath = |n: &String| -> String {
+                        match p.files.iter().find(|f| &f.name == n) {
+                            Some(f) if f.assign_lit => format!("{:?}", f.assign),
+                            Some(f) => format!("envOr({:?}, {:?})", f.assign.to_uppercase(), f.assign.to_lowercase()),
+                            None => "\"\"".into(),
+                        }
+                    };
+                    let kl = ks.iter().map(|(a, b, c, d)| format!("{{{a}, {b}, {}, {}}}", *c as u8, *d as u8)).collect::<Vec<_>>().join(", ");
+                    o.push_str(&format!("{pad}self.sort_buf.clear();\n"));
+                    if let Some(pr) = inp {
+                        emit(p, &[perform(pr)], l, ind, o);
+                    } else {
+                        for u in using {
+                            o.push_str(&format!("{pad}readLines({}, self.sort_buf);\n", jpath(u)));
+                        }
+                    }
+                    o.push_str(&format!("{pad}sortBuf(self.sort_buf, new int[][] {{ {kl} }});\n"));
+                    if let Some(pr) = outp {
+                        o.push_str(&format!("{pad}self.sort_pos = 0;\n"));
+                        emit(p, &[perform(pr)], l, ind, o);
+                    } else {
+                        for g in giving {
+                            o.push_str(&format!("{pad}writeLines({}, self.sort_buf);\n", jpath(g)));
+                        }
+                    }
                 } else if py {
                     let kl = ks.iter().map(|(a, b, c, d)| format!("({a}, {b}, {}, {})", if *c { "True" } else { "False" }, if *d { "True" } else { "False" })).collect::<Vec<_>>().join(", ");
                     let ul = using.iter().map(|f| format!("{f:?}")).collect::<Vec<_>>().join(", ");
@@ -3312,6 +3459,7 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                     }
                 }
                 match l {
+                    Lang::Jv => o.push_str(&format!("{pad}self.sort_buf.add(self.pk_{f}());\n")),
                     Lang::Py => o.push_str(&format!("{pad}self._sort_buf.append(self.f_pack({f:?}))\n")),
                     Lang::Rs => o.push_str(&format!("{pad}{{ let rec = self.pk_{f}(); self.sort_buf.push(rec); }}\n")),
                 }
@@ -3326,6 +3474,13 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                 }
                 ok.extend(not_at_end.iter().cloned());
                 match l {
+                    Lang::Jv => {
+                        o.push_str(&format!("{pad}if (self.sort_pos < self.sort_buf.size()) {{\n{pad}    self.up_{f}(self.sort_buf.get(self.sort_pos));\n{pad}    self.sort_pos++;\n"));
+                        emit(p, &ok, l, ind + 1, o);
+                        o.push_str(&format!("{pad}}} else {{\n"));
+                        emit(p, at_end, l, ind + 1, o);
+                        o.push_str(&format!("{pad}}}\n"));
+                    }
                     Lang::Py => {
                         o.push_str(&format!("{pad}if self._sort_pos < len(self._sort_buf):\n{pad}    self.f_unpack({f:?}, self._sort_buf[self._sort_pos])\n{pad}    self._sort_pos += 1\n"));
                         emit(p, &ok, l, ind + 1, o);
@@ -3354,11 +3509,11 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                                 None => (n.as_str(), None),
                             };
                             let d = disp(p, &Expr::Var(vn.to_string()), lang);
-                            let base = if lang == Lang::Py { format!("str({d})") } else { format!("format!(\"{{}}\", {d})") };
+                            let base = match lang { Lang::Py => format!("str({d})"), Lang::Jv => format!("S({d})"), Lang::Rs => format!("format!(\"{{}}\", {d})") };
                             match ind {
                                 Some(ib) => {
                                     let ic = canon(p, ib);
-                                    if lang == Lang::Py { format!("(SQL_NULL if self.{ic} < 0 else {base})") } else { format!("(if self.{ic} < 0 {{ SQL_NULL.to_string() }} else {{ {base} }})") }
+                                    if lang == Lang::Py { format!("(SQL_NULL if self.{ic} < 0 else {base})") } else if lang == Lang::Jv { format!("(self.{ic} < 0 ? SQL_NULL : {base})") } else { format!("(if self.{ic} < 0 {{ SQL_NULL.to_string() }} else {{ {base} }})") }
                                 }
                                 None => base,
                             }
@@ -3377,6 +3532,14 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                         let c = canon(p, n);
                         let (numeric, scale) = var_of(p, n).map(|v| (v.numeric, v.scale)).unwrap_or((true, 0));
                         match lang {
+                            Lang::Jv => {
+                                let raw = format!("({row}.size() > {i} ? {row}.get({i}) : \"\")");
+                                if let Some(ib) = ind {
+                                    a += &format!("{pad}    self.{} = {raw}.equals(SQL_NULL) ? -1 : 0;\n", canon(p, ib));
+                                }
+                                let src = format!("({raw}.equals(SQL_NULL) ? \"\" : {raw})");
+                                a += &if numeric { format!("{pad}    self.{c} = sqlNum({src}, {scale});\n") } else { format!("{pad}    self.{c} = {src};\n") };
+                            }
                             Lang::Py => {
                                 let raw = format!("({row}[{i}] if len({row}) > {i} else \"\")");
                                 if let Some(ib) = ind {
@@ -3399,7 +3562,30 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
                     }
                     a
                 };
+                let rq = "java.util.List<java.util.List<String>> rq = new java.util.ArrayList<>();";
                 match (kind, l) {
+                    (SqlKind::Exec, Lang::Jv) => o.push_str(&format!("{pad}{{ {rq} self.{sc} = sqlCall({sql:?}, new String[] {{ {} }}, rq); }}\n", plist(l))),
+                    (SqlKind::Prep(n), Lang::Jv) => {
+                        let d = disp(p, &Expr::Var(sql.clone()), l);
+                        o.push_str(&format!("{pad}self.sqlPrep.put({n:?}, S({d}).trim());\n{pad}self.{sc} = 0;\n"))
+                    }
+                    (SqlKind::ExecPrep(n), Lang::Jv) => o.push_str(&format!("{pad}{{ String q = self.sqlPrep.get({n:?}); if (q != null) {{ {rq} self.{sc} = sqlCall(q, new String[] {{ {} }}, rq); }} else {{ self.{sc} = -518; }} }}\n", plist(l))),
+                    (SqlKind::ExecDyn, Lang::Jv) => {
+                        let d = disp(p, &Expr::Var(sql.clone()), l);
+                        o.push_str(&format!("{pad}{{ {rq} self.{sc} = sqlCall(S({d}).trim(), new String[] {{}}, rq); }}\n"))
+                    }
+                    (SqlKind::Select, Lang::Jv) => {
+                        o.push_str(&format!("{pad}{{\n{pad}    {rq} long cq = sqlCall({sql:?}, new String[] {{ {} }}, rq);\n{pad}    self.{sc} = cq != 0 ? cq : (rq.isEmpty() ? 100 : 0);\n{pad}    if (cq == 0 && !rq.isEmpty()) {{\n{pad}    java.util.List<String> row = rq.get(0);\n", plist(l)));
+                        o.push_str(&assigns("row", l));
+                        o.push_str(&format!("{pad}    }}\n{pad}}}\n"));
+                    }
+                    (SqlKind::Open(n), Lang::Jv) => o.push_str(&format!("{pad}{{ {rq} self.{sc} = sqlCall({sql:?}, new String[] {{ {} }}, rq); self.sqlCur.put({n:?}, new Cur(rq)); }}\n", plist(l))),
+                    (SqlKind::Fetch(n), Lang::Jv) => {
+                        o.push_str(&format!("{pad}{{\n{pad}    Cur cu = self.sqlCur.get({n:?});\n{pad}    if (cu != null && cu.pos < cu.rows.size()) {{\n{pad}    java.util.List<String> row = cu.rows.get(cu.pos++);\n{pad}    self.{sc} = 0;\n"));
+                        o.push_str(&assigns("row", l));
+                        o.push_str(&format!("{pad}    }} else {{\n{pad}        self.{sc} = cu != null ? 100 : -501;\n{pad}    }}\n{pad}}}\n"));
+                    }
+                    (SqlKind::Close(n), Lang::Jv) => o.push_str(&format!("{pad}self.{sc} = self.sqlCur.remove({n:?}) != null ? 0 : -501;\n")),
                     (SqlKind::Exec, Lang::Py) => o.push_str(&format!("{pad}_c, _r = SQL_HANDLER({sql:?}, [{}])\n{pad}self.{sc} = _c\n", plist(l))),
                     (SqlKind::Exec, Lang::Rs) => o.push_str(&format!("{pad}{{ let (c, _r) = sql_call({sql:?}, vec![{}]); self.{sc} = c; }}\n", plist(l))),
                     (SqlKind::Prep(n), Lang::Py) => {
@@ -3448,7 +3634,9 @@ fn emit(p: &Program, ss: &[Stmt], l: Lang, ind: usize, o: &mut String) {
             Stmt::SizeErr(inner, err, ok) => size_emit(p, inner, err, ok, l, ind, o),
             Stmt::Stop => o.push_str(&match l {
                 Lang::Py => format!("{pad}return 1\n"),
-                Lang::Rs => format!("{pad}return 1;\n"),
+                Lang::Jv => format!("{pad}if (true) return 1;
+"),
+                _ => format!("{pad}return 1;\n"),
             }),
             Stmt::Nop => {}
             Stmt::Todo(t) => o.push_str(&format!("{pad}{} TODO(COBOL_to): 未対応の文 {t}\n", if py { "#" } else { "//" })),
@@ -3553,7 +3741,7 @@ pub fn to_python(p: &Program) -> String {
 }
 
 pub fn to_rust(p: &Program) -> String {
-    let mut o = String::from("// COBOL_to generated. 数値は i64(10^小数桁 倍した整数)、文字は String。\n#![allow(unreachable_code, unused_parens, unused_assignments, unused_mut, unused_variables, dead_code)]\n");
+    let mut o = String::from("// COBOL_to generated. 数値は i64(10^小数桁 倍した整数)、文字は String。\n#![allow(unreachable_code, unused_parens, unused_assignments, unused_mut, unused_variables, dead_code, non_snake_case)]\n");
     o += &note_lines(p, "//");
     o += "\n/// CALL \"NAME\" の呼び先(引数は文字列化して渡す)\npub type Ext = fn(&str, Vec<String>);\n\n";
     if p.uses_sql {
@@ -3651,6 +3839,194 @@ pub fn to_rust(p: &Program) -> String {
         o += "    }\n";
     }
     o + "}\n\npub fn run() -> String {\n    run_with(None)\n}\n\npub fn run_with(ext: Option<Ext>) -> String {\n    let mut s = State::new(ext);\n    s.main();\n    s.out\n}\n"
+}
+
+
+const JAVA_SQL: &str = r#"
+    /** EXEC SQL の実行先。引数は (SQL 文(:変数 は ?), 変数の値の文字列, 結果の行を足すリスト)、戻り値は SQLCODE */
+    public interface SqlHandler { long call(String sql, String[] params, java.util.List<java.util.List<String>> rows); }
+    static SqlHandler SQL_HANDLER;
+    /** EXEC SQL の実行先を登録する。未登録なら SQLCODE は -1 */
+    public static void setSqlHandler(SqlHandler h) { SQL_HANDLER = h; }
+    /** NULL を表す文字列(指示変数が負のとき渡す/NULL の列で返す) */
+    public static final String SQL_NULL = "\u0000NULL";
+    static long sqlCall(String sql, String[] ps, java.util.List<java.util.List<String>> rows) { return SQL_HANDLER == null ? -1L : SQL_HANDLER.call(sql, ps, rows); }
+    static long sqlNum(String s, int scale) {
+        String t = s.trim(); boolean neg = false;
+        if (t.startsWith("-")) { neg = true; t = t.substring(1); } else if (t.startsWith("+")) t = t.substring(1);
+        int d = t.indexOf('.'); String ip = d < 0 ? t : t.substring(0, d); String fp = d < 0 ? "" : t.substring(d + 1);
+        StringBuilder f = new StringBuilder(fp.length() > scale ? fp.substring(0, scale) : fp); while (f.length() < scale) f.append('0');
+        long v; try { v = Long.parseLong((ip.isEmpty() ? "0" : ip) + f); } catch (NumberFormatException e) { v = 0L; }
+        return neg ? -v : v;
+    }
+"#;
+
+const JAVA_HELPERS: &str = r#"
+    static String S(Object x) { return String.valueOf(x); }
+    static long rdiv(long a, long b) { long q = (Math.abs(a) * 2 + Math.abs(b)) / (Math.abs(b) * 2); return ((a < 0) == (b < 0)) ? q : -q; }
+    static long pow(long a, long b) { long r = 1; for (long i = 0; i < b; i++) r *= a; return r; }
+    static long max(long... v) { long m = v[0]; for (long x : v) if (x > m) m = x; return m; }
+    static long min(long... v) { long m = v[0]; for (long x : v) if (x < m) m = x; return m; }
+    static String fmtDec(long v, int s) {
+        String d = String.valueOf(Math.abs(v));
+        while (d.length() < s + 1) d = "0" + d;
+        int k = d.length() - s;
+        return (v < 0 ? "-" : "") + d.substring(0, k) + "." + d.substring(k);
+    }
+    static long num(String s) { try { return Long.parseLong(s.trim()); } catch (NumberFormatException e) { return 0L; } }
+    static String sub(String s, long a, long n) {
+        int st = (int) Math.max(0, Math.min(s.length(), a - 1));
+        int en = n < 0 ? s.length() : (int) Math.min(s.length(), st + n);
+        return s.substring(st, en);
+    }
+    static String upto(String s, String d) { if (d.isEmpty()) return s; int i = s.indexOf(d); return i < 0 ? s : s.substring(0, i); }
+    static java.util.List<String> split(String s, String d, boolean all) {
+        java.util.List<String> r = new java.util.ArrayList<>();
+        if (d.isEmpty()) { r.add(s); return r; }
+        int i = 0;
+        while (true) { int j = s.indexOf(d, i); if (j < 0) { r.add(s.substring(i)); break; } r.add(s.substring(i, j)); i = j + d.length(); }
+        if (all) r.removeIf(String::isEmpty);
+        return r;
+    }
+    static long tally(String x, String p, boolean lead) {
+        if (p == null) return x.codePointCount(0, x.length());
+        if (p.isEmpty()) return 0L;
+        long n = 0; int i = 0;
+        if (lead) { while (x.startsWith(p, i)) { n++; i += p.length(); } return n; }
+        while ((i = x.indexOf(p, i)) >= 0) { n++; i += p.length(); }
+        return n;
+    }
+    static String replaceLead(String x, String f, String t) {
+        if (f.isEmpty()) return x;
+        StringBuilder b = new StringBuilder(); int i = 0;
+        while (x.startsWith(f, i)) { b.append(t); i += f.length(); }
+        return b + x.substring(i);
+    }
+    static String replaceLit(String x, String f, String t, boolean first) {
+        if (f.isEmpty()) return x;
+        if (!first) return x.replace(f, t);
+        int i = x.indexOf(f); return i < 0 ? x : x.substring(0, i) + t + x.substring(i + f.length());
+    }
+    static String convert(String x, String a, String b) {
+        StringBuilder r = new StringBuilder();
+        for (char c : x.toCharArray()) { int i = a.indexOf(c); r.append(i >= 0 && i < b.length() ? b.charAt(i) : c); }
+        return r.toString();
+    }
+    static boolean isClass(String s, String k) {
+        if (k.equals("NUMERIC")) { String t = s.startsWith("-") ? s.substring(1) : s; return !t.isEmpty() && t.chars().allMatch(Character::isDigit); }
+        for (char c : s.toCharArray()) {
+            if (c == ' ') continue;
+            if (k.equals("ALPHABETIC-LOWER") ? !Character.isLowerCase(c) : k.equals("ALPHABETIC-UPPER") ? !Character.isUpperCase(c) : !Character.isLetter(c)) return false;
+        }
+        return true;
+    }
+    static String padNum(long v, int w) { if (v < 0) return "-" + zpad(String.valueOf(-v), w - 1); return zpad(String.valueOf(v), w); }
+    static String zpad(String s, int w) { StringBuilder b = new StringBuilder(); for (int i = s.length(); i < w; i++) b.append('0'); return b + s; }
+    static String padStr(String s, int w) { String t = s.length() > w ? s.substring(0, w) : s; StringBuilder b = new StringBuilder(t); while (b.length() < w) b.append(' '); return b.toString(); }
+    static String seg(String s, int off, int w) { if (off >= s.length()) return ""; return s.substring(off, Math.min(s.length(), off + w)); }
+    static String rtrim(String s) { int e = s.length(); while (e > 0 && Character.isWhitespace(s.charAt(e - 1))) e--; return s.substring(0, e); }
+    static String envOr(String k, String d) { String v = System.getenv(k); return v == null ? d : v; }
+    static void readLines(String path, java.util.List<String> out) {
+        try { out.addAll(java.nio.file.Files.readAllLines(java.nio.file.Paths.get(path), java.nio.charset.StandardCharsets.UTF_8)); } catch (java.io.IOException e) { }
+    }
+    static void writeLines(String path, java.util.List<String> rs) {
+        StringBuilder b = new StringBuilder(); for (String r : rs) b.append(r).append('\n');
+        try { java.nio.file.Files.write(java.nio.file.Paths.get(path), b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (java.io.IOException e) { }
+    }
+    static void sortBuf(java.util.List<String> buf, int[][] keys) {
+        for (int k = keys.length - 1; k >= 0; k--) {
+            final int off = keys[k][0], w = keys[k][1];
+            java.util.Comparator<String> c = keys[k][2] == 1 ? java.util.Comparator.comparingLong(r -> num(seg(r, off, w))) : java.util.Comparator.comparing(r -> seg(r, off, w));
+            buf.sort(keys[k][3] == 1 ? c.reversed() : c);
+        }
+    }
+    static final class Cur { final java.util.List<java.util.List<String>> rows; int pos; Cur(java.util.List<java.util.List<String>> r) { rows = r; } }
+    static String readLine() {
+        try { String l = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)).readLine(); return l == null ? "" : l; } catch (java.io.IOException e) { return ""; }
+    }
+    static String sysVal(String kind) {
+        java.time.LocalDateTime n = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC);
+        switch (kind) {
+            case "DATE": return String.format("%02d%02d%02d", n.getYear() % 100, n.getMonthValue(), n.getDayOfMonth());
+            case "DATE8": return String.format("%04d%02d%02d", n.getYear(), n.getMonthValue(), n.getDayOfMonth());
+            case "DAY": return String.format("%02d%03d", n.getYear() % 100, n.getDayOfYear());
+            case "DAY7": return String.format("%04d%03d", n.getYear(), n.getDayOfYear());
+            case "DAY-OF-WEEK": return String.valueOf(n.getDayOfWeek().getValue());
+            default: return String.format("%02d%02d%02d%02d", n.getHour(), n.getMinute(), n.getSecond(), n.getNano() / 10000000);
+        }
+    }
+"#;
+
+/// Java 出力(1本の COBOL プログラム → 1つの Java クラス)。数値は long(10^小数桁 倍した整数)、文字は String。
+/// ファイル入出力・SORT・EXEC SQL(SqlHandler を登録)・範囲つき INSPECT も Rust 版と同じ動きで出力する。
+pub fn to_java(p: &Program, class: &str) -> String {
+    let mut o = String::from("// COBOL_to generated (Java). 数値は long(10^小数桁 倍した整数)、文字は String。\n");
+    o += &note_lines(p, "//");
+    o += &format!("public final class {class} {{\n    /** CALL \"NAME\" の呼び先(引数は文字列化して渡す) */\n    public interface Ext {{ void call(String name, String[] args); }}\n");
+    o += JAVA_HELPERS;
+    if p.uses_sql {
+        o += JAVA_SQL;
+    }
+    o += "\n    static final class State {\n        final StringBuilder out = new StringBuilder();\n        String gotoP = \"\";\n        final Ext ext;\n";
+    for v in &p.vars {
+        let t = if v.numeric { "long" } else { "String" };
+        let init = init_value(v);
+        let one = if v.numeric { format!("{init}L") } else { init };
+        let (ty, val) = if v.occurs > 0 {
+            (format!("{t}[]"), format!("fill(new {t}[{}], {one})", v.occurs))
+        } else {
+            (t.to_string(), one)
+        };
+        o += &format!("        {ty} {} = {val};{}\n", ident(&v.name), if v.undeclared { " // TODO(COBOL_to): 宣言が見つからない変数" } else { "" });
+    }
+    o += "        final java.util.ArrayList<String> sort_buf = new java.util.ArrayList<>();\n        int sort_pos = 0;\n        final java.util.HashMap<String, Cur> sqlCur = new java.util.HashMap<>();\n        final java.util.HashMap<String, String> sqlPrep = new java.util.HashMap<>();\n";
+    for f in &p.files {
+        o += &format!("        java.io.BufferedReader fr_{0};\n        java.io.Writer fw_{0};\n", f.name);
+    }
+    o += "        State(Ext ext) { this.ext = ext; }\n";
+    o += "        static long[] fill(long[] a, long v) { java.util.Arrays.fill(a, v); return a; }\n        static String[] fill(String[] a, String v) { java.util.Arrays.fill(a, v); return a; }\n";
+    let ord = order(p);
+    o += &format!("\n        int main() {{\n            String[] order = {{ {} }};\n            int i = 0;\n            while (i < order.length) {{\n                int r;\n                switch (order[i]) {{\n", ord.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>().join(", "));
+    for n in &ord {
+        o += &format!("                    case {n:?}: r = p_{n}(); break;\n");
+    }
+    o += "                    default: r = 0;\n                }\n                if (r == 1) return 1;\n                if (r == 2) {\n                    int k = java.util.Arrays.asList(order).indexOf(gotoP);\n                    if (k < 0) return 2;\n                    i = k;\n                    continue;\n                }\n                i++;\n            }\n            return 0;\n        }\n";
+    let mut bodies: Vec<(String, &Vec<Stmt>)> = vec![("_entry".into(), &p.stmts)];
+    for (n, ss) in &p.paragraphs {
+        bodies.push((n.clone(), ss));
+    }
+    for (n, ss) in bodies {
+        o += &format!("\n        int p_{n}() {{\n            final State self = this;\n");
+        emit(p, ss, Lang::Jv, 3, &mut o);
+        o += "            return 0;\n        }\n";
+    }
+    for f in &p.files {
+        let n = &f.name;
+        let st = match f.status.as_ref().map(|s| (s.clone(), var_of(p, s).map(|v| v.numeric).unwrap_or(false))) {
+            Some((s, true)) => format!("this.{s} = num(code);"),
+            Some((s, false)) => format!("this.{s} = code;"),
+            None => String::new(),
+        };
+        o += &format!("\n        void fs_{n}(String code) {{ {st} }}\n");
+        let path = if f.assign_lit { format!("{:?}", f.assign) } else { format!("envOr({:?}, {:?})", f.assign.to_uppercase(), f.assign.to_lowercase()) };
+        o += &format!("        void fo_{n}(String mode) {{\n            String path = {path};\n            try {{\n                if (mode.equals(\"input\") || mode.equals(\"io\")) fr_{n} = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(path), java.nio.charset.StandardCharsets.UTF_8));\n                else fw_{n} = new java.io.OutputStreamWriter(new java.io.FileOutputStream(path, mode.equals(\"extend\")), java.nio.charset.StandardCharsets.UTF_8);\n                fs_{n}(\"00\");\n            }} catch (java.io.IOException e) {{ fs_{n}(\"35\"); }}\n        }}\n");
+        o += &format!("        void fc_{n}() {{\n            try {{ if (fr_{n} != null) fr_{n}.close(); if (fw_{n} != null) fw_{n}.close(); }} catch (java.io.IOException e) {{ }}\n            fr_{n} = null; fw_{n} = null;\n        }}\n");
+        let mut unpack = String::from("            int pos = 0;\n");
+        let mut pack = String::from("            StringBuilder sb = new StringBuilder();\n");
+        for fld in &f.fields {
+            let v = var_of(p, fld);
+            let w = v.map(|x| x.width.max(1)).unwrap_or(1);
+            let num = v.map(|x| x.numeric).unwrap_or(false);
+            unpack += &format!("            {{ String sg = seg(line, pos, {w}); pos += {w}; this.{fld} = {}; }}\n", if num { "num(sg)" } else { "rtrim(sg)" });
+            pack += &format!("            sb.append({});\n", if num { format!("padNum(this.{fld}, {w})") } else { format!("padStr(this.{fld}, {w})") });
+        }
+        o += &format!("        boolean rd_{n}() {{\n            String line;\n            try {{ line = fr_{n} == null ? null : fr_{n}.readLine(); }} catch (java.io.IOException e) {{ line = null; }}\n            if (line == null) {{ fs_{n}(\"10\"); return false; }}\n            up_{n}(line);\n            fs_{n}(\"00\");\n            return true;\n        }}\n");
+        o += &format!("        void wr_{n}() {{\n            String rec = pk_{n}() + \"\\n\";\n            if (fw_{n} != null) try {{ fw_{n}.write(rec); fw_{n}.flush(); }} catch (java.io.IOException e) {{ }}\n            fs_{n}(\"00\");\n        }}\n");
+        o += &format!("        String pk_{n}() {{\n{pack}            return sb.toString();\n        }}\n");
+        o += &format!("        void up_{n}(String line) {{\n{unpack}        }}\n");
+    }
+    o += "    }\n\n    public static String run() { return runWith(null); }\n\n    public static String runWith(Ext ext) {\n        State s = new State(ext);\n        s.main();\n        return s.out.toString();\n    }\n\n    public static void main(String[] args) { System.out.print(run()); }\n}\n";
+    o
 }
 
 
@@ -3799,6 +4175,36 @@ mod tests {
         let rs = to_rust(&p);
         assert!(rs.contains("sys_val(\"DATE8\")"), "{rs}");
     }
+    #[test]
+    fn not_at_end_is_not_swallowed_by_the_previous_statement() {
+        let src = "       PROGRAM-ID. R.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT F ASSIGN TO \"d.txt\" ORGANIZATION IS LINE SEQUENTIAL.
+       DATA DIVISION.
+       FILE SECTION.
+       FD F.
+       01 REC PIC X(10).
+       WORKING-STORAGE SECTION.
+       01 E PIC X VALUE \"N\".
+       PROCEDURE DIVISION.
+           OPEN INPUT F.
+           READ F
+               AT END MOVE \"Y\" TO E
+               NOT AT END DISPLAY REC
+           END-READ.
+           CLOSE F.
+           STOP RUN.
+";
+        let r = to_rust(&parse(src, false));
+        assert!(!r.contains("self.not ="), "{r}");
+        let body = &r[r.find("if self.rd_f() {").expect("read")..];
+        let (hit, miss) = body.split_once("} else {").expect("else");
+        assert!(hit.contains("self.rec"), "NOT AT END body: {r}");
+        assert!(miss.contains("self.e = "), "AT END body: {r}");
+    }
+
     #[test]
     fn evaluate_arms() {
         let src = "       PROGRAM-ID. E.
@@ -4090,5 +4496,24 @@ mod tests {
         let src = "       PROGRAM-ID. T.\n       PROCEDURE DIVISION.\n           OPEN INPUT F.\n           STOP RUN.\n";
         let p = parse(src, false);
         assert!(to_python(&p).contains("TODO(COBOL_to): 未対応の文 OPEN"));
+    }
+
+    #[test]
+    fn java_file_sort_sql_inspect_emitted() {
+        for (f, must) in [
+            ("fileio", vec!["void fo_out_file(", "boolean rd_in_file(", "void wr_out_file("]),
+            ("sort2", vec!["sortBuf(self.sort_buf", "String pk_srt(", "void up_srt("]),
+            ("sql1", vec!["public interface SqlHandler", "sqlCall(", "self.sqlCur.put("]),
+            ("sql7", vec!["self.sqlPrep.put("]),
+            ("inspect2", vec!["t0.substring(s0, e0)"]),
+        ] {
+            let src = std::fs::read_to_string(format!("tests/samples/{f}.cbl")).unwrap();
+            let j = to_java(&parse(&src, false), "P");
+            assert!(!j.contains("TODO(COBOL_to)"), "{f}: {j}");
+            for m in must {
+                assert!(j.contains(m), "{f}: {m}
+{j}");
+            }
+        }
     }
 }

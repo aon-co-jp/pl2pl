@@ -10,15 +10,17 @@ enum Target {
     MFastApi,
     RustPoem,
     RPoem,
+    Java,
 }
 impl Target {
-    const ALL: [Target; 4] = [Target::FastApi, Target::MFastApi, Target::RustPoem, Target::RPoem];
+    const ALL: [Target; 5] = [Target::FastApi, Target::MFastApi, Target::RustPoem, Target::RPoem, Target::Java];
     fn label(self) -> &'static str {
         match self {
             Target::FastApi => "最新Python + 最新FastAPI + HTML5/CSS3(Bootstrap・TypeScript・Node.js は任意で、推薦はしません)",
             Target::MFastApi => "最新Python + 最新RFastAPI + HTML5/CSS3(Bootstrap・TypeScript・Node.js は任意で、推薦はしません)",
             Target::RustPoem => "最新Rust + 最新Poem",
             Target::RPoem => "最新Rust + 最新RPoem (Rust→WASM。Bootstrap・TypeScript・Node.js は使わない設計。詳しくは pl2pl info nojs)",
+            Target::Java => "Java 17 以上(JDK 標準のみ。ファイル入出力・SORT・EXEC SQL・範囲つき INSPECT は未対応で TODO を残す)",
         }
     }
     fn slug(self) -> &'static str {
@@ -27,6 +29,7 @@ impl Target {
             Target::MFastApi => "rfastapi",
             Target::RustPoem => "rust-poem",
             Target::RPoem => "rpoem",
+            Target::Java => "java",
         }
     }
     fn is_python(self) -> bool {
@@ -69,7 +72,62 @@ fn write(p: &Path, s: &str) {
     std::fs::write(p, s).unwrap_or_else(|e| eprintln!("書き込み失敗 {}: {e}", p.display()));
 }
 
+/// RPoem 向けの起動用サーバー(Connect 単純呼び出し、REST なし)。
+const SERVER_RS: &str = r#"//! COBOL_to が生成した RPoem サーバー。POST /cobol_to.Program/Run {"program":"名前"}
+use open_runo_poem_compat::{post, Json, Params, Request, Response, Route, Server, StatusCode, TcpListener};
+
+#[open_runo_poem_compat_macro::handler]
+async fn run(req: Request, _params: Params) -> Response {
+    let body = match open_runo_poem_compat::body_limit::read_body_limited(req, 64 * 1024).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    let v: serde_json::Value = match serde_json::from_slice(&body) {
+        Ok(v) => v,
+        Err(_) => return Json(serde_json::json!({"code": "invalid_argument"})).into_response(StatusCode::BAD_REQUEST),
+    };
+    let name = v.get("program").and_then(|x| x.as_str()).unwrap_or("");
+    match cobol_to_out::PROGRAMS.iter().find(|(n, _)| *n == name) {
+        Some((_, f)) => Json(serde_json::json!({"output": f()})).into_response(StatusCode::OK),
+        None => Json(serde_json::json!({"code": "not_found"})).into_response(StatusCode::NOT_FOUND),
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(3001);
+    let app = Route::new().at("/cobol_to.Program/Run", post(run()));
+    let (addr, handle) = Server::new(TcpListener::bind(([127, 0, 0, 1], port))).run(app).await.expect("bind");
+    println!("listening on {addr}");
+    handle.await.ok();
+}
+"#;
+
+/// 出力名 → Java のクラス名(英数字のみ、各語の先頭を大文字、先頭に P)
+fn java_class(n: &str) -> String {
+    let mut s = String::from("P");
+    let mut up = true;
+    for c in n.chars() {
+        if c.is_ascii_alphanumeric() {
+            s.push(if up { c.to_ascii_uppercase() } else { c });
+            up = false;
+        } else {
+            up = true;
+        }
+    }
+    s
+}
+
+/// Java 向けの起動用サーバー(JDK 標準 com.sun.net.httpserver、Connect 単純呼び出し、REST なし)
+const SERVER_JAVA: &str = include_str!("server_java.txt");
+
 fn scaffold(t: Target, out: &Path, mods: &[String]) {
+    if t == Target::Java {
+        let entries: String = mods.iter().map(|m| format!("        Map.entry({m:?}, {}::run)", java_class(m))).collect::<Vec<_>>().join(",\n");
+        write(&out.join("src/cobolto/Server.java"), &SERVER_JAVA.replace("__ENTRIES__", &entries));
+        write(&out.join("README.md"), &format!("# COBOL_to 変換結果 (java)\n\n{}\n\n```\njavac -d build src/cobolto/*.java\njava -cp build cobolto.Server\n```\n\nPOST /cobol_to.Program/Run {{\"program\":\"名前\"}}(Connect 単純呼び出し、REST なし)。各クラスは単独でも `java -cp build cobolto.<クラス名>` で動く。\n", t.label()));
+        return;
+    }
     let calls: String = mods.iter().map(|m| format!("    (\"{m}\", programs::{m}::run),\n")).collect();
     if t.is_python() {
         let fw = if t == Target::FastApi { "fastapi" } else { "rfastapi" };
@@ -81,7 +139,14 @@ fn scaffold(t: Target, out: &Path, mods: &[String]) {
         write(&out.join("requirements.txt"), &format!("{fw}\nuvicorn\n"));
         write(&out.join("frontend/README.md"), "画面は HTML5/CSS3 で十分です(静的ファイルを FastAPI が配信)。Bootstrap・TypeScript・Node.js を使うかは自由ですが、推薦はしません。Connect(POST /cobol_to.Program/Run)を fetch で呼びます。\n");
     } else {
-        write(&out.join("Cargo.toml"), "[package]\nname = \"cobol_to-out\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n# 最新版を入れる: cargo add tokio --features full ; cargo add poem (RPoem は F:\\RPoem を path 依存で追加)\n");
+        if t == Target::RPoem {
+            // 起動できるサーバー: POST /cobol_to.Program/Run {"program":"名前"} -> {"output":..}
+            let rp = std::env::var("RPOEM_DIR").unwrap_or_else(|_| "../RPoem".into()).replace('\\', "/");
+            write(&out.join("Cargo.toml"), &format!("[package]\nname = \"cobol_to-out\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"cobol_to_out\"\npath = \"src/lib.rs\"\n\n[[bin]]\nname = \"cobol_to-server\"\npath = \"src/main.rs\"\n\n[dependencies]\nopen-runo-poem-compat = {{ path = \"{rp}/crates/open-runo-poem-compat\" }}\nopen-runo-poem-compat-macro = {{ path = \"{rp}/crates/open-runo-poem-compat-macro\" }}\nserde_json = \"1\"\ntokio = {{ version = \"1\", features = [\"rt-multi-thread\", \"macros\", \"net\"] }}\n"));
+            write(&out.join("src/main.rs"), SERVER_RS);
+        } else {
+            write(&out.join("Cargo.toml"), "[package]\nname = \"cobol_to-out\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n# 依存は使う側が追加する: cargo add tokio ; cargo add poem または axum\n");
+        }
         write(&out.join("src/programs/mod.rs"), &mods.iter().map(|m| format!("pub mod {m};\n")).collect::<String>());
         write(&out.join("src/lib.rs"), &format!(
             "pub mod programs;\n\n/// Connect形式 POST /cobol_to.Program/Run から呼ぶ登録表\npub const PROGRAMS: &[(&str, fn() -> String)] = &[\n{calls}];\n"));
@@ -140,8 +205,15 @@ fn main() {
         let text = convert::expand_copy(&text, d.free_format, &dirs);
         let prog = convert::parse(&text, d.free_format);
         let name: String = rel.with_extension("").to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
-        let (code, ext, dir) = if target.is_python() { (convert::to_python(&prog), "py", "programs") } else { (convert::to_rust(&prog), "rs", "src/programs") };
-        write(&out.join(dir).join(format!("{name}.{ext}")), &code);
+        let (code, ext, dir) = if target.is_python() {
+            (convert::to_python(&prog), "py", "programs")
+        } else if target == Target::Java {
+            (format!("package cobolto;\n\n{}", convert::to_java(&prog, &java_class(&name))), "java", "src/cobolto")
+        } else {
+            (convert::to_rust(&prog), "rs", "src/programs")
+        };
+        let file = if target == Target::Java { java_class(&name) } else { name.clone() };
+        write(&out.join(dir).join(format!("{file}.{ext}")), &code);
         mods.push(name);
     }
     if mods.is_empty() {
