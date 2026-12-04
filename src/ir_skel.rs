@@ -10,7 +10,7 @@ fn routes(eps: &[Endpoint]) -> Vec<(String, String, String)> {
         let path = split_params(&e.path).0;
         let path = if path.starts_with('/') { path } else { format!("/{path}") };
         // 引数の名前だけが違うパスは同じルート
-        let shape = path.split('/').map(|s| if s.starts_with('{') { "{}" } else { s }).collect::<Vec<_>>().join("/");
+        let shape = path.split('/').map(|s| if s.ends_with("...}") { "{...}" } else if s.starts_with('{') { "{}" } else { s }).collect::<Vec<_>>().join("/");
         if seen.contains(&(e.verb.clone(), shape.clone())) {
             continue;
         }
@@ -57,8 +57,13 @@ pub fn mojolicious(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
 }
 
 pub fn go(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
+    // 複数の区切りに一致する引数(Flask・Django の `<path:p>`、FastAPI の `{p:path}`)は `{p...}` にして残す
+    let multi = regex::Regex::new(r"\{(?:path:(\w+)|(\w+):path)\}").unwrap();
+    let eps: Vec<Endpoint> = eps.iter().map(|e| Endpoint { path: multi.replace_all(&e.path, "{$1$2...}").into_owned(), ..e.clone() }).collect();
+    let mut found = routes(&eps);
+    found.sort_by_key(|r| r.1.contains("...}"));
     let mut table = String::new();
-    for (verb, path, place) in routes(eps) {
+    for (verb, path, place) in found {
         table.push_str(&format!("\t{{\"{}\", \"{}\", \"{}\"}},\n", verb.to_uppercase(), quoted(&path), quoted(&place)));
     }
     let app = include_str!("templates/go_skel.go").replace('\r', "").replace("\t// {routes}\n", &table);
@@ -116,6 +121,8 @@ mod tests {
         assert!(p.contains("del '/p/:id' => todo('a.pl:1');"));
         let g = &go(&[ep("delete", "/p/{id}", "a", "a\"b.rb", 1)])[0].1;
         assert!(g.contains("\t{\"DELETE\", \"/p/{id}\", \"a\\\"b.rb:1\"},\n") && !g.contains("// {routes}"));
+        let g = &go(&[ep("get", "/f/{path:p}", "a", "a.py", 1), ep("get", "/f/{id}", "b", "a.py", 2)])[0].1;
+        assert!(g.find("\"/f/{id}\"").unwrap() < g.find("\"/f/{p...}\"").unwrap());
         let m = &mojo(&[ep("get", "/p/{id}", "a", "a.go", 1)])[0].1;
         assert!(m.contains("if verb == \"GET\" and matches(\"/p/{id}\", path):"));
     }

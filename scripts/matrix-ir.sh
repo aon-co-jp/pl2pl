@@ -15,7 +15,7 @@ check() { # run inside the generated skeleton
   [ -z "$(gofmt -l .)" ] || { echo "gofmt differs"; return 1; }
   go vet ./... && go build -o skeleton . || return 1
   # 表の最初の行を呼ぶ(引数は 1 に置き換える)
-  read -r method path < <(sed -n 's/^\t{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | head -1 | sed 's/{[^}]*}/1/g')
+  read -r method path < <(sed -n 's/^\t{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | head -1 | sed 's/{[^}]*\.\.\.}/1\/2%2F3/g; s/{[^}]*}/1/g')
   [ -n "$method" ] || { echo "no route in main.go"; return 1; }
   ./skeleton >server.log 2>&1 &
   pid=$!
@@ -31,9 +31,9 @@ check() { # run inside the generated skeleton
     all=$((all + 1))
     c=$(curl -s -g -m 10 -o /dev/null -w '%{http_code}' -X "$m" "http://127.0.0.1:8080$p")
     [ "$c" = 501 ] || { bad=$((bad + 1)); echo "  $m $p -> $c" >>server.log; }
-  done < <(sed -n 's/^	{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*}/1/g'
+  done < <(sed -n 's/^	{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*\.\.\.}/1\/2%2F3/g; s/{[^}]*}/1/g'
     # same table with encoded characters (slash, space, non-ASCII) in the parameters
-    sed -n 's/^\t{"\([A-Z]*\)", "\([^"]*{[^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*}/a%2Fb%20%E3%81%82/g')
+    sed -n 's/^\t{"\([A-Z]*\)", "\([^"]*{[^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*\.\.\.}/a\/b%20%E3%81%82\/c/g; s/{[^}]*}/a%2Fb%20%E3%81%82/g')
   kill $pid 2>/dev/null
   wait $pid 2>/dev/null
   echo "$method $path=$code routes=$all failed=$bad missing=$miss big=$big nosniff=$head"
@@ -41,7 +41,7 @@ check() { # run inside the generated skeleton
   [ "$bad" = 0 ] && [ "$code" = 501 ] && [ "$miss" = 404 ] && [ "$big" = 413 ] && [ "$head" = 1 ]
 }
 
-for sample in scripts/samples-py/flask scripts/samples-py/django tests/samples/php tests/samples/routes; do
+for sample in scripts/samples-py/flask scripts/samples-py/django tests/samples/php tests/samples/routes tests/samples/ir-path; do
   out="$WORK/ir-go/${sample##*/}"
   if ! "$PL2PL" ir "$ROOT/$sample" --format go --out "$out" >"$WORK/gen.log" 2>&1; then
     echo "FAIL $sample: $(tail -2 "$WORK/gen.log")"; fail=1; continue
