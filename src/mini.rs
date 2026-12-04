@@ -1304,8 +1304,8 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
 }
 
 /// `c2f` 用。Python・Go 向けの `printf` の書き換えは使わず、Fortran 向けに読む。
-fn parse_c_fortran(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
-    parse_c_body(src, name, rep, keep_return, &[], true)
+fn parse_c_fortran(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool, strings: &[String]) -> Vec<St> {
+    parse_c_body(src, name, rep, keep_return, strings, true)
 }
 
 /// コメントと文字列を除いた行。
@@ -1918,7 +1918,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: c[3].trim().into() });
         } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| {
             // 文字列定数の引数は Python・Go へ出すときだけ受け付ける。定数の中の記号は判定しない
-            let bare = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap().replace_all(&c[2], if keep_return { "0" } else { "\"" });
+            let bare = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap().replace_all(&c[2], if keep_return || fortran { "0" } else { "\"" });
             !Regex::new(r#""|&|->|[A-Za-z_\]]\."#).unwrap().is_match(&bare)
         } && !["if", "while", "for", "return", "switch", "printf", "puts", "sizeof"].contains(&&c[1])) {
             // 値を使わない関数呼び出し文(`show(a);`)
@@ -3476,7 +3476,7 @@ fn c2f_unwrapped(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, S
     if let Some(c) = c2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
     }
-    let sts = parse_c_fortran(&expand_defines(src, name, rep), name, rep, false);
+    let sts = parse_c_fortran(&expand_defines(src, name, rep), name, rep, false, &[]);
     summary(rep, name, &sts, "c2f");
     report_inner_increments(&sts, name, rep);
     vec![(format!("{}.f90", base(name)), emit_f(&sts, "c2f", &prog_name(name), rep))]
@@ -4245,13 +4245,11 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         if params.iter().any(|(p, t)| p.contains('[') && (!p.ends_with("[]") || *t == Ty::Str)) {
             rep.push(format!("{n}: 多次元・文字列の配列の引数は未対応(c2f)"));
         }
-        if params.iter().any(|p| p.1 == Ty::Str) {
-            rep.push(format!("{n}: 文字列の引数は未対応(c2f)"));
-        }
         if ret == Some(Ty::Str) {
             rep.push(format!("{n}: 文字列の戻り値は未対応(c2f)"));
         }
-        let sts = parse_c_fortran(&text, name, rep, !is_main);
+        let strings: Vec<String> = params.iter().filter(|p| p.1 == Ty::Str).map(|p| p.0.clone()).collect();
+        let sts = parse_c_fortran(&text, name, rep, !is_main, &strings);
         summary(rep, name, &sts, "c2f");
         report_inner_increments(&sts, name, rep);
         let f = emit_f(&sts, "c2f", "u", rep);
@@ -4281,6 +4279,8 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         for (p, t) in &params {
             // 配列は C と同じく 0 始まりで長さを持たない。書き換えは呼び出し元に反映されるので intent は付けない
             match p.strip_suffix("[]") {
+                // 文字列の引数は、渡された長さのまま受ける
+                None if *t == Ty::Str => funcs.push_str(&format!("    character(len=*), intent(in) :: {p}\n")),
                 Some(a) => funcs.push_str(&format!("    {} :: {a}(0:*)\n", f_ty(*t))),
                 None => funcs.push_str(&format!("    {}, intent(in) :: {p}\n", f_ty(*t))),
             }
