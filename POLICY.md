@@ -2029,3 +2029,22 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `printf` の `%-4d`・`%04d`・`%+d` への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: support `%-4d`, `%04d` and `%+d` in `c2f` `printf`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 c2f の printf のフラグと幅 / printf flags and widths in c2f
+
+**日本語**
+- `c2f` が `%-4d`・`%04d`・`%+d`・`% d`(`int` の値)を変換します。幅だけの `%5d` も、値が幅を超えると Fortran では `*****` になっていたため、同じ補助関数 `rs_fmtd` にしました。
+- 不具合を修正: `c2f` で `main` 以外の関数の中にある書き換えの要る `printf` は、Python・Go 用の呼び出し(`pl_cat` など)が Fortran に混ざっていました。対応していない指定は TODO とレポートになります。
+- 実測: 見本 `fflags.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応・既知の不具合: `%5ld`・`%5lld` は値が幅を超えると `*` になります。戻り値のある関数を文として呼ぶと、`c2f` の出力はビルドできず、レポートにも出ません。
+
+**English**
+- `c2f` now converts `%-4d`, `%04d`, `%+d` and `% d` for `int` values. A plain `%5d` printed `*****` in Fortran when the value was wider, so it uses the same helper `rs_fmtd`.
+- Bug fixed: in `c2f`, a `printf` needing rewriting inside a function other than `main` leaked Python/Go helper calls (such as `pl_cat`) into the Fortran. Unsupported specifiers are now TODO and reported.
+- Verified: for the sample `fflags.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported / known bugs: `%5ld` and `%5lld` still print `*` when the value is wider. Calling a value-returning function as a statement produces `c2f` output that does not build and is not reported.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` で戻り値のある関数を文として呼ぶ場合の対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: handle value-returning functions called as statements in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
