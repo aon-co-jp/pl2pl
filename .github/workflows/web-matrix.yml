@@ -47,8 +47,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev gfortran
           python3 -m venv "$HOME/venv"
           "$HOME/venv/bin/pip" install --quiet fastapi uvicorn "opentelemetry-api!=1.46.0"
-          gcc --version | head -1; gfortran --version | head -1; go version; php --version | head -1; ruby --version; perl -e "print qq{perl $^V
-}"
+          gcc --version | head -1; gfortran --version | head -1; go version; php --version | head -1; ruby --version; perl --version | sed -n 2p
       - name: pl2pl と変換器をビルド
         run: |
           mkdir -p "$HOME/bin"
