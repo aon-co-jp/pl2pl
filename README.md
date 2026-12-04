@@ -2996,3 +2996,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL 以外の言語の出力の内容比較(Java→各出力、Fortran・C の web 出力)の抜けの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: look for gaps in output comparisons for other languages (Java conversions, Fortran and C web outputs). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 橋渡し: 異常終了を成功にしない・大きい出力で落とさない / Bridge: crashes are errors; large output no longer breaks
+
+**日本語**
+- 不具合: `pl2pl web` の橋渡しで、元のプログラムがシグナルで落ちても、Rust 系の出力は 200 の成功応答を返していました。また Rust 系は 1MiB を超えて出力するプログラムとの接続を途中で閉じていました。
+- 直した内容: シグナルで落ちた場合は、Rust・Go・Python のどの出力も 500 を返します。Rust 系は 1MiB を超えた分を読み捨てます。
+- 実測(WSL): C の見本4本(正常・異常終了・終了コード3・約3.6MB出力)を rust-axum・rust-poem・rpoem・rporea・fastapi・go で生成して呼び出し。異常終了はすべて500、他はすべて200で、大きい出力は約1MiBで切れて返ります。pl2pl の試験は成功(単体123件ほか)。
+- 残る違い: 終了コードが0以外の場合、Python は `exit`、Go は `error` を応答に入れますが、Rust 系の4つは出力だけを返し、サーバーのログに残します。
+- 前回 push の CI は成功。
+
+**English**
+- Bug: in the `pl2pl web` bridge, the Rust outputs answered 200 success even when the original program was killed by a signal, and they closed the pipe on programs printing more than 1 MiB.
+- Fix: a program killed by a signal now answers 500 in the Rust, Go and Python outputs. The Rust outputs drain whatever exceeds 1 MiB.
+- Verified (WSL): four C samples (normal, abort, exit code 3, about 3.6 MB of output) generated and called with rust-axum, rust-poem, rpoem, rporea, fastapi and go. Aborts answer 500, all others 200, and large output is returned cut at about 1 MiB. pl2pl tests pass (123 unit tests and the end-to-end tests).
+- Remaining difference: for a non-zero exit code, Python includes `exit` and Go includes `error`, while the four Rust outputs return only the output and log it on the server.
+- The CI of the previous push succeeded.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust 系4つの橋渡しの応答に、0以外の終了コードを入れること。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: include non-zero exit codes in the responses of the four Rust bridge outputs. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
