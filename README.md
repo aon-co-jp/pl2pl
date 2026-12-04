@@ -2080,3 +2080,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `return x++;` と、`else if` の条件の `++` の変換です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert `return x++;` and `++` in `else if` conditions. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 else if の条件と return の後置の ++ / -- / ++ and -- in else-if conditions and returns
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`} else if (k-- > 0) {` のような条件を、中の `if` に開いて変換します。
+- `return n++;` は、その関数の中で宣言した自動変数なら、戻った後に値が残らないので増減を省いて変換します。`return --n;` は先に減らしてから返します。
+- 実測: 見本 `elseinc.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応(レポートに出ます): 引数や大域変数の `return x++;`、条件に `&&`・`||`・`?:` がある形、同じ変数が2回現れる形、`for` の条件の中の `++`。
+- 未確認: `static` の局所変数の `return n++;`(`static` で始まる宣言は省略の対象にしない作りですが、見本では試していません)。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert conditions such as `} else if (k-- > 0) {` by opening them into a nested `if`.
+- `return n++;` is converted by dropping the step when `n` is an automatic variable declared in that function, since its value does not survive the return. `return --n;` decrements first.
+- Verified: for the sample `elseinc.c`, gcc output matches all three on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported (reported): `return x++;` for parameters or globals, conditions with `&&`, `||` or `?:`, the variable used twice, and `++` in a `for` condition.
+- Unverified: `return n++;` with a `static` local (declarations starting with `static` are not treated as droppable, but no sample exercised it).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `static` の局所変数の扱いの確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check handling of `static` locals. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
