@@ -37,6 +37,16 @@ jobs:
           "$HOME/2fa-venv/bin/pip" install --quiet fastapi httpx sqlalchemy jinja2 "opentelemetry-api!=1.46.0"
       - name: PHP → FastAPI の通し試験
         run: B="$PWD/target/release/pl2pl" bash tests/run-php.sh
+      - name: COBOL+JCL を GnuCOBOL で実行(push のたびに確認)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get install -y --no-install-recommends gnucobol
+          B="$PWD/target/release/pl2pl"
+          "$B" cobol tests/samples/cobol --out "$RUNNER_TEMP/cob" >/dev/null
+          cd "$RUNNER_TEMP/cob" && bash build.sh && mkdir -p data && printf 'A
+B
+C
+' > data/PROD.PAY.DATA && bash PAY.sh | grep -q "RECORDS=0003"
       - name: 新版の検知(毎晩・毎朝の実行のみ。差があればログに出る)
         if: github.event_name == 'schedule' && matrix.os == 'ubuntu-latest'
         run: ./target/release/pl2pl watch --dry-run
