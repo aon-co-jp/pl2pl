@@ -2232,3 +2232,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` のポインタ引数(配列として使う場合)の確認と対応です。その後に `c2f` の `sprintf`。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check and support pointer parameters used as arrays in `c2f`, then `sprintf` in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 c2f のポインタ引数と出力引数 / Pointer and out-parameters in c2f
+
+**日本語**
+- `c2f` が出力引数(`void divmod(int a, int b, int *q, int *r)` と `&q` を渡す呼び出し)を、長さ1の配列にして変換します。以前は Fortran の構文が壊れた出力になっていました。
+- 書き換えられないポインタ引数は、レポートに出します。定義の無い関数へ `&x` を渡すソースは書き換えず、これまでどおり TODO とレポートになります。
+- 確認: 添字だけで使うポインタ引数(`int *a`、`const double *w`)は、変更前から `c2f` でも gcc と一致していました。
+- 実測: 見本 `outparam.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: ポインタ演算、NULL 判定、多次元配列の引数、`c2f` の `sprintf`。
+
+**English**
+- `c2f` now converts out-parameters (`void divmod(int a, int b, int *q, int *r)` with calls passing `&q`) by boxing them in one-element arrays. Previously the Fortran output was syntactically broken.
+- Pointer parameters that cannot be rewritten are reported. Sources passing `&x` to an undefined function are not rewritten and stay TODO and reported.
+- Checked: pointer parameters used only through indexing (`int *a`, `const double *w`) already matched gcc in `c2f`.
+- Verified: for the sample `outparam.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: pointer arithmetic, NULL checks, multi-dimensional array parameters, and `sprintf` in `c2f`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の文字列対応(`sprintf` と `printf` の `%s`)です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: string support in `c2f` (`sprintf` and `printf` `%s`). Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.

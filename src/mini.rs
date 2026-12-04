@@ -3979,8 +3979,18 @@ fn f_fix_calls(code: &str, rets: &[(String, &'static str, bool)], rep: &mut Vec<
     out
 }
 
+/// `&x` を引数にする呼び出しが、このソースで定義した関数(と `scanf`)だけか。
+fn addresses_only_to_defined(src: &str) -> bool {
+    let defined: Vec<String> = c_units(src).into_iter().map(|u| u.0).collect();
+    let call = Regex::new(r"\b([A-Za-z_]\w*)\s*\((?:[^()]*,)?\s*&\s*[A-Za-z_]").unwrap();
+    let found = call.captures_iter(src).all(|c| matches!(&c[1], "scanf" | "if" | "while") || defined.iter().any(|d| d == &c[1]));
+    found
+}
+
 pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String> {
     let src = &expand_defines(src, name, rep);
+    // 定義の無い関数へ `&x` を渡すソースは書き換えない(書き換えると未対応の呼び出しがレポートから消える)
+    let src = &if addresses_only_to_defined(src) { lower_out_params(src) } else { src.clone() };
     let units = c_units(src);
     if units.len() < 2 {
         return None;
@@ -3993,6 +4003,11 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     let signatures: Vec<(String, Vec<Ty>, Option<Ty>)> = units.iter().map(|u| (u.0.clone(), u.1.iter().map(|p| if p.0.contains('[') { Ty::Str } else { p.1 }).collect(), u.2)).collect();
     for (n, params, ret, lines) in units {
         let is_main = n == "main";
+        // 書き換えられなかったポインタ引数は、Fortran の構文を壊さないよう `*` を外して知らせる
+        for (p, _) in params.iter().filter(|(p, _)| p.starts_with('*')) {
+            rep.push(format!("{n}: ポインタ引数 `{p}` は未対応(c2f)"));
+        }
+        let params: Vec<(String, Ty)> = params.into_iter().map(|(p, t)| (p.trim_start_matches('*').to_string(), t)).collect();
         let doubles = f_double_names(&params, &lines);
         let longs = f_long_names(&params, &lines);
         let lines: Vec<String> = lines.iter().map(|l| f_cast_args(l, &signatures, &doubles, &longs)).collect();
