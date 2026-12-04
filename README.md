@@ -2723,3 +2723,26 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は対応表の「未対応」を順に埋めます(まず Ruby / C# / F# の出力骨組み、実プロジェクトでのルート抽出の確認、RBootStrap の不足クラス)。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。PHP の実行確認は php-cli の導入許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: fill the "no" cells in the support table (first output skeletons for Ruby / C# / F#, checking route extraction on real projects, missing RBootStrap classes). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not run PHP until installing php-cli is permitted.
+
+
+## 2026-12-04 Ruby・C#・F# の出力の骨組みと、CI の失敗の修正 / Ruby, C# and F# output skeletons, and CI fixes
+
+**日本語**
+- `pl2pl ir <dir> --format sinatra|aspnet|fsharp --out <dir>` を追加。抽出したルートから、Sinatra(Ruby)、ASP.NET Core(C#)、ASP.NET Core(F#)の骨組みを出します。各ルートは 501 と元の場所を返すだけで、**本体は移植していません**。待ち受けは 127.0.0.1、本文は 64KiB まで、`nosniff`。
+- 実測: C# と F# は Windows(.NET SDK 10.0.301)でビルド(警告0)して起動し、501 と元の場所・`nosniff`・無いパスの 404・大きい本文の 413 を確認。Ruby は `ruby -c` の構文確認のみで、Sinatra を導入していないため**起動は未確認**。単体122件と通し試験が WSL で成功、Windows の `cargo test` も成功。
+- **訂正**: GitHub の CI(`test`)は 2026-12-04 の push で失敗し続けていました。これまでの「全試験が成功」は手元の WSL と Windows の結果で、CI は確認していませんでした。
+  - ARM の Linux: C の `char` は ARM の gcc では符号なしが既定で、通し試験の期待値が違いました。変換器は x86 と同じ**符号つき `char`** を前提にします。試験の gcc に `-fsigned-char` を付けました。
+  - macOS: ファイルの並びが決まっておらず、同じ名前のプログラムの付け方が変わりました。ファイル一覧を並べ替えるようにしました(出力が OS によらず同じになります)。
+- 未対応: Perl・Mojo の出力、処理の中身の移植。
+
+**English**
+- Added `pl2pl ir <dir> --format sinatra|aspnet|fsharp --out <dir>`: from the extracted routes it writes skeletons for Sinatra (Ruby), ASP.NET Core (C#) and ASP.NET Core (F#). Every route only answers 501 with the original location; **bodies are not ported**. Binds to 127.0.0.1, 64 KiB body limit, `nosniff`.
+- Verified: the C# and F# outputs build with no warnings on Windows (.NET SDK 10.0.301), start, and return 501 with the location, `nosniff`, 404 for unknown paths and 413 for a large body. The Ruby output only passed a `ruby -c` syntax check; it **was not started** because Sinatra is not installed. 122 unit tests and the end-to-end tests pass on WSL; `cargo test` passes on Windows.
+- **Correction**: the GitHub CI (`test`) had been failing on pushes made on 2026-12-04. The earlier "all tests pass" referred to local WSL and Windows runs; CI had not been checked.
+  - ARM Linux: plain `char` is unsigned by default in gcc on ARM, so the end-to-end expectation differed. The converters assume **signed `char`** as on x86; tests now pass `-fsigned-char` to gcc.
+  - macOS: file order was unspecified, which changed how same-named programs were labelled. File lists are now sorted, so output no longer depends on the OS.
+- Unsupported: Perl and Mojo output, and porting handler bodies.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。最初に `gh run list` で pl2pl の CI を確認してください。次は実プロジェクトでのルート抽出の確認、RBootStrap の不足クラス、Perl の出力の骨組みです。pl2pl 最優先、実測してから完了、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli と Sinatra の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. First check the pl2pl CI with `gh run list`. Next: route extraction on real projects, missing RBootStrap classes, and a Perl output skeleton. pl2pl first, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli or Sinatra until permitted.
