@@ -3204,3 +3204,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡しの対象外になったファイルを利用者に知らせる表示の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check whether users are told about files the bridge skips. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 橋渡しの対象外ファイルを表示 / The bridge now lists the files it skips
+
+**日本語**
+- `pl2pl web` は、橋渡しの対象にできないソース(main の無い C / C++、PROGRAM 文の無い Fortran、単独で終わらない Go、出力の文が無い Python / PHP)を黙って飛ばしていました。件数・ファイル名・理由を表示するようにしました(多い場合は先頭20本)。
+- 実測: main の無い C と出力の無い Python を含む例で表示を確認(Windows)。pl2pl の試験は Windows(単体124件ほか)と WSL で成功。
+- 注意: main を持たないライブラリ用のソースは、ここに出ても正常な場合があります。Web フレームワークの変換に回る Python / PHP は表示しません。
+- 前回 push の CI: docs-latest は成功、test は確認時点で待ち行列でした。
+
+**English**
+- `pl2pl web` silently skipped sources it could not bridge (C / C++ without main, Fortran without a PROGRAM statement, Go without a terminating main, Python / PHP with no output statement). It now prints the count, file names and reasons (the first 20 when there are many).
+- Verified: the message was checked on a sample with a C file without main and a Python file without output (Windows). pl2pl tests pass on Windows (124 unit tests and the others) and WSL.
+- Note: library sources without main may be listed and still be fine. Python / PHP handled by a web framework converter are not listed.
+- CI of the previous push: docs-latest succeeded; test was still queued when checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は main の無いライブラリ用 C を橋渡しで一緒にビルドできるか(複数ファイルの C プログラム)の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check whether multi-file C programs (main plus library sources) build through the bridge. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
