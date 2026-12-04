@@ -1175,8 +1175,85 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     parse_c_body(src, name, rep, keep_return, &[])
 }
 
+/// 繰り返しの回数がループの変数の範囲で表せない `for`(条件が `j + 1 < n`、`i < n && x` など)を、
+/// `初期化; while (条件) { 本体; 更新; }` に開く。`continue` の前にも更新を置く。
+/// 本体に内側の繰り返しと `continue` の両方があるなど、安全に開けない形はそのまま残す(TODO になる)。
+fn lower_general_for(src: &str) -> String {
+    let head = Regex::new(r"^for\s*\(([^;]*);([^;]*);([^;]*)\)\s*\{$").unwrap();
+    let init_var = Regex::new(r"^\s*(?:(?:int|long)\s+)?(\w+)\s*=[^=,]+$").unwrap();
+    let range = Regex::new(r"^\s*(\w+)\s*(?:<=|<|>=|>)([^<>=!&|?]+|[^<>=!&|?]*(?:<<|>>)[^<>=!&|?]*)$").unwrap();
+    let step_var = Regex::new(r"^\s*(?:\+\+|--)?\s*(\w+)\s*(?:\+\+|--|\+=.+|-=.+)?\s*$").unwrap();
+    let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+    let loop_word = Regex::new(r"\b(?:for|while|do)\b").unwrap();
+    let cont = Regex::new(r"\bcontinue\b").unwrap();
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let t = lines[i].trim().to_string();
+        let Some(c) = head.captures(&t) else {
+            i += 1;
+            continue;
+        };
+        let (init, cond, step) = (c[1].trim(), c[2].trim(), c[3].trim());
+        let v = init_var.captures(init).map(|m| m[1].to_string());
+        let simple = v.is_some()
+            && range.captures(cond).map(|m| m[1].to_string()) == v
+            && step_var.captures(step).map(|m| m[1].to_string()) == v;
+        // 閉じ括弧の行を探す
+        let mut depth = 0i32;
+        let end = (i..lines.len()).find(|&k| {
+            let l = quoted.replace_all(lines[k].split("//").next().unwrap_or(""), "");
+            depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            depth == 0
+        });
+        let Some(end) = end.filter(|&e| !simple && lines[e].trim() == "}") else {
+            i += 1;
+            continue;
+        };
+        let body = &lines[i + 1..end];
+        let has_cont = body.iter().any(|l| cont.is_match(&quoted.replace_all(l, "")));
+        let unsafe_cont = has_cont
+            && (body.iter().any(|l| loop_word.is_match(&quoted.replace_all(l, "")))
+                || body.iter().any(|l| cont.is_match(l) && l.trim() != "continue;"));
+        if unsafe_cont {
+            i += 1;
+            continue;
+        }
+        let steps: Vec<String> = split_args(step).into_iter().filter(|x| !x.trim().is_empty()).map(|x| format!("{};", x.trim())).collect();
+        let declares = init.starts_with("int ") || init.starts_with("long ");
+        let mut out = vec![];
+        if declares {
+            // 初期化で宣言した変数は、繰り返しの中だけのもの
+            out.push("if (1) {".to_string());
+        }
+        if declares {
+            out.push(format!("{init};"));
+        } else {
+            out.extend(split_args(init).into_iter().filter(|x| !x.trim().is_empty()).map(|x| format!("{};", x.trim())));
+        }
+        out.push(format!("while ({}) {{", if cond.is_empty() { "1" } else { cond }));
+        for l in body {
+            if l.trim() == "continue;" {
+                out.extend(steps.iter().cloned());
+            }
+            out.push(l.clone());
+        }
+        out.extend(steps.iter().cloned());
+        out.push("}".to_string());
+        if declares {
+            out.push("}".to_string());
+        }
+        lines.splice(i..=end, out);
+        i += 1;
+    }
+    let mut r = lines.join("\n");
+    r.push('\n');
+    r
+}
+
 /// `outer` は、この本体の外(関数の引数)で宣言された文字列の名前。
 fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool, outer: &[String]) -> Vec<St> {
+    let src = &lower_general_for(src);
     let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
     let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*(?:\([^()]*\)|[^()]+)|-=\s*(?:\([^()]*\)|[^()]+))\s*\)\s*\{$").unwrap();
