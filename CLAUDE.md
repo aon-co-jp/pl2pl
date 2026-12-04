@@ -2054,3 +2054,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は波括弧の無い入れ子の `for` と `if` の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check braceless nested `for` and `if`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 波括弧を省いた if・else・for・while / Braceless if, else, for and while
+
+**日本語**
+- 不具合を修正: 波括弧を省いた `if`・`else`・`for`・`while`(入れ子を含む)は、見出しの行だけが TODO になり、`c2f` と `c2go` の出力では本体が無条件に実行されることがありました(レポートには出ていました)。変換の前に波括弧を補います(`c2py`・`c2go`・`c2f`)。
+- 実測: 見本 `braceless.c`(入れ子の `for`、`else if` の連なり、1行の `if (c) x;` と `else`、`{` が次の行の形)で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 注意: 波括弧を補ったファイルでは、レポートの行番号が元のソースとずれます。
+- 未確認: 条件が複数の行にわたる書き方、`do 文; while (c);`、波括弧の無い `switch` は試していません。
+
+**English**
+- Bug fixed: with braceless `if`, `else`, `for` and `while` (including nesting), only the header line became TODO, so in `c2f` and `c2go` output the body could run unconditionally (it was reported). Braces are now added before conversion (`c2py`, `c2go`, `c2f`).
+- Verified: for the sample `braceless.c` (nested `for`, `else if` chains, one-line `if (c) x;` with `else`, `{` on the next line), gcc output matches all three on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Note: in files where braces were added, report line numbers differ from the original source.
+- Unverified: conditions spanning several lines, `do statement; while (c);` and braceless `switch` were not tried.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次はレポートの行番号を元のソースに合わせることと、複数行の条件の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: make report line numbers match the original source, and check multi-line conditions. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
