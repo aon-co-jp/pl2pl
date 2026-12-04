@@ -3390,3 +3390,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`2FastAPI`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to・2FastAPI の CI の確認と、RFastAPI の CI への影響の確認(公開はしない)。opentelemetry-api が直ったら除外の指定は残しても無害です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to`, `2FastAPI` and `runo` and read the end of `runo/PORTING.md`. Next: check the COBOL_to and 2FastAPI CI runs and the effect on RFastAPI's CI (do not publish). The exclusion is harmless to keep after opentelemetry-api is fixed. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 FastAPI 不具合の回避を RFastAPI・2RFastAPI にも反映 / The FastAPI workaround applied to RFastAPI and 2RFastAPI
+
+**日本語**
+- RFastAPI(`6cfc565`)と 2RFastAPI(`c668bcb`)の依存指定と CI にも `opentelemetry-api!=1.46.0` を追加(RFastAPI の公開はしていないので、公開済みの版は変わりません)。
+- 2RFastAPI の試験は、RFastAPI をソースから入れた新しい環境で33件成功。
+- CI: pl2pl・COBOL_to・Java_to・2FastAPI・2RFastAPI と RFastAPI の compat が成功。COBOL_to と 2FastAPI の前回の失敗は macOS の実行機が割り当てられなかったためで、再実行で成功しました。
+- 未確認: RFastAPI の mojo の CI は実行待ち。
+
+**English**
+- Added `opentelemetry-api!=1.46.0` to the dependencies and CI of RFastAPI (`6cfc565`) and 2RFastAPI (`c668bcb`). RFastAPI was not released, so published versions are unchanged.
+- 2RFastAPI's 33 tests pass in a fresh environment with RFastAPI built from source.
+- CI: pl2pl, COBOL_to, Java_to, 2FastAPI, 2RFastAPI and RFastAPI's compat succeed. The earlier COBOL_to and 2FastAPI failures were macOS runners never being acquired; reruns succeeded.
+- Unverified: RFastAPI's mojo CI is still queued.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`RFastAPI`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は RFastAPI の mojo の CI の確認と、pl2pl の次の未確認項目(Java COBOL の SQL は JDBC の取得が必要なので除く)。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RFastAPI` and `runo` and read the end of `runo/PORTING.md`. Next: check RFastAPI's mojo CI and pick the next unverified pl2pl item (Java COBOL SQL needs a JDBC download, so skip it). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
