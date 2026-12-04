@@ -2736,3 +2736,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `for (unsigned j = ..)` のように中で宣言する繰り返しです。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: loops declaring the counter in the header, such as `for (unsigned j = ..)`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 for の中で宣言する unsigned / unsigned counters declared in for headers
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`for (unsigned j = A; j < B; j++)` のように `for` の中で宣言する形を変換します。宣言を関数の先頭へ移すので、同じ名前を使う場所がその繰り返しの中だけの場合に限ります(入れ子と、同じ名前の繰り返しが2つある形も確認)。
+- 実測: 見本 `ufor.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 注意: 扱えない使い方が1つあると、同じ行に出る `unsigned` の変数もまとめて変えないため、TODO が多く出ることがあります。
+- 未対応: `--` や `+=` の増分、波括弧の無い `for`、`unsigned` の配列・大域変数、`unsigned long`。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert counters declared in the header, such as `for (unsigned j = A; j < B; j++)`. The declaration moves to the top of the function, so this applies only when the name is used nowhere outside those loops (nested loops and two loops with the same name were checked).
+- Verified: for the sample `ufor.c`, gcc output matches all three converters on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Note: one unsupported use also leaves other `unsigned` variables on the same line unconverted, so many TODOs can appear.
+- Unsupported: `--` or `+=` steps, `for` without braces, `unsigned` arrays and globals, and `unsigned long`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` の繰り返しの `--` と `+=` の増分です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `--` and `+=` steps in `unsigned` loops. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
