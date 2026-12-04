@@ -3733,6 +3733,101 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
     units
 }
 
+/// 値を返す C の関数(名前、Fortran の型、直接または呼び先で出力するか)。
+fn f_value_funcs(units: &[(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)]) -> Vec<(String, &'static str, bool)> {
+    let output = Regex::new(r"\b(?:printf|puts|putchar)\s*\(").unwrap();
+    let mut prints: Vec<bool> = units.iter().map(|u| u.3.iter().any(|l| output.is_match(l))).collect();
+    loop {
+        let mut changed = false;
+        for i in 0..units.len() {
+            let calls = |j: usize| {
+                let re = Regex::new(&format!(r"\b{}\s*\(", regex::escape(&units[j].0))).unwrap();
+                units[i].3.iter().any(|l| re.is_match(l))
+            };
+            if !prints[i] && (0..units.len()).any(|j| prints[j] && calls(j)) {
+                prints[i] = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    units
+        .iter()
+        .zip(prints)
+        .filter(|(u, _)| u.0 != "main")
+        .filter_map(|(u, p)| u.2.filter(|t| *t != Ty::Str).map(|t| (u.0.clone(), f_ty(t), p)))
+        .collect()
+}
+
+/// `s` の中の `name(..)` の呼び出し(文字列の外)の範囲。
+fn f_call_spans(s: &str, name: &str) -> Vec<(usize, usize)> {
+    let re = Regex::new(&format!(r"'(?:[^'\n]|'')*'|\b{}\(", regex::escape(name))).unwrap();
+    let mut v = vec![];
+    for m in re.find_iter(s).filter(|m| !m.as_str().starts_with('\'')) {
+        let (mut depth, mut quote) = (1, false);
+        for (i, c) in s[m.end()..].char_indices() {
+            match c {
+                '\'' => quote = !quote,
+                '(' if !quote => depth += 1,
+                ')' if !quote => depth -= 1,
+                _ => {}
+            }
+            if depth == 0 {
+                v.push((m.start(), m.end() + i + 1));
+                break;
+            }
+        }
+    }
+    v
+}
+
+/// Fortran では関数を `call` できず、出力中の `write` から出力する関数も呼べないので、`block` の一時変数に受ける。
+fn f_fix_calls(code: &str, rets: &[(String, &'static str, bool)], rep: &mut Vec<String>) -> String {
+    let call = Regex::new(r"^( *)call (\w+)\((.*)\)$").unwrap();
+    let mut out = String::new();
+    let mut lines = code.split_inclusive('\n');
+    while let Some(line) = lines.next() {
+        let mut stmt = line.trim_end_matches('\n').to_string();
+        while stmt.ends_with('&') {
+            let Some(next) = lines.next() else { break };
+            stmt.push('\n');
+            stmt.push_str(next.trim_end_matches('\n'));
+        }
+        let ind = &stmt[..stmt.len() - stmt.trim_start().len()];
+        let block = |ty: &str, first: String, then: Option<String>| {
+            let mut b = format!("{ind}block\n{ind}  {ty} :: rs_tmp\n{ind}  {first}\n");
+            if let Some(t) = then {
+                b.push_str(&format!("{ind}  {t}\n"));
+            }
+            b.push_str(&format!("{ind}end block"));
+            b
+        };
+        let replaced = if let Some((c, r)) = call.captures(&stmt).and_then(|c| rets.iter().find(|r| r.0 == c[2]).map(|r| (c, r))) {
+            Some(block(r.1, format!("rs_tmp = {}({})", &c[2], &c[3]), None))
+        } else if stmt.trim_start().starts_with("write(*,") {
+            let found: Vec<_> = rets.iter().filter(|r| r.2).flat_map(|r| f_call_spans(&stmt, &r.0).into_iter().map(move |s| (s, r))).collect();
+            match found.as_slice() {
+                [] => None,
+                [((a, b), r)] => {
+                    let write = format!("{}rs_tmp{}", &stmt[ind.len()..*a], &stmt[*b..]);
+                    Some(block(r.1, format!("rs_tmp = {}", &stmt[*a..*b]), Some(write)))
+                }
+                _ => {
+                    rep.push(format!("出力する関数を 1 つの printf の中で 2 回以上呼ぶ式は未対応(c2f) `{}`", stmt.trim()));
+                    Some(format!("{ind}! TODO(c2f): {}", stmt.trim().replace('\n', " ")))
+                }
+            }
+        } else {
+            None
+        };
+        out.push_str(replaced.as_deref().unwrap_or(&stmt));
+        out.push('\n');
+    }
+    out
+}
+
 pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String> {
     let src = &expand_defines(src, name, rep);
     let units = c_units(src);
@@ -3741,6 +3836,8 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     }
     let decl = Regex::new(r"^  \S.* :: \w+(?:\(0:\d+\))?$").unwrap();
     let (mut main_o, mut funcs, mut helpers) = (String::new(), String::new(), String::new());
+    // 値を返す関数(名前、Fortran の型、中で出力するか)
+    let rets = f_value_funcs(&units);
     for (n, params, ret, lines) in units {
         let is_main = n == "main";
         let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
@@ -3789,6 +3886,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
             funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_ty(ret.unwrap_or(Ty::Int))));
         }
     }
+    let (main_o, funcs) = (f_fix_calls(&main_o, &rets, rep), f_fix_calls(&funcs, &rets, rep));
     let prog = prog_name(name);
     let mut o = format!("! {}\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}", crate::i18n::cm_f("hdr", &[("tool", "c2f")], ""));
     o.push_str(&f_helpers(&helpers));
