@@ -319,7 +319,7 @@ fn lower_chars(src: &str) -> String {
 }
 
 /// 関数の中の `unsigned`(32 ビット)の変数を `long` にし、書き込みのたびに下位 32 ビットを取る。
-/// 値が C と同じになると言える使い方(書き込み、`printf`、`if`・`while` の条件、`unsigned` の引数への受け渡し)だけの変数と引数が対象で、それ以外は変えない(TODO のまま)。
+/// 値が C と同じになると言える使い方(書き込み、`printf`、`if`・`while` の条件、`unsigned` の引数への受け渡し)だけの変数・引数と、結果を `unsigned` の変数へ入れるだけの戻り値が対象で、それ以外は変えない(TODO のまま)。
 fn lower_unsigned(src: &str) -> String {
     // 引数に `unsigned` を持つ関数と、その位置
     let signature = unsigned_signature();
@@ -327,6 +327,20 @@ fn lower_unsigned(src: &str) -> String {
         .lines()
         .filter_map(|l| signature.captures(l).map(|c| (c[2].to_string(), c[3].split(',').map(|p| unsigned_param(p).is_some()).collect())))
         .collect();
+    // `unsigned` を返す関数は、すべての呼び出しが `unsigned` の変数への代入である場合だけ扱う
+    let returns: Vec<String> = src
+        .lines()
+        .filter_map(|l| signature.captures(l).filter(|c| c[1].contains("unsigned") && c[1].find("unsigned") < c[1].find(&c[2])).map(|c| c[2].to_string()))
+        .filter(|f| {
+            let call = Regex::new(&format!(r"\b{f}[ \t]*\(")).unwrap();
+            let assigned = Regex::new(&format!(r"^[ \t]*(unsigned(?:[ \t]+int)?[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*{f}[ \t]*\([^()]*\)[ \t]*;")).unwrap();
+            src.lines().filter(|l| call.is_match(l)).all(|l| {
+                signature.captures(l).is_some_and(|c| &c[2] == f.as_str())
+                    || assigned.captures(l).is_some_and(|c| c.get(1).is_some() || Regex::new(&format!(r"\bunsigned(?:[ \t]+int)?[ \t]+{}\b", &c[2])).unwrap().is_match(src))
+            })
+        })
+        .collect();
+    let functions = Functions { takes, returns };
     let strings = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
     let (mut out, mut unit, mut depth) = (Vec::<String>::new(), Vec::<&str>::new(), 0i32);
     for line in src.split('\n') {
@@ -335,7 +349,7 @@ fn lower_unsigned(src: &str) -> String {
         let (open, close) = (bare.matches('{').count() as i32, bare.matches('}').count() as i32);
         depth += open - close;
         if depth <= 0 && close > 0 {
-            out.push(unsigned_in(&unit, &takes));
+            out.push(unsigned_in(&unit, &functions));
             unit.clear();
             depth = 0;
         }
@@ -346,9 +360,32 @@ fn lower_unsigned(src: &str) -> String {
     out.join("\n")
 }
 
-/// `void`・`int` を返す関数の定義の行。
+/// `void`・`int`・`unsigned` を返す関数の定義の行。
 fn unsigned_signature() -> Regex {
-    Regex::new(r"^((?:static[ \t]+)?(?:void|int)[ \t]+(\w+)[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap()
+    Regex::new(r"^((?:static[ \t]+)?(?:void|int|unsigned(?:[ \t]+int)?)[ \t]+(\w+)[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap()
+}
+
+/// `lower_unsigned` が調べた関数: `unsigned` の引数の位置と、`unsigned` を返す関数の名前。
+struct Functions {
+    takes: Vec<(String, Vec<bool>)>,
+    returns: Vec<String>,
+}
+
+/// `f(a, b)` の形の値で、`f` が `unsigned` を返す関数。引数の `unsigned` の変数は、`unsigned` の引数の位置だけ。
+fn unsigned_call(e: &str, names: &[String], functions: &Functions) -> Option<String> {
+    let call = Regex::new(r"^([A-Za-z_]\w*)[ \t]*\(([^()]*)\)$").unwrap();
+    let c = call.captures(e.trim())?;
+    (functions.returns.iter().any(|f| f == &c[1]) && unsigned_arguments(&c[1], &c[2], names, functions)).then(|| e.trim().to_string())
+}
+
+/// 呼び出しの引数のうち `unsigned` の変数を含むものが、変数そのもので `unsigned` の引数の位置にあるか。
+fn unsigned_arguments(f: &str, args: &str, names: &[String], functions: &Functions) -> bool {
+    let positions = functions.takes.iter().find(|t| t.0 == f).map(|t| &t.1);
+    args.split(',').enumerate().all(|(i, a)| {
+        let a = a.trim();
+        let mentions = names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(a));
+        !mentions || (names.iter().any(|n| n == a) && positions.and_then(|p| p.get(i)) == Some(&true))
+    })
 }
 
 /// `unsigned x`・`unsigned int x` の形の引数なら、その名前。
@@ -359,17 +396,39 @@ fn unsigned_param(p: &str) -> Option<&str> {
 }
 
 /// 関数 1 つ分の `lower_unsigned`。変数を 1 つ外すと別の行が読めなくなるので、変わらなくなるまで繰り返す。
-fn unsigned_in(unit: &[&str], takes: &[(String, Vec<bool>)]) -> String {
+fn unsigned_in(unit: &[&str], functions: &Functions) -> String {
     let decl = Regex::new(r"^[ \t]+unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*[^;,{]+)?;[ \t\r]*(?://.*)?$").unwrap();
     let mut names: Vec<String> = unit.iter().filter_map(|l| decl.captures(l).map(|c| c[1].to_string())).collect();
     let signature = unsigned_signature();
     for c in unit.iter().filter_map(|l| signature.captures(l)) {
         names.extend(c[3].split(',').filter_map(unsigned_param).map(str::to_string));
     }
-    loop {
+    let mut returner = unit.iter().filter_map(|l| signature.captures(l)).any(|c| functions.returns.iter().any(|f| f == &c[2]));
+    let returned = Regex::new(r"^([ \t]*return[ \t]+)([^;]+?)[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
+    'again: loop {
         let words: Vec<Regex> = names.iter().map(|n| Regex::new(&format!(r"\b{n}\b")).unwrap()).collect();
         let (mut lines, mut bad) = (Vec::<String>::new(), Vec::<String>::new());
         for line in unit {
+            // `unsigned` を返す関数は、定義の行と `return` を書き換える。読めない `return` があれば型を変えない
+            if returner {
+                if let Some(c) = returned.captures(line) {
+                    let Some(value) = unsigned_call(&c[2], &names, functions).or_else(|| unsigned_value(&c[2], &names, unit)) else {
+                        returner = false;
+                        continue 'again;
+                    };
+                    lines.push(format!("{}{value};{}", &c[1], &c[3]));
+                    continue;
+                }
+                if let Some(c) = signature.captures(line) {
+                    let head = Regex::new(r"unsigned(?:[ \t]+int)?").unwrap().replace(&c[1], "long").into_owned();
+                    let line = format!("{head}{}{}", &c[3], &c[4]);
+                    match unsigned_line(&line, &names, unit, functions) {
+                        Some(new) => lines.push(new),
+                        None => lines.push(line),
+                    }
+                    continue;
+                }
+            }
             // `#include <stdio.h>` の `h` などは変数ではない
         let bare = Regex::new(r#"^[ \t]*#.*|"(?:[^"\\]|\\.)*"|//.*"#).unwrap().replace_all(line, "\"\"");
             let used: Vec<&String> = names.iter().zip(&words).filter(|(_, w)| w.is_match(&bare)).map(|(n, _)| n).collect();
@@ -377,7 +436,7 @@ fn unsigned_in(unit: &[&str], takes: &[(String, Vec<bool>)]) -> String {
                 lines.push(line.to_string());
                 continue;
             }
-            match unsigned_line(line, &names, unit, takes) {
+            match unsigned_line(line, &names, unit, functions) {
                 Some(new) => lines.push(new),
                 None => {
                     bad.extend(used.into_iter().cloned());
@@ -393,9 +452,9 @@ fn unsigned_in(unit: &[&str], takes: &[(String, Vec<bool>)]) -> String {
 }
 
 /// `unsigned` の変数を使う 1 行の書き換え。読めない使い方なら `None`。
-fn unsigned_line(line: &str, names: &[String], unit: &[&str], takes: &[(String, Vec<bool>)]) -> Option<String> {
+fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functions) -> Option<String> {
     // 引数: `long` にして、関数の先頭で C と同じ下位 32 ビットにする
-    if let Some(c) = unsigned_signature().captures(line) {
+    if let Some(c) = unsigned_signature().captures(line).or_else(|| Regex::new(r"^((?:static[ \t]+)?long[ \t]+(\w+)[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap().captures(line)) {
         let mut masks = String::new();
         let params: Vec<String> = c[3]
             .split(',')
@@ -412,19 +471,14 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], takes: &[(String, 
     // 呼び出しの文: 変数は、`unsigned` の引数の位置にそのまま渡す形だけ
     let call = Regex::new(r"^[ \t]*([A-Za-z_]\w*)[ \t]*\(([^()]*)\)[ \t]*;[ \t\r]*(?://.*)?$").unwrap();
     if let Some(c) = call.captures(line) {
-        if let Some((_, positions)) = takes.iter().find(|t| t.0 == c[1]) {
-            let fits = c[2].split(',').enumerate().all(|(i, a)| {
-                let a = a.trim();
-                let mentions = names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(a));
-                !mentions || (names.iter().any(|n| n == a) && positions.get(i) == Some(&true))
-            });
-            return fits.then(|| line.to_string());
+        if functions.takes.iter().any(|t| t.0 == c[1]) {
+            return unsigned_arguments(&c[1], &c[2], names, functions).then(|| line.to_string());
         }
     }
     let decl = Regex::new(r"^([ \t]+)unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*([^;,{]+?))?[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
     if let Some(c) = decl.captures(line) {
         let init = match c.get(3) {
-            Some(e) => format!(" = {}", unsigned_value(e.as_str(), names, unit)?),
+            Some(e) => format!(" = {}", unsigned_call(e.as_str(), names, functions).or_else(|| unsigned_value(e.as_str(), names, unit))?),
             None => String::new(),
         };
         return names.iter().any(|n| n == &c[2]).then(|| format!("{}long {}{init};{}", &c[1], &c[2], &c[4]));
@@ -442,7 +496,7 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], takes: &[(String, 
             return None;
         }
         let value = match c.get(3).map(|m| m.as_str()) {
-            None => unsigned_value(&c[4], names, unit)?,
+            None => unsigned_call(&c[4], names, functions).or_else(|| unsigned_value(&c[4], names, unit))?,
             Some(op @ ("/" | "%" | ">>")) => unsigned_value(&format!("{v} {op} {}", &c[4]), names, unit)?,
             // `<<` は 64 ビットをはみ出すことがあるので扱わない
             Some("<<") => return None,
