@@ -1017,7 +1017,7 @@ pub fn generate(all_files: &[(String, String)], target: &str, rep: &mut Vec<Stri
     }
     // 本文の上限・nosniff・未移植は 501。自動の説明ページは公開しない(ほかの差し込みの後に行う)
     m = m.replacen("app = FastAPI()\n", "from safety import protect\n\napp = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)\nprotect(app)\n", 1);
-    let mut outf = vec![("safety.py".to_string(), include_str!("templates/fastapi_safety.py").to_string()), ("main.py".to_string(), m), ("requirements.txt".to_string(), "fastapi\nuvicorn\n".to_string())];
+    let mut outf = vec![("safety.py".to_string(), include_str!("templates/fastapi_safety.py").to_string()), ("main.py".to_string(), m), ("requirements.txt".to_string(), "fastapi\nuvicorn\nopentelemetry-api!=1.46.0\n".to_string())];
     let ir_models: Vec<crate::ir::Model> = models
         .iter()
         .map(|m| {
@@ -1028,7 +1028,7 @@ pub fn generate(all_files: &[(String, String)], target: &str, rep: &mut Vec<Stri
     if !models.is_empty() {
         outf.push(("db.py".to_string(), crate::ir_emit::DB_PY.to_string()));
         outf.push(("models.py".to_string(), crate::ir_emit::models_py(&ir_models)));
-        outf[2].1 = "fastapi\nuvicorn\nsqlalchemy\n".to_string();
+        outf[2].1 = "fastapi\nuvicorn\nopentelemetry-api!=1.46.0\nsqlalchemy\n".to_string();
     }
     if !mwreg.is_empty() {
         outf.push(("middleware.py".to_string(), crate::ir_emit::middleware_py(&mwreg.defs())));

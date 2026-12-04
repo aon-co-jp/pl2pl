@@ -278,14 +278,15 @@ async fn main() {
 "#;
 
 /// 版の系列を固定(メジャー更新で勝手に壊れないように)。
-const PY_REQUIREMENTS: &str = "fastapi>=0.115,<1\nuvicorn>=0.30,<1\n";
+// opentelemetry-api 1.46.0 は最新の FastAPI と合わず全リクエストが 500 になるので、その版だけ除く
+const PY_REQUIREMENTS: &str = "fastapi>=0.115,<1\nuvicorn>=0.30,<1\nopentelemetry-api!=1.46.0\n";
 
 const PY_MAIN: &str = include_str!("templates/fastapi_main.py");
 
 /// 固定した版の一覧に、変換元が足した他の依存を引き継ぐ。
 fn python_requirements(current: &str, database: &str) -> String {
     let base = format!("{PY_REQUIREMENTS}{database}");
-    let name = |line: &str| line.split(['<', '>', '=', '[', ' ']).next().unwrap_or("").to_string();
+    let name = |line: &str| line.split(['<', '>', '=', '!', '[', ' ']).next().unwrap_or("").to_string();
     // rfastapi は PyPI から入る前提にせず、main.py で任意に読み込む
     let kept: String = current
         .lines()
