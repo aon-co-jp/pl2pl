@@ -2387,3 +2387,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の文字列対応(`sprintf` と `printf` の `%s`)です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: string support in `c2f` (`sprintf` and `printf` `%s`). Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 c2f の文字列と、文字列の中身が書き換わる不具合 / Strings in c2f, and literals being rewritten
+
+**日本語**
+- `c2f` が、文字列定数で初期化する `char *` 変数の宣言・代入・`printf` の `%s` を変換します(長さが変わっても余分な空白が付かない可変長の文字列にします)。
+- 不具合を修正: `c2go` は文字列の中の `(int)x` のような文字を型変換と誤って書き換え、gcc と違う表示になっていました(レポートなし)。`c2f` でも文字列の中の `!`・`&&`・小数が書き換わらないようにしました。
+- 実測: 見本 `fstrings.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: `c2f` の `sprintf`・`strcpy`・`strcat`・`strlen`・`strcmp`、文字列の引数と戻り値。
+
+**English**
+- `c2f` now converts `char *` variables initialised with string literals: declarations, assignment and `printf` `%s` (as allocatable strings, so no padding appears when the length changes).
+- Bug fixed: `c2go` treated text such as `(int)x` inside a string literal as a cast and rewrote it, silently printing something different from gcc. `c2f` also no longer rewrites `!`, `&&` or decimals inside literals.
+- Verified: for the sample `fstrings.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported in `c2f`: `sprintf`, `strcpy`, `strcat`, `strlen`, `strcmp`, and string parameters and return values.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `strlen` と `strcmp`、その後に `strcpy`・`strcat`・`sprintf` です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `strlen` and `strcmp` in `c2f`, then `strcpy`, `strcat` and `sprintf`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
