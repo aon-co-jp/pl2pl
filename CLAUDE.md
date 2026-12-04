@@ -1813,3 +1813,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `enum` を使う C の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check C using `enum`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の enum を変換 / C enum
+
+**日本語**
+- `c2py` と `c2go` が、`enum` と `typedef enum` を変換します。定数は値に、型の名前は `int` にします。値の指定は、整数か「前の定数 ± 整数」に対応します。引数・戻り値・`switch` の `case` でも使えます。
+- 実測: 見本 `enums.c` で gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 注意: 変換後のコードは定数名ではなく数値になるため、読みやすさは下がります。
+- 未対応: ほかの式(シフトや `|`)で値を指定する定数、定数と同じ名前の変数があるプログラム、`enum T { .. } 変数;` の形。
+
+**English**
+- `c2py` and `c2go` now convert `enum` and `typedef enum`: constants become their values and the type name becomes `int`. Values may be an integer or "an earlier constant ± an integer". Parameters, return values and `case` labels work too.
+- Verified: for the sample `enums.c`, gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Note: the converted code shows numbers instead of constant names, which reads worse.
+- Unsupported: constants defined with other expressions (shifts, `|`), programs with a variable of the same name as a constant, and the `enum T { .. } name;` form.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は変換後の `enum` の定数名を残す改善です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: keep `enum` constant names in the converted code. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
