@@ -127,7 +127,9 @@ impl Parser {
             } else if !hex && n.len() > 1 && n.starts_with('0') {
                 None // C の 8 進数
             } else {
-                Some(Ex::Atom(n.into(), Ty::Int))
+                    // `L` `LL` の付いた定数は long(相手の int は昇格する)
+                    let ty = if t.contains(['l', 'L']) { Ty::Long } else { Ty::Int };
+                    Some(Ex::Atom(n.into(), ty))
             }
         } else if first.is_ascii_alphabetic() || first == '_' {
             let mut index = vec![];

@@ -539,6 +539,130 @@ fn lower_byte_scans(src: &str) -> String {
     out
 }
 
+/// 構造体の型: (宣言に使う書き方, (型, 項目名) の列)
+type Struct = (String, Vec<(String, String)>);
+
+/// 数値の項目だけの構造体の定義を取り出して、本文から除く。
+fn take_structs(src: &str) -> (String, Vec<Struct>) {
+    let def = Regex::new(r"(?m)^[ \t]*(?:typedef[ \t]+struct(?:[ \t]+\w+)?|struct[ \t]+(\w+))\s*\{([^{}]*)\}[ \t]*(\w*)[ \t]*;[ \t\r]*$").unwrap();
+    let comment = Regex::new(r"//[^\n]*|/\*(?s:.*?)\*/").unwrap();
+    let field = Regex::new(r"^(int|long long|long|double)\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)$").unwrap();
+    let mut found = vec![];
+    let out = def.replace_all(src, |c: &regex::Captures| {
+        let tag = c.get(1).map(|t| format!(r"struct[ \t]+{}", t.as_str()));
+        let alias = (tag.is_none() && !c[3].is_empty()).then(|| c[3].to_string());
+        // `struct T { .. } 変数;` の形は扱わない
+        let spelled = match (tag, alias) {
+            (Some(t), _) if c[3].is_empty() => t,
+            (None, Some(a)) => a,
+            _ => return c[0].to_string(),
+        };
+        let body = comment.replace_all(&c[2], "");
+        let mut fields = vec![];
+        for item in body.split(';').map(str::trim).filter(|i| !i.is_empty()) {
+            let Some(f) = field.captures(item) else {
+                return c[0].to_string();
+            };
+            fields.extend(f[2].split(',').map(|n| (f[1].to_string(), n.trim().to_string())));
+        }
+        found.push((spelled, fields));
+        // 行番号を保つ
+        "\n".repeat(c[0].matches('\n').count())
+    });
+    (out.into_owned(), found)
+}
+
+/// 関数内の構造体の変数を、項目ごとの変数(`p__x`)にする。項目の読み書きと同じ型どうしの代入だけを使う
+/// 変数が対象で、丸ごと渡す・アドレスを取る・配列にする変数は変えない(TODO のまま)。
+fn lower_structs(src: &str) -> String {
+    let (src, structs) = take_structs(src);
+    if structs.is_empty() {
+        return src;
+    }
+    let strings = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    let mut out: Vec<String> = vec![];
+    let mut unit: Vec<&str> = vec![];
+    let mut depth = 0i32;
+    for line in src.split('\n') {
+        unit.push(line);
+        let bare = strings.replace_all(line.split("//").next().unwrap_or(""), "");
+        let (open, close) = (bare.matches('{').count() as i32, bare.matches('}').count() as i32);
+        depth += open - close;
+        if depth <= 0 && close > 0 {
+            out.push(structs_in(&unit.join("\n"), &structs));
+            unit.clear();
+            depth = 0;
+        }
+    }
+    if !unit.is_empty() {
+        out.push(unit.join("\n"));
+    }
+    out.join("\n")
+}
+
+/// 文字列の外だけを置き換える。
+fn outside_strings(src: &str, pattern: &str, new: &str) -> String {
+    let re = Regex::new(&format!(r#"("(?:[^"\\\n]|\\.)*")|{pattern}"#)).unwrap();
+    re.replace_all(src, |c: &regex::Captures| match c.get(1) {
+        Some(s) => s.as_str().to_string(),
+        None => new.to_string(),
+    })
+    .into_owned()
+}
+
+fn structs_in(unit: &str, structs: &[Struct]) -> String {
+    // (変数, 型の番号, 宣言の行, 初期値)
+    let mut vars: Vec<(String, usize, String, Option<String>)> = vec![];
+    for (k, (spelled, _)) in structs.iter().enumerate() {
+        let decl = Regex::new(&format!(r"(?m)^[ \t]+{spelled}[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*\{{([^{{}}]*)\}})?[ \t]*;[ \t\r]*$")).unwrap();
+        for c in decl.captures_iter(unit) {
+            vars.push((c[1].to_string(), k, c[0].to_string(), c.get(2).map(|i| i.as_str().to_string())));
+        }
+    }
+    let mut out = unit.to_string();
+    // 丸ごと代入 `q = p;` は項目ごとの代入にする
+    for (a, k, _, _) in &vars {
+        for (b, j, _, _) in vars.iter().filter(|v| v.1 == *k && v.0 != *a) {
+            let copy = Regex::new(&format!(r"(?m)^([ \t]*){a}[ \t]*=[ \t]*{b}[ \t]*;[ \t\r]*$")).unwrap();
+            out = copy
+                .replace_all(&out, |c: &regex::Captures| structs[*j].1.iter().map(|(_, f)| format!("{}{a}.{f} = {b}.{f};", &c[1])).collect::<Vec<_>>().join("\n"))
+                .into_owned();
+        }
+    }
+    let mut plain = out.clone();
+    for (v, k, line, _) in &vars {
+        plain = plain.replace(line.as_str(), "");
+        for (_, f) in &structs[*k].1 {
+            plain = outside_strings(&plain, &format!(r"\b{v}\.{f}\b"), "0");
+        }
+    }
+    let bare = Regex::new(r#""(?:[^"\\\n]|\\.)*"|//[^\n]*"#).unwrap().replace_all(&plain, "").into_owned();
+    for (v, k, line, init) in &vars {
+        let fields = &structs[*k].1;
+        let values: Vec<String> = init.as_deref().map(split_args).unwrap_or_default().iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+        let used = Regex::new(&format!(r"(?:^|[^.\w]){v}\b")).unwrap();
+        let twice = vars.iter().filter(|x| x.0 == *v).count() > 1;
+        if twice || used.is_match(&bare) || values.len() > fields.len() || values.iter().any(|x| x.starts_with('.')) {
+            continue;
+        }
+        let indent = &line[..line.len() - line.trim_start().len()];
+        let decls: Vec<String> = fields
+            .iter()
+            .enumerate()
+            .map(|(i, (t, f))| match (values.get(i), init) {
+                (Some(x), _) => format!("{indent}{t} {v}__{f} = {x};"),
+                (None, Some(_)) => format!("{indent}{t} {v}__{f} = 0;"),
+                (None, None) => format!("{indent}{t} {v}__{f};"),
+            })
+            .collect();
+        out = out.replace(line.as_str(), &decls.join("\n"));
+        for (_, f) in fields {
+            out = outside_strings(&out, &format!(r"\b{v}\.{f}\b"), &format!("{v}__{f}"));
+        }
+    }
+    out
+}
+
 /// 配列 `v`(大きさ `size`)へ書き込む1行の文を代入にする。扱えない形は `None`。
 fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
     let body = line.trim().strip_suffix(");")?;
@@ -695,7 +819,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_byte_scans(&lower_putchar(&lower_chars(src))))))))));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_byte_scans(&lower_putchar(&lower_structs(&lower_chars(src)))))))))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {

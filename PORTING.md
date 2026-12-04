@@ -1800,3 +1800,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `struct` を使う C の `c2py`・`c2go` の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check `c2py` and `c2go` on C using `struct`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の関数内の構造体の変数を変換 / C local struct variables
+
+**日本語**
+- `c2py` と `c2go` が、数値の項目だけの構造体(`struct T` と `typedef struct`)の関数内の変数を、項目ごとの変数(`p__x`)にして変換します。初期値、項目の読み書き、同じ型どうしの丸ごと代入に対応します。
+- あわせて、`L`・`LL` の付いた整数定数を long として扱い、Go で桁あふれのエラーになる点を直しました。
+- 実測: 見本 `structs.c` で gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: 構造体の引数・戻り値・配列・ポインタ(`p->x`)・入れ子・文字列の項目・グローバル変数・名前指定の初期値(`.x = 1`)。これらは TODO のままです。初期値の無い項目は、C では不定ですが変換後は 0 です。
+
+**English**
+- `c2py` and `c2go` now convert local variables of structs with numeric fields only (`struct T` and `typedef struct`) into one variable per field (`p__x`): initialisers, field access and whole assignment between the same type.
+- Also fixed: integer constants with `L` or `LL` are now treated as long, which resolves an overflow error in Go.
+- Verified: for the sample `structs.c`, gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported (left as TODO): struct parameters, return values, arrays, pointers (`p->x`), nesting, string fields, global variables and designated initialisers (`.x = 1`). Fields without an initialiser are undefined in C but 0 in the converted code.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `enum` を使う C の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check C using `enum`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
