@@ -165,7 +165,31 @@ impl<'a> Types<'a> {
                 // 戻り値の無い関数の呼び出し(文)でも、引数の型はそろえる
                 (format!("{f}({})", v.join(", ")), *ret, ATOM)
             }
-            Ex::Cast(t, x) => (format!("{}({})", go_ty(*t), self.render(x, fix, changed)?.0), Some(*t), ATOM),
+            Ex::Cast(t, x) => {
+                // `(int)-d` のように符号の付いた対象は文字の置き換えでは直せないので、木から組み立てる
+                if matches!(**x, Ex::Un(..) | Ex::Cast(..)) {
+                    *changed = true;
+                }
+                // Go は小数の定数を整数型へ変換できないので、C と同じく 0 の方向へ切り捨てた値にする
+                let constant = match &**x {
+                    Ex::Atom(v, Ty::Double) => v.parse::<f64>().ok(),
+                    Ex::Un("-", v) => match &**v {
+                        Ex::Atom(v, Ty::Double) => v.parse::<f64>().ok().map(|v| -v),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some(v) = constant.filter(|_| matches!(t, Ty::Int | Ty::Long)) {
+                    *changed = true;
+                    return Some((format!("{}({})", go_ty(*t), v.trunc() as i64), Some(*t), ATOM));
+                }
+                let o = self.render(x, fix, changed)?;
+                if o.1 == Some(Ty::Bool) {
+                    *changed = true;
+                    return Some(convert(o, *t, changed));
+                }
+                (format!("{}({})", go_ty(*t), o.0), Some(*t), ATOM)
+            }
             Ex::Un(op, x) => {
                 let mut o = self.render(x, fix, changed)?;
                 if *op == "!" && o.1 != Some(Ty::Bool) {
