@@ -1,0 +1,17 @@
+# URL and the status the Go skeleton must return (scripts/matrix-ir.sh)
+/files/7 501
+/files/a/b/c 501
+/docs/a/b/raw 501
+/docs/raw 404
+/files/ 404
+/static/a/b 501
+/static 404
+/v 404
+/spring 501
+/spring/ 501
+/spring/x/y 501
+/springx 404
+/one/a/info 501
+/one/a/b/info 404
+/cap 501
+/cap/p/q 501
