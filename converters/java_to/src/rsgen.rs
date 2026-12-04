@@ -422,7 +422,7 @@ fn poem_handler(e: &Endpoint, name: &str, dtos: &HashSet<String>, simple: &Optio
         Some(Simple::Block(b)) => ("Json<Value>".to_string(), wrap_ret(b, "Json(json!(@))"), 0),
         None => {
             let ps: Vec<String> = e.params.iter().filter(|p| p.kind != Kind::Ctx && p.kind != Kind::Body).map(|p| format!("\"{}\": {}", p.java, rust_ident(&p.var))).collect();
-            ("Json<Value>".to_string(), format!("Json(json!({{\"todo\": \"{name}\"{}}}))", if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) }), 1)
+            ("(poem::http::StatusCode, Json<Value>)".to_string(), format!("(poem::http::StatusCode::NOT_IMPLEMENTED, Json(json!({{\"todo\": \"{name}\"{}}})))", if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) }), 1)
         }
     };
     let todo_line = if todo > 0 { "    // TODO(Java_to): Java の本体を移植する\n" } else { "" };
@@ -492,6 +492,18 @@ mod tests {
         assert!(!m.contains("{id}"), "{m}");
         assert!(!m.contains(":uid"), "{m}");
         assert!(m.contains("params.get(\"id\")"), "{m}");
+    }
+    #[test]
+    fn poem_unported_bodies_answer_501() {
+        let src = r#"import org.springframework.web.bind.annotation.*;
+            @RestController class U {
+              @DeleteMapping("/u/{id}") String del(@PathVariable Long id) { repo.deleteById(id); audit(); return "x"; }
+            }"#;
+        let u = crate::parse::parse_unit("U.java", src);
+        let eps = crate::endpoints::extract(&[u.clone()], &mut vec![]);
+        let out = generate(&[u], &eps, "poem", "t", "");
+        let m = &out.files[1].1;
+        assert!(m.contains("(poem::http::StatusCode::NOT_IMPLEMENTED, Json("), "{m}");
     }
     #[test]
     fn types() {
