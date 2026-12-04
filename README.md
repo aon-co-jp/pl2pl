@@ -2763,3 +2763,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は実プロジェクトでのルート抽出の確認、RBootStrap の不足クラス、Perl の出力の骨組みです。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli と Sinatra の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: route extraction on real projects, missing RBootStrap classes, and a Perl output skeleton. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli or Sinatra until permitted.
+
+
+## 2026-12-04 Perl(Mojolicious)の出力の骨組み / Perl (Mojolicious) output skeleton
+
+**日本語**
+- `pl2pl ir <フォルダー> --format mojolicious --out <出力先>` で、Mojolicious::Lite の `app.pl` と `cpanfile` を出力します。各ルートは 501 と元の場所を返すだけで、本体は移植していません。待ち受けは 127.0.0.1:8080、本文は 64KiB まで、`nosniff`。
+- 実測: 見本から18ルートを生成。代用モジュールで `perl -c` の構文確認とルート登録を確認。単体122件と通し試験(WSL)、Windows の `cargo test` が成功。
+- **未確認**: 本物の Mojolicious での起動と応答(この PC に未導入。導入は許可がある場合のみ)。
+
+**English**
+- `pl2pl ir <dir> --format mojolicious --out <out>` emits a Mojolicious::Lite `app.pl` and `cpanfile`. Every route answers 501 with the source location; bodies are not ported. Binds 127.0.0.1:8080, 64 KiB body limit, `nosniff`.
+- Verified: 18 routes generated from the samples; `perl -c` syntax and route registration checked with a stand-in module. 122 unit tests and end-to-end tests on WSL and `cargo test` on Windows pass.
+- **Unverified**: running under real Mojolicious (not installed here; installed only with permission).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は RBootStrap の不足クラス(form-control・input-group・h3・my-3・py-4)、実プロジェクトでのルート抽出の確認、Mojo の出力の骨組みです。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: missing RBootStrap classes (form-control, input-group, h3, my-3, py-4), route extraction on real projects, and a Mojo output skeleton. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
