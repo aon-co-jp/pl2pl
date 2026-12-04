@@ -2528,3 +2528,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` を引数・戻り値にする関数への対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: functions with `unsigned` parameters and return values. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 unsigned の引数と、書き換える引数 / unsigned parameters, and modified parameters
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`void`・`int` を返す関数の `unsigned` の引数を変換します。関数の先頭で下位 32 ビットを取るので、`-1` を渡すと C と同じ値になります。`unsigned` の変数を、`unsigned` の引数へそのまま渡す呼び出しの文も変換します。
+- `c2f` で、関数の中で書き換える引数(`n--` など)を `value` 属性にしました。以前は `intent(in)` のままで、コード上コンパイルできない形でした。
+- 実測: 見本 `uparam.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: `unsigned` の戻り値、値を返す呼び出しの引数に `unsigned` の変数を渡す形(`x = f(u);` など)、`unsigned` の配列・大域変数、`unsigned long`。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert `unsigned` parameters of functions returning `void` or `int`. The value is masked to 32 bits at function entry, so passing `-1` matches C. Call statements passing an `unsigned` variable straight to an `unsigned` parameter are converted too.
+- In `c2f`, parameters modified inside a function (such as `n--`) now get the `value` attribute. Previously they stayed `intent(in)`, which from the code would not compile.
+- Verified: for the sample `uparam.c`, gcc output matches all three converters on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: `unsigned` return values, passing `unsigned` variables in value-returning calls (such as `x = f(u);`), `unsigned` arrays and globals, and `unsigned long`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` を返す関数への対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: functions returning `unsigned`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
