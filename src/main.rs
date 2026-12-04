@@ -66,8 +66,9 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl kokkos <dir|file> --out <dir>        C++ の独立ループを Kokkos へ
   pl2pl pyai   <dir|file> --out <dir>  Python 2/3 の判定と 2→3 変換、AI ライブラリ(numpy・torch 等)の Rust 側の対応先
   pl2pl pyhpc  <dir|file> --out <dir> [--mpi]  Python の数値関数へ Numba、--mpi で mpi4py の雛形
-  pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] [--html html5|rhtml] [--css css3|rcss] [--script typescript|rtypescript|javascript] [--ui bootstrap|rbootstrap] [--also tauri,cosmo,nodejs,...] --out <dir>
-                                              COBOL(など)を、選んだ組み合わせのアプリの骨組みごと変換(最優先機能)
+  pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea|go> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] [--html html5|rhtml] [--css css3|rcss] [--script typescript|rtypescript|javascript] [--ui bootstrap|rbootstrap] [--also tauri,cosmo,nodejs,...] --out <dir>
+                                              COBOL(など)を、選んだ組み合わせのアプリの骨組みごと変換(最優先機能)。
+                                              C/C++/Fortran/Go/Python/PHP/Ruby/Perl の単体プログラムは書き換えずに呼ぶ(go の Java・Web フレームワーク出力は未実装)
   pl2pl web    <dir> --target <fastapi|rfastapi|rust-poem|rpoem> --out <dir> [--dry-run]
                                               Java/COBOL/Flask/Django を判定し java_to・cobol_to・2fastapi・2poem へ振り分け
   pl2pl php    <dir> --out <dir> [--target fastapi|rfastapi] [--explain]   PHP(Laravel/Symfony)のルートを FastAPI の骨組みへ
