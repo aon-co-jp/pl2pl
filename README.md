@@ -1799,3 +1799,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、Rust と変換先の言語で演算の優先順位が違うビット演算(`a & 1 == 0` など)の確認と修正です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check and fix bit operations whose precedence differs between Rust and the target languages (such as `a & 1 == 0`). Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 Rust のビット演算の優先順位を修正 / Rust bit-operator precedence fixed
+
+**日本語**
+- 不具合を修正: Rust は `& ^ |` が比較より強いのに、C などでは弱いため、`a & 1 == 0` が変換後に別の意味になっていました。比較の隣のビット演算を括弧で囲みます。
+- 不具合を修正: `let` の初期値に `&&` やビット演算の `&` があると、参照とみなして未対応(TODO)にしていました。参照の `&` だけを未対応にします。`let x = a << 1;` を `bool` と判定する誤りも直しました。
+- `c2f` と `rust2f` は、ビット演算(`& | ^ << >>`)を Fortran に変換できないことをレポートに出すようにしました(出力はコンパイルできません。以前、`c2f` はレポートが空でした)。
+- 実測: 見本 `rust_bitprec.rs` で rustc と `rust2py`・`rust2go`・`rust2c` の出力が一致。C の見本では `c2py` と `c2go` が gcc と一致しました。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: Fortran のビット演算、`c2rust` の `if (a & 1 == 0)` と同様の式(TODO とレポート)。
+
+**English**
+- Bug fixed: Rust binds `& ^ |` tighter than comparisons while C and others do not, so `a & 1 == 0` changed meaning. Bit operations next to a comparison are now parenthesised.
+- Bug fixed: a `let` initialiser containing `&&` or a bitwise `&` was treated as a reference and left as TODO. Only reference `&` is rejected now. `let x = a << 1;` was also wrongly typed as `bool`.
+- `c2f` and `rust2f` now report that bit operations (`& | ^ << >>`) are not converted to Fortran (the output does not compile; the `c2f` report used to be empty).
+- Verified: for the sample `rust_bitprec.rs`, rustc output matches `rust2py`, `rust2go` and `rust2c`. For a C sample, `c2py` and `c2go` match gcc. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: bit operations in Fortran output, and expressions like `if (a & 1 == 0)` in `c2rust` (TODO and report).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` と `rust2f` のビット演算を Fortran の `iand`・`ior`・`ieor`・`ishft` に変換することです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert bit operations in `c2f` and `rust2f` to Fortran `iand`, `ior`, `ieor` and `ishft`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

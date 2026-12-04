@@ -244,6 +244,22 @@ fn xlang_outputs_match() {
         let e = t.join("bitnot-fexe");
         check("rust2f bit not", want, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
     }
+    // Rust と C の優先順位の違い(`a & 1 == 0`)
+    let src = s.join("rust_bitprec.rs");
+    let e = t.join("bitprec");
+    let want = ok(build("rustc", &["-O"], &src, &e), &e);
+    let d = convert("rust2c", &src, &t.join("bitprec-c"));
+    let e = t.join("bitprec-cexe");
+    check("rust2c precedence", want.clone(), ok(build("gcc", &["-std=c11"], &first_with(&d, "c"), &e), &e));
+    for (sub, ext, tool) in [("rust2py", "py", "python3"), ("rust2go", "go", "go")] {
+        let d = convert(sub, &src, &t.join(sub.to_string() + "-bitprec"));
+        let args: &[&str] = if tool == "go" { &["run"] } else { &[] };
+        match Command::new(tool).args(args).arg(first_with(&d, ext)).output() {
+            Ok(o) if o.status.success() => check(sub, want.clone(), Ok(o.stdout)),
+            Ok(o) => check(sub, want.clone(), Err(format!("{sub} precedence NG: {}", String::from_utf8_lossy(&o.stderr)))),
+            Err(_) => eprintln!("未確認: {sub}({tool} がありません)"),
+        }
+    }
     let _ = std::fs::remove_dir_all(&t);
     assert!(bad.is_empty(), "xlang 通し試験の失敗:\n{}", bad.join("\n"));
 }
