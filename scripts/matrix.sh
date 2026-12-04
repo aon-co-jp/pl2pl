@@ -30,6 +30,20 @@ sample() { # $1=language $2=dir ; every sample prints HELLO and is called "hello
   esac
 }
 
+# 異常終了(crash)と終了コード3(three)の見本。橋渡しできる言語だけ。
+failing() { # $1=language $2=dir
+  case $1 in
+    c) printf '#include <stdlib.h>\nint main(void) { abort(); }\n' >"$2/crash.c"
+       printf '#include <stdio.h>\nint main(void) { puts("BYE"); return 3; }\n' >"$2/three.c" ;;
+    cpp) printf '#include <cstdlib>\nint main() { std::abort(); }\n' >"$2/crash.cpp"
+       printf '#include <cstdio>\nint main() { std::puts("BYE"); return 3; }\n' >"$2/three.cpp" ;;
+    python) printf 'import os\n\nprint("A", flush=True)\nos.abort()\n' >"$2/crash.py"
+       printf 'import sys\n\nprint("BYE")\nsys.exit(3)\n' >"$2/three.py" ;;
+    php) printf '<?php\necho "A";\nposix_kill(posix_getpid(), SIGABRT);\n' >"$2/crash.php"
+       printf '<?php\necho "BYE\\n";\nexit(3);\n' >"$2/three.php" ;;
+  esac
+}
+
 call() { # $1=program name, $2=curl output format
   curl -s -m 40 -H 'content-type: application/json' -H 'x-reaxt: 1' -d "{\"program\":\"$1\"}" \
     -w "$2" "$URL/cobol_to.Program/Run"
@@ -53,11 +67,19 @@ check() { # run inside a generated app directory
   big=$(head -c 100000 /dev/zero | tr '\0' ' ' |
     curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -H 'x-reaxt: 1' \
       --data-binary @- "$URL/cobol_to.Program/Run")
+  local crash="" three="" bad=""
+  if [ -n "$FAILING" ]; then
+    crash=$(call crash '%{http_code}' | tail -c 3)
+    three=$(call three ' %{http_code}' | tr '\n' ' ')
+    [ "$crash" = 500 ] || bad=1
+    case "$three" in *'"exit":3'*200*) ;; *) bad=1 ;; esac
+  fi
   kill $pid 2>/dev/null
   pkill -P $pid 2>/dev/null
   wait $pid 2>/dev/null
   for _ in $(seq 50); do curl -s -o /dev/null "$URL/" || break; sleep 0.2; done
-  echo "call=[$body] unknown=$miss page=$page big=$big"
+  echo "call=[$body] unknown=$miss page=$page big=$big${FAILING:+ crash=$crash exit3=[$three]}"
+  [ -z "$bad" ] || return 1
   case "$body" in *HELLO*200) ;; *) return 1 ;; esac
   [ "$miss" = 404 ] && [ "$page" = 200 ] && { [ "$big" = 413 ] || [ "$big" = 429 ]; }
 }
@@ -66,6 +88,9 @@ if curl -s -o /dev/null "$URL/"; then echo "port 8080 is already in use" >&2; ex
 for lang in $LANGS; do
   mkdir -p "$WORK/$lang/in"
   sample "$lang" "$WORK/$lang/in"
+  failing "$lang" "$WORK/$lang/in"
+  FAILING=""
+  if ls "$WORK/$lang/in"/crash.* >/dev/null 2>&1; then FAILING=1; fi
   for backend in $BACKENDS; do
     out="$WORK/$lang/$backend"
     if ! "$PL2PL" web "$WORK/$lang/in" --backend "$backend" --out "$out" >"$WORK/gen.log" 2>&1; then
