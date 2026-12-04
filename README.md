@@ -2812,3 +2812,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は余白のブレークポイント付きクラス、ルート抽出の確認(手元の大きめの見本)、生成した FastAPI の実行確認です。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: breakpoint spacing classes, checking route extraction on a larger local sample, and running the generated FastAPI. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
+
+
+## 2026-12-04 FastAPI の骨組み出力を修正して実行確認 / FastAPI skeleton output fixed and run
+
+**日本語**
+- `pl2pl ir --format fastapi` の出力を直しました。以前は呼ぶと 500 になり(`NotImplementedError`)、本文の上限がなく、自動の説明ページが公開され、`class` のようなパス引数があると構文エラーになる形でした。今は 501 と元の場所を返し、本文は 64KiB まで(超過は413、分割送信は411)、`nosniff`、説明ページは無効、固定のパスを引数つきより先に登録します。
+- 実測(WSL、FastAPI 0.165.0・uvicorn 0.55.0): 見本18ルートと、予約語の引数を含む20ルートを起動して上記の応答を確認。単体122件と通し試験(WSL)、Windows の `cargo test` が成功。Mojo の出力を入れた前回の CI(`15651c7`)も成功。
+- 未確認: PHP・Python から本体まで訳した場合の出力の実行(今回の見本は本体なし)。
+
+**English**
+- Fixed the output of `pl2pl ir --format fastapi`. Before, routes answered 500 (`NotImplementedError`), had no body limit, exposed the automatic docs pages, and a path parameter such as `class` produced a syntax error. Now they answer 501 with the source location, bodies are limited to 64 KiB (413; chunked 411), `nosniff` is set, docs are disabled and fixed paths are registered before parameterised ones.
+- Verified (WSL, FastAPI 0.165.0, uvicorn 0.55.0): ran the 18 sample routes and a 20-route set with reserved-word parameters and checked these responses. 122 unit tests and end-to-end tests on WSL and `cargo test` on Windows pass. CI for the previous Mojo change (`15651c7`) succeeded.
+- Unverified: running output where bodies were translated from PHP or Python (these samples have none).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は本体まで訳す経路(PHP・Python → FastAPI)の実行確認、OpenAPI 出力の検査、余白のブレークポイント付きクラスです。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: run the paths that translate bodies (PHP/Python to FastAPI), validate the OpenAPI output, and add breakpoint spacing classes. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
