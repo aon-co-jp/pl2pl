@@ -56,6 +56,15 @@ pub fn mojolicious(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
     vec![("app.pl", app), ("cpanfile", "requires 'Mojolicious', '>= 9.0';\n".to_string())]
 }
 
+pub fn go(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
+    let mut table = String::new();
+    for (verb, path, place) in routes(eps) {
+        table.push_str(&format!("\t{{\"{}\", \"{}\", \"{}\"}},\n", verb.to_uppercase(), quoted(&path), quoted(&place)));
+    }
+    let app = include_str!("templates/go_skel.go").replace('\r', "").replace("\t// {routes}\n", &table);
+    vec![("main.go", app), ("go.mod", "module skeleton\n\ngo 1.22\n".to_string())]
+}
+
 pub fn mojo(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
     let mut app = String::new();
     for (verb, path, place) in routes(eps) {
@@ -105,6 +114,8 @@ mod tests {
         assert!(fsharp(&eps)[0].1.contains("[| \"POST\" |]"));
         let p = &mojolicious(&[ep("delete", "/p/{id}", "a", "a.pl", 1)])[0].1;
         assert!(p.contains("del '/p/:id' => todo('a.pl:1');"));
+        let g = &go(&[ep("delete", "/p/{id}", "a", "a\"b.rb", 1)])[0].1;
+        assert!(g.contains("\t{\"DELETE\", \"/p/{id}\", \"a\\\"b.rb:1\"},\n") && !g.contains("// {routes}"));
         let m = &mojo(&[ep("get", "/p/{id}", "a", "a.go", 1)])[0].1;
         assert!(m.contains("if verb == \"GET\" and matches(\"/p/{id}\", path):"));
     }
