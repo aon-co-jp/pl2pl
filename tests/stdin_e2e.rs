@@ -61,7 +61,7 @@ fn compare(name: &str, inputs: [&str; 4]) {
     let t = std::env::temp_dir().join(format!("stdin-e2e-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&t).expect("tmp");
     let exe = t.join("sum");
-    assert!(Command::new("gcc").args(["-std=c11", "-o"]).arg(&exe).arg(&src).status().expect("gcc").success());
+    assert!(Command::new("gcc").args(["-std=c11", "-fsigned-char", "-o"]).arg(&exe).arg(&src).status().expect("gcc").success());
     let py = convert("c2py", &src, &t.join("py"), "py");
     let go = have("go", "version").then(|| convert("c2go", &src, &t.join("go"), "go"));
     for input in inputs {

@@ -20,6 +20,8 @@ pub fn files(input: &Path, exts: &[&str]) -> Vec<(PathBuf, PathBuf)> {
             v.push((e.path().to_path_buf(), rel));
         }
     }
+    // 並びはファイルシステムで変わるので、出力が同じになるようにそろえる
+    v.sort_by(|a, b| a.1.cmp(&b.1));
     v
 }
 
