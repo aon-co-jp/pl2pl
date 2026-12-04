@@ -350,7 +350,8 @@ fn lower_unsigned(src: &str) -> String {
         let (open, close) = (bare.matches('{').count() as i32, bare.matches('}').count() as i32);
         depth += open - close;
         if depth <= 0 && close > 0 {
-            out.push(unsigned_in(&unit, &functions));
+            let hoisted = hoist_unsigned_counters(&unit);
+            out.push(unsigned_in(&hoisted.iter().map(String::as_str).collect::<Vec<_>>(), &functions));
             unit.clear();
             depth = 0;
         }
@@ -435,6 +436,48 @@ fn unsigned_param(p: &str) -> Option<&str> {
     let name = p.trim().strip_prefix("unsigned")?.strip_prefix([' ', '\t'])?.trim_start();
     let name = name.strip_prefix("int ").map_or(name, str::trim_start);
     (!name.is_empty() && name != "int" && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(name)
+}
+
+/// `for (unsigned j = ..)` の宣言を関数の先頭へ移す。`j` を使うのが、その宣言をした繰り返しの中だけの場合に限る。
+fn hoist_unsigned_counters(unit: &[&str]) -> Vec<String> {
+    let inline = Regex::new(r"^([ \t]*for[ \t]*\([ \t]*)unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)([ \t]*=.*\{[ \t\r]*(?://.*)?)$").unwrap();
+    let mut lines: Vec<String> = unit.iter().map(|l| l.to_string()).collect();
+    let bare: Vec<String> = unit.iter().map(|l| bare_code(l)).collect();
+    let Some(header) = bare.iter().position(|l| l.contains('{')) else { return lines };
+    let mut names: Vec<String> = unit.iter().filter_map(|l| inline.captures(l).map(|c| c[2].to_string())).collect();
+    names.dedup();
+    let mut declarations: Vec<String> = vec![];
+    for name in names {
+        if declarations.iter().any(|d| d.ends_with(&format!(" {name};"))) {
+            continue;
+        }
+        let mut inside = vec![false; unit.len()];
+        for (i, line) in unit.iter().enumerate() {
+            if inline.captures(line).is_some_and(|c| c[2] == name) {
+                let mut depth = 0i32;
+                for (k, l) in bare.iter().enumerate().skip(i) {
+                    inside[k] = true;
+                    depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+                    if depth <= 0 {
+                        break;
+                    }
+                }
+            }
+        }
+        let word = Regex::new(&format!(r"\b{name}\b")).unwrap();
+        // 文字列は `bare_code` で除いてある
+        if bare.iter().zip(&inside).any(|(l, inside)| !inside && !l.starts_with('#') && word.is_match(l)) {
+            continue;
+        }
+        for line in &mut lines {
+            if let Some(c) = inline.captures(line).filter(|c| c[2] == name) {
+                *line = format!("{}{name}{}", &c[1], &c[3]);
+            }
+        }
+        declarations.push(format!("    unsigned {name};"));
+    }
+    lines.splice(header + 1..header + 1, declarations);
+    lines
 }
 
 /// 関数 1 つ分の `lower_unsigned`。変数を 1 つ外すと別の行が読めなくなるので、変わらなくなるまで繰り返す。
