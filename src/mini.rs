@@ -1360,25 +1360,29 @@ fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
 
 /// 式の中の `++i`・`i++`(`--` も)を、別の文に分けて同じ意味になる形だけ書き換える。
 /// 対象は、その変数がその文に 1 回だけ現れ、`&&`・`||`・`?:` が無いもの。前置は文の前、後置は文の後に出す。
-/// `if (..) {` の条件は前置だけ。`while (..) {` の条件は `while (1)` と `break` に開く。
-/// `for`・`do ... while`・`return`(後置)などはそのまま残し、レポートに出る。
+/// `if (..) {` と `} while (..);` の後置は、条件の結果を変数に取ってから増減する。`while (..) {` の条件は `while (1)` と `break` に開く。
+/// `for`・`else if`・`return`(後置)などはそのまま残し、レポートに出る。
 fn lower_increments(src: &str) -> String {
     let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
     let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?:(\+\+|--)\s*([A-Za-z_]\w*))|(?:\b([A-Za-z_]\w*)(\+\+|--))"#).unwrap();
     let alone = Regex::new(r"^(?:(?:\+\+|--)\s*[\w\[\]]+|[\w\[\]]+\s*(?:\+\+|--))\s*;$").unwrap();
     let other = Regex::new(r"^(?:for|while|do|else|case|default|switch|goto)\b|^\}").unwrap();
     let mut out = String::new();
+    // 後置の条件の結果を、増減の前に取っておく変数の番号
+    let mut temps = 0;
     for line in src.lines() {
         let l = strip_comment(line);
         let t = l.trim();
         let code = quoted.replace_all(t, "\"\"").to_string();
+        let is_do = code.starts_with("} while") && code.ends_with(';');
         let is_if = code.starts_with("if ") || code.starts_with("if(");
         let simple = code.ends_with(';') && code.matches(';').count() == 1 && !code.contains('{') && !is_if;
         let is_while = (code.starts_with("while ") || code.starts_with("while(")) && code.ends_with('{');
         let found: Vec<regex::Captures> = token.captures_iter(t).filter(|c| c.get(2).is_some() || c.get(3).is_some()).collect();
         let usable = found.len() == 1
             && (simple || ((is_if || is_while) && code.ends_with('{')))
-            && (is_while || !other.is_match(&code))
+            && !(is_do && code.matches(';').count() != 1)
+            && (is_while || is_do || !other.is_match(&code))
             && !alone.is_match(&code)
             && !["&&", "||", "?"].iter().any(|x| code.contains(x));
         let rewritten = usable.then(|| {
@@ -1395,11 +1399,21 @@ fn lower_increments(src: &str) -> String {
                 return None;
             }
             let uses = Regex::new(&format!(r"\b{var}\b")).unwrap().find_iter(&code).count();
-            if uses != 1 || (!prefix && (is_if || code.starts_with("return"))) {
+            if uses != 1 || (!prefix && code.starts_with("return")) {
                 return None;
             }
             let body = format!("{}{var}{}", &t[..all.start()], &t[all.end()..]);
             let step = format!("{var}{op};");
+            if is_if || is_do {
+                let (head, tail) = if is_if { ("if", "{") } else { ("} while", ";") };
+                let cond = body.strip_prefix(head)?.trim().strip_suffix(tail)?.trim_end().strip_prefix('(')?.strip_suffix(')')?;
+                if prefix {
+                    return Some(format!("{step}\n{body}"));
+                }
+                temps += 1;
+                let keep = format!("int pl_c{temps} = ({cond}) != 0;\n{step}");
+                return Some(if is_if { format!("{keep}\nif (pl_c{temps}) {{") } else { format!("{keep}\n}} while (pl_c{temps});") });
+            }
             if is_while {
                 // 条件は毎回、先頭で調べる。後置は、条件を抜けるときも 1 回増える
                 let cond = body.strip_prefix("while")?.trim().strip_suffix('{')?.trim_end().strip_prefix('(')?.strip_suffix(')')?;
