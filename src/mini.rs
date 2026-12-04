@@ -1361,7 +1361,8 @@ fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
 /// 式の中の `++i`・`i++`(`--` も)を、別の文に分けて同じ意味になる形だけ書き換える。
 /// 対象は、その変数がその文に 1 回だけ現れ、`&&`・`||`・`?:` が無いもの。前置は文の前、後置は文の後に出す。
 /// `if (..) {` と `} while (..);` の後置は、条件の結果を変数に取ってから増減する。`while (..) {` の条件は `while (1)` と `break` に開く。
-/// `for`・`else if`・`return`(後置)などはそのまま残し、レポートに出る。
+/// `} else if (..) {` は中の `if` に開いてから扱う。`return x++;` は自動変数なら増減を捨てる。
+/// `for` などはそのまま残し、レポートに出る。
 fn lower_increments(src: &str) -> String {
     let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
     let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?:(\+\+|--)\s*([A-Za-z_]\w*))|(?:\b([A-Za-z_]\w*)(\+\+|--))"#).unwrap();
@@ -1370,7 +1371,7 @@ fn lower_increments(src: &str) -> String {
     let mut out = String::new();
     // 後置の条件の結果を、増減の前に取っておく変数の番号
     let mut temps = 0;
-    for line in src.lines() {
+    for line in open_else_if(src).lines() {
         let l = strip_comment(line);
         let t = l.trim();
         let code = quoted.replace_all(t, "\"\"").to_string();
@@ -1399,8 +1400,13 @@ fn lower_increments(src: &str) -> String {
                 return None;
             }
             let uses = Regex::new(&format!(r"\b{var}\b")).unwrap().find_iter(&code).count();
-            if uses != 1 || (!prefix && code.starts_with("return")) {
+            if uses != 1 {
                 return None;
+            }
+            if !prefix && code.starts_with("return") {
+                // この関数の自動変数なら、戻った後に値は残らないので、後置の増減は捨ててよい
+                let local = Regex::new(&format!(r"(?m)^\s*(?:int|long|double|float|char)\b[^;(]*\b{var}\b")).unwrap();
+                return local.is_match(src).then(|| format!("{}{var}{}", &t[..all.start()], &t[all.end()..]));
             }
             let body = format!("{}{var}{}", &t[..all.start()], &t[all.end()..]);
             let step = format!("{var}{op};");
@@ -1432,6 +1438,40 @@ fn lower_increments(src: &str) -> String {
         out.push('\n');
     }
     out
+}
+
+/// 条件に `++` / `--` のある `} else if (..) {` は、`} else {` と中の `if` に開く(増減の文を置けるように)。
+fn open_else_if(src: &str) -> String {
+    let head = Regex::new(r"^\}\s*else\s+(if\s*\(.*\)\s*\{)$").unwrap();
+    let op = Regex::new(r"\+\+|--").unwrap();
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let t = strip_comment(&lines[i]).trim().to_string();
+        let Some(m) = head.captures(&t).filter(|_| op.is_match(&bare_code(&t))) else {
+            i += 1;
+            continue;
+        };
+        // この `if` から続く `else` の連なりが閉じる行
+        let mut depth = 1i32;
+        let end = (i + 1..lines.len()).find(|&k| {
+            let c = bare_code(&lines[k]);
+            if depth == 1 && c == "}" {
+                return true;
+            }
+            depth += c.matches('{').count() as i32 - c.matches('}').count() as i32;
+            false
+        });
+        if let Some(end) = end {
+            lines.insert(end + 1, "}".to_string());
+            let inner = m[1].to_string();
+            lines.splice(i..=i, ["} else {".to_string(), inner]);
+        }
+        i += 1;
+    }
+    let mut r = lines.join("\n");
+    r.push('\n');
+    r
 }
 
 /// 丸括弧が閉じていない行(複数行にわたる条件や呼び出し)は、閉じる行までを 1 行にまとめる。
