@@ -31,7 +31,9 @@ check() { # run inside the generated skeleton
     all=$((all + 1))
     c=$(curl -s -g -m 10 -o /dev/null -w '%{http_code}' -X "$m" "http://127.0.0.1:8080$p")
     [ "$c" = 501 ] || { bad=$((bad + 1)); echo "  $m $p -> $c" >>server.log; }
-  done < <(sed -n 's/^	{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*}/1/g')
+  done < <(sed -n 's/^	{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*}/1/g'
+    # same table with encoded characters (slash, space, non-ASCII) in the parameters
+    sed -n 's/^\t{"\([A-Z]*\)", "\([^"]*{[^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*}/a%2Fb%20%E3%81%82/g')
   kill $pid 2>/dev/null
   wait $pid 2>/dev/null
   echo "$method $path=$code routes=$all failed=$bad missing=$miss big=$big nosniff=$head"
