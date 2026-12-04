@@ -3,3 +3,4 @@ dist/
 components/bin/
 converters/*/target/
 watch.log
+__pycache__/
