@@ -45,8 +45,11 @@ pub fn from_files(files: &[(String, String)], warn: &mut Vec<String>) -> Vec<End
 
 /// `:id` と `*rest` を `{id}` の形にする。
 fn colon_params(path: &str) -> String {
-    let re = Regex::new(r"[:*]([A-Za-z_]\w*)\??").unwrap();
-    re.replace_all(path, "{$1}").into_owned()
+    let re = Regex::new(r":([A-Za-z_]\w*)\??").unwrap();
+    let path = re.replace_all(path, "{$1}").into_owned();
+    // `*name` と `{*name}` は複数の区切りに一致する引数なので、`{path:name}` にして残す
+    let star = Regex::new(r"\{\*{1,2}([A-Za-z_]\w*)\??\}|\*([A-Za-z_]\w*)\??").unwrap();
+    star.replace_all(&path, "{path:$1$2}").into_owned()
 }
 
 fn join(base: &str, sub: &str) -> String {

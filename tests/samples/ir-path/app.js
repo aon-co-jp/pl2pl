@@ -1,0 +1,5 @@
+// pl2pl ir --format go: wildcard parameters (scripts/matrix-ir.sh)
+const express = require('express')
+const app = express()
+app.get('/static/*', (req, res) => res.send('x'))
+app.get('/v/*rest', (req, res) => res.send('x'))
