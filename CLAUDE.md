@@ -2976,3 +2976,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は PHP の通し試験を CI に入れること、OpenAPI 出力の検査、余白のブレークポイント付きクラスです。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: run the PHP end-to-end test in CI, validate the OpenAPI output, and add breakpoint spacing classes. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
+
+
+## 2026-12-04 OpenAPI 出力の重複パスを修正 / Duplicate paths in the OpenAPI output fixed
+
+**日本語**
+- `pl2pl ir --format openapi` は、引数の型や名前の書き方だけが違うパス(`/u/<int:id>` と `/u/<id>` など)で同じキーを2回出力し、片方の操作が読み捨てられていました。同じパスは1つにまとめ(引数名は最初のもの)、同じ操作が複数あれば全部の場所を `description` に残します。パスの先頭は必ず `/` にします。
+- 実測: 重複キー・同じ形のパス・パス引数の不一致を調べる自作の検査で問題なし(18ルートの見本と重複の見本)。公式の OpenAPI 検査ツールでは未確認。単体123件と通し試験(WSL)、Windows の `cargo test` が成功。
+- **訂正**: 直前の節の「`tests/run-php.sh` は CI では実行していない」は誤りでした。CI で実行されており、`4d6fb04` では3つの OS すべてで成功(`php e2e OK 51`)。
+
+**English**
+- `pl2pl ir --format openapi` emitted the same key twice for paths that differ only in parameter type or name (such as `/u/<int:id>` and `/u/<id>`), so one operation was silently lost. Such paths are now merged (the first parameter names win), duplicate operations list every source location in `description`, and paths always start with `/`.
+- Verified: our own checker for duplicate keys, same-shape paths and mismatched path parameters reports nothing (18-route sample and a duplicate sample). Not checked with an official OpenAPI validator. 123 unit tests and end-to-end tests on WSL and `cargo test` on Windows pass.
+- **Correction**: the previous section said `tests/run-php.sh` is not run in CI. That was wrong: CI runs it, and for `4d6fb04` it passed on all three systems (`php e2e OK 51`).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は余白のブレークポイント付きクラス(RBootStrap)、`pl2pl java`・`py` の出力の安全対策の確認、ルート抽出の確認です。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: breakpoint spacing classes (RBootStrap), checking the safety of the `pl2pl java` and `py` outputs, and checking route extraction. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
