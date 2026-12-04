@@ -2906,3 +2906,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は RBootStrap の不足クラス(form-control・input-group・h3・my-3・py-4)、実プロジェクトでのルート抽出の確認、Mojo の出力の骨組みです。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: missing RBootStrap classes (form-control, input-group, h3, my-3, py-4), route extraction on real projects, and a Mojo output skeleton. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
+
+
+## 2026-12-04 RBootStrap の不足クラスと横はみ出しを修正 / RBootStrap missing classes and overflow fixed
+
+**日本語**
+- RBootStrap にフォーム(`form-control`・`input-group` など)・余白(`py-4`・`my-3` など)・見出し(`h1`〜`h6`)を追加し、pl2pl の依存を更新(`--ui rbootstrap` の画面で使うクラスはすべて解決)。
+- ブラウザで確認して横はみ出しを見つけ、`box-sizing` を指定して修正。実測: RBootStrap の試験29件成功。生成アプリ(WSL)は呼び出しと画面が成功し、幅1024と375で横はみ出しなし。
+- 未対応: 余白のブレークポイント付き(`mt-md-3`)、入力欄のフォーカスの見た目。
+
+**English**
+- Added form (`form-control`, `input-group`, ...), spacing (`py-4`, `my-3`, ...) and heading (`h1`-`h6`) classes to RBootStrap and updated pl2pl's dependency; every class on the `--ui rbootstrap` page now resolves.
+- A browser check found horizontal overflow, fixed with `box-sizing`. Verified: 29 RBootStrap tests pass; the generated app (WSL) answers calls and serves the page with no horizontal overflow at widths 1024 and 375.
+- Not yet: breakpoint spacing (`mt-md-3`) and focus styles.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Mojo の出力の骨組み、余白のブレークポイント付きクラス、ルート抽出の確認(手元の大きめの見本)です。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: a Mojo output skeleton, breakpoint spacing classes, and checking route extraction on a larger local sample. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
