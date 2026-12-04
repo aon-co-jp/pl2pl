@@ -3029,3 +3029,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は pl2pl の同梱 `cobol_to` と元の `COBOL_to` の差の確認、RFastAPI・RMojo・RPoRea・Reaxt・RPoem の CI と生成物の安全確認です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: compare the bundled `cobol_to` with the original `COBOL_to`, and check CI and output safety for RFastAPI, RMojo, RPoRea, Reaxt and RPoem. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
+
+
+## 2026-12-04 同梱の cobol_to を元の COBOL_to にそろえる / Bundled cobol_to synced with COBOL_to
+
+**日本語**
+- 同梱の `converters/cobol_to` は元の `COBOL_to` より古く、`AT END … NOT AT END` の不具合修正と Java 出力が入っていませんでした。ソースを取り込みました(依存の版は pl2pl 側のまま)。
+- 実測: cobol_to の試験27件成功。WSL で COBOL の見本を rust-axum・rust-poem・rpoem・rporea・fastapi・rfastapi・go の7通りに生成して起動し、呼び出し200・無い名前404・画面200・大きい本文413。Windows の `cargo test` 成功。
+- 関連: RPoem(`d7dd42e`)と open-cosmo(`6bbd209`)の CI は以前から整形チェックで失敗していたので直しました(手元の Rust 1.100 で clippy と全試験が成功)。2FastAPI の CI は成功しました。
+
+**English**
+- The bundled `converters/cobol_to` was older than `COBOL_to` and lacked the `AT END … NOT AT END` fix and the Java target. The sources are now merged (dependency versions stay as in pl2pl).
+- Verified: 27 cobol_to tests pass. On WSL a COBOL sample was generated and run for rust-axum, rust-poem, rpoem, rporea, fastapi, rfastapi and go: call 200, unknown name 404, page 200, large body 413. `cargo test` passes on Windows.
+- Related: the CI of RPoem (`d7dd42e`) and open-cosmo (`6bbd209`) had long been failing at the format check; fixed (clippy and all tests pass locally with Rust 1.100). The 2FastAPI CI succeeded.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。最初に pl2pl・RPoem・open-cosmo・2RFastAPI の CI を確認。次は RFastAPI・RMojo・RPoRea・Reaxt の生成物の安全確認と、COBOL の Java 出力の通し確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. First check CI of pl2pl, RPoem, open-cosmo and 2RFastAPI. Next: output safety of RFastAPI, RMojo, RPoRea and Reaxt, and an end-to-end check of COBOL's Java output. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done, no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
