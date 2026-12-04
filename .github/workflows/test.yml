@@ -43,10 +43,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends gnucobol
           B="$PWD/target/release/pl2pl"
           "$B" cobol tests/samples/cobol --out "$RUNNER_TEMP/cob" >/dev/null
-          cd "$RUNNER_TEMP/cob" && bash build.sh && mkdir -p data && printf 'A
-B
-C
-' > data/PROD.PAY.DATA && bash PAY.sh | grep -q "RECORDS=0003"
+          cd "$RUNNER_TEMP/cob" && bash build.sh && mkdir -p data && printf '%s\n' A B C > data/PROD.PAY.DATA && bash PAY.sh | grep -q "RECORDS=0003"
       - name: 新版の検知(毎晩・毎朝の実行のみ。差があればログに出る)
         if: github.event_name == 'schedule' && matrix.os == 'ubuntu-latest'
         run: ./target/release/pl2pl watch --dry-run
