@@ -2843,11 +2843,50 @@ fn f_bit_not(e: &str) -> String {
 }
 
 /// C の書き方の式を Fortran へ(演算子・小数リテラルを倍精度に・型変換)。
+/// C の型変換を Fortran の `real(x, 8)`・`int(x, 8)`・`int(x)` にする。対象は括弧の組か、名前(呼び出し・添字を含む)。
+fn f_casts(s: &str) -> String {
+    let cast = Regex::new(r"\(\s*(double|long long|long|int)\s*\)\s*").unwrap();
+    let mut s = s.to_string();
+    // 内側(右側)から順に置き換える
+    let mut limit = s.len();
+    loop {
+        let Some(c) = cast.captures_iter(&s[..]).filter(|c| c.get(0).unwrap().start() < limit).last() else { break };
+        let m = c.get(0).unwrap();
+        let (from, start, ty) = (m.start(), m.end(), c[1].to_string());
+        limit = from;
+        let word = s[start..].find(|ch: char| !(ch.is_alphanumeric() || ch == '_' || ch == '.')).map_or(s.len(), |i| start + i);
+        let mut end = word;
+        while let Some(open) = s[end..].chars().next().filter(|c| *c == '(' || *c == '[') {
+            let close = if open == '(' { ')' } else { ']' };
+            let mut depth = 0;
+            let Some(i) = s[end..].char_indices().find_map(|(i, ch)| {
+                depth += if ch == open { 1 } else if ch == close { -1 } else { 0 };
+                (depth == 0).then_some(i)
+            }) else {
+                break;
+            };
+            end += i + 1;
+            if word == start {
+                break;
+            }
+        }
+        if end == start {
+            continue;
+        }
+        let x = &s[start..end];
+        let new = match ty.as_str() {
+            "double" => format!("real({x}, 8)"),
+            "int" => format!("int({x})"),
+            _ => format!("int({x}, 8)"),
+        };
+        s.replace_range(from..end, &new);
+    }
+    s
+}
+
 pub fn f_expr(e: &str) -> String {
     let mut s = f_bits(e).unwrap_or_else(|| e.to_string());
-    s = Regex::new(r"\(\s*double\s*\)\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "real($1, 8)").to_string();
-    s = Regex::new(r"\(\s*(?:long long|long)\s*\)\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "int($1, 8)").to_string();
-    s = Regex::new(r"\(\s*int\s*\)\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "int($1)").to_string();
+    s = f_casts(&s);
     s = Regex::new(r"(\([^()]*\)|\w+)\s*%\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "mod($1, $2)").to_string();
     s = s.replace("&&", " .and. ").replace("||", " .or. ").replace("!=", "/=");
     s = Regex::new(r"!\s*").unwrap().replace_all(&s, ".not. ").to_string();
@@ -3733,6 +3772,77 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
     units
 }
 
+/// 関数の中で `double` として宣言された名前(引数を含む)。
+fn f_double_names(params: &[(String, Ty)], lines: &[String]) -> Vec<String> {
+    let decl = Regex::new(r"\b(?:double|float)\s+([^;()]+)[;)]").unwrap();
+    let mut names: Vec<String> = params.iter().filter(|p| p.1 == Ty::Double).map(|p| p.0.clone()).collect();
+    for c in lines.iter().flat_map(|l| decl.captures_iter(l)) {
+        for v in split_args(&c[1]) {
+            names.push(v.split(['=', '[']).next().unwrap_or("").trim().to_string());
+        }
+    }
+    names
+}
+
+/// `a` の最初の `(` が末尾の `)` と対になっているか。
+fn f_closes_at_end(a: &str) -> bool {
+    let mut depth = 0;
+    for (i, ch) in a.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return i + 1 == a.len();
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Fortran は引数の型を自動で変換しないので、C の暗黙の変換をキャストとして書き足す。
+/// `double` の引数には小数の定数と `double` の名前以外すべて、整数の引数には小数を含む式だけ。
+fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles: &[String]) -> String {
+    let found = Regex::new(r#""(?:[^"\\]|\\.)*"|\b([A-Za-z_]\w*)\s*\("#).unwrap();
+    let decimal = Regex::new(r"^-?(?:\d+\.\d*|\.\d+)$").unwrap();
+    for c in found.captures_iter(line) {
+        let Some(sig) = c.get(1).and_then(|n| signatures.iter().find(|s| s.0 == n.as_str())) else { continue };
+        let start = c.get(0).unwrap().end();
+        let (mut depth, mut quote, mut previous) = (1, false, ' ');
+        let end = line[start..].char_indices().find_map(|(i, ch)| {
+            match ch {
+                '"' if previous != '\\' => quote = !quote,
+                '(' if !quote => depth += 1,
+                ')' if !quote => depth -= 1,
+                _ => {}
+            }
+            previous = ch;
+            (depth == 0).then_some(start + i)
+        });
+        let Some(end) = end else { break };
+        let args: Vec<String> = split_args(&line[start..end])
+            .iter()
+            .enumerate()
+            .map(|(i, a)| {
+                let a = f_cast_args(a, signatures, doubles);
+                let call = signatures.iter().any(|s| s.2 == Some(Ty::Double) && a.starts_with(&format!("{}(", s.0)) && f_closes_at_end(&a));
+                let is_double = call || doubles.iter().any(|d| d == &a) || decimal.is_match(&a);
+                let has_double = Regex::new(r"\d\.\d").unwrap().is_match(&a) || doubles.iter().any(|d| Regex::new(&format!(r"\b{}\b", regex::escape(d))).unwrap().is_match(&a));
+                match sig.1.get(i) {
+                    Some(Ty::Double) if !is_double => format!("(double)({a})"),
+                    Some(Ty::Int) if has_double && !a.starts_with("(int)") => format!("(int)({a})"),
+                    _ => a,
+                }
+            })
+            .collect();
+        // 先頭の呼び出しを書き換えたら、残りは後ろの文字列として続ける
+        return format!("{}{}){}", &line[..start], args.join(", "), f_cast_args(&line[end + 1..], signatures, doubles));
+    }
+    line.to_string()
+}
+
 /// 値を返す C の関数(名前、Fortran の型、直接または呼び先で出力するか)。
 fn f_value_funcs(units: &[(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)]) -> Vec<(String, &'static str, bool)> {
     let output = Regex::new(r"\b(?:printf|puts|putchar)\s*\(").unwrap();
@@ -3838,8 +3948,11 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     let (mut main_o, mut funcs, mut helpers) = (String::new(), String::new(), String::new());
     // 値を返す関数(名前、Fortran の型、中で出力するか)
     let rets = f_value_funcs(&units);
+    let signatures: Vec<(String, Vec<Ty>, Option<Ty>)> = units.iter().map(|u| (u.0.clone(), u.1.iter().map(|p| p.1).collect(), u.2)).collect();
     for (n, params, ret, lines) in units {
         let is_main = n == "main";
+        let doubles = f_double_names(&params, &lines);
+        let lines: Vec<String> = lines.iter().map(|l| f_cast_args(l, &signatures, &doubles)).collect();
         let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
         if params.iter().any(|(p, _)| p.ends_with("[]")) {
             rep.push(format!("{n}: 配列の引数は未対応(c2f)"));
