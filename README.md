@@ -3097,3 +3097,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は main の無いライブラリ用 C を橋渡しで一緒にビルドできるか(複数ファイルの C プログラム)の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check whether multi-file C programs (main plus library sources) build through the bridge. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 橋渡しで分割された C / C++ がビルドできるように / Split C and C++ programs now build through the bridge
+
+**日本語**
+- 不具合: `pl2pl web` の橋渡しは、main のあるファイル1本だけをコンパイルしていたため、関数を別ファイルに分けた C / C++ はリンクに失敗しました。ヘッダーも写していませんでした。
+- 直した内容: ヘッダーを写し、main の無いソースを先にコンパイルします。まず main のファイルだけでリンクし、足りないときだけ同じフォルダーのオブジェクトを足します。`-lm` も付けます。
+- 実測(WSL): main・分割した関数・別フォルダーのヘッダー・C の関数を呼ぶ C++・コンパイルできないファイルを含む例で、ビルドと実行結果が正しいことを確認。同じ名前の関数を持つファイルがあると `multiple definition` のエラーで止まります(黙って片方を使うことはしません)。C・C++ × 6つの backend の総当たりは合格、pl2pl の試験は Windows(単体125件ほか)と WSL で成功。
+- 制限: 別のフォルダーに置いた分割ソース(src/ と lib/ など)はリンクしません。外部ライブラリの指定(`-l`)や Makefile は読みません。重複がある場合は build.sh 全体が止まります。
+
+**English**
+- Bug: the `pl2pl web` bridge compiled only the file with main, so C / C++ programs split across files failed to link, and headers were not copied.
+- Fix: headers are copied and sources without main are compiled first. The main file is linked alone; only if that fails are the objects from the same folder added. `-lm` is added.
+- Verified (WSL): a sample with main, a split function, a header in another folder, a C++ program calling a C function and a file that does not compile builds and prints correct results. A file defining the same function stops the build with `multiple definition` (one copy is never picked silently). The C and C++ matrix over six backends passes; pl2pl tests pass on Windows (125 unit tests and the others) and WSL.
+- Limits: split sources in other folders (such as src/ and lib/) are not linked; external libraries (`-l`) and Makefiles are not read; a duplicate stops the whole build.sh.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、分割された Fortran(module)と複数ファイルの Go が橋渡しでビルドできるかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check whether split Fortran (modules) and multi-file Go build through the bridge. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
