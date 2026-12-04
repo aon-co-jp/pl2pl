@@ -3088,3 +3088,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL の Java 出力と Python 出力の内容の一致確認、COBOL の Rust・Python 出力のサーバーの例外と時間切れの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入と RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: compare COBOL Java output with Python output, and check error and timeout handling of the COBOL Rust and Python servers. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, or publish RFastAPI, until permitted.
+
+
+## 2026-12-04 COBOL の出力3種の内容比較と RPoem サーバーの例外・時間切れ / COBOL outputs compared; RPoem server errors and timeouts
+
+**日本語**
+- 直した内容(COBOL_to と pl2pl 同梱版): COBOL_to が単独で出す RPoem サーバーに、例外は 500、30秒超は 504、全応答に nosniff を追加。変換プログラムは別の実行場所で動かします。
+- 実測(Windows): 見本20本の Java 出力と RPoem 出力を Python 出力と比べ、どちらも12本が一致。一致しない8本は、`misc`(CALL の呼び先が未登録で3種とも失敗)と SQL の7本(Java・Rust は DB の実行先が未登録のため SQLCODE=-1 などになり、Python と結果が違う)。無限ループは 504、無い名前404、壊れた本文400、大きい本文413。
+- 実測(WSL): `pl2pl web` の COBOL × rpoem・rporea・rust-axum・go は、呼び出し200・無い名前404・画面200・大きい本文413。Rust の試験は両方27件成功。
+- 未対応: Java・Rust 出力の SQL を、登録なしで Python 出力と同じ結果にすること。504 の後も処理は止まりません。
+
+**English**
+- Fixed (COBOL_to and the copy bundled in pl2pl): the stand-alone RPoem server from COBOL_to now answers 500 on a program panic and 504 after 30 s, and sends nosniff on every response. Converted programs run off the async threads.
+- Verified (Windows): Java and RPoem outputs of 20 samples compared with the Python output; 12 match in each. The 8 others are `misc` (unregistered CALL target, fails in all three) and the 7 SQL samples (Java and Rust have no database handler registered, so they report SQLCODE=-1 and differ from Python). Endless loop 504, unknown name 404, broken body 400, large body 413.
+- Verified (WSL): `pl2pl web` COBOL with rpoem, rporea, rust-axum and go gives call 200, unknown name 404, page 200, large body 413. 27 Rust tests pass in both copies.
+- Unsupported: making SQL in the Java and Rust outputs match Python without registering a handler. Work keeps running after a 504.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Java・Rust 出力の SQL にハンドラを登録した場合の Python との一致確認、open-web-server-wire の非推奨警告(rustls の default_provider)の調査。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入と RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: compare SQL results of the Java and Rust outputs with Python once a handler is registered, and look into the deprecation warning in open-web-server-wire (rustls default_provider). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, or publish RFastAPI, until permitted.
