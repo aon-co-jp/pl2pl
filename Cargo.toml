@@ -14,6 +14,10 @@ flate2 = "1"
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 ureq = { version = "3", default-features = false, features = ["gzip"] }
 open-cpu = { git = "https://github.com/aon-co-jp/open-cpu" }
+rhtml5 = { git = "https://github.com/aon-co-jp/RHTML" }
+rcss3 = { git = "https://github.com/aon-co-jp/RCSS" }
+rtypescript = { git = "https://github.com/aon-co-jp/RTypeScript" }
+rbootstrap = { git = "https://github.com/aon-co-jp/RBootStrap" }
 
 [features]
 # tls: https(譖ｴ譁ｰ遒ｺ隱阪・蜿門ｾ・縲Ｓing(C)縺瑚ｦ√ｋ縺ｮ縺ｧ s390x 遲峨〒縺ｯ `--no-default-features` 縺ｧ邏・Rust 縺ｫ縺ｧ縺阪ｋ / needs ring (C); disable for s390x etc.

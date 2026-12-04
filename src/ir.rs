@@ -84,7 +84,7 @@ pub fn from_php(routes: &[Route]) -> Vec<Endpoint> {
     routes.iter().map(|r| Endpoint { verb: r.verb.to_lowercase(), path: r.path.clone(), name: r.handler.clone(), middleware: r.mw.clone(), source: r.src.clone(), line: r.line, params: vec![], deps: vec![], body: Body::Todo(format!("{}:{}", r.src, r.line)) }).collect()
 }
 
-fn ep(verb: &str, path: &str, name: &str, src: &str, line: usize) -> Endpoint {
+pub(crate) fn ep(verb: &str, path: &str, name: &str, src: &str, line: usize) -> Endpoint {
     Endpoint { verb: verb.to_lowercase(), path: path.to_string(), name: name.to_string(), middleware: vec![], source: src.to_string(), line, params: vec![], deps: vec![], body: Body::Todo(format!("{src}:{line}")) }
 }
 
