@@ -20,7 +20,7 @@ jobs:
         with: { python-version: "3.12" }
       - name: End-to-end (convert samples to FastAPI and run them)
         run: |
-          pip install fastapi httpx pytest
+          pip install fastapi httpx pytest "opentelemetry-api!=1.46.0"
           bash tests/run-e2e.sh
       - name: Rust outputs compile (poem)
         run: bash tests/run-rust.sh

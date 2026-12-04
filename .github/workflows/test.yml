@@ -34,7 +34,7 @@ jobs:
       - name: PHP 通し試験の Python 環境
         run: |
           python3 -m venv "$HOME/2fa-venv"
-          "$HOME/2fa-venv/bin/pip" install --quiet fastapi httpx sqlalchemy jinja2
+          "$HOME/2fa-venv/bin/pip" install --quiet fastapi httpx sqlalchemy jinja2 "opentelemetry-api!=1.46.0"
       - name: PHP → FastAPI の通し試験
         run: B="$PWD/target/release/pl2pl" bash tests/run-php.sh
       - name: 新版の検知(毎晩・毎朝の実行のみ。差があればログに出る)

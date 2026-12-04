@@ -151,7 +151,7 @@ fn scaffold(t: Target, out: &Path, mods: &[String]) {
         let tbl: String = mods.iter().map(|m| format!("    \"{m}\": {m}.run,\n")).collect();
         write(&out.join("app.py"), &format!(
             "{reg}\nPROGRAMS = {{\n{tbl}}}\n\n# Connect形式: POST /cobol_to.Program/Run  {{\"program\": \"名前\"}}\n# {fw} のアプリへ登録すること(下の run_program を呼ぶ)\ndef run_program(body: dict) -> dict:\n    f = PROGRAMS.get(body.get(\"program\"))\n    if f is None:\n        return {{\"code\": \"not_found\"}}\n    return {{\"output\": f()}}\n"));
-        write(&out.join("requirements.txt"), &format!("{fw}\nuvicorn\n"));
+        write(&out.join("requirements.txt"), &format!("{fw}\nuvicorn\nopentelemetry-api!=1.46.0\n"));
         write(&out.join("frontend/README.md"), "画面は HTML5/CSS3 で十分です(静的ファイルを FastAPI が配信)。Bootstrap・TypeScript・Node.js を使うかは自由ですが、推薦はしません。Connect(POST /cobol_to.Program/Run)を fetch で呼びます。\n");
     } else {
         if t == Target::RPoem {
