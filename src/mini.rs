@@ -1090,7 +1090,7 @@ pub(crate) fn expand_defines(src: &str, name: &str, rep: &mut Vec<String>) -> St
     // 文字列・文字は読み飛ばし、名前だけを置き換える
     let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d[\w.]*|\b[A-Za-z_]\w*"#).unwrap();
     let word = Regex::new(r"\b[A-Za-z_]\w*").unwrap();
-    let src = &strip_conditionals(src, name, rep);
+    let src = &strip_conditionals(&strip_block_comments(src), name, rep);
     let mut values: HashMap<String, String> = HashMap::new();
     let mut banned: Vec<String> = undef_names(src, &define, &undef);
     banned.dedup();
@@ -1282,6 +1282,22 @@ fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
             return next + brace_statement(&closing[next..], 0, out);
         }
     }
+    if code == "do" && next < lines.len() {
+        if lines[next].trim() == "{" {
+            line = "do {".to_string();
+            code = line.clone();
+            next += 1;
+        } else {
+            out.push("do {".to_string());
+            let after = brace_statement(lines, next, out);
+            if let Some(w) = lines.get(after).map(|l| l.trim()).filter(|l| l.starts_with("while")) {
+                out.push(format!("}} {w}"));
+                return after + 1;
+            }
+            out.push("}".to_string());
+            return after;
+        }
+    }
     if is_open_header(&code) {
         if lines.get(next).is_some_and(|l| l.trim() == "{") {
             line = format!("{line} {{");
@@ -1356,6 +1372,19 @@ fn join_conditions(src: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// 文字列と `//` コメントの外にある `/* */` を除く。行の数は変えない。
+fn strip_block_comments(src: &str) -> String {
+    let token = Regex::new(r#""(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|//[^\n]*|(?s:/\*.*?\*/)"#).unwrap();
+    token
+        .replace_all(src, |c: &regex::Captures| match c[0].starts_with("/*") {
+            true => format!(" {}", "\n".repeat(c[0].matches('\n').count())),
+            false => c[0].to_string(),
+        })
+        .lines()
+        .map(|l| format!("{}\n", l.trim_end()))
+        .collect()
 }
 
 /// 文字列の外にある行末の `//` コメントを除く。
