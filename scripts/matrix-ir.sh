@@ -31,9 +31,9 @@ check() { # run inside the generated skeleton
   [ "$code" = 501 ] && [ "$miss" = 404 ] && [ "$big" = 413 ] && [ "$head" = 1 ]
 }
 
-for sample in flask django; do
-  out="$WORK/ir-go/$sample"
-  if ! "$PL2PL" ir "$ROOT/scripts/samples-py/$sample" --format go --out "$out" >"$WORK/gen.log" 2>&1; then
+for sample in scripts/samples-py/flask scripts/samples-py/django tests/samples/php tests/samples/routes; do
+  out="$WORK/ir-go/${sample##*/}"
+  if ! "$PL2PL" ir "$ROOT/$sample" --format go --out "$out" >"$WORK/gen.log" 2>&1; then
     echo "FAIL $sample: $(tail -2 "$WORK/gen.log")"; fail=1; continue
   fi
   if result=$(cd "$out" && check); then echo "ok   $sample: $result"; else echo "FAIL $sample: $result"; fail=1; fi
