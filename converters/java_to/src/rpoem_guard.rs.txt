@@ -1,0 +1,22 @@
+/// 本文は 64KiB まで(超過は 413、長さの無い分割送信は 411)、応答に nosniff を付ける。
+fn guard(next: open_runo_poem_compat::Handler) -> open_runo_poem_compat::Handler {
+    std::sync::Arc::new(move |req: Request, params: Params| {
+        let next = next.clone();
+        Box::pin(async move {
+            let headers = req.headers();
+            let declared = headers.get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+            let mut response = if headers.contains_key("transfer-encoding") {
+                open_runo_poem_compat::empty_status(StatusCode::LENGTH_REQUIRED)
+            } else if declared.is_some_and(|n| n > 64 * 1024) {
+                open_runo_poem_compat::empty_status(StatusCode::PAYLOAD_TOO_LARGE)
+            } else {
+                next(req, params).await
+            };
+            if let Ok(value) = "nosniff".parse() {
+                response.headers_mut().insert("x-content-type-options", value);
+            }
+            response
+        })
+    })
+}
+
