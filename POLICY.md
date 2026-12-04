@@ -3373,3 +3373,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`Java_to`、`2Poem`、`2FastAPI`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は macOS の実行待ちだった CI の結果確認(実行機が割り当てられず失敗していれば失敗ジョブを再実行)。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to`, `Java_to`, `2Poem`, `2FastAPI` and `runo` and read the end of `runo/PORTING.md`. Next: check the CI jobs that were waiting for macOS runners (rerun failed jobs if a runner was never acquired). Whether to close the old url PRs is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 macOS 待ちだった CI の結果 / Results of the macOS-queued CI runs
+
+**日本語**
+- 成功: COBOL_to のリリース用ビルド(公開しない手動実行)、Java_to の試験、2FastAPI の CI。依存と Actions の更新後、macOS を含めて通りました。
+- 2Poem の CI は macOS の Python 3.12 の1ジョブだけ、実行機が割り当てられず失敗扱い。再実行して順番待ち(未確認)。ほかの全ジョブは成功。
+- コードの変更はありません。
+
+**English**
+- Succeeded: the COBOL_to release build (manual run, nothing published), the Java_to tests and the 2FastAPI CI, including macOS, after the dependency and action updates.
+- In the 2Poem CI only the macOS Python 3.12 job failed because no runner was acquired. It was rerun and is still queued (unverified); all other jobs succeeded.
+- No code changes.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は 2Poem の CI(実行 47409007605)の macOS の再実行結果の確認。pl2pl と COBOL_to の古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: check the rerun of the macOS job in the 2Poem CI (run 47409007605). Whether to close the old url PRs in pl2pl and COBOL_to is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
