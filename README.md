@@ -3445,3 +3445,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to・Java_to・2FastAPI に溜まった依存更新の確認。pl2pl の古い url の PR(1〜8番)を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check pending dependency updates in COBOL_to, Java_to and 2FastAPI. Whether to close pl2pl's old url PRs (1-8) is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 変換器の各リポジトリの依存と Actions を更新 / Dependencies and actions updated in the converter repositories
+
+**日本語**
+- COBOL_to(`828e70b`)・Java_to(`04e9277`)・2Poem(`fdf2879`)・2FastAPI(`39091f1`)の Actions の版を更新し、COBOL_to と Java_to は `cargo update` も反映。単体試験は 27・44件成功。4リポジトリに未対応の Dependabot 警告はありません(確認時点)。
+- Java_to のリリース用の通し(手動実行、公開しない)は全 OS 成功。COBOL_to の試験の CI も成功。
+- 未確認: macOS の実行機の順番待ち(COBOL_to のリリース用ビルドの macOS、Java_to の試験・2Poem・2FastAPI の CI の macOS の一部)。それ以外の OS で失敗は出ていません。
+- COBOL_to にも古い「url を 2.5.9 に更新」の PR が開いたままです(閉じていません)。
+
+**English**
+- Updated action versions in COBOL_to (`828e70b`), Java_to (`04e9277`), 2Poem (`fdf2879`) and 2FastAPI (`39091f1`), plus `cargo update` in COBOL_to and Java_to. Unit tests: 27 and 44 pass. None of the four repositories had open Dependabot alerts at the time of checking.
+- Java_to's release workflow (manual run, nothing published) succeeds on all OSes. The COBOL_to test CI succeeds.
+- Unverified: jobs waiting for macOS runners (the macOS part of the COBOL_to release build and some macOS jobs of the Java_to, 2Poem and 2FastAPI CI). No failures on other OSes.
+- COBOL_to also still has old "bump url to 2.5.9" PRs open (not closed).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`Java_to`、`2Poem`、`2FastAPI`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は macOS の実行待ちだった CI の結果確認(実行機が割り当てられず失敗していれば失敗ジョブを再実行)。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to`, `Java_to`, `2Poem`, `2FastAPI` and `runo` and read the end of `runo/PORTING.md`. Next: check the CI jobs that were waiting for macOS runners (rerun failed jobs if a runner was never acquired). Whether to close the old url PRs is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
