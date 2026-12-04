@@ -2704,3 +2704,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Mojo の出力の骨組み、余白のブレークポイント付きクラス、ルート抽出の確認(手元の大きめの見本)です。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: a Mojo output skeleton, breakpoint spacing classes, and checking route extraction on a larger local sample. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
+
+
+## 2026-12-04 Mojo の出力の骨組み / Mojo output skeleton
+
+**日本語**
+- `pl2pl ir <フォルダー> --format mojo --out <出力先>` で `server.mojo` と `pl2pl_host.py` を出力します。ルートの判定は Mojo、HTTP の受け口は Python の標準ライブラリ(Mojo から呼び出し)。各ルートは 501 と元の場所を返すだけで、本体は移植していません。
+- 実測(WSL、Mojo 1.2.0): 見本18ルートを生成してビルド(警告なし)し起動。501・404・413(大きい本文)・411(分割送信)・400(壊れた要求)・`nosniff` を確認。何も送らない接続の後も次の要求に応答。単体122件と通し試験(WSL)、Windows の `cargo test` が成功。
+- 制限: 1度に1要求ずつの処理。起動は出力フォルダーで `mojo server.mojo`。Mac での起動は未確認。
+
+**English**
+- `pl2pl ir <dir> --format mojo --out <out>` emits `server.mojo` and `pl2pl_host.py`. Routing is in Mojo; HTTP intake uses the Python standard library called from Mojo. Every route answers 501 with the source location; bodies are not ported.
+- Verified (WSL, Mojo 1.2.0): 18 sample routes generated, built without warnings and started; 501, 404, 413 (large body), 411 (chunked), 400 (malformed) and `nosniff` checked; it still answers after an idle connection. 122 unit tests and end-to-end tests on WSL and `cargo test` on Windows pass.
+- Limits: one request at a time; run `mojo server.mojo` inside the output folder. Not tried on a Mac.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は余白のブレークポイント付きクラス、ルート抽出の確認(手元の大きめの見本)、生成した FastAPI の実行確認です。期限は 2026-12-05 00:00。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: breakpoint spacing classes, checking route extraction on a larger local sample, and running the generated FastAPI. Deadline 2026-12-05 00:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
