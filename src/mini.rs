@@ -847,12 +847,18 @@ fn terminates(line: &str, v: &str, copy: &str) -> bool {
 /// 文字列の代入にする。扱えない書き込みが1つでもあれば、その配列は変えない。
 /// `strncpy` は、次の行で長さの位置を終端している場合だけ扱う。
 fn lower_strcpy(src: &str) -> String {
+    lower_buffer_writes(src, false)
+}
+
+/// `plain` なら、`strcpy`・`strcat` だけで書き込む配列に限る(`c2f` は書式の補助関数を持たないため)。
+fn lower_buffer_writes(src: &str, plain: bool) -> String {
     let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
     let mut out = src.to_string();
     for c in decl.captures_iter(src) {
         let (v, size) = (&c[1], &c[2]);
         let any = Regex::new(&format!(r"\b(?:strn?(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
-        let mut ok = any.is_match(&out);
+        let formatted = Regex::new(&format!(r"\b(?:strn(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
+        let mut ok = any.is_match(&out) && !(plain && formatted.is_match(&out));
         let mut lines: Vec<String> = vec![];
         let mut it = out.split('\n').map(|l| l.trim_end_matches('\r'));
         while let Some(l) = it.next() {
@@ -2936,6 +2942,14 @@ fn f_lower_string_calls(src: &str) -> String {
     negated.replace_all(&src, "rs_streq($1, $2) == 1").into_owned()
 }
 
+const PL_CAT_F: &str = r"  ! C の strcat と同じ連結
+  function pl_cat(a, b) result(r)
+    character(len=*), intent(in) :: a, b
+    character(len=:), allocatable :: r
+    r = a // b
+  end function pl_cat
+";
+
 const RS_LEN_F: &str = r"  ! C の strlen と同じくバイト数
   function rs_len(s) result(r)
     character(len=*), intent(in) :: s
@@ -3184,6 +3198,9 @@ fn f_helpers(code: &str) -> String {
     if code.contains("rs_len(") {
         h.push_str(RS_LEN_F);
     }
+    if code.contains("pl_cat(") {
+        h.push_str(PL_CAT_F);
+    }
     if code.contains("rs_streq(") {
         h.push_str(RS_STREQ_F);
     }
@@ -3337,7 +3354,7 @@ fn c2f_files(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Strin
 }
 
 fn c2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src = &f_lower_string_calls(src);
+    let src = &f_lower_string_calls(&lower_buffer_writes(src, true));
     if let Some(c) = c2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
     }
