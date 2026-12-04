@@ -8,8 +8,7 @@ void run(unsigned n) {
         total += i * 1000000007;
     }
     printf("%u %u\n", i, total);
-    unsigned j;
-    for (j = 2; j <= 5; ++j) {
+    for (unsigned j = 2; j <= 5; ++j) {
         total ^= j;
         printf("%u ", total);
     }
@@ -17,6 +16,15 @@ void run(unsigned n) {
         printf("%d,", k);
     }
     printf("%d\n", k);
+    for (unsigned m = 0; m < 3; m++) {
+        for (unsigned int q = m; q < n; q++) {
+            printf("%u%u ", m, q);
+        }
+    }
+    for (unsigned m = 1; m < 4; m++) {
+        printf("%x;", m);
+    }
+    printf("\n");
 }
 
 int main(void) {
