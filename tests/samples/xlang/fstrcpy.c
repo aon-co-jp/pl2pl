@@ -29,7 +29,7 @@ int main(void) {
     }
     strcat(copy, "-");
     strcat(copy, name);
-    strcat(copy, copy);
+    strcat(copy, name);
     printf("%s %d\n", copy, (int)strlen(copy));
     tag(0);
     tag(3);
