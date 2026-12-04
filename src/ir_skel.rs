@@ -1,4 +1,4 @@
-//! `pl2pl ir` の出力側(追加分): Ruby(Sinatra)・C#・F#(どちらも ASP.NET Core の minimal API)の骨組み。
+//! `pl2pl ir` の出力側(追加分): Perl(Mojolicious::Lite)・Ruby(Sinatra)・C#・F#(どちらも ASP.NET Core の minimal API)の骨組み。
 //! 各ルートは 501 と元の場所を返すだけで、本体は移植していない。待ち受けは 127.0.0.1、本文は 64KiB まで。
 use crate::ir::{split_params, Endpoint};
 
@@ -43,6 +43,19 @@ pub fn sinatra(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
     vec![("app.rb", app), ("Gemfile", gems.to_string())]
 }
 
+pub fn mojolicious(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
+    let params = regex::Regex::new(r"\{(\w+)\}").unwrap();
+    let mut app = String::new();
+    for (verb, path, place) in routes(eps) {
+        let path = params.replace_all(&path, ":$1");
+        // Perl の `delete` は組み込み関数なので、Mojolicious::Lite では `del`
+        let verb = if verb == "delete" { "del" } else { verb.as_str() };
+        app.push_str(&format!("{verb} '{}' => todo('{}');\n", single_quoted(&path), single_quoted(&place)));
+    }
+    let app = include_str!("templates/mojolicious.pl").replace("# {routes}\n", &app);
+    vec![("app.pl", app), ("cpanfile", "requires 'Mojolicious', '>= 9.0';\n".to_string())]
+}
+
 fn project(compile: &str) -> String {
     format!("<Project Sdk=\"Microsoft.NET.Sdk.Web\">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n{compile}</Project>\n")
 }
@@ -81,5 +94,7 @@ mod tests {
         let c = &csharp(&eps)[0].1;
         assert!(c.contains("app.MapMethods(\"/p/{id}\", new[] { \"GET\" }") && c.contains("/q'x\\\""));
         assert!(fsharp(&eps)[0].1.contains("[| \"POST\" |]"));
+        let p = &mojolicious(&[ep("delete", "/p/{id}", "a", "a.pl", 1)])[0].1;
+        assert!(p.contains("del '/p/:id' => todo('a.pl:1');"));
     }
 }
