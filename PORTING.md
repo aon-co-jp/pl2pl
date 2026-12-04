@@ -3774,3 +3774,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は複数の区切りをまたぐ引数(`<path:..>`)の扱いの確認。残る未対応は Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check parameters spanning several segments (`<path:..>`). Still open: converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
+
+
+## 2026-12-05 Go の骨組み: 複数の区切りをまたぐ path 型の引数に対応 / Go skeleton: multi-segment path parameters
+
+**日本語**
+- Flask・Django の `<path:p>` と FastAPI の `{p:path}` を `{p...}` として出力し、1区切り以上に一致させる。単独の区切りの引数とは別のルートとして残し、後ろに並べる。
+- 実測(WSL): 見本 `tests/samples/ir-path` で `/files/7` は int のルート、`/files/a/b/c` と `/docs/a/b/raw` は path のルートが 501、`/docs/raw`・`/files/`・`/docs/a` は 404。`scripts/matrix-ir.sh` の5見本と `cargo test`(Windows)が成功。直前の「複数の区切りは未確認」はこれで解消。
+- 制限: 1つのパスに path 型の引数は1つまで。Express の `*`、Spring の `**`、Laravel の `where` で広げた引数は対応していない(確認もしていない)。int の型の条件は確かめない。
+
+**English**
+- Flask and Django `<path:p>` and FastAPI `{p:path}` are written as `{p...}` and match one or more segments. They stay separate from single-segment parameters and are listed after them.
+- Verified on WSL with `tests/samples/ir-path`: `/files/7` hits the int route; `/files/a/b/c` and `/docs/a/b/raw` hit the path routes with 501; `/docs/raw`, `/files/` and `/docs/a` give 404. The five samples of `scripts/matrix-ir.sh` and `cargo test` (Windows) pass. This resolves the earlier "multi-segment parameters unchecked".
+- Limits: one path parameter per route. Express `*`, Spring `**` and Laravel parameters widened with `where` are not supported (nor checked). Integer type constraints are not enforced.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残る未対応は Express の `*` や Spring の `**` の扱い、Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Still open: Express `*` and Spring `**`, converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
