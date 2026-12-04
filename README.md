@@ -1645,3 +1645,24 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は幅の指定がある `scanf("%31s", ...)` と `%c` の読み込みへの対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `scanf("%31s", ...)` with a width, and reading with `%c`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 C の scanf の %c と幅指定を変換 / scanf %c and widths
+
+**日本語**
+- `c2py` と `c2go` が、`scanf("%c", &c)`、`scanf(" %c", &c)`、`scanf("%31s", v)` を変換します(単独の文と `== 1` の `while`・`if`)。幅は C と同じくバイト数で、残りは次の読み込みに残ります。
+- 安全のため、プログラム中の `scanf` がすべて1項目の `%c`・`%s` の形のときだけ変換します。
+- 不具合を修正: `printf("op=%c", op)` のように文字列の中に `変数名=` があると、書き込みと誤って判定し、`char` の変数が変換されませんでした。
+- 実測: 見本 `scanc.c`(幅を超える語、日本語、空の入力を含む)で、gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 未対応: 数値の `scanf` と `%c`・幅指定を混ぜるプログラム、1回で複数項目を読む形、`%[`、`!= 1` の条件。
+
+**English**
+- `c2py` and `c2go` now convert `scanf("%c", &c)`, `scanf(" %c", &c)` and `scanf("%31s", v)` (plain statements and `while` or `if` with `== 1`). Widths count bytes as in C, and the rest stays for the next read.
+- For safety, this applies only when every `scanf` in the program is a single `%c` or `%s` item.
+- Bug fixed: text such as `printf("op=%c", op)` was mistaken for a write to the variable, so the `char` variable was not converted.
+- Verified: for the sample `scanc.c` (over-width words, Japanese text, empty input), gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Unsupported: mixing numeric `scanf` with `%c` or widths, several items in one call, `%[`, and `!= 1` conditions.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `struct` を使う C の `c2py`・`c2go` の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check `c2py` and `c2go` on C using `struct`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

@@ -321,6 +321,7 @@ fn wrap_char_writes(unit: &str, v: &str, decl: &Regex) -> Option<String> {
     let write = Regex::new(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
     let assign = Regex::new(&format!(r"^([ \t]*){v}[ \t]*([-+*]?)=[ \t]*([^=;][^;]*);([ \t\r]*(?://.*)?)$")).unwrap();
     let step = Regex::new(&format!(r"^([ \t]*)(?:{v}[ \t]*(\+\+|--)|(\+\+|--)[ \t]*{v})[ \t]*;([ \t\r]*(?://.*)?)$")).unwrap();
+    let text = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
     let lines: Option<Vec<String>> = unit
         .split('\n')
         .map(|l| {
@@ -329,7 +330,7 @@ fn wrap_char_writes(unit: &str, v: &str, decl: &Regex) -> Option<String> {
                     Some(init) => format!("{}int {v} = pl_char({});{}", &d[1], init.as_str(), &d[4]),
                     None => format!("{}int {v};{}", &d[1], &d[4]),
                 })
-            } else if !write.is_match(l) || l.trim_start().starts_with("for") {
+            } else if !write.is_match(&text.replace_all(l, "\x22\x22")) || l.trim_start().starts_with("for") {
                 Some(l.to_string())
             } else if let Some(a) = assign.captures(l) {
                 let value = if a[2].is_empty() { a[3].to_string() } else { format!("{v} {} ({})", &a[2], &a[3]) };
@@ -475,6 +476,65 @@ fn lower_scan_words(src: &str) -> String {
         }
         let number = Regex::new(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
         out = number.replace_all(&out, format!("pl_stoi({v})").as_str()).replace(&c[0], &format!("const char *{v} = \"\";"));
+    }
+    out
+}
+
+/// `%c` や幅つきの `%31s` を読む `scanf` を、1 バイトずつ読む呼び出しにする。数値の `scanf` とは読み位置の
+/// 扱いが違うので、プログラム中の `scanf` がすべて 1 項目の `%c`・`%s` の形のときだけ変える。
+fn lower_byte_scans(src: &str) -> String {
+    let triggered = Regex::new(r#"\bscanf[ \t]*\([ \t]*" ?%(?:c|\d+s)""#).unwrap();
+    if !triggered.is_match(src) {
+        return src.to_string();
+    }
+    let call = r#"scanf[ \t]*\([ \t]*"( ?)%(c|\d*s)"[ \t]*,[ \t]*(&?)[ \t]*([A-Za-z_]\w*)[ \t]*\)"#;
+    let cond = Regex::new(&format!(r"(?m)^([ \t]*)(while|if)[ \t]*\([ \t]*{call}[ \t]*==[ \t]*1[ \t]*\)[ \t]*\{{[ \t\r]*$")).unwrap();
+    let plain = Regex::new(&format!(r"(?m)^([ \t]*){call}[ \t]*;[ \t\r]*$")).unwrap();
+    let mut words: Vec<String> = vec![];
+    let mut bad = false;
+    // (読めるかを調べる式, 読む代入)
+    let mut read = |space: &str, conv: &str, amp: &str, v: &str| {
+        if (conv == "c") != (amp == "&") {
+            bad = true;
+        }
+        if conv == "c" {
+            let more = if space.is_empty() { "pl_more()" } else { "pl_skip()" };
+            (more, format!("{v} = pl_getchar();"))
+        } else {
+            words.push(v.to_string());
+            let width = conv.trim_end_matches('s');
+            let width = if width.is_empty() { "2147483647" } else { width };
+            ("pl_skip()", format!("{v} = pl_word({width});"))
+        }
+    };
+    let new = cond.replace_all(src, |c: &regex::Captures| {
+        let i = &c[1];
+        let (more, get) = read(&c[3], &c[4], &c[5], &c[6]);
+        if &c[2] == "while" {
+            format!("{i}while (1 == 1) {{\n{i}    if ({more} == 0) {{\n{i}        break;\n{i}    }}\n{i}    {get}")
+        } else {
+            format!("{i}if ({more} == 1) {{\n{i}    {get}")
+        }
+    });
+    let new = plain.replace_all(&new, |c: &regex::Captures| {
+        let i = &c[1];
+        let (more, get) = read(&c[2], &c[3], &c[4], &c[5]);
+        format!("{i}if ({more} == 1) {{\n{i}    {get}\n{i}}}")
+    });
+    let mut out = new.into_owned();
+    if bad || Regex::new(r"\bscanf[ \t]*\(").unwrap().is_match(&out) {
+        return src.to_string();
+    }
+    for v in words {
+        let decl = Regex::new(&format!(r"\bchar[ \t]+{v}[ \t]*\[[ \t]*\w+[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;")).unwrap();
+        let rest = decl.replace_all(&out, "");
+        let other = Regex::new(&format!(r"\b{v}[ \t]*\[|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
+        if other.is_match(&rest) {
+            return src.to_string();
+        }
+        let number = Regex::new(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
+        let new = number.replace_all(&out, format!("pl_stoi({v})").as_str());
+        out = decl.replace_all(&new, format!("const char *{v} = \"\";").as_str()).into_owned();
     }
     out
 }
@@ -635,7 +695,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_putchar(&lower_chars(src)))))))));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_byte_scans(&lower_putchar(&lower_chars(src))))))))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {

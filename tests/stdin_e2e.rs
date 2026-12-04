@@ -12,6 +12,8 @@ const GETC_INPUTS: [&str; 4] = ["abc 123\nde f9\n", "x日本語 7\n!残り EOF\n
 const FGETS_INPUTS: [&str; 4] = ["name\n 42x\n10\n123456789012\nend\nrest 1\nrest 2", "ab\n\n-3\n-4", "", "only"];
 /// words.c 用。全角の空白は区切りではない
 const WORD_INPUTS: [&str; 4] = ["taro 3\n a 12\tb\n\n7x end rest", "山田　太郎 5 一 二　三 4", "", "solo"];
+/// scanc.c 用。幅を超える語・空白の読み取り・日本語のバイト
+const SCANC_INPUTS: [&str; 4] = ["alexander\n + abcdef x y\tz ! longwordhere ok\n", "bo x 12 q!\n山田 太郎", "", "a"];
 /// 空・途中で切れる・改行と空白が混ざる入力
 const INPUTS: [&str; 4] = ["3 1.5\n1 2 3\n42\n", "2 2\n10\n\n   20", "", "4 1.0\n5\n"];
 
@@ -47,6 +49,7 @@ fn stdin_outputs_match() {
     compare("fgets", FGETS_INPUTS);
     compare("fgetsnull", FGETS_INPUTS);
     compare("words", WORD_INPUTS);
+    compare("scanc", SCANC_INPUTS);
 }
 
 fn compare(name: &str, inputs: [&str; 4]) {

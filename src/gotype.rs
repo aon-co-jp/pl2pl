@@ -81,6 +81,8 @@ impl<'a> Types<'a> {
         ("pl_chr", vec![Some(Ty::Int)], Ty::Str),
         ("pl_char", vec![Some(Ty::Int)], Ty::Int),
         ("pl_getchar", vec![], Ty::Int),
+        ("pl_skip", vec![], Ty::Int),
+        ("pl_word", vec![Some(Ty::Int)], Ty::Str),
         ("pl_more", vec![], Ty::Int),
         ("pl_fgets", vec![Some(Ty::Int)], Ty::Str),
         ("pl_chomp", vec![Some(Ty::Str)], Ty::Str),
