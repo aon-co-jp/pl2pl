@@ -78,18 +78,33 @@ use open_runo_poem_compat::{post, Json, Params, Request, Response, Route, Server
 
 #[open_runo_poem_compat_macro::handler]
 async fn run(req: Request, _params: Params) -> Response {
+    let mut res = answer(req).await;
+    res.headers_mut().insert("x-content-type-options", "nosniff".parse().expect("header"));
+    res
+}
+
+fn fail(code: &str, status: StatusCode) -> Response {
+    Json(serde_json::json!({"code": code})).into_response(status)
+}
+
+async fn answer(req: Request) -> Response {
     let body = match open_runo_poem_compat::body_limit::read_body_limited(req, 64 * 1024).await {
         Ok(b) => b,
         Err(r) => return r,
     };
     let v: serde_json::Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
-        Err(_) => return Json(serde_json::json!({"code": "invalid_argument"})).into_response(StatusCode::BAD_REQUEST),
+        Err(_) => return fail("invalid_argument", StatusCode::BAD_REQUEST),
     };
     let name = v.get("program").and_then(|x| x.as_str()).unwrap_or("");
-    match cobol_to_out::PROGRAMS.iter().find(|(n, _)| *n == name) {
-        Some((_, f)) => Json(serde_json::json!({"output": f()})).into_response(StatusCode::OK),
-        None => Json(serde_json::json!({"code": "not_found"})).into_response(StatusCode::NOT_FOUND),
+    let Some(&(_, program)) = cobol_to_out::PROGRAMS.iter().find(|(n, _)| *n == name) else {
+        return fail("not_found", StatusCode::NOT_FOUND);
+    };
+    // 変換したプログラムは同期処理なので別の場所で動かす。例外は500、30秒超は504(処理は残る)。
+    match tokio::time::timeout(std::time::Duration::from_secs(30), tokio::task::spawn_blocking(program)).await {
+        Ok(Ok(output)) => Json(serde_json::json!({"output": output})).into_response(StatusCode::OK),
+        Ok(Err(_)) => fail("internal", StatusCode::INTERNAL_SERVER_ERROR),
+        Err(_) => fail("deadline_exceeded", StatusCode::GATEWAY_TIMEOUT),
     }
 }
 
@@ -142,7 +157,7 @@ fn scaffold(t: Target, out: &Path, mods: &[String]) {
         if t == Target::RPoem {
             // 起動できるサーバー: POST /cobol_to.Program/Run {"program":"名前"} -> {"output":..}
             let rp = std::env::var("RPOEM_DIR").unwrap_or_else(|_| "../RPoem".into()).replace('\\', "/");
-            write(&out.join("Cargo.toml"), &format!("[package]\nname = \"cobol_to-out\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"cobol_to_out\"\npath = \"src/lib.rs\"\n\n[[bin]]\nname = \"cobol_to-server\"\npath = \"src/main.rs\"\n\n[dependencies]\nopen-runo-poem-compat = {{ path = \"{rp}/crates/open-runo-poem-compat\" }}\nopen-runo-poem-compat-macro = {{ path = \"{rp}/crates/open-runo-poem-compat-macro\" }}\nserde_json = \"1\"\ntokio = {{ version = \"1\", features = [\"rt-multi-thread\", \"macros\", \"net\"] }}\n"));
+            write(&out.join("Cargo.toml"), &format!("[package]\nname = \"cobol_to-out\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"cobol_to_out\"\npath = \"src/lib.rs\"\n\n[[bin]]\nname = \"cobol_to-server\"\npath = \"src/main.rs\"\n\n[dependencies]\nopen-runo-poem-compat = {{ path = \"{rp}/crates/open-runo-poem-compat\" }}\nopen-runo-poem-compat-macro = {{ path = \"{rp}/crates/open-runo-poem-compat-macro\" }}\nserde_json = \"1\"\ntokio = {{ version = \"1\", features = [\"rt-multi-thread\", \"macros\", \"net\", \"time\"] }}\n"));
             write(&out.join("src/main.rs"), SERVER_RS);
         } else {
             write(&out.join("Cargo.toml"), "[package]\nname = \"cobol_to-out\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n# 依存は使う側が追加する: cargo add tokio ; cargo add poem または axum\n");
