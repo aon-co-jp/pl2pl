@@ -3698,3 +3698,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残る未対応は Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Still open: converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
+
+
+## 2026-12-05 Go の骨組みを CI で確認 / The Go skeleton is now checked in CI
+
+**日本語**
+- `scripts/matrix-ir.sh` を追加。Flask・Django の見本を `pl2pl ir --format go` で出力し、`gofmt`・`go vet`・`go build`・起動のあと、501・404・413(分割送信)・`nosniff` を確かめる。web-matrix の CI に追加した。
+- 実測(WSL): 2見本とも成功。
+- 未対応: ルート本体の Go への変換。Java・PHP の見本の骨組みはこのスクリプトでは確認していない。
+
+**English**
+- Added `scripts/matrix-ir.sh`: it writes the Flask and Django samples with `pl2pl ir --format go`, runs `gofmt`, `go vet` and `go build`, starts the server and checks 501, 404, 413 (chunked) and `nosniff`. Added to the web-matrix CI.
+- Verified on WSL: both samples pass.
+- Unsupported: converting route bodies to Go. Skeletons from Java or PHP samples are not checked by this script.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残る未対応は Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Still open: converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
