@@ -283,6 +283,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     let mut code = 0;
     if st.backend == "go" && (j + py.len() + ph > 0 || (c == 0 && legacy.is_empty())) {
         eprintln!("go は COBOL とプログラムの橋渡し(C/C++/Fortran/Go/Python/PHP/Ruby/Perl)に対応です(Java・Web フレームワークの変換結果に Go 出力は未実装)。/ The go backend currently supports COBOL and the program bridge (C/C++/Fortran/Go/Python/PHP/Ruby/Perl); Go output for converted Java and web frameworks is not implemented yet.");
+        eprintln!("ルートの骨組みだけなら `pl2pl ir <dir> --format go --out <out>`(本体は未移植で 501)。/ For a route skeleton only: `pl2pl ir <dir> --format go --out <out>` (bodies are not ported; routes answer 501).");
         return 2;
     }
     if j + c + py.len() + ph > 0 || legacy.is_empty() {
