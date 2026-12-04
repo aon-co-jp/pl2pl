@@ -130,7 +130,7 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                 }
             }
             St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{}\n", ty_of.assign(lhs, op, rhs))),
-            St::For { var, from, to, incl, down, step } => {
+            St::For { var, from, to, incl, down, step, outer } => {
                 let cmp = match (down, incl) {
                     (false, false) => "<",
                     (false, true) => "<=",
@@ -143,7 +143,9 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                     (false, s) => format!("{var} += {}", ty_of.expr(s, Some(Ty::Int))),
                     (true, s) => format!("{var} -= {}", ty_of.expr(s, Some(Ty::Int))),
                 };
-                o.push_str(&format!("{ind}for {var} := int32({}); {var} {cmp} {}; {inc} {{\n", go_expr(from), ty_of.expr(to, Some(Ty::Int))));
+                // 外で宣言した変数はそのまま使う(`:=` だと別の変数になり、終了後の値が残らない)
+                let start = if *outer { format!("{var} = {}", ty_of.expr(from, Some(Ty::Int))) } else { format!("{var} := int32({})", go_expr(from)) };
+                o.push_str(&format!("{ind}for {start}; {var} {cmp} {}; {inc} {{\n", ty_of.expr(to, Some(Ty::Int))));
                 d += 1;
             }
             St::While(c) => {

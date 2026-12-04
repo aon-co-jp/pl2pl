@@ -182,6 +182,10 @@ impl<'a> Types<'a> {
                 let p = prec(op);
                 let logic = matches!(*op, "&&" | "||");
                 let shift = matches!(*op, "<<" | ">>");
+                // Go は `& << >>` が `+ -` より強く、C と違う。元の文字列を使わず、木から括弧を付け直す
+                if matches!(*op, "<<" | ">>" | "&" | "|" | "^") {
+                    *changed = true;
+                }
                 let mixed = (l.1 == Some(Ty::Bool)) != (r.1 == Some(Ty::Bool));
                 if logic {
                     l = convert(l, Ty::Bool, changed);

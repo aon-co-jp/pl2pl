@@ -52,6 +52,8 @@ fn stdin_outputs_match() {
     compare("scanc", SCANC_INPUTS);
     compare("structs", INPUTS);
     compare("enums", INPUTS);
+    compare("bits", INPUTS);
+    compare("loopvar", INPUTS);
 }
 
 fn compare(name: &str, inputs: [&str; 4]) {

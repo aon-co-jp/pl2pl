@@ -355,11 +355,13 @@ struct Block {
     names: Vec<String>,
     loop_var: Option<String>,
     empty: bool,
+    /// ループが最後まで回ったときに足す行。
+    after: Option<String>,
 }
 
 impl Block {
     fn new(loop_var: Option<String>) -> Self {
-        Block { names: loop_var.iter().cloned().collect(), loop_var, empty: true }
+        Block { names: loop_var.iter().cloned().collect(), loop_var, empty: true, after: None }
     }
 }
 
@@ -498,6 +500,27 @@ fn range(from: &str, to: &str, incl: bool, down: bool, step: &str, c: &mut Ctx) 
     })
 }
 
+/// `sts[0]` の繰り返しが終わった後で `var` を使うか。
+fn used_after(sts: &[St], var: &str) -> bool {
+    let mut depth = 0usize;
+    let mut end = sts.len();
+    for (i, s) in sts.iter().enumerate() {
+        match s {
+            St::For { .. } | St::While(_) | St::WhileRead { .. } | St::If(_) => depth += 1,
+            St::End => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    end = i;
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let word = regex::Regex::new(&format!(r"\b{var}\b")).unwrap();
+    sts.iter().skip(end + 1).any(|s| word.is_match(&format!("{s:?}")))
+}
+
 fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: bool, c: &mut Ctx, rep: &mut Vec<String>) -> String {
     let sts: &[St] = &mini::guard_bounds(sts, tag, rep);
     let mut o = String::new();
@@ -511,10 +534,16 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
         };
         let top = blocks.len() - 1;
         match s {
-            St::For { var, from, to, incl, down, step } => {
+            St::For { var, from, to, incl, down, step, outer } => {
                 c.vars.insert(var.clone(), Ty::Int);
                 let r = range(from, to, *incl, *down, step, c);
                 blocks[top].empty = false;
+                // C では終了後もループの変数が「条件を外れた値」になる。Python の range はそうならないので補う
+                let nested = blocks.iter().any(|b| b.loop_var.is_some());
+                let after = r.as_ref().filter(|_| *outer && (nested || used_after(&sts[i..], var))).map(|r| {
+                    let v = py_name(var);
+                    format!("{v} = {r}.start + len({r}) * {r}.step")
+                });
                 match r {
                     Some(r) => o.push_str(&format!("{ind}for {} in {r}:\n", py_name(var))),
                     None => {
@@ -523,7 +552,9 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
                         o.push_str(&format!("{ind}for _ in _todo(\"TODO({tag}): for range\"):\n"));
                     }
                 }
-                blocks.push(Block::new(Some(var.clone())));
+                let mut b = Block::new(Some(var.clone()));
+                b.after = after;
+                blocks.push(b);
             }
             St::WhileRead { vars } => {
                 blocks[top].empty = false;
@@ -559,10 +590,15 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
                 if blocks.len() == 1 {
                     continue;
                 }
-                if blocks.pop().is_some_and(|b| b.empty) {
+                let done = blocks.pop();
+                if done.as_ref().is_some_and(|b| b.empty) {
                     o.push_str(&format!("{ind}pass\n"));
                 }
                 let ind = "    ".repeat(blocks.len());
+                if let Some(after) = done.and_then(|b| b.after) {
+                    // `break` で抜けたときは、そのときの値が残る
+                    o.push_str(&format!("{ind}else:\n{ind}    {after}\n"));
+                }
                 match s {
                     St::ElseIf(cond) => {
                         let e = expr(cond, c).map(|e| e.0).unwrap_or_else(|| {
