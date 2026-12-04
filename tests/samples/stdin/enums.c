@@ -26,6 +26,8 @@ int main(void) {
     enum color d;
     mode m = AUTO;
     int i;
+    int slot[LIMIT] = {4, 5};
+    printf("%d %d %d\n", slot[0], slot[LIMIT - 1], slot[1] + BLACK - BLUE);
 
     for (i = 0; i < LIMIT; i++) {
         c = next(c);

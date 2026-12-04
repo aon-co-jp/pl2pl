@@ -214,7 +214,7 @@ const PL_ARG: &str = "\nfunc pl_arg(i int32) string {\n\treturn os.Args[i]\n}\n"
 const PL_ATOI: &str = "\n// C の atoi と同じく、先頭の数字だけを読む(読めなければ 0)\nfunc pl_atoi(i int32) int32 {\n\ts := strings.TrimLeft(os.Args[i], \" \\t\\n\")\n\tn := 0\n\tfor n < len(s) && (s[n] >= '0' && s[n] <= '9' || n == 0 && (s[n] == '+' || s[n] == '-')) {\n\t\tn++\n\t}\n\tv, _ := strconv.ParseInt(s[:n], 10, 32)\n\treturn int32(v)\n}\n";
 const PL_ATOF: &str = "\n// C の atof と同じく、数として読める先頭部分を使う(読めなければ 0)\nfunc pl_atof(i int32) float64 {\n\ts := strings.TrimLeft(os.Args[i], \" \\t\\n\")\n\tfor n := len(s); n > 0; n-- {\n\t\tif v, err := strconv.ParseFloat(s[:n], 64); err == nil {\n\t\t\treturn v\n\t\t}\n\t}\n\treturn 0\n}\n";
 
-fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let mut u = Uses::default();
     let mut funcs = String::new();
     let sigs = Types::signatures(&units);
@@ -229,7 +229,8 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
             Some(t) if !main => format!(" {}", go_ty(t)),
             _ => String::new(),
         };
-        let ty_of = Types::new(&sigs, &params, if main { None } else { ret }, &sts);
+        let mut ty_of = Types::new(&sigs, &params, if main { None } else { ret }, &sts);
+        ty_of.constants(consts);
         let b = body(&sts, name, tag, main, &ty_of, &mut u, rep);
         funcs.push_str(&format!("\nfunc {n}({ps}){r} {{\n{b}}}\n"));
     }
@@ -251,6 +252,13 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         o.push_str("\nimport (\n");
         for i in imports {
             o.push_str(&format!("\t\"{i}\"\n"));
+        }
+        o.push_str(")\n");
+    }
+    if !consts.is_empty() {
+        o.push_str("\n// enum\nconst (\n");
+        for (n, v) in consts {
+            o.push_str(&format!("\t{n} = {v}\n"));
         }
         o.push_str(")\n");
     }
@@ -325,11 +333,11 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
 }
 
 pub fn c2go(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::c_program(&mini::lower_args(src), name, rep), name, "c2go", rep)
+    emit(mini::c_program(&mini::lower_args(src), name, rep), &mini::enum_constants(src), name, "c2go", rep)
 }
 
 pub fn rust2go(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::rust_program(src, name, rep), name, "rust2go", rep)
+    emit(mini::rust_program(src, name, rep), &[], name, "rust2go", rep)
 }
 
 #[cfg(test)]
