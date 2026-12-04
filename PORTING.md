@@ -3482,3 +3482,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Python(Flask・Django)の web 出力を起動まで確かめる総当たり。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: a matrix that starts the Python (Flask, Django) web outputs. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 Python の変換出力に本文の上限と nosniff、総当たりを追加 / Safety defaults for Python outputs and a Python matrix
+
+**日本語**
+- 確認で見つかった不足: 2FastAPI が出す FastAPI / RFastAPI のアプリに、本文の上限と `nosniff` がありませんでした(100KB の本文が 200)。
+- 2FastAPI(`2460f6e`)で修正。本文は 64KiB まで(超過は 413、分割送信も同じ)、`nosniff` を付ける。大きいアップロードは環境変数 `MAX_BODY` で変えられます。入口の最上位に `app = FastAPI(...)` が無い場合は追加せず警告します。試験は WSL で73件成功。
+- pl2pl(`10349ae`)に `scripts/matrix-python.sh` を追加。Flask と Django の小さな見本 × 6出力先で、`/hello`・`/add/4` の応答と 100KB の本文の 413 を確認します。手元で12通り、CI(web-matrix)は全ステップ成功。
+- 未確認: 2FastAPI の CI の macOS の一部は実行待ち。RFastAPI の出力は拡張を使わず FastAPI として起動して確認。Flask の POST の例は Poem / RPoem では未移植の 501 です。
+
+**English**
+- Gap found: the FastAPI / RFastAPI apps emitted by 2FastAPI had no body limit and no `nosniff` (a 100 KB body returned 200).
+- Fixed in 2FastAPI (`2460f6e`): bodies up to 64 KiB (413, chunked too) and `nosniff`; set `MAX_BODY` for larger uploads. Without a top-level `app = FastAPI(...)` nothing is added and a warning is reported. 73 tests pass on WSL.
+- Added `scripts/matrix-python.sh` to pl2pl (`10349ae`): small Flask and Django samples with six backends, checking `/hello`, `/add/4` and 413 for a 100 KB body. All 12 pass locally and every step of the web-matrix CI succeeds.
+- Unverified: some macOS jobs of the 2FastAPI CI are still queued. The RFastAPI output was started as plain FastAPI, without the extension. The Flask POST example is unported (501) with Poem / RPoem.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2FastAPI`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は 2FastAPI の残りの CI の確認と、Python の web 出力の使い方の README を pl2pl が書くようにすること。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `2FastAPI`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: check the remaining 2FastAPI CI jobs and make pl2pl write a README for Python web outputs. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
