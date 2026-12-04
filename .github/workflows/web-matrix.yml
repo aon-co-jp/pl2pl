@@ -74,6 +74,9 @@ jobs:
           export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
           export PL2PL="$HOME/bin/pl2pl" RPOEM_DIR="$GITHUB_WORKSPACE/RPoem" CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-python-target"
           bash pl2pl/scripts/matrix-python.sh
+      - name: ir の Go の骨組み
+        if: success() || failure()
+        run: PL2PL="$HOME/bin/pl2pl" bash pl2pl/scripts/matrix-ir.sh
       - name: DB 指定と画面なしの組み合わせ
         if: success() || failure()
         run: |
