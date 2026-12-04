@@ -87,3 +87,11 @@ def test_spark():
     c = load("spark")
     assert c.get("/hi/Bob").json() == "Hi Bob" or c.get("/hi/Bob").text == "Hi Bob"
     assert c.get("/add", params={"a": "2", "b": "5"}).json() in ("7", 7)
+
+
+def test_safety_body_limit_and_nosniff():
+    c = load("spring")
+    big = c.post("/api/users/sum", content=b"[" + b"1," * 60000 + b"1]", headers={"content-type": "application/json"})
+    assert big.status_code == 413 and big.headers["x-content-type-options"] == "nosniff"
+    ok = c.post("/api/users/sum", json=[1, 2])
+    assert ok.json() == 3 and ok.headers["x-content-type-options"] == "nosniff"

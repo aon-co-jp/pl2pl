@@ -292,13 +292,15 @@ pub fn generate(p: &Project, target: &str, name: &str) -> Out {
     files.push(("controllers.py".into(), format!("{}{}\n", header(&ctrl.uses, &["from fastapi import HTTPException", "from java_rt import *", "from models import *", "from services import *"]), ctrl.lines.join("\n"))));
     let app_title = name.replace('"', "");
     let mut m = header(&main_m.uses, &["from fastapi import Body, Cookie, FastAPI, Form, Header, HTTPException, Query, Request", "from fastapi.responses import PlainTextResponse", "from java_rt import *", "from models import *", "from services import *", "from controllers import *"]);
-    m.push_str(&format!("app = FastAPI(title=\"{app_title}\")\n\n"));
+    // 本文の上限と nosniff は safety.py
+    m.push_str(&format!("from safety import protect\n\napp = FastAPI(title=\"{app_title}\")\nprotect(app)\n\n"));
+    files.push(("safety.py".into(), include_str!("safety.py").to_string()));
     m.push_str(&main_m.lines.join("\n"));
     m.push('\n');
     files.push(("main.py".into(), m));
     files.push(("requirements.txt".into(), format!("fastapi\nuvicorn\npydantic>=2{}\n", if target == "rfastapi" { "\nrfastapi" } else { "" })));
     if target == "rfastapi" {
-        files.push(("run_rfastapi.py".into(), "import rfastapi\nimport uvicorn\nfrom main import app\n\nrfastapi.accelerate(app)  # 全ルートの登録後に呼ぶ\n\nif __name__ == \"__main__\":\n    uvicorn.run(app, host=\"0.0.0.0\", port=8000)\n".into()));
+        files.push(("run_rfastapi.py".into(), "import rfastapi\nimport uvicorn\nfrom main import app\n\nrfastapi.accelerate(app)  # 全ルートの登録後に呼ぶ\n\nif __name__ == \"__main__\":\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n".into()));
     }
     Out { files, warnings, todo_count: todo }
 }

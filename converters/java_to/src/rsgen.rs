@@ -311,14 +311,15 @@ pub fn generate(units: &[crate::parse::Unit], endpoints: &[Endpoint], target: &s
     let main_rs = if rpoem {
         let vs: Vec<String> = verbs.into_iter().collect();
         format!(
-            "//! Java_to が生成した骨組み(rpoem)。ルーティングとパスパラメータの型は写してあり、本体は単純な return 以外 TODO。\n#![allow(unused_variables, unused_imports, dead_code)]\nuse open_runo_poem_compat::{{{}, Json, Params, Request, Response, Route, Server, StatusCode, TcpListener}};\n\n{structs}{handlers}\n#[tokio::main]\nasync fn main() {{\n    let app = Route::new()\n{route_lines};\n{cpu}    let (addr, handle) = Server::new(TcpListener::bind(([0, 0, 0, 0], 3000))).run(app).await.expect(\"bind :3000\");\n    println!(\"listening on {{addr}}\");\n    handle.await.ok();\n}}\n",
+            "//! Java_to が生成した骨組み(rpoem)。ルーティングとパスパラメータの型は写してあり、本体は単純な return 以外 TODO。\n#![allow(unused_variables, unused_imports, dead_code)]\nuse open_runo_poem_compat::{{{}, Json, Params, Request, Response, Route, Server, StatusCode, TcpListener}};\n\n{structs}{handlers}\n#[tokio::main]\nasync fn main() {{\n    let app = Route::new()\n{route_lines};\n{cpu}    let (addr, handle) = Server::new(TcpListener::bind(([127, 0, 0, 1], 3000))).run(app).await.expect(\"bind :3000\");\n    println!(\"listening on {{addr}}\");\n    handle.await.ok();\n}}\n",
             vs.join(", ")
         )
     } else {
         let vs: Vec<String> = verbs.into_iter().collect();
         format!(
-            "//! Java_to が生成した骨組み(poem)。ルーティングと型は写してあり、本体は単純な return 以外 TODO。\n#![allow(unused_variables, unused_imports, dead_code)]\nuse poem::{{{}, handler, listener::TcpListener, web::{{Json, Path, Query}}, Request, Route, Server}};\nuse serde_json::{{json, Value}};\n\n{structs}{handlers}\n#[tokio::main]\nasync fn main() -> Result<(), std::io::Error> {{\n{cpu}    let app = Route::new()\n{route_lines};\n    Server::new(TcpListener::bind(\"0.0.0.0:3000\")).run(app).await\n}}\n",
-            vs.join(", ")
+            "//! Java_to が生成した骨組み(poem)。ルーティングと型は写してあり、本体は単純な return 以外 TODO。\n#![allow(unused_variables, unused_imports, dead_code)]\nuse poem::{{{}, handler, listener::TcpListener, web::{{Json, Path, Query}}, Request, Route, Server}};\nuse serde_json::{{json, Value}};\n\n{structs}{handlers}\n{guard}#[tokio::main]\nasync fn main() -> Result<(), std::io::Error> {{\n{cpu}    let app = Route::new()\n{route_lines};\n    Server::new(TcpListener::bind(\"127.0.0.1:3000\")).run(poem::EndpointExt::around(app, guard)).await\n}}\n",
+            vs.join(", "),
+            guard = include_str!("poem_guard.rs.txt").replace('\r', "")
         )
     };
     let main_rs = if routes.is_empty() { main_rs.replace("Route::new()\n;", "Route::new();") } else { main_rs };
