@@ -973,6 +973,13 @@ fn c_program_units(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
 
 /// Rust のプログラム全体を関数ごとに読む。関数末尾の式は `return` にする。
 pub(crate) fn rust_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
+    let from = rep.len();
+    let units = rust_program_units(src, name, rep);
+    original_lines(src, &mut rep[from..]);
+    units
+}
+
+fn rust_program_units(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let units = rust_units(src);
     if units.len() < 2 {
         return vec![("main".to_string(), vec![], None, parse_rust(src, name, rep))];
@@ -1317,10 +1324,50 @@ fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
     next
 }
 
+/// 丸括弧が閉じていない行(複数行にわたる条件や呼び出し)は、閉じる行までを 1 行にまとめる。
+/// ブロックコメントが関わる行と、20 行を超えて閉じないものはまとめない。
+fn join_conditions(src: &str) -> Vec<String> {
+    let open = |l: &str| {
+        let c = bare_code(l);
+        c.matches('(').count() as i32 - c.matches(')').count() as i32
+    };
+    let lines: Vec<&str> = src.lines().collect();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < lines.len() {
+        let mut depth = open(lines[i]);
+        let mut end = i;
+        let comment = |l: &str| l.contains("/*") || l.contains("*/") || l.trim_start().starts_with('*');
+        while depth > 0 && end + 1 < lines.len() && end - i < 20 && !comment(lines[end]) {
+            end += 1;
+            depth += open(lines[end]);
+        }
+        if depth == 0 && end > i && !comment(lines[end]) {
+            // 行末の `//` コメントは、つなぐ前に落とす
+            let mut joined = strip_comment(lines[i]);
+            for l in &lines[i + 1..=end] {
+                joined = format!("{joined} {}", strip_comment(l).trim());
+            }
+            out.push(joined);
+            i = end + 1;
+        } else {
+            out.push(lines[i].to_string());
+            i += 1;
+        }
+    }
+    out
+}
+
+/// 文字列の外にある行末の `//` コメントを除く。
+fn strip_comment(l: &str) -> String {
+    let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|//.*"#).unwrap();
+    token.replace_all(l, |c: &regex::Captures| if c[0].starts_with("//") { String::new() } else { c[0].to_string() }).trim_end().to_string()
+}
+
 /// 波括弧を省いた `if`・`else`・`for`・`while` の本体を波括弧で囲む。省いたままだと、
 /// 条件の行だけが TODO になり、本体が無条件に実行される出力になってしまう。
 fn add_braces(src: &str) -> String {
-    let lines: Vec<String> = src.lines().map(str::to_string).collect();
+    let lines = join_conditions(src);
     let mut out = vec![];
     let mut i = 0;
     while i < lines.len() {
@@ -3003,6 +3050,13 @@ pub fn rust2c_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
 }
 
 pub fn rust2c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let from = rep.len();
+    let files = rust2c_converted(src, name, rep);
+    original_lines(src, &mut rep[from..]);
+    files
+}
+
+fn rust2c_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     if let Some(c) = rust2c_units(src, name, rep) {
         return vec![(format!("{}.c", base(name)), c)];
     }
@@ -3018,6 +3072,13 @@ pub fn rust2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Stri
 }
 
 fn rust2f_files(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let from = rep.len();
+    let files = rust2f_converted(src, name, rep);
+    original_lines(src, &mut rep[from..]);
+    files
+}
+
+fn rust2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     if let Some(c) = rust2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
     }
@@ -3046,6 +3107,15 @@ mod tests {
         let mut r = vec![];
         c2f(src, "n.c", &mut r);
         assert!(r.iter().any(|x| x.starts_with("n.c:9:") && x.contains("foo(&i);")), "{r:?}");
+    }
+    #[test]
+    fn rust_report_lines_point_at_the_original_source() {
+        let src = "fn twice(x: i32) -> i32 {\n    x * 2\n}\nfn main() {\n    let v = vec![1];\n    println!(\"{}\", twice(2));\n}\n";
+        for convert in [rust2c, rust2f] {
+            let mut r = vec![];
+            convert(src, "n.rs", &mut r);
+            assert!(r.iter().any(|x| x.starts_with("n.rs:5:") && x.contains("vec!")), "{r:?}");
+        }
     }
     #[test]
     fn c2f_todo_kept() {
