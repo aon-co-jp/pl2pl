@@ -67,3 +67,10 @@ jobs:
           export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
           export PL2PL="$HOME/bin/pl2pl" RPOEM_DIR="$GITHUB_WORKSPACE/RPoem" CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-java-target"
           bash pl2pl/scripts/matrix-java.sh
+      - name: Python(Flask・Django)の見本の総当たり
+        if: success() || failure()
+        run: |
+          "$HOME/venv/bin/pip" install --quiet "git+https://github.com/aon-co-jp/2FastAPI" "git+https://github.com/aon-co-jp/2Poem"
+          export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
+          export PL2PL="$HOME/bin/pl2pl" RPOEM_DIR="$GITHUB_WORKSPACE/RPoem" CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-python-target"
+          bash pl2pl/scripts/matrix-python.sh
