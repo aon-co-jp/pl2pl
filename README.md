@@ -3158,3 +3158,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡しのスクリプトが相対パスで読むデータファイルの扱いの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check how data files read by relative path in bridged scripts are handled. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 橋渡しのプログラムが相対パスのデータファイルを読めるように / Bridged programs can read data files by relative path
+
+**日本語**
+- 不具合: `pl2pl web` の橋渡しでは、元のプログラムがサーバーのフォルダーを作業場所にして動くため、ソースの隣に置いたデータファイルを開けませんでした。
+- 直した内容: `bin/名前` を小さな起動スクリプトにし、元のソースがある場所(`legacy/…`)を作業場所にして実行します(コンパイル結果は `bin/名前.bin`)。`txt`・`csv`・`tsv`・`dat`(1MiB 以下)は自動で写し、個数を表示します。
+- 注意: 秘密が入りやすい `json`・`.env` などは写しません。必要なら `legacy/` の同じ場所へ手で置いてください。プログラムが相対パスで書き出すファイルも `legacy/` の下にできます。
+- 実測(WSL): 空白を含むフォルダーの C・Python と、Go がデータファイルを読めること、別の場所から起動しても同じ結果になること、`.env` が写らないことを確認。C・C++・Fortran・Go・Python × 6つの backend の総当たり30通りが合格。pl2pl の試験は Windows と WSL で成功。
+- 未確認: PHP の実行(試験環境に PHP が無い)、今回の push の CI。
+
+**English**
+- Bug: in the `pl2pl web` bridge the original program ran with the server folder as its working directory, so it could not open data files kept next to its source.
+- Fix: `bin/name` is now a small launcher that runs from the folder of the original source (`legacy/…`); compiled output is `bin/name.bin`. `txt`, `csv`, `tsv` and `dat` files up to 1 MiB are copied automatically and counted in the output.
+- Note: files likely to hold secrets such as `json` and `.env` are not copied; place them by hand at the same path under `legacy/` if needed. Files a program writes by relative path also end up under `legacy/`.
+- Verified (WSL): C and Python in a folder with a space in its name, and Go, read their data files; the result is the same when started from another directory; `.env` is not copied. All 30 matrix combinations of C, C++, Fortran, Go and Python over six backends pass. pl2pl tests pass on Windows and WSL.
+- Unverified: running PHP (no PHP in the test environment) and the CI of this push.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡しの出力の README に使い方(build.sh、作業場所、写るファイル)を書き出すこと。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: write usage notes (build.sh, working directory, copied files) into a README in the bridge output. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
