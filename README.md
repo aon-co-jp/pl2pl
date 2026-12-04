@@ -2642,3 +2642,84 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` の大域変数と配列の確認です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。PHP の実行確認は php-cli の導入許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: checking `unsigned` globals and arrays. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese. Do not run PHP until installing php-cli is permitted.
+
+
+## 2026-12-04 言語・フレームワークの網羅の拡大と、画面の部品の選択 / Wider language and framework coverage, and front-end choices
+
+**日本語**
+
+追加したもの:
+- `pl2pl ir` がルート(メソッドとパス)を取り出せる対象を増やしました。Ruby(Rails・Sinatra)、Perl(Mojolicious::Lite・Dancer2)、Node.js(Express・Fastify・Koa・Hono の書き方、NestJS)、React Router、Next.js、Go(Gin・Echo・Fiber・chi・net/http)、Rust(axum・Actix・Rocket・Poem)、Reaxt のページ、C#(ASP.NET Core)、F#(Giraffe・Saturn・Falco)、C++ / VC++ の書き方(Crow・Drogon・Oat++・cpp-httplib)、Mojo / RMojo(デコレーター形式)、Django の `urls.py`、Connect / gRPC の `.proto`(RPoem / RPoRea の呼び出し)。
+- `pl2pl web` で画面の部品を選べます: `--html html5|rhtml`、`--css css3|rcss`、`--script typescript|rtypescript|javascript`、`--ui bootstrap|rbootstrap`(`--frontend bootstrap-ts` のとき)。`rjavascript` は実装がまだ無いので選べません。
+- RCSS の `serialize` の公開漏れを直しました(RCSS `d15a7d5`)。
+
+現在の対応表:
+
+| 言語 | ルート抽出(`ir`) | コードの変換 | そのまま呼ぶ橋渡し(`web`) |
+|---|---|---|---|
+| C | なし(決まった書き方が無い) | Rust・Go・Python・Fortran・C++(単純なもの) | あり |
+| C++ / VC++ | Crow・Drogon・Oat++・cpp-httplib | C(単純なもの)。`.vcxproj` は未対応 | あり(g++。MSVC は未確認) |
+| C# / F# | ASP.NET Core / Giraffe・Saturn・Falco | 未対応 | 未対応 |
+| COBOL | なし | COBOL_to で Rust・Python | あり |
+| Fortran | なし | C・Rust(単純なもの) | あり |
+| Rust | axum・Actix・Rocket・Poem・Reaxt | C・Fortran・Go・Python(単純なもの) | 出力先(axum・Poem・RPoem・RPoRea) |
+| Python | Flask・FastAPI・RFastAPI・Django | 2FastAPI・2Poem へ振り分け | あり。出力先は FastAPI・RFastAPI |
+| Java | Spring・JAX-RS・Servlet・Spark | Java_to へ振り分け | 未対応 |
+| PHP | Laravel・Symfony | FastAPI の骨組み | あり(実行は未確認) |
+| Ruby / Perl | Rails・Sinatra / Mojolicious::Lite・Dancer2 | 未対応 | 未対応 |
+| JavaScript / TypeScript | Express 形式・NestJS・React Router・Next.js | 2RPoRea(別ツール、骨組みと静的な画面) | 未対応 |
+| Go | Gin・Echo・Fiber・chi・net/http | 未対応(出力先にはできる) | あり |
+| Mojo / RMojo | デコレーター形式 | 未対応 | 未対応 |
+
+実測:
+- 単体121件と通し試験が WSL で成功、Windows の `cargo test` も成功。
+- `tests/samples/routes` の見本から18件のルートを取り出し、生成した FastAPI の `main.py` は `py_compile` を通りました。
+- 4つの R 版をすべて選んで生成したアプリを WSL でビルドし、呼び出しと画面(200)、`app.js` の配信を確認。`app.js` は `node --check` を通りました。
+
+正直な制限:
+- ルート抽出は行単位の正規表現です。取り出すのはメソッドとパスだけで、本体は TODO。実際の大きなプロジェクトでは未確認です。生成した FastAPI を FastAPI 上で起動する確認もしていません(その環境が無いため)。
+- RBootStrap に無いクラス(`form-control`・`input-group`・`h3`・`my-3`・`py-4`)は見た目が付きません(実行時に表示します)。ブラウザでの見た目は目視していません。
+- 「すべての言語とフレームワークの相互変換」はできていません。上の表の「未対応」が残りです。
+
+調査: GitHub のスター数(2026-12-04、`gh api`)の例は Next.js 14.4万、Django 9.2万、Gin 9.0万、Laravel 8.6万、Spring Boot 8.2万、NestJS 7.7万、Flask 7.5万、Express 7.0万、Rails 5.9万。利用状況は [Stack Overflow Developer Survey 2025](https://survey.stackoverflow.co/2025/technology/) の検索結果も参考にしました。書き方の確認: [Giraffe の endpoint routing](https://hamy.xyz/blog/2023-01-fsharp-giraffe-endpoint-routing)・[Falco](https://github.com/FalcoFramework/Falco)・[Drogon](https://raw.githubusercontent.com/drogonframework/drogon/master/README.md)・[lightbug_http](https://builds.modular.com/packages/lightbug_http)。Crow・Oat++ の書き方は今回の検索では確認できていません。
+
+**English**
+
+Added:
+- `pl2pl ir` now extracts routes (method and path) from many more sources: Ruby (Rails, Sinatra), Perl (Mojolicious::Lite, Dancer2), Node.js (Express, Fastify, Koa and Hono styles, NestJS), React Router, Next.js, Go (Gin, Echo, Fiber, chi, net/http), Rust (axum, Actix, Rocket, Poem), Reaxt pages, C# (ASP.NET Core), F# (Giraffe, Saturn, Falco), C++ / VC++ styles (Crow, Drogon, Oat++, cpp-httplib), Mojo / RMojo (decorator style), Django `urls.py`, and Connect / gRPC `.proto` files (RPoem / RPoRea calls).
+- `pl2pl web` lets you choose front-end parts: `--html html5|rhtml`, `--css css3|rcss`, `--script typescript|rtypescript|javascript`, `--ui bootstrap|rbootstrap` (with `--frontend bootstrap-ts`). `rjavascript` cannot be selected because it has no implementation yet.
+- Fixed RCSS not exporting its `serialize` module (RCSS `d15a7d5`).
+
+Current support:
+
+| Language | Route extraction (`ir`) | Code conversion | Run-as-is bridge (`web`) |
+|---|---|---|---|
+| C | none (no standard style) | Rust, Go, Python, Fortran, C++ (simple code) | yes |
+| C++ / VC++ | Crow, Drogon, Oat++, cpp-httplib | C (simple code); `.vcxproj` unsupported | yes (g++; MSVC unverified) |
+| C# / F# | ASP.NET Core / Giraffe, Saturn, Falco | no | no |
+| COBOL | none | Rust and Python via COBOL_to | yes |
+| Fortran | none | C, Rust (simple code) | yes |
+| Rust | axum, Actix, Rocket, Poem, Reaxt | C, Fortran, Go, Python (simple code) | output target (axum, Poem, RPoem, RPoRea) |
+| Python | Flask, FastAPI, RFastAPI, Django | delegated to 2FastAPI / 2Poem | yes; FastAPI and RFastAPI are output targets |
+| Java | Spring, JAX-RS, Servlet, Spark | delegated to Java_to | no |
+| PHP | Laravel, Symfony | FastAPI skeleton | yes (running it unverified) |
+| Ruby / Perl | Rails, Sinatra / Mojolicious::Lite, Dancer2 | no | no |
+| JavaScript / TypeScript | Express style, NestJS, React Router, Next.js | 2RPoRea (separate tool: skeleton and static UI) | no |
+| Go | Gin, Echo, Fiber, chi, net/http | no (it is an output target) | yes |
+| Mojo / RMojo | decorator style | no | no |
+
+Verified:
+- 121 unit tests and the end-to-end tests pass on WSL; `cargo test` also passes on Windows.
+- 18 routes were extracted from `tests/samples/routes`; the generated FastAPI `main.py` passes `py_compile`.
+- An app generated with all four R implementations selected was built on WSL; the call, the page (200) and `app.js` were served, and `app.js` passes `node --check`.
+
+Honest limits:
+- Route extraction uses line-based regular expressions. Only method and path are taken; bodies are TODO. Not tried on real large projects, and the generated FastAPI app was not started under FastAPI (not installed there).
+- Classes RBootStrap lacks (`form-control`, `input-group`, `h3`, `my-3`, `py-4`) get no styling (reported at run time). The look was not checked by eye in a browser.
+- Cross-conversion between every language and framework does not exist; the "no" cells above remain.
+
+Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k, Gin 90k, Laravel 86k, Spring Boot 82k, NestJS 77k, Flask 75k, Express 70k, Rails 59k. Usage was also informed by search results for the [Stack Overflow Developer Survey 2025](https://survey.stackoverflow.co/2025/technology/). Syntax references: [Giraffe endpoint routing](https://hamy.xyz/blog/2023-01-fsharp-giraffe-endpoint-routing), [Falco](https://github.com/FalcoFramework/Falco), [Drogon](https://raw.githubusercontent.com/drogonframework/drogon/master/README.md), [lightbug_http](https://builds.modular.com/packages/lightbug_http). Crow and Oat++ syntax were not confirmed by this search.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は対応表の「未対応」を順に埋めます(まず Ruby / C# / F# の出力骨組み、実プロジェクトでのルート抽出の確認、RBootStrap の不足クラス)。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。PHP の実行確認は php-cli の導入許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: fill the "no" cells in the support table (first output skeletons for Ruby / C# / F#, checking route extraction on real projects, missing RBootStrap classes). pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not run PHP until installing php-cli is permitted.
