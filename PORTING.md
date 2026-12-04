@@ -3808,3 +3808,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残る未対応は Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Still open: converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
+
+
+## 2026-12-05 Go の骨組み: Spring の ** は区切り0個にも一致 / Go skeleton: Spring ** also matches zero segments
+
+**日本語**
+- Java・Kotlin の `**` と `{*name}` を `{name*...}` にし、区切りが0個の URL にも一致させる。
+- 実測(WSL): `/spring`・`/spring/`・`/spring/x/y`・`/cap`・`/cap/p/q` は 501、`/springx`・`/static`・`/v`・`/one/info` は 404。`scripts/matrix-ir.sh` の5見本と `cargo test`(Windows)が成功。直前の「区切り0個は404」は Spring について解消(Express の `*` は従来どおり区切りが必要)。
+- 確認していないこと: 本物の Spring との突き合わせ。区切り0個の一致は CI のスクリプトでは確かめていない(手元の確認のみ)。
+
+**English**
+- Java and Kotlin `**` and `{*name}` become `{name*...}` and also match URLs with zero extra segments.
+- Verified on WSL: `/spring`, `/spring/`, `/spring/x/y`, `/cap` and `/cap/p/q` give 501; `/springx`, `/static`, `/v` and `/one/info` give 404. The five samples of `scripts/matrix-ir.sh` and `cargo test` (Windows) pass. This resolves the earlier zero-segment 404 for Spring (Express `*` still requires the segment).
+- Not checked: comparison against a real Spring server. Zero-segment matching is only checked locally, not by the CI script.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残る未対応は Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Still open: converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
