@@ -260,6 +260,18 @@ fn xlang_outputs_match() {
             Err(_) => eprintln!("未確認: {sub}({tool} がありません)"),
         }
     }
+    // ビット演算を Fortran の iand / ior / ieor / ishft へ
+    if have("gfortran") {
+        for (sub, file, compiler) in [("c2f", "fbits.c", "gcc"), ("rust2f", "rust_bitprec.rs", "rustc")] {
+            let src = s.join(file);
+            let e = t.join(format!("{sub}-bits-src"));
+            let args: &[&str] = if compiler == "gcc" { &["-std=c11"] } else { &["-O"] };
+            let want = ok(build(compiler, args, &src, &e), &e);
+            let d = convert(sub, &src, &t.join(format!("{sub}-bits")));
+            let e = t.join(format!("{sub}-bits-exe"));
+            check(sub, want, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
+        }
+    }
     let _ = std::fs::remove_dir_all(&t);
     assert!(bad.is_empty(), "xlang 通し試験の失敗:\n{}", bad.join("\n"));
 }

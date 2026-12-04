@@ -2133,6 +2133,110 @@ const RS_F64_F: &str = "contains\n  ! Rust の f64 の {} と同じ最短表記(
 
 // ---------------- 中間表現 → Fortran ----------------
 
+/// ビット演算を含む式を、Fortran の関数(`iand` など)を使う形にする。含まない式、読めない式は `None`。
+/// ほかの演算子は C の書き方のまま返し、呼び出し元で直す。
+fn f_bits(e: &str) -> Option<String> {
+    use crate::emit_py::Ex;
+    fn has(e: &Ex) -> bool {
+        match e {
+            Ex::Bin(op, l, r) => matches!(*op, "&" | "|" | "^" | "<<" | ">>") || has(l) || has(r),
+            Ex::Un(op, x) => *op == "~" || has(x),
+            Ex::Cast(_, x) => has(x),
+            Ex::Call(_, a) => a.iter().any(has),
+            _ => false,
+        }
+    }
+    fn level(op: &str) -> u8 {
+        match op {
+            "||" => 1,
+            "&&" => 2,
+            "==" | "!=" | "<" | ">" | "<=" | ">=" => 3,
+            "+" | "-" => 4,
+            _ => 5,
+        }
+    }
+    fn int(e: &Ex) -> Option<String> {
+        let comparison = matches!(e, Ex::Bin(op, ..) if matches!(level(op), 1..=3)) || matches!(e, Ex::Un("!", _));
+        // C の比較は 0 か 1 の整数。Fortran の論理値はそのままでは混ぜられない
+        let v = render(e)?;
+        Some(if comparison { format!("merge(1, 0, {v})") } else { v })
+    }
+    fn render(e: &Ex) -> Option<String> {
+        Some(match e {
+            Ex::Atom(a, _) => match a.strip_prefix("0x").or_else(|| a.strip_prefix("0X")) {
+                Some(h) => u32::from_str_radix(h.trim_end_matches(['l', 'L', 'u', 'U']), 16).ok().and_then(|v| i32::try_from(v).ok())?.to_string(),
+                None => a.replace("True", "true").replace("False", "false"),
+            },
+            Ex::Name(n) => n.clone(),
+            Ex::Call(f, a) => format!("{f}({})", a.iter().map(render).collect::<Option<Vec<_>>>()?.join(", ")),
+            Ex::Index(..) => return None,
+            Ex::Cast(t, x) => match t {
+                Ty::Double => format!("real({}, 8)", render(x)?),
+                Ty::Long => format!("int({}, 8)", render(x)?),
+                _ => format!("int({})", render(x)?),
+            },
+            Ex::Un("~", x) => format!("not({})", int(x)?),
+            Ex::Un("!", x) if is_bits(x) => format!("!({} != 0)", render(x)?),
+            Ex::Un(op, x) => match &**x {
+                Ex::Bin(..) => format!("{op}({})", render(x)?),
+                _ => format!("{op}{}", render(x)?),
+            },
+            Ex::Bin(op @ ("&&" | "||"), l, r) => {
+                let truth = |c: &Ex| -> Option<String> {
+                    let v = render(c)?;
+                    Some(if is_bits(c) {
+                        format!("{v} != 0")
+                    } else if matches!(c, Ex::Bin(o, ..) if level(o) < level(op)) {
+                        format!("({v})")
+                    } else {
+                        v
+                    })
+                };
+                format!("{} {op} {}", truth(l)?, truth(r)?)
+            }
+            Ex::Bin(op, l, r) => match *op {
+                "&" => format!("iand({}, {})", int(l)?, int(r)?),
+                "|" => format!("ior({}, {})", int(l)?, int(r)?),
+                "^" => format!("ieor({}, {})", int(l)?, int(r)?),
+                "<<" => format!("ishft({}, {})", int(l)?, int(r)?),
+                // C の符号つき整数の右シフトは算術シフト
+                ">>" => format!("shifta({}, {})", int(l)?, int(r)?),
+                "%" => format!("mod({}, {})", render(l)?, render(r)?),
+                _ => {
+                    let side = |c: &Ex, right: bool| -> Option<String> {
+                        let v = render(c)?;
+                        Some(match c {
+                            Ex::Bin(o, ..) if !matches!(*o, "&" | "|" | "^" | "<<" | ">>" | "%") && (level(o) < level(op) || (right && level(o) == level(op))) => format!("({v})"),
+                            _ => v,
+                        })
+                    };
+                    format!("{} {op} {}", side(l, false)?, side(r, true)?)
+                }
+            },
+        })
+    }
+    let tree = crate::emit_py::parse(e)?;
+    if !has(&tree) {
+        return None;
+    }
+    render(&tree)
+}
+
+/// 結果が整数のビット演算か。
+fn is_bits(e: &crate::emit_py::Ex) -> bool {
+    use crate::emit_py::Ex;
+    matches!(e, Ex::Bin("&" | "|" | "^" | "<<" | ">>", ..) | Ex::Un("~", _))
+}
+
+/// 条件の式。C はビット演算の結果が 0 でなければ真なので、Fortran では比較にする。
+fn f_cond(c: &str) -> String {
+    if crate::emit_py::parse(c).is_some_and(|e| is_bits(&e)) {
+        f_expr(&format!("({c}) != 0"))
+    } else {
+        f_expr(c)
+    }
+}
+
 /// C の `~x` を Fortran の `not(x)` へ。
 fn f_bit_not(e: &str) -> String {
     let mut s = e.to_string();
@@ -2161,7 +2265,7 @@ fn f_bit_not(e: &str) -> String {
 
 /// C の書き方の式を Fortran へ(演算子・小数リテラルを倍精度に・型変換)。
 pub fn f_expr(e: &str) -> String {
-    let mut s = e.to_string();
+    let mut s = f_bits(e).unwrap_or_else(|| e.to_string());
     s = Regex::new(r"\(\s*double\s*\)\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "real($1, 8)").to_string();
     s = Regex::new(r"\(\s*(?:long long|long)\s*\)\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "int($1, 8)").to_string();
     s = Regex::new(r"\(\s*int\s*\)\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "int($1)").to_string();
@@ -2240,14 +2344,14 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
             }
             St::WhileRead { .. } => {}
             St::While(c) => {
-                o.push_str(&format!("{ind}do while ({})\n", f_expr(c)));
+                o.push_str(&format!("{ind}do while ({})\n", f_cond(c)));
                 d += 1;
             }
             St::If(c) => {
-                o.push_str(&format!("{ind}if ({}) then\n", f_expr(c)));
+                o.push_str(&format!("{ind}if ({}) then\n", f_cond(c)));
                 d += 1;
             }
-            St::ElseIf(c) => o.push_str(&format!("{}else if ({}) then\n", "  ".repeat(d - 1), f_expr(c))),
+            St::ElseIf(c) => o.push_str(&format!("{}else if ({}) then\n", "  ".repeat(d - 1), f_cond(c))),
             St::Else => o.push_str(&format!("{}else\n", "  ".repeat(d - 1))),
             St::End => {
                 d = d.saturating_sub(1).max(1);
@@ -2424,7 +2528,7 @@ pub(crate) fn summary(rep: &mut Vec<String>, name: &str, sts: &[St], tag: &str) 
     }
 }
 
-/// Fortran の出力に残ったビット演算(`& | ^ << >>`)を知らせる。
+/// Fortran の出力に(読めない式などで)残ったビット演算(`& | ^ << >>`)を知らせる。
 fn report_f_bits(files: &[(String, String)], tag: &str, rep: &mut Vec<String>) {
     let text = Regex::new(r"'[^']*'|!.*").unwrap();
     let op = Regex::new(r"[\w)]\s*(?:&|\||\^|<<|>>)\s*[\w(~-]").unwrap();
