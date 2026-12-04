@@ -319,7 +319,7 @@ fn lower_chars(src: &str) -> String {
 }
 
 /// 関数の中の `unsigned`(32 ビット)の変数を `long` にし、書き込みのたびに下位 32 ビットを取る。
-/// 値が C と同じになると言える使い方だけの変数が対象で、それ以外は変えない(TODO のまま)。
+/// 値が C と同じになると言える使い方(書き込み、`printf`、`if`・`while` の条件)だけの変数が対象で、それ以外は変えない(TODO のまま)。
 fn lower_unsigned(src: &str) -> String {
     let strings = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
     let (mut out, mut unit, mut depth) = (Vec::<String>::new(), Vec::<&str>::new(), 0i32);
@@ -401,6 +401,10 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str]) -> Option<String> 
         };
         return Some(format!("{}{v} = {value};{}", &c[1], &c[5]));
     }
+    let condition = Regex::new(r"^([ \t]*(?:\}[ \t]*)?(?:else[ \t]+)?(?:if|while)[ \t]*\()(.*)(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
+    if let Some(c) = condition.captures(line) {
+        return Some(format!("{}{}{}", &c[1], unsigned_condition(&c[2], names, unit)?, &c[3]));
+    }
     // `printf` の引数は、変数そのものか `v / 7` のような形で、書式が `%u`・`%x`・`%X`・`%o` のものだけ
     let print = Regex::new(r#"^([ \t]*printf[ \t]*\([ \t]*)"((?:[^"\\]|\\.)*)"[ \t]*,(.*)\)[ \t]*;([ \t\r]*(?://.*)?)$"#).unwrap();
     let c = print.captures(line)?;
@@ -426,6 +430,46 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str]) -> Option<String> 
         s[0].to_string()
     });
     (ok && k == args.len()).then(|| format!("{}\"{format}\", {}){};{}", &c[1], args.join(", "), "", &c[4]))
+}
+
+/// `unsigned` の変数を使う条件。`&&`・`||` で区切った各項が、比較か、値そのもの(0 かどうか)の形だけ。
+fn unsigned_condition(cond: &str, names: &[String], unit: &[&str]) -> Option<String> {
+    let joint = Regex::new(r"&&|\|\|").unwrap();
+    let compare = Regex::new(r"^(.*?[^<>=! \t])[ \t]*(==|!=|<=|>=|<|>)[ \t]*([^<>=].*)$").unwrap();
+    let ours = |s: &str| names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(s));
+    let term = |t: &str| -> Option<String> {
+        if !ours(t) {
+            return Some(t.to_string());
+        }
+        let t = t.trim();
+        match compare.captures(t) {
+            Some(c) => Some(format!("{} {} {}", unsigned_side(&c[1], names, unit)?, &c[2], unsigned_side(&c[3], names, unit)?)),
+            None => unsigned_side(t, names, unit),
+        }
+    };
+    let (mut out, mut last) = (String::new(), 0);
+    for m in joint.find_iter(cond) {
+        out.push_str(&format!("{} {} ", term(&cond[last..m.start()])?, m.as_str()));
+        last = m.end();
+    }
+    out.push_str(&term(&cond[last..])?);
+    Some(out)
+}
+
+/// 比較の片側。`unsigned` の変数(と `/`・`%`・`>>` 定数)、負でない定数、同じ関数の `int` の変数(C と同じく符号なしにする)。
+fn unsigned_side(s: &str, names: &[String], unit: &[&str]) -> Option<String> {
+    let s = s.trim();
+    let value = Regex::new(r"^([A-Za-z_]\w*)(?:[ \t]*(/|%|>>)[ \t]*([1-9]\d*))?$").unwrap();
+    if let Some(c) = value.captures(s) {
+        if names.iter().any(|n| n == &c[1]) {
+            return Some(s.to_string());
+        }
+        let integer = Regex::new(&format!(r"(?:^|[(,{{;])[ \t]*(?:signed[ \t]+)?int[ \t]+(?:[^;()=]*,[ \t]*)?{}\b[ \t]*(?:[=;,)]|$)", &c[1])).unwrap();
+        return (c.get(2).is_none() && unit.iter().any(|l| integer.is_match(l))).then(|| format!("(((long){s}) & 4294967295L)"));
+    }
+    let number = Regex::new(r"^(\d+)[uU]?$").unwrap();
+    let n: u32 = number.captures(s)?[1].parse().ok()?;
+    (!s.starts_with('0') || n == 0).then(|| if n <= i32::MAX as u32 { n.to_string() } else { format!("{n}L") })
 }
 
 /// 下位 32 ビットを取る式。

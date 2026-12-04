@@ -2509,3 +2509,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` の変数を比較や条件で使う形への対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: using `unsigned` variables in comparisons and conditions. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 unsigned の比較と条件 / unsigned in comparisons and conditions
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`if`・`while`・`else if` の条件で使う `unsigned` の局所変数を変換します。比較の相手が `int` の変数なら、C と同じく符号なしにして比べます(`-1` は大きな値になります)。
+- 対象の形: 変数(と `/`・`%`・`>>` 正の定数)、負でない定数、`int` の変数を、`==`・`!=`・`<`・`>` などで比べる項と、値だけの項を、`&&`・`||` でつないだ条件。
+- 実測: 見本 `ucond.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: 条件の中の括弧や式(`(u + 1) > 3` など)、`long`・小数との比較、`for` の条件、`return` や関数への受け渡し(TODO とレポート)。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert `unsigned` local variables used in `if`, `while` and `else if` conditions. When compared with an `int` variable, it is converted to unsigned as in C (`-1` becomes a large value).
+- Supported forms: terms comparing a variable (optionally `/`, `%` or `>>` a positive constant), a non-negative constant or an `int` variable with `==`, `!=`, `<`, `>` and so on, or a lone value, joined by `&&` and `||`.
+- Verified: for the sample `ucond.c`, gcc output matches all three converters on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported (TODO and report): parentheses or expressions inside conditions (such as `(u + 1) > 3`), comparisons with `long` or floating values, `for` conditions, and `return` or function arguments.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` を引数・戻り値にする関数への対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: functions with `unsigned` parameters and return values. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
