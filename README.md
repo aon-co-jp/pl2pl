@@ -1820,3 +1820,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` と `rust2f` のビット演算を Fortran の `iand`・`ior`・`ieor`・`ishft` に変換することです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert bit operations in `c2f` and `rust2f` to Fortran `iand`, `ior`, `ieor` and `ishft`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 Fortran 出力のビット演算 / Bit operations in Fortran output
+
+**日本語**
+- `c2f` と `rust2f` が、ビット演算を `iand`・`ior`・`ieor`・`ishft`・`shifta`(右シフト)・`not` に変換します。16進の定数は10進にします。`if (a & 2)` のような条件は「0 でない」の比較にします。
+- 実測: C の見本 `fbits.c` は gcc と、Rust の見本 `rust_bitprec.rs` は rustc と、gfortran で作った出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: 比較の結果を整数として表示・計算する書き方(`printf("%d", a == 1)` や `a & 1 == 0`)は、`c2f` の出力がコンパイルできず、レポートにも出ません。`|=` などの複合代入は TODO です。
+
+**English**
+- `c2f` and `rust2f` now convert bit operations to `iand`, `ior`, `ieor`, `ishft`, `shifta` (right shift) and `not`. Hex constants become decimal. Conditions such as `if (a & 2)` become a not-equal-to-zero comparison.
+- Verified: on WSL, gfortran builds match gcc for the C sample `fbits.c` and rustc for the Rust sample `rust_bitprec.rs`. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: using a comparison result as an integer (`printf("%d", a == 1)` or `a & 1 == 0`) produces `c2f` output that does not compile and is not reported. Compound assignments such as `|=` remain TODO.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` で比較の結果を整数として使う書き方への対応と、`|=` などの複合代入です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: comparison results used as integers in `c2f`, and compound assignments such as `|=`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
