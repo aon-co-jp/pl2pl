@@ -1,0 +1,62 @@
+name: web-matrix
+
+# `pl2pl web` の生成物を言語 x 出力先の総当たりでビルド・起動して応答を確かめる(scripts/matrix.sh)。
+# Build and start the `pl2pl web` output for every language x backend and check the HTTP behaviour.
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'converters/**', 'scripts/matrix.sh', '.github/workflows/web-matrix.yml']
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: pl2pl }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/RPoem, path: RPoem }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/RPoRea, path: RPoRea }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/Reaxt, path: Reaxt }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/open-web-server, path: open-web-server }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/RS-SmartTCP, path: RS-SmartTCP }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/open-raid-z, path: open-raid-z }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/open-cpu, path: open-cpu }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/open-cuda, path: open-cuda }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/open-directx, path: open-directx }
+      - uses: actions/checkout@v4
+        with: { repository: aon-co-jp/RS-JSON, path: RS-JSON }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - name: 依存(GUI のヘッダー、gfortran、Python の実行環境)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev gfortran
+          python3 -m venv "$HOME/venv"
+          "$HOME/venv/bin/pip" install --quiet fastapi uvicorn
+          gcc --version | head -1; gfortran --version | head -1; go version; php --version | head -1
+      - name: pl2pl と cobol_to をビルド
+        run: |
+          mkdir -p "$HOME/bin"
+          cargo build --release --manifest-path pl2pl/Cargo.toml
+          cargo build --release --manifest-path pl2pl/converters/cobol_to/Cargo.toml
+          cp pl2pl/target/release/pl2pl pl2pl/converters/cobol_to/target/release/cobol_to "$HOME/bin/"
+      - name: 総当たり
+        run: |
+          export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
+          export PL2PL="$HOME/bin/pl2pl" RPOEM_DIR="$GITHUB_WORKSPACE/RPoem" RPOREA_DIR="$GITHUB_WORKSPACE/RPoRea"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-target"
+          bash pl2pl/scripts/matrix.sh
