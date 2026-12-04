@@ -1909,3 +1909,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は波括弧の無い一般形の `for` と、1行形式の `continue` の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check general `for` loops without braces and one-line `continue`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 波括弧の無い for と continue のある一般形 / Braceless for and general loops with continue
+
+**日本語**
+- 不具合を修正: 波括弧の無い一般形の `for`、`{` が次の行にある `for`、本体に `if (x) continue;` がある一般形、内側の繰り返しもある `continue` 付きの一般形が TODO になり、`continue` がループの外に出てビルドできない出力になっていました。`c2py`・`c2go`・`c2f` で変換できるようになりました。
+- 実測: 見本 `forbare.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応・未確認: 波括弧の無い `while`・`do` を内側に持ち `continue` がある形は TODO のままです。波括弧の無い本体が複数の行にわたる形(入れ子の `for` など)は確認していません。
+
+**English**
+- Bug fixed: general `for` loops without braces, with `{` on the next line, with `if (x) continue;` in the body, or with `continue` alongside a nested loop became TODO and produced output with `continue` outside any loop. `c2py`, `c2go` and `c2f` now convert them.
+- Verified: for the sample `forbare.c`, gcc output matches all three on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported / unverified: bodies with a braceless inner `while` or `do` together with `continue` stay TODO. Braceless bodies spanning several lines (such as nested `for`) were not checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は波括弧の無い入れ子の `for` と `if` の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check braceless nested `for` and `if`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
