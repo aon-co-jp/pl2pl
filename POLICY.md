@@ -2200,3 +2200,22 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2py`・`c2go` で文字列変数どうしの `strcmp` を変換することです。その後に `c2f` の `strcpy`・`strcat`・`sprintf`。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert `strcmp` between two string variables in `c2py` and `c2go`, then `strcpy`, `strcat` and `sprintf` in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 文字列変数どうしの strcmp / strcmp between two string variables
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、文字列変数どうしの `strcmp` の一致・不一致を変換します(これまで `c2py`・`c2go` は TODO でした)。
+- 不具合を修正: 文字列定数の中に `a==b` のような文字があると、その名前の文字列変数が TODO になっていました。
+- 実測: 見本 `strvv.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: `strcmp` の大小の比較、`c2f` の `strcpy`・`strcat`・`sprintf`、文字列の引数と戻り値(`c2f`)。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert `strcmp` equality and inequality between two string variables (`c2py` and `c2go` previously left them as TODO).
+- Bug fixed: text such as `a==b` inside a string literal made the string variables with those names become TODO.
+- Verified: for the sample `strvv.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: ordering comparisons with `strcmp`, `strcpy`, `strcat` and `sprintf` in `c2f`, and string parameters and return values (`c2f`).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `strcpy`・`strcat`、その後に `sprintf` です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `strcpy` and `strcat` in `c2f`, then `sprintf`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
