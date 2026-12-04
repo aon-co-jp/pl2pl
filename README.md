@@ -3310,3 +3310,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to の macOS の CI の確認と、Fortran・C の web 出力の抜けの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: check the COBOL_to macOS CI job and look for gaps in the Fortran and C web outputs. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 web 出力の総当たりを CI に追加し PHP を確認 / Web output matrix in CI; PHP verified
+
+**日本語**
+- `.github/workflows/web-matrix.yml` を追加(`25ff85d`)。C・C++・Fortran・COBOL・Go・PHP・Python × rust-axum・rust-poem・rpoem・rporea・fastapi・rfastapi・go の生成物をビルド・起動して応答を確かめる(関連するソースの push と毎日)。
+- 初回の結果: 49通りすべて成功、失敗0・省略0。
+- PHP の橋渡しは、これまで手元に PHP が無く未確認でした。GitHub の実行環境に最初から入っている PHP 8.3.6 で確認できました(手元には何も導入していません)。異常終了は 500、終了コード3は `"exit":3` を含む 200 です。
+- 確かめた内容は小さな見本での起動と応答です。大きな実プログラムの動作は保証しません。
+
+**English**
+- Added `.github/workflows/web-matrix.yml` (`25ff85d`): builds and starts the output for C, C++, Fortran, COBOL, Go, PHP and Python with rust-axum, rust-poem, rpoem, rporea, fastapi, rfastapi and go, and checks the responses (on relevant pushes and daily).
+- First run: all 49 combinations pass, no failures or skips.
+- The PHP bridge was unverified because PHP was not installed locally. It is now verified with PHP 8.3.6, preinstalled on the GitHub runner (nothing was installed locally). A crash gives 500 and exit code 3 gives 200 with `"exit":3`.
+- This checks start-up and responses with small samples; it does not guarantee large real programs.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to の macOS の CI の確認(実行機の割り当て待ちで再実行中)と、総当たりに Java と Web フレームワークの変換出力を加えること。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: check the COBOL_to macOS CI job (rerun waiting for a runner) and add Java and web-framework conversions to the matrix. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
