@@ -82,7 +82,18 @@ pub fn plan(dir: &Path, out: &Path, target: &str) -> Vec<Job> {
         }
         v.push(Job { label: format!("Python/{fw}"), program: "2fastapi".into(), args: vec!["convert".into(), "--kind".into(), fw.into(), "--path".into(), d.clone(), "-o".into(), o(&format!("python-{fw}")), "--target".into(), target.into()], note: "https://github.com/aon-co-jp/2FastAPI".into() });
     }
+    if target == "rpoem" {
+        add_rpoem_path(&mut v, std::env::var("RPOEM_DIR").ok());
+    }
     v
+}
+
+/// cobol_to は `RPOEM_DIR` を自分で読む。java_to と 2poem は引数で受け取るので、指定があれば渡す。
+fn add_rpoem_path(jobs: &mut [Job], dir: Option<String>) {
+    let Some(dir) = dir.filter(|d| !d.is_empty()) else { return };
+    for j in jobs.iter_mut().filter(|j| j.program == "java_to" || j.program == "2poem") {
+        j.args.extend(["--rpoem-path".to_string(), dir.clone()]);
+    }
 }
 
 /// 同梱の変換器を探す。pl2pl の実行ファイルと同じ場所(`<名前>`)か `components/bin/` にあればそれを使い、
@@ -158,6 +169,19 @@ mod tests {
     }
 
     #[test]
+    fn rpoem_dir_is_passed_to_converters_that_need_it() {
+        let job = |p: &str| Job { label: String::new(), program: p.into(), args: vec![], note: String::new() };
+        let mut v = vec![job("java_to"), job("cobol_to"), job("2poem")];
+        add_rpoem_path(&mut v, Some("/x/RPoem".into()));
+        assert_eq!(v[0].args, ["--rpoem-path", "/x/RPoem"]);
+        assert!(v[1].args.is_empty());
+        assert_eq!(v[2].args, ["--rpoem-path", "/x/RPoem"]);
+        let mut none = vec![job("java_to")];
+        add_rpoem_path(&mut none, None);
+        assert!(none[0].args.is_empty());
+    }
+
+    #[test]
     fn plans_by_content() {
         let d = std::env::temp_dir().join(format!("pl2pl_web_{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
@@ -195,6 +219,11 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
         }
     }
     let (j, c, py, ph) = detect(dir);
+    // Java と Python の変換器には axum / RPoRea の出力が無いので、近いもので出すことを知らせる
+    if j + py.len() > 0 && matches!(st.backend.as_str(), "rust-axum" | "rporea") {
+        let used = if st.backend == "rporea" { "rpoem" } else { "Poem" };
+        println!("注意: Java / Python の変換結果は {} ではなく {used} で出力します。/ Note: converted Java / Python code is emitted for {used}, not {}.", st.backend, st.backend);
+    }
     let mut code = 0;
     if st.backend == "go" && (j + py.len() + ph > 0 || (c == 0 && legacy.is_empty())) {
         eprintln!("go は COBOL とプログラムの橋渡し(C/C++/Fortran/Go/Python/PHP)に対応です(Java・Web フレームワークの変換結果に Go 出力は未実装)。/ The go backend currently supports COBOL and the program bridge (C/C++/Fortran/Go/Python/PHP); Go output for converted Java and web frameworks is not implemented yet.");
