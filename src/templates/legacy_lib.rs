@@ -6,12 +6,12 @@ use std::time::{Duration, Instant};
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_OUTPUT: u64 = 1024 * 1024;
 
-fn run(bin: &str) -> String {
+fn run(bin: &str) -> (String, i32) {
     // 起動できないときは panic にして、入口に 500(時間切れは 504)を返させる。詳細はサーバーのログへ
     run_limited(bin).unwrap_or_else(|e| panic!("{bin}: {e} (build.sh を先に実行してください)"))
 }
 
-fn run_limited(bin: &str) -> io::Result<String> {
+fn run_limited(bin: &str) -> io::Result<(String, i32)> {
     let mut child = Command::new(bin).stdout(Stdio::piped()).spawn()?;
     let pipe = child.stdout.take().expect("stdout is piped");
     let reader = std::thread::spawn(move || {
@@ -46,5 +46,6 @@ fn run_limited(bin: &str) -> io::Result<String> {
     if !status.success() {
         eprintln!("{bin}: {status}");
     }
-    Ok(String::from_utf8_lossy(&output).into_owned())
+    let text = String::from_utf8_lossy(&output).into_owned();
+    Ok((text, status.code().unwrap_or(-1)))
 }
