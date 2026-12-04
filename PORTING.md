@@ -3501,3 +3501,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`2FastAPI`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は 2FastAPI の残りの CI の確認と、Python の web 出力の使い方の README を pl2pl が書くようにすること。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `2FastAPI`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: check the remaining 2FastAPI CI jobs and make pl2pl write a README for Python web outputs. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 FastAPI の最新版の不具合を回避、Python 出力に README / Work around the latest FastAPI breakage; README for Python outputs
+
+**日本語**
+- CI が突然失敗。原因は上流の `opentelemetry-api` 1.46.0 で、最新の FastAPI のアプリが全リクエストで 500 になっていました(WSL で再現。1.45.0 では 200)。
+- 生成する `requirements.txt` と CI に `opentelemetry-api!=1.46.0` を追加(pl2pl `b3f46e9`、Java_to・COBOL_to・2FastAPI も同じ修正)。生成した `requirements.txt` から新しい環境に入れて起動し、200 を確認。**すでに生成したアプリはこの1行を手で足してください。**
+- `pl2pl web` の Python 出力に、起動手順の README.md を書くようにした(`dbd9a1a`)。2FastAPI が保護を足せなかった場合は「上限なし」と明記します。
+- 結果: pl2pl の試験と web-matrix の CI は成功。手元の単体試験は pl2pl 129件、COBOL_to 27件、Java_to 44件、2FastAPI 73件が成功。Java_to の CI は成功。
+- 未確認: COBOL_to と 2FastAPI の CI は実行待ち。RFastAPI 本体の CI への影響と、PyPI の rfastapi を入れた状態の起動。
+
+**English**
+- CI suddenly failed. Cause: upstream `opentelemetry-api` 1.46.0 made every request to a recent FastAPI app return 500 (reproduced on WSL; 200 with 1.45.0).
+- Added `opentelemetry-api!=1.46.0` to generated `requirements.txt` files and CI (pl2pl `b3f46e9`; same fix in Java_to, COBOL_to and 2FastAPI). A fresh environment installed from a generated `requirements.txt` starts and returns 200. **Add that line by hand to apps generated earlier.**
+- `pl2pl web` now writes a README.md with start steps for Python outputs (`dbd9a1a`), stating "no limit" when 2FastAPI could not add the protection.
+- Results: the pl2pl test and web-matrix CI succeed. Local unit tests: pl2pl 129, COBOL_to 27, Java_to 44, 2FastAPI 73 pass. Java_to CI succeeds.
+- Unverified: COBOL_to and 2FastAPI CI runs are queued; the effect on RFastAPI's own CI; starting with rfastapi installed from PyPI.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`2FastAPI`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to・2FastAPI の CI の確認と、RFastAPI の CI への影響の確認(公開はしない)。opentelemetry-api が直ったら除外の指定は残しても無害です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to`, `2FastAPI` and `runo` and read the end of `runo/PORTING.md`. Next: check the COBOL_to and 2FastAPI CI runs and the effect on RFastAPI's CI (do not publish). The exclusion is harmless to keep after opentelemetry-api is fixed. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
