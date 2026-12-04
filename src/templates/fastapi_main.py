@@ -4,6 +4,7 @@
 """
 import asyncio
 import json
+import os
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -58,4 +59,6 @@ async def run(request: Request) -> JSONResponse:
         return reply({"code": "deadline_exceeded"})
 
 
-web.mount("/", StaticFiles(directory="web", html=True, check_dir=False), name="web")
+# 画面なし(--frontend none)では web/ が無いので配らない(GET は 404)
+if os.path.isdir("web"):
+    web.mount("/", StaticFiles(directory="web", html=True), name="web")

@@ -155,16 +155,17 @@ fn plain(status: u16, content_type: &str, body: &'static str) -> hyper::Response
 }
 
 async fn route(svc: &Programs, req: hyper::Request<Incoming>) -> hyper::Response<open_runo_connect_server::Body> {
-    // web-begin
     if req.method() == hyper::Method::GET {
-        return match req.uri().path() {
-            "/" | "/index.html" => plain(200, "text/html; charset=utf-8", include_str!("../web/index.html")),
-            "/app.js" => plain(200, "text/javascript; charset=utf-8", include_str!("../web/app.js")),
-            "/style.css" => plain(200, "text/css; charset=utf-8", include_str!("../web/style.css")),
-            _ => plain(404, "text/plain; charset=utf-8", "not found"),
-        };
+        // web-begin
+        match req.uri().path() {
+            "/" | "/index.html" => return plain(200, "text/html; charset=utf-8", include_str!("../web/index.html")),
+            "/app.js" => return plain(200, "text/javascript; charset=utf-8", include_str!("../web/app.js")),
+            "/style.css" => return plain(200, "text/css; charset=utf-8", include_str!("../web/style.css")),
+            _ => {}
+        }
+        // web-end
+        return plain(404, "text/plain; charset=utf-8", "not found");
     }
-    // web-end
     let declared = req.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<usize>().ok());
     if declared.is_some_and(|n| n > MAX_BODY) {
         return plain(413, "application/json", "{\"code\":\"resource_exhausted\"}");

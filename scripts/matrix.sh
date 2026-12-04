@@ -2,14 +2,16 @@
 # Build and run `pl2pl web` output for every source language x backend, and check the HTTP behaviour.
 # 入力言語 x backend の総当たりで、生成物をビルド・起動して応答を確認する。
 #
-# usage: matrix.sh [-l "c cobol"] [-b "rust-axum go"]
+# usage: matrix.sh [-l "c cobol"] [-b "rust-axum go"] [-x "--db sqlite --frontend none"]
+# -x: extra `pl2pl web` options (database, frontend) / pl2pl web への追加指定
 # env:   PL2PL (binary), RPOEM_DIR, RPOREA_DIR, UVICORN (default: uvicorn), WORK (default: new temp dir)
 # needs: cargo, gcc, g++, gfortran, go, php, python3, cobol_to (on PATH), go, curl; uvicorn + fastapi for the Python backends
 set -u
 LANGS="c cpp fortran cobol go php python"
 BACKENDS="rust-axum rust-poem rpoem rporea fastapi rfastapi go"
-while getopts "l:b:" o; do
-  case $o in l) LANGS=$OPTARG ;; b) BACKENDS=$OPTARG ;; *) exit 2 ;; esac
+EXTRA=""
+while getopts "l:b:x:" o; do
+  case $o in l) LANGS=$OPTARG ;; b) BACKENDS=$OPTARG ;; x) EXTRA=$OPTARG ;; *) exit 2 ;; esac
 done
 PL2PL=${PL2PL:-pl2pl}
 UVICORN=${UVICORN:-uvicorn}
@@ -81,7 +83,9 @@ check() { # run inside a generated app directory
   echo "call=[$body] unknown=$miss page=$page big=$big${FAILING:+ crash=$crash exit3=[$three]}"
   [ -z "$bad" ] || return 1
   case "$body" in *HELLO*200) ;; *) return 1 ;; esac
-  [ "$miss" = 404 ] && [ "$page" = 200 ] && { [ "$big" = 413 ] || [ "$big" = 429 ]; }
+  local want=200
+  case "$EXTRA" in *"--frontend none"*) want=404 ;; esac
+  [ "$miss" = 404 ] && [ "$page" = "$want" ] && { [ "$big" = 413 ] || [ "$big" = 429 ]; }
 }
 
 if curl -s -o /dev/null "$URL/"; then echo "port 8080 is already in use" >&2; exit 2; fi
@@ -93,7 +97,7 @@ for lang in $LANGS; do
   if ls "$WORK/$lang/in"/crash.* >/dev/null 2>&1; then FAILING=1; fi
   for backend in $BACKENDS; do
     out="$WORK/$lang/$backend"
-    if ! "$PL2PL" web "$WORK/$lang/in" --backend "$backend" --out "$out" >"$WORK/gen.log" 2>&1; then
+    if ! "$PL2PL" web "$WORK/$lang/in" --backend "$backend" $EXTRA --out "$out" >"$WORK/gen.log" 2>&1; then
       echo "FAIL $lang x $backend: $(tail -2 "$WORK/gen.log")"
       fail=1
       continue
