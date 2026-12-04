@@ -22,14 +22,31 @@ var routes = []route{
 }
 
 // "{name}" を含む区切りは、空でない任意の 1 区切りに一致します。
+// "{name...}" は 1 区切り以上に一致します(1 つのパスに 1 つまで)。
 // path は符号化されたままのパス。区切ってから復号するので、%2F は区切りになりません。
 func matches(pattern, path string) bool {
 	p, s := strings.Split(pattern, "/"), strings.Split(path, "/")
-	if len(p) != len(s) {
+	multi := -1
+	for i := range p {
+		if multi < 0 && strings.HasSuffix(p[i], "...}") {
+			multi = i
+		}
+	}
+	extra := len(s) - len(p)
+	if extra < 0 || (multi < 0 && extra != 0) {
 		return false
 	}
 	for i := range p {
-		segment, err := url.PathUnescape(s[i])
+		part := ""
+		switch {
+		case i == multi:
+			part = strings.Join(s[i:i+extra+1], "/")
+		case multi >= 0 && i > multi:
+			part = s[i+extra]
+		default:
+			part = s[i]
+		}
+		segment, err := url.PathUnescape(part)
 		if err != nil {
 			return false
 		}
