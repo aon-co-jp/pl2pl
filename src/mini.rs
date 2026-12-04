@@ -2148,6 +2148,7 @@ fn f_tree(tree: &crate::emit_py::Ex, force: bool) -> Option<String> {
             Ex::Un(op, x) => *op == "~" || has(x),
             Ex::Cast(_, x) => has(x),
             Ex::Call(_, a) => a.iter().any(has),
+            Ex::Index(_, i) => i.len() == 1,
             _ => false,
         }
     }
@@ -2174,6 +2175,7 @@ fn f_tree(tree: &crate::emit_py::Ex, force: bool) -> Option<String> {
             },
             Ex::Name(n) => n.clone(),
             Ex::Call(f, a) => format!("{f}({})", a.iter().map(render).collect::<Option<Vec<_>>>()?.join(", ")),
+            Ex::Index(n, i) if i.len() == 1 => format!("{n}({})", render(&i[0])?),
             Ex::Index(..) => return None,
             Ex::Cast(t, x) => match t {
                 Ty::Double => format!("real({}, 8)", render(x)?),
@@ -2263,12 +2265,12 @@ fn c_typed(e: crate::emit_py::Ex, want: bool, bools: &[String], changed: &mut bo
         Ex::Un(op, x) => (Ex::Un(op, walk(x, false, changed)), false),
         Ex::Cast(t, x) => (Ex::Cast(t, walk(x, false, changed)), false),
         Ex::Call(f, a) => (Ex::Call(f, a.into_iter().map(|x| c_typed(x, false, bools, changed)).collect()), false),
+        Ex::Index(n, i) => (Ex::Index(n, i.into_iter().map(|x| c_typed(x, false, bools, changed)).collect()), false),
         Ex::Name(n) => {
             let b = bools.contains(&n);
             (Ex::Name(n), b)
         }
         Ex::Atom(a, t) => (Ex::Atom(a, t), t == Ty::Bool),
-        other => (other, false),
     };
     match (want, boolean) {
         (true, false) => {
@@ -2370,6 +2372,8 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
         let (n, t) = match s {
             St::Decl { name, ty, .. } => (name.clone(), *ty),
             St::For { var, .. } => (var.clone(), Ty::Int),
+            // 添字は C と同じ 0 始まり
+            St::Array { name, ty, len, .. } => (format!("{name}(0:{})", len - 1), *ty),
             _ => continue,
         };
         if !seen.iter().any(|x| x.eq_ignore_ascii_case(&n)) {
@@ -2394,13 +2398,20 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                 let v = match op.as_str() {
                     "" => r,
                     "&" | "|" | "^" | "<<" | ">>" => f_expr(&format!("{lhs} {op} ({rhs})")),
-                    "%" => format!("mod({lhs}, {r})"),
-                    o => format!("{lhs} {o} ({r})"),
+                    "%" => format!("mod({}, {r})", f_expr(lhs)),
+                    o => format!("{} {o} ({r})", f_expr(lhs)),
                 };
-                o.push_str(&format!("{ind}{lhs} = {v}\n"));
+                o.push_str(&format!("{ind}{} = {v}\n", f_expr(lhs)));
             }
             St::Read { .. } => o.push_str("/* TODO: scanf */\n"),
-            St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}! TODO: array {name}\n")),
+            St::Array { name, init, .. } => {
+                // 初期値の足りない要素は 0
+                o.push_str(&format!("{ind}{name} = 0\n"));
+                for (k, v) in init.iter().enumerate() {
+                    o.push_str(&format!("{ind}{name}({k}) = {}\n", value(v, false)));
+                }
+            }
+            St::Grid { name, .. } => o.push_str(&format!("{ind}! TODO: array {name}\n")),
             St::For { var, from, to, incl, down, step, .. } => {
                 let (f, t, st) = (f_expr(from), f_expr(to), f_expr(step));
                 let t = match (incl, down) {
@@ -2539,6 +2550,10 @@ pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<
     if matches!(tag, "c2f" | "rust2c" | "c2cpp" | "rust2f") {
         for s in out.iter_mut() {
             if let St::Array { name, ty, len, init } = s {
+                // 固定長の1次元配列は Fortran へ写せる
+                if tag == "c2f" {
+                    continue;
+                }
                 rep.push(format!("配列 {name} は未対応({tag})"));
                 let v = if init.is_empty() { String::new() } else { format!(" = {{{}}}", init.join(", ")) };
                 *s = St::Todo(format!("{} {name}[{len}]{v};", c_ty(*ty)));
@@ -2760,7 +2775,7 @@ mod tests {
     fn c2f_todo_kept() {
         let mut r = vec![];
         let t = &c2f("int main(void) {\n    int a[3];\n    foo(&a);\n}\n", "b.c", &mut r)[0].1;
-        assert!(t.contains("! TODO(c2f): int a[3];") && t.contains("! TODO(c2f): foo(&a);") && r.len() >= 3, "{t}\n{r:?}");
+        assert!(t.contains("integer :: a(0:2)") && t.contains("! TODO(c2f): foo(&a);") && r.len() >= 2, "{t}\n{r:?}");
     }
     const R: &str = "fn main() {\n    let mut s: i64 = 0;\n    let n = 5;\n    let mut x = 0.5;\n    for i in 1..=n {\n        if i % 2 == 1 {\n            s += i as i64 * 3_000;\n        } else {\n            x *= 2.0;\n        }\n    }\n    let ok = s > 10;\n    println!(\"s={} x={:.3} n={:4} ok={}\", s, x, n, ok);\n    print!(\"{{done}}\");\n    println!();\n}\n";
     #[test]
@@ -2837,7 +2852,7 @@ pub fn rust2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
         return None;
     }
     let preset: HashMap<String, Ty> = units.iter().filter_map(|(n, _, r, _)| r.map(|t| (n.clone(), t))).collect();
-    let decl = Regex::new(r"^  \S.* :: \w+$").unwrap();
+    let decl = Regex::new(r"^  \S.* :: \w+(?:\(0:\d+\))?$").unwrap();
     let mut main_o = String::new();
     let mut funcs = String::new();
     let mut helper = false;
@@ -3118,7 +3133,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     if units.len() < 2 {
         return None;
     }
-    let decl = Regex::new(r"^  \S.* :: \w+$").unwrap();
+    let decl = Regex::new(r"^  \S.* :: \w+(?:\(0:\d+\))?$").unwrap();
     let (mut main_o, mut funcs, mut helper) = (String::new(), String::new(), false);
     for (n, params, ret, lines) in units {
         let is_main = n == "main";

@@ -262,7 +262,7 @@ fn xlang_outputs_match() {
     }
     // ビット演算を Fortran の iand / ior / ieor / ishft へ
     if have("gfortran") {
-        for (sub, file, compiler) in [("c2f", "fbits.c", "gcc"), ("c2f", "fbool.c", "gcc"), ("rust2f", "rust_bitprec.rs", "rustc")] {
+        for (sub, file, compiler) in [("c2f", "fbits.c", "gcc"), ("c2f", "fbool.c", "gcc"), ("c2f", "farray.c", "gcc"), ("rust2f", "rust_bitprec.rs", "rustc")] {
             let src = s.join(file);
             let e = t.join(format!("{file}-bits-src"));
             let args: &[&str] = if compiler == "gcc" { &["-std=c11"] } else { &["-O"] };
