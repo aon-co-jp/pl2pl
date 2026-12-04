@@ -2103,3 +2103,24 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は戻り値が `long` の関数の変換です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert functions returning `long`. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 戻り値が long の関数と %ld の幅 / Functions returning long, and %ld widths
+
+**日本語**
+- 不具合を修正: 戻り値が `long`・`long int`・`long long int` の関数は変換されず、`c2f` の出力がビルドできませんでした(レポートにも出ませんでした)。
+- `c2f` で `long` の引数に `int` の値や定数を渡す呼び出しは、型変換を書き足します。`%5ld`・`%-12ld` は値が幅を超えても `*` になりません。
+- 実測: 見本 `longfn.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 確認: `sprintf` の `%ld`・`%f`・幅・桁は、`c2py` と `c2go` の出力が gcc と一致しました。`c2f` の `sprintf` は未対応で、TODO とレポートになります。
+- 未実施: PHP の実行確認(試験環境に php-cli がなく、導入には所有者の許可が必要)。
+
+**English**
+- Bug fixed: functions returning `long`, `long int` or `long long int` were not converted, so `c2f` output did not build, with nothing reported.
+- `c2f` now writes out conversions when `int` values or constants are passed to `long` parameters, and `%5ld` / `%-12ld` no longer print `*` when the value is wider.
+- Verified: for the sample `longfn.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Checked: `sprintf` with `%ld`, `%f`, widths and precision matches gcc in `c2py` and `c2go`. `sprintf` is unsupported in `c2f` (TODO and report).
+- Not done: running the PHP bridge (no php-cli in the test environment; installing it needs the owner's permission).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `sprintf` の対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: support `sprintf` in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.

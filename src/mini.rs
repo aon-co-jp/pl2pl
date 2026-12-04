@@ -251,7 +251,7 @@ fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
     (k == args.len()).then(|| it.fold(first, |a, b| format!("pl_cat({a}, {b})")))
 }
 
-/// `c2f` 用: `%-4d`・`%04d`・`%+d`・`% d`(`int` だけ)を、値を文字列にする補助関数 `rs_fmtd` の `%s` に置き換える。
+/// `c2f` 用: `%-4d`・`%04d`・`%+d`・`% d`(`int` と `long`)を、値を文字列にする補助関数 `rs_fmtd` の `%s` に置き換える。
 /// 幅だけの `%5d` も、Fortran の `i5` はあふれると `*` になるので同じ補助関数にする。対象が無ければ `None`。
 fn f_flagged_ints(fmt: &str, args: &[String]) -> Option<(String, Vec<String>)> {
     let spec = Regex::new(r"%([-+ 0#]*)(\d*|\*)(\.\d*|\.\*)?((?:ll|l)?)([a-zA-Z%])").unwrap();
@@ -265,11 +265,11 @@ fn f_flagged_ints(fmt: &str, args: &[String]) -> Option<(String, Vec<String>)> {
             continue;
         }
         let flags = &c[1];
-        if !(flags.is_empty() && c[2].is_empty()) && matches!(&c[5], "d" | "i") && c[4].is_empty() && c.get(3).is_none() && !flags.contains('#') && &c[2] != "*" && c[2].len() <= 3 {
+        if !(flags.is_empty() && c[2].is_empty()) && matches!(&c[5], "d" | "i") && c.get(3).is_none() && !flags.contains('#') && &c[2] != "*" && c[2].len() <= 3 {
             let a = args.get(k)?;
             let bits = [('-', 1), ('0', 2), ('+', 4), (' ', 8)].iter().filter(|(f, _)| flags.contains(*f)).map(|(_, b)| b).sum::<i32>();
             let width = c[2].parse::<u32>().unwrap_or(0);
-            args[k] = format!("rs_fmtd({a}, {width}, {bits})");
+            args[k] = format!("rs_fmtd((long)({a}), {width}, {bits})");
             out.push_str("%s");
             found = true;
         } else {
@@ -3099,12 +3099,13 @@ fn f_helpers(code: &str) -> String {
 /// C の `%d` のフラグ(1: `-`、2: `0`、4: `+`、8: 空白)と幅を再現する。
 const RS_FMTD_F: &str = r"  ! C の printf の %-4d・%04d・%+d・% d と同じ文字列
   function rs_fmtd(v, w, flags) result(r)
-    integer, intent(in) :: v, w, flags
+    integer(8), intent(in) :: v
+    integer, intent(in) :: w, flags
     character(len=:), allocatable :: r
     character(len=32) :: b
     character(len=1) :: s
     integer :: n
-    write(b, '(i0)') abs(int(v, 8))
+    write(b, '(i0)') abs(v)
     r = trim(b)
     s = ''
     if (v < 0) then
@@ -3386,7 +3387,7 @@ mod tests {
     fn c2f_basic() {
         let mut r = vec![];
         let t = &c2f(C, "a.c", &mut r)[0].1;
-        for want in ["integer :: s", "real(8) :: x", "x = 1.5d0", "do i = 0, n - 1", "if (mod(i, 2) == 0 .and. i /= 4) then", "else if (i > 7) then", "s = s + (i)", "x = x * 2.0d0", "end if", "end do", "do while (n > 0)", "write(*, '(a,i0,a,f0.2,a,a)') 's=', s, ' x=', x, ' n=', rs_fmtd(n, 5, 0)", "function rs_fmtd", "end program a"] {
+        for want in ["integer :: s", "real(8) :: x", "x = 1.5d0", "do i = 0, n - 1", "if (mod(i, 2) == 0 .and. i /= 4) then", "else if (i > 7) then", "s = s + (i)", "x = x * 2.0d0", "end if", "end do", "do while (n > 0)", "write(*, '(a,i0,a,f0.2,a,a)') 's=', s, ' x=', x, ' n=', rs_fmtd(int((n), 8), 5, 0)", "function rs_fmtd", "end program a"] {
             assert!(t.contains(want), "missing {want}\n{t}");
         }
         assert!(r.is_empty(), "{r:?}");
@@ -3712,9 +3713,9 @@ fn pointers_as_arrays(params: &mut [(String, Ty)], body: &[String]) {
 }
 
 pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
-    let sig = Regex::new(r"^(?:(void|int|long long|double|bool)\s+|(?:const\s+)?char\s*\*\s*)(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
+    let sig = Regex::new(r"^(?:(void|int|long long int|long long|long int|long|double|bool)\s+|(?:const\s+)?char\s*\*\s*)(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
     let ty_of = |t: &str| match t.trim() {
-        "long long" => Ty::Long,
+        "long" | "long int" | "long long" | "long long int" => Ty::Long,
         "double" | "float" => Ty::Double,
         "bool" => Ty::Bool,
         _ => Ty::Int,
@@ -3775,6 +3776,18 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
     units
 }
 
+/// 関数の中で `long` / `long long` として宣言された名前(引数を含む)。
+fn f_long_names(params: &[(String, Ty)], lines: &[String]) -> Vec<String> {
+    let decl = Regex::new(r"\blong(?:\s+long)?(?:\s+int)?\s+([^;()]+)[;)]").unwrap();
+    let mut names: Vec<String> = params.iter().filter(|p| p.1 == Ty::Long).map(|p| p.0.clone()).collect();
+    for c in lines.iter().flat_map(|l| decl.captures_iter(l)) {
+        for v in split_args(&c[1]) {
+            names.push(v.split(['=', '[']).next().unwrap_or("").trim().to_string());
+        }
+    }
+    names
+}
+
 /// 関数の中で `double` として宣言された名前(引数を含む)。
 fn f_double_names(params: &[(String, Ty)], lines: &[String]) -> Vec<String> {
     let decl = Regex::new(r"\b(?:double|float)\s+([^;()]+)[;)]").unwrap();
@@ -3807,7 +3820,7 @@ fn f_closes_at_end(a: &str) -> bool {
 
 /// Fortran は引数の型を自動で変換しないので、C の暗黙の変換をキャストとして書き足す。
 /// `double` の引数には小数の定数と `double` の名前以外すべて、整数の引数には小数を含む式だけ。
-fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles: &[String]) -> String {
+fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles: &[String], longs: &[String]) -> String {
     let found = Regex::new(r#""(?:[^"\\]|\\.)*"|\b([A-Za-z_]\w*)\s*\("#).unwrap();
     let decimal = Regex::new(r"^-?(?:\d+\.\d*|\.\d+)$").unwrap();
     for c in found.captures_iter(line) {
@@ -3829,19 +3842,21 @@ fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles
             .iter()
             .enumerate()
             .map(|(i, a)| {
-                let a = f_cast_args(a, signatures, doubles);
+                let a = f_cast_args(a, signatures, doubles, longs);
                 let call = signatures.iter().any(|s| s.2 == Some(Ty::Double) && a.starts_with(&format!("{}(", s.0)) && f_closes_at_end(&a));
                 let is_double = call || doubles.iter().any(|d| d == &a) || decimal.is_match(&a);
                 let has_double = f_has_double(&a, signatures, doubles);
+                let long_call = signatures.iter().any(|s| s.2 == Some(Ty::Long) && a.starts_with(&format!("{}(", s.0)) && f_closes_at_end(&a));
                 match sig.1.get(i) {
                     Some(Ty::Double) if !is_double => format!("(double)({a})"),
-                    Some(Ty::Int) if has_double && !a.starts_with("(int)") => format!("(int)({a})"),
+                    Some(Ty::Int) if (has_double || longs.iter().any(|d| d == &a)) && !a.starts_with("(int)") => format!("(int)({a})"),
+                    Some(Ty::Long) if !longs.iter().any(|d| d == &a) && !long_call && !a.starts_with("(long)") => format!("(long)({a})"),
                     _ => a,
                 }
             })
             .collect();
         // 先頭の呼び出しを書き換えたら、残りは後ろの文字列として続ける
-        return format!("{}{}){}", &line[..start], args.join(", "), f_cast_args(&line[end + 1..], signatures, doubles));
+        return format!("{}{}){}", &line[..start], args.join(", "), f_cast_args(&line[end + 1..], signatures, doubles, longs));
     }
     line.to_string()
 }
@@ -3849,11 +3864,12 @@ fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles
 /// 整数の引数へ渡す小数の式と、整数を返す関数の小数の `return` に `(int)` を書き足す。
 fn f_int_conversions(lines: &[String], params: &[(String, Ty)], ret: Option<Ty>, signatures: &[(String, Vec<Ty>, Option<Ty>)]) -> Vec<String> {
     let doubles = f_double_names(params, lines);
+    let longs = f_long_names(params, lines);
     let returns = Regex::new(r"\breturn\s+([^;]+);").unwrap();
     lines
         .iter()
         .map(|l| {
-            let l = f_cast_args(l, signatures, &doubles);
+            let l = f_cast_args(l, signatures, &doubles, &longs);
             if ret != Some(Ty::Int) {
                 return l;
             }
@@ -3977,7 +3993,8 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     for (n, params, ret, lines) in units {
         let is_main = n == "main";
         let doubles = f_double_names(&params, &lines);
-        let lines: Vec<String> = lines.iter().map(|l| f_cast_args(l, &signatures, &doubles)).collect();
+        let longs = f_long_names(&params, &lines);
+        let lines: Vec<String> = lines.iter().map(|l| f_cast_args(l, &signatures, &doubles, &longs)).collect();
         let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
         if params.iter().any(|(p, _)| p.ends_with("[]")) {
             rep.push(format!("{n}: 配列の引数は未対応(c2f)"));
