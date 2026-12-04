@@ -3046,3 +3046,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。最初に pl2pl・RPoem・open-cosmo・2RFastAPI の CI を確認。次は RFastAPI・RMojo・RPoRea・Reaxt の生成物の安全確認と、COBOL の Java 出力の通し確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. First check CI of pl2pl, RPoem, open-cosmo and 2RFastAPI. Next: output safety of RFastAPI, RMojo, RPoRea and Reaxt, and an end-to-end check of COBOL's Java output. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done, no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious until permitted.
+
+
+## 2026-12-04 CI の確認: pl2pl・RPoem・open-cosmo・2RFastAPI が成功 / CI green: pl2pl, RPoem, open-cosmo, 2RFastAPI
+
+**日本語**
+- 直近の push の CI がすべて成功: pl2pl(`83b85d3`)、RPoem(`d7dd42e`)、open-cosmo(`6bbd209`)、2RFastAPI(`9229495`)。
+- 2RFastAPI の CI は、公開ホイールが旧名のままで失敗していたので、ソースから RFastAPI を作るようにしました。3つの Python の版で Rust の高速部を使った試験33件が成功。
+- RFastAPI の新しい版(旧名のホイールを直す)の公開は、本人の許可があるまで行いません。
+
+**English**
+- CI for the latest pushes all succeeded: pl2pl (`83b85d3`), RPoem (`d7dd42e`), open-cosmo (`6bbd209`) and 2RFastAPI (`9229495`).
+- 2RFastAPI's CI failed because the published wheels still carry the old name, so it now builds RFastAPI from source. 33 tests pass with the Rust backend on three Python versions.
+- A new RFastAPI release (to fix the wheel names) is not published without the owner's permission.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は RMojo・RPoRea・Reaxt の生成物の安全確認と、COBOL の Java 出力の通し確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入と RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: output safety of RMojo, RPoRea and Reaxt, and an end-to-end check of COBOL's Java output. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, or publish an RFastAPI release, until permitted.
