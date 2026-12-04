@@ -3017,3 +3017,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust 系4つの橋渡しの応答に、0以外の終了コードを入れること。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: include non-zero exit codes in the responses of the four Rust bridge outputs. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 Rust 系の橋渡しの応答に終了コードを追加 / Exit codes in the Rust bridge responses
+
+**日本語**
+- `pl2pl web` の橋渡しで、元のプログラムの終了コードが0以外のとき、rust-axum・rust-poem・rpoem・rporea の応答に `exit` を入れるようにしました(0のときは入れません)。直前の記録の「Rust 系は出力だけを返す」はこれで解消です。
+- RPoem 版は応答の定義に番号2の `exit`(int32)を足しています。足すだけなので、既存の呼び出し側はそのまま使えます。
+- 実測(WSL): C の見本(正常・異常終了・終了コード3・大きい出力)を4つの backend で呼び出し、正常は `exit` なし、終了コード3は `exit: 3`、異常終了は500、大きい出力は200。COBOL × rpoem・rporea・rust-axum・rust-poem・go も呼び出し200・404・画面200・413。pl2pl の試験は Windows と WSL で成功。
+- 残る違い: Python は常に `exit`、Go は `error` の文章で返します。
+- 前回 push の CI は成功。
+
+**English**
+- In the `pl2pl web` bridge, rust-axum, rust-poem, rpoem and rporea now include `exit` in the response when the original program ends with a non-zero code (omitted for 0). This resolves "the Rust outputs return only the output" from the previous note.
+- The RPoem output adds `exit` (int32) as field 2 of the reply. It is an addition only, so existing callers keep working.
+- Verified (WSL): C samples (normal, abort, exit code 3, large output) on the four backends give no `exit` for success, `exit: 3` for code 3, 500 for the abort and 200 for large output. COBOL with rpoem, rporea, rust-axum, rust-poem and go gives call 200, 404, page 200 and 413. pl2pl tests pass on Windows and WSL.
+- Remaining difference: Python always returns `exit`; Go returns an `error` string.
+- The CI of the previous push succeeded.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Go の出力の終了コードを他とそろえる(`exit` を足す)ことと、RPoem 版の gRPC での `exit` の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: add `exit` to the Go output to match the others, and check `exit` over gRPC in the RPoem output. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
