@@ -166,10 +166,8 @@ impl<'a> Types<'a> {
                 (format!("{f}({})", v.join(", ")), *ret, ATOM)
             }
             Ex::Cast(t, x) => {
-                // `(int)-d` のように符号の付いた対象は文字の置き換えでは直せないので、木から組み立てる
-                if matches!(**x, Ex::Un(..) | Ex::Cast(..)) {
-                    *changed = true;
-                }
+                // C の `(int)x` の文字のままでは Go の型にならないので、必ず木から組み立てる
+                *changed = true;
                 // Go は小数の定数を整数型へ変換できないので、C と同じく 0 の方向へ切り捨てた値にする
                 let constant = match &**x {
                     Ex::Atom(v, Ty::Double) => v.parse::<f64>().ok(),

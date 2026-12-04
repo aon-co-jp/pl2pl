@@ -1002,9 +1002,12 @@ fn c_program_units(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     if units.len() < 2 {
         return vec![("main".to_string(), vec![], None, parse_c_with(src, name, rep, true))];
     }
+    // Python は整数への暗黙の変換(切り捨て)をしないので、整数の引数と戻り値はキャストを書き足す
+    let signatures: Vec<(String, Vec<Ty>, Option<Ty>)> = units.iter().map(|u| (u.0.clone(), u.1.iter().map(|p| if p.1 == Ty::Double { Ty::Str } else { p.1 }).collect(), u.2)).collect();
     units
         .into_iter()
         .map(|(n, params, ret, lines)| {
+            let lines = f_int_conversions(&lines, &params, ret, &signatures);
             let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
             let strings: Vec<String> = params.iter().filter(|p| p.1 == Ty::Str).map(|p| p.0.clone()).chain(funcs.iter().cloned()).collect();
             let mut sts = parse_c_body(&text, name, rep, true, &strings, false);
@@ -3829,7 +3832,7 @@ fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles
                 let a = f_cast_args(a, signatures, doubles);
                 let call = signatures.iter().any(|s| s.2 == Some(Ty::Double) && a.starts_with(&format!("{}(", s.0)) && f_closes_at_end(&a));
                 let is_double = call || doubles.iter().any(|d| d == &a) || decimal.is_match(&a);
-                let has_double = Regex::new(r"\d\.\d").unwrap().is_match(&a) || doubles.iter().any(|d| Regex::new(&format!(r"\b{}\b", regex::escape(d))).unwrap().is_match(&a));
+                let has_double = f_has_double(&a, signatures, doubles);
                 match sig.1.get(i) {
                     Some(Ty::Double) if !is_double => format!("(double)({a})"),
                     Some(Ty::Int) if has_double && !a.starts_with("(int)") => format!("(int)({a})"),
@@ -3841,6 +3844,28 @@ fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles
         return format!("{}{}){}", &line[..start], args.join(", "), f_cast_args(&line[end + 1..], signatures, doubles));
     }
     line.to_string()
+}
+
+/// 整数の引数へ渡す小数の式と、整数を返す関数の小数の `return` に `(int)` を書き足す。
+fn f_int_conversions(lines: &[String], params: &[(String, Ty)], ret: Option<Ty>, signatures: &[(String, Vec<Ty>, Option<Ty>)]) -> Vec<String> {
+    let doubles = f_double_names(params, lines);
+    let returns = Regex::new(r"\breturn\s+([^;]+);").unwrap();
+    lines
+        .iter()
+        .map(|l| {
+            let l = f_cast_args(l, signatures, &doubles);
+            if ret != Some(Ty::Int) {
+                return l;
+            }
+            returns.replace_all(&l, |c: &regex::Captures| if f_has_double(&c[1], signatures, &doubles) && !c[1].starts_with("(int)") { format!("return (int)({});", &c[1]) } else { c[0].to_string() }).into_owned()
+        })
+        .collect()
+}
+
+/// 式に小数の定数、`double` の名前、`double` を返す関数の呼び出しがあるか。
+fn f_has_double(e: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles: &[String]) -> bool {
+    let word = |w: &str, after: &str| Regex::new(&format!(r"\b{}\b{after}", regex::escape(w))).unwrap().is_match(e);
+    Regex::new(r"\d\.\d").unwrap().is_match(e) || doubles.iter().any(|d| word(d, "")) || signatures.iter().any(|s| s.2 == Some(Ty::Double) && word(&s.0, r"\s*\("))
 }
 
 /// 値を返す C の関数(名前、Fortran の型、直接または呼び先で出力するか)。
