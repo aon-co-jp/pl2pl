@@ -15,10 +15,12 @@ fn run_limited(bin: &str) -> io::Result<String> {
     let mut child = Command::new(bin).stdout(Stdio::piped()).spawn()?;
     let pipe = child.stdout.take().expect("stdout is piped");
     let reader = std::thread::spawn(move || {
+        let mut pipe = pipe;
         let mut output = Vec::new();
-        pipe.take(MAX_OUTPUT)
-            .read_to_end(&mut output)
-            .map(|_| output)
+        (&mut pipe).take(MAX_OUTPUT).read_to_end(&mut output)?;
+        // 残りは読み捨てる(途中で閉じると、相手が書き込みの失敗で落ちる)
+        io::copy(&mut pipe, &mut io::sink())?;
+        Ok::<_, io::Error>(output)
     });
     let started = Instant::now();
     let status = loop {
@@ -36,6 +38,13 @@ fn run_limited(bin: &str) -> io::Result<String> {
     // 起動用の sh が、呼ぶ先(php など)を実行できなかった
     if matches!(status.code(), Some(126 | 127)) && output.is_empty() {
         return Err(io::Error::other("the program could not be started"));
+    }
+    // シグナルで落ちた(終了コードが無い)ときは成功にしない
+    if status.code().is_none() {
+        return Err(io::Error::other(format!("the program crashed: {status}")));
+    }
+    if !status.success() {
+        eprintln!("{bin}: {status}");
     }
     Ok(String::from_utf8_lossy(&output).into_owned())
 }
