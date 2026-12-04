@@ -2473,3 +2473,22 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `printf` の引数で `unsigned` の関数を直接呼ぶ形です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: calling an `unsigned` function directly in a `printf` argument. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 printf で unsigned の関数を直接呼ぶ / Calling unsigned functions inside printf
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`printf` の引数で `unsigned` を返す関数を直接呼ぶ形(書式は `%u`・`%x`・`%X`・`%o`)を変換します。同じ `printf` に括弧を含むほかの引数(`k * (k + 1)` など)があってもかまいません。
+- 実測: 見本 `uprint.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 注意: 大きな定数との掛け算は、途中で 64 ビットを超えることがあります。下位 32 ビットは変わりませんが、`c2f` の出力は gfortran の整数の回り込み(桁あふれの検査なし)を前提にします。
+- 未対応: `%d` で表示する形、引数の中に括弧がある呼び出し、条件・式の中の呼び出し、`unsigned` の配列・大域変数、`unsigned long`。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert calls to `unsigned` functions placed directly in `printf` arguments (with `%u`, `%x`, `%X` or `%o`), even when other arguments in the same `printf` contain parentheses (such as `k * (k + 1)`).
+- Verified: for the sample `uprint.c`, gcc output matches all three converters on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Note: multiplying by large constants can exceed 64 bits midway. The low 32 bits are unaffected, but the `c2f` output relies on gfortran integer wrap-around (no overflow checking).
+- Unsupported: printing with `%d`, calls with parentheses inside their arguments, calls in conditions or expressions, `unsigned` arrays and globals, and `unsigned long`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` の大域変数か `for` の条件への対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `unsigned` globals or `for` conditions. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
