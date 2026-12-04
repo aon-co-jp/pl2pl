@@ -3541,3 +3541,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`RFastAPI`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は RFastAPI の mojo の CI の確認と、pl2pl の次の未確認項目(Java COBOL の SQL は JDBC の取得が必要なので除く)。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RFastAPI` and `runo` and read the end of `runo/PORTING.md`. Next: check RFastAPI's mojo CI and pick the next unverified pl2pl item (Java COBOL SQL needs a JDBC download, so skip it). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 画面なし出力の不具合を修正、DB と画面の指定を総当たり / Fixed no-frontend outputs; database and frontend options tested
+
+**日本語**
+- 修正(`b3fa1dd`): `--frontend none` の出力で、ページの取得が FastAPI / RFastAPI は 500、RPoem は 400 でした。404 になるようにしました。
+- `scripts/matrix.sh` に `-x`(追加の指定)を追加し、web-matrix の CI に C と COBOL の「`--db postgres --frontend none`」と「`--db sqlite`」を追加。手元では `--db mysql` も確認しました。
+- 結果: CI は113通りすべて成功(失敗0)。単体試験129件と pl2pl の試験の CI も成功。RFastAPI の mojo の CI も成功しました。
+- 確認していないこと: DB の指定は骨組み(スキーマ例と依存の追加)までで、実際の DB への接続は試していません。
+
+**English**
+- Fixed (`b3fa1dd`): with `--frontend none`, fetching a page returned 500 on FastAPI / RFastAPI and 400 on RPoem; both now return 404.
+- Added `-x` (extra options) to `scripts/matrix.sh` and added `--db postgres --frontend none` and `--db sqlite` runs for C and COBOL to the web-matrix CI. `--db mysql` was also checked locally.
+- Results: all 113 combinations pass in CI (no failures); 129 unit tests and the pl2pl test CI succeed. RFastAPI's mojo CI also succeeded.
+- Not checked: the database option only adds scaffolding (example schema and dependencies); no real database connection was made.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は pl2pl の未確認項目の洗い出し(go 出力の Java・Web フレームワーク未対応、Ruby・Perl は検出のみ)。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: review pl2pl's unverified items (no go output for converted Java and web frameworks; Ruby and Perl are detected only). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
