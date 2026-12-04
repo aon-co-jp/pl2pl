@@ -272,6 +272,24 @@ fn xlang_outputs_match() {
             check(sub, want, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
         }
     }
+    // 関数の引数・戻り値に比較やビット演算を使う C
+    let src = s.join("fnbool.c");
+    let e = t.join("fnbool");
+    let want = ok(build("gcc", &["-std=c11"], &src, &e), &e);
+    for (sub, ext, tool) in [("c2py", "py", "python3"), ("c2go", "go", "go")] {
+        let d = convert(sub, &src, &t.join(sub.to_string() + "-fnbool"));
+        let args: &[&str] = if tool == "go" { &["run"] } else { &[] };
+        match Command::new(tool).args(args).arg(first_with(&d, ext)).output() {
+            Ok(o) if o.status.success() => check(sub, want.clone(), Ok(o.stdout)),
+            Ok(o) => check(sub, want.clone(), Err(format!("{sub} fnbool NG: {}", String::from_utf8_lossy(&o.stderr)))),
+            Err(_) => eprintln!("未確認: {sub}({tool} がありません)"),
+        }
+    }
+    if have("gfortran") {
+        let d = convert("c2f", &src, &t.join("c2f-fnbool"));
+        let e = t.join("fnbool-fexe");
+        check("c2f fnbool", want, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
+    }
     let _ = std::fs::remove_dir_all(&t);
     assert!(bad.is_empty(), "xlang 通し試験の失敗:\n{}", bad.join("\n"));
 }

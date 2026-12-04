@@ -162,7 +162,8 @@ impl<'a> Types<'a> {
                         _ => return None,
                     });
                 }
-                (format!("{f}({})", v.join(", ")), Some((*ret)?), ATOM)
+                // 戻り値の無い関数の呼び出し(文)でも、引数の型はそろえる
+                (format!("{f}({})", v.join(", ")), *ret, ATOM)
             }
             Ex::Cast(t, x) => (format!("{}({})", go_ty(*t), self.render(x, fix, changed)?.0), Some(*t), ATOM),
             Ex::Un(op, x) => {
