@@ -2400,3 +2400,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `strlen` と `strcmp`、その後に `strcpy`・`strcat`・`sprintf` です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `strlen` and `strcmp` in `c2f`, then `strcpy`, `strcat` and `sprintf`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 c2f の strlen と strcmp / strlen and strcmp in c2f
+
+**日本語**
+- `c2f` が、文字列変数・文字列定数の `strlen` と、`strcmp` の一致・不一致を変換します。Fortran の `==` は末尾の空白を無視するため、専用の補助関数で C と同じく区別します。
+- 実測: 見本 `fstrlen.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 確認(未対応): `c2py`・`c2go` は、文字列変数どうしの `strcmp` を使うとその変数が TODO になります(レポートに出ます)。
+- 未対応: `c2f` の `sprintf`・`strcpy`・`strcat`、`strcmp` の大小の比較、文字列の引数と戻り値。
+
+**English**
+- `c2f` now converts `strlen` of string variables and literals, and equality tests with `strcmp`. Fortran `==` ignores trailing blanks, so a helper compares them as C does.
+- Verified: for the sample `fstrlen.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Checked (unsupported): in `c2py` and `c2go`, comparing two string variables with `strcmp` leaves those variables as TODO (reported).
+- Unsupported: `sprintf`, `strcpy` and `strcat` in `c2f`, ordering comparisons with `strcmp`, and string parameters and return values.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2py`・`c2go` で文字列変数どうしの `strcmp` を変換することです。その後に `c2f` の `strcpy`・`strcat`・`sprintf`。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert `strcmp` between two string variables in `c2py` and `c2go`, then `strcpy`, `strcat` and `sprintf` in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
