@@ -273,11 +273,12 @@ fn xlang_outputs_match() {
         }
     }
     // 関数の引数・戻り値に比較やビット演算を使う C
-    let src = s.join("fnbool.c");
-    let e = t.join("fnbool");
+    for file in ["fnbool", "forgeneral"] {
+    let src = s.join(format!("{file}.c"));
+    let e = t.join(file);
     let want = ok(build("gcc", &["-std=c11"], &src, &e), &e);
     for (sub, ext, tool) in [("c2py", "py", "python3"), ("c2go", "go", "go")] {
-        let d = convert(sub, &src, &t.join(sub.to_string() + "-fnbool"));
+        let d = convert(sub, &src, &t.join(format!("{sub}-{file}")));
         let args: &[&str] = if tool == "go" { &["run"] } else { &[] };
         match Command::new(tool).args(args).arg(first_with(&d, ext)).output() {
             Ok(o) if o.status.success() => check(sub, want.clone(), Ok(o.stdout)),
@@ -286,9 +287,10 @@ fn xlang_outputs_match() {
         }
     }
     if have("gfortran") {
-        let d = convert("c2f", &src, &t.join("c2f-fnbool"));
-        let e = t.join("fnbool-fexe");
-        check("c2f fnbool", want, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
+        let d = convert("c2f", &src, &t.join(format!("c2f-{file}")));
+        let e = t.join(format!("{file}-fexe"));
+        check("c2f", want, ok(build("gfortran", &[], &first_with(&d, "f90"), &e), &e));
+    }
     }
     let _ = std::fs::remove_dir_all(&t);
     assert!(bad.is_empty(), "xlang 通し試験の失敗:\n{}", bad.join("\n"));
