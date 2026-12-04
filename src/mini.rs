@@ -854,7 +854,7 @@ fn lower_strcpy(src: &str) -> String {
 
 /// `pl_fmtd("%-5d", x)`・`pl_fmtx("%04x", x)` などを、`c2f` の補助関数の呼び出しにする。
 fn f_integer_formats(line: &str) -> String {
-    let head = Regex::new(r#"\bpl_fmt(?:[dl]|l?x)\("%([-+ 0]*)(\d*)([dxXo])", "#).unwrap();
+    let head = Regex::new(r#"\bpl_fmt(?:[dlf]|l?x)\("%([-+ 0]*)(\d*)(?:\.(\d*))?([dxXof])", "#).unwrap();
     let mut s = line.to_string();
     // 内側から置き換えると外側の位置がずれないので、後ろから見る
     while let Some(c) = head.captures_iter(&s).last() {
@@ -874,7 +874,12 @@ fn f_integer_formats(line: &str) -> String {
         }) else {
             break;
         };
-        let new = match &c[3] {
+        let new = match &c[4] {
+            "f" => {
+                // 桁の指定が無ければ 6、`.` だけなら 0
+                let precision: u32 = c.get(3).map_or(6, |p| p.as_str().parse().unwrap_or(0));
+                format!("rs_fmtf((double)({}), {width}, {precision}, {bits})", &s[start..end])
+            }
             "d" => format!("rs_fmtd((long)({}), {width}, {bits})", &s[start..end]),
             // 16進と8進は、負の値の 2 の補数の桁数が型で変わる
             conversion => {
@@ -892,7 +897,7 @@ fn f_integer_formats(line: &str) -> String {
     s
 }
 
-/// `plain`(`c2f`)なら、書式の指定が `%s`・`%c`・`%d`・`%ld`・`%x`・`%X`・`%o`(幅とフラグも)で済む書き込みの配列に限る。
+/// `plain`(`c2f`)なら、書式の指定が `%s`・`%c`・`%d`・`%ld`・`%x`・`%X`・`%o`・`%f`(幅・桁・フラグも)で済む書き込みの配列に限る。
 fn lower_buffer_writes(src: &str, plain: bool) -> String {
     let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
     let mut out = src.to_string();
@@ -1880,7 +1885,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
             let fmt = &c[1];
             let args = c.get(2).map(|m| split_args(m.as_str())).unwrap_or_default();
             // `c2f`: `%x`・`%c` などを含む書式は、連結の式にして Fortran の補助関数で組み立てられる場合に使う
-            let joined = if fortran && Regex::new(r"%[-+ 0]*\d*(?:ll|l)?[xXoc]").unwrap().is_match(fmt) {
+            let joined = if fortran && Regex::new(r"%[-+ 0]*\d*(?:ll|l)?[xXoc]|%[-+ 0]+\d*(?:\.\d*)?l?f").unwrap().is_match(fmt) {
                 format_expr(fmt, &args).map(|e| f_integer_formats(&e)).filter(|e| !e.contains("pl_fmt"))
             } else {
                 None
@@ -3052,6 +3057,43 @@ fn rs_hex_f(name: &str, ty: &str) -> String {
     )
 }
 
+/// C の `%.Nf`。フラグは 1: `-`、2: `0`、4: `+`、8: 空白。
+const RS_FMTF_F: &str = r"  ! C の printf の %f・%.2f・%-8.3f などと同じ文字列
+  function rs_fmtf(v, w, p, flags) result(r)
+    real(8), intent(in) :: v
+    integer, intent(in) :: w, p, flags
+    character(len=:), allocatable :: r
+    character(len=400) :: b
+    character(len=16) :: f
+    character(len=1) :: s
+    integer :: n
+    intrinsic :: len, trim, adjustl, repeat, iand, abs, sign, len_trim
+    write(f, '(a,i0,a)') '(f0.', p, ')'
+    write(b, f) abs(v)
+    r = trim(adjustl(b))
+    if (r(1:1) == '.') r = '0' // r
+    if (p == 0 .and. r(len(r):len(r)) == '.') r = r(1:len(r) - 1)
+    s = ''
+    if (sign(1d0, v) < 0) then
+      s = '-'
+    else if (iand(flags, 4) /= 0) then
+      s = '+'
+    else if (iand(flags, 8) /= 0) then
+      r = ' ' // r
+    end if
+    n = len(r) + len_trim(s)
+    if (iand(flags, 3) == 2 .and. w > n) r = repeat('0', w - n) // r
+    if (s /= '') r = s // r
+    if (len(r) < w) then
+      if (iand(flags, 1) /= 0) then
+        r = r // repeat(' ', w - len(r))
+      else
+        r = repeat(' ', w - len(r)) // r
+      end if
+    end if
+  end function rs_fmtf
+";
+
 const PL_CHR_F: &str = r"  ! C の %c と同じ 1 バイトの文字
   function pl_chr(c) result(r)
     integer, intent(in) :: c
@@ -3350,6 +3392,9 @@ fn f_helpers(code: &str) -> String {
     }
     if code.contains("rs_len(") {
         h.push_str(RS_LEN_F);
+    }
+    if code.contains("rs_fmtf(") {
+        h.push_str(RS_FMTF_F);
     }
     if code.contains("rs_hex(") {
         h.push_str(&rs_hex_f("rs_hex", "integer"));
