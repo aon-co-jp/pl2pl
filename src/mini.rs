@@ -852,9 +852,9 @@ fn lower_strcpy(src: &str) -> String {
     lower_buffer_writes(src, false)
 }
 
-/// `pl_fmtd("%-5d", x)`・`pl_fmtl("%d", x)` を、`c2f` の補助関数 `rs_fmtd` の呼び出しにする。
+/// `pl_fmtd("%-5d", x)`・`pl_fmtx("%04x", x)` などを、`c2f` の補助関数の呼び出しにする。
 fn f_integer_formats(line: &str) -> String {
-    let head = Regex::new(r#"\bpl_fmt[dl]\("%([-+ 0]*)(\d*)d", "#).unwrap();
+    let head = Regex::new(r#"\bpl_fmt(?:[dl]|l?x)\("%([-+ 0]*)(\d*)([dxXo])", "#).unwrap();
     let mut s = line.to_string();
     // 内側から置き換えると外側の位置がずれないので、後ろから見る
     while let Some(c) = head.captures_iter(&s).last() {
@@ -874,13 +874,25 @@ fn f_integer_formats(line: &str) -> String {
         }) else {
             break;
         };
-        let new = format!("rs_fmtd((long)({}), {width}, {bits})", &s[start..end]);
+        let new = match &c[3] {
+            "d" => format!("rs_fmtd((long)({}), {width}, {bits})", &s[start..end]),
+            // 16進と8進は、負の値の 2 の補数の桁数が型で変わる
+            conversion => {
+                let kind = match conversion {
+                    "x" => 1,
+                    "X" => 2,
+                    _ => 3,
+                };
+                let helper = if c[0].starts_with("pl_fmtlx") { "rs_hexl" } else { "rs_hex" };
+                format!("{helper}({}, {width}, {bits}, {kind})", &s[start..end])
+            }
+        };
         s.replace_range(from..=end, &new);
     }
     s
 }
 
-/// `plain`(`c2f`)なら、書式の指定が `%s`・`%d`・`%ld`(幅とフラグも)で済む書き込みの配列に限る。
+/// `plain`(`c2f`)なら、書式の指定が `%s`・`%c`・`%d`・`%ld`・`%x`・`%X`・`%o`(幅とフラグも)で済む書き込みの配列に限る。
 fn lower_buffer_writes(src: &str, plain: bool) -> String {
     let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
     let mut out = src.to_string();
@@ -888,7 +900,7 @@ fn lower_buffer_writes(src: &str, plain: bool) -> String {
         let (v, size) = (&c[1], &c[2]);
         let any = Regex::new(&format!(r"\b(?:strn?(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
         // Fortran に無い書式の補助関数
-        let unavailable = Regex::new(r"\bpl_(?:fmt\w*|chr)\(").unwrap();
+        let unavailable = Regex::new(r"\bpl_fmt\w*\(").unwrap();
         let mut ok = any.is_match(&out);
         let mut lines: Vec<String> = vec![];
         let mut it = out.split('\n').map(|l| l.trim_end_matches('\r'));
@@ -2993,6 +3005,52 @@ const PL_CAT_F: &str = r"  ! C の strcat と同じ連結
   end function pl_cat
 ";
 
+/// C の `%x`(kind 1)・`%X`(2)・`%o`(3)。フラグは 1: `-`、2: `0`。
+fn rs_hex_f(name: &str, ty: &str) -> String {
+    format!(
+        "  ! C の printf の %x・%X・%o と同じ文字列
+  function {name}(v, w, flags, kind) result(r)
+    {ty}, intent(in) :: v
+    integer, intent(in) :: w, flags, kind
+    character(len=:), allocatable :: r
+    character(len=32) :: b
+    integer :: i, c
+    intrinsic :: len, trim, repeat, iand, iachar, achar
+    if (kind == 3) then
+      write(b, '(o0)') v
+    else
+      write(b, '(z0)') v
+    end if
+    r = trim(b)
+    if (kind == 1) then
+      do i = 1, len(r)
+        c = iachar(r(i:i))
+        if (c >= 65 .and. c <= 70) r(i:i) = achar(c + 32)
+      end do
+    end if
+    if (len(r) < w) then
+      if (iand(flags, 1) /= 0) then
+        r = r // repeat(' ', w - len(r))
+      else if (iand(flags, 2) /= 0) then
+        r = repeat('0', w - len(r)) // r
+      else
+        r = repeat(' ', w - len(r)) // r
+      end if
+    end if
+  end function {name}
+"
+    )
+}
+
+const PL_CHR_F: &str = r"  ! C の %c と同じ 1 バイトの文字
+  function pl_chr(c) result(r)
+    integer, intent(in) :: c
+    character(len=1) :: r
+    intrinsic :: char, iand
+    r = char(iand(c, 255))
+  end function pl_chr
+";
+
 const PL_ITOA_F: &str = r"  ! C の sprintf の %d と同じ文字列
   function pl_itoa(v) result(r)
     integer, intent(in) :: v
@@ -3282,6 +3340,15 @@ fn f_helpers(code: &str) -> String {
     }
     if code.contains("rs_len(") {
         h.push_str(RS_LEN_F);
+    }
+    if code.contains("rs_hex(") {
+        h.push_str(&rs_hex_f("rs_hex", "integer"));
+    }
+    if code.contains("rs_hexl(") {
+        h.push_str(&rs_hex_f("rs_hexl", "integer(8)"));
+    }
+    if code.contains("pl_chr(") {
+        h.push_str(PL_CHR_F);
     }
     if code.contains("pl_itoa(") {
         h.push_str(PL_ITOA_F);

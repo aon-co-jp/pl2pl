@@ -2550,3 +2550,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `sprintf` の `%x`・`%X`・`%c` です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `%x`, `%X` and `%c` in `c2f` `sprintf`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 c2f の sprintf の %x・%X・%o・%c / Hex, octal and %c in c2f sprintf
+
+**日本語**
+- `c2f` の `sprintf`・`snprintf` が、`%x`・`%X`・`%o`(`l` 付き、幅、`-`・`0` のフラグ)と `%c` を扱えるようになりました。負の値は C と同じ 2 の補数の桁になります。
+- 実測: 見本 `fsprintfx.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: `c2f` の `printf` に直接書く `%x`・`%c`、`sprintf` の `%f`・`%e`・`%g`・`%u`(TODO とレポート)。
+
+**English**
+- `sprintf` and `snprintf` in `c2f` now handle `%x`, `%X` and `%o` (with `l`, widths and the `-` and `0` flags) and `%c`. Negative values print as two's complement as in C.
+- Verified: for the sample `fsprintfx.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported in `c2f`: `%x` and `%c` written directly in `printf`, and `%f`, `%e`, `%g` and `%u` in `sprintf` (TODO and report).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `printf` に直接書く `%x`・`%X`・`%o`・`%c` です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `%x`, `%X`, `%o` and `%c` written directly in `c2f` `printf`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
