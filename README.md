@@ -2744,3 +2744,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。最初に `gh run list` で pl2pl の CI を確認してください。次は実プロジェクトでのルート抽出の確認、RBootStrap の不足クラス、Perl の出力の骨組みです。pl2pl 最優先、実測してから完了、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli と Sinatra の導入は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. First check the pl2pl CI with `gh run list`. Next: route extraction on real projects, missing RBootStrap classes, and a Perl output skeleton. pl2pl first, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli or Sinatra until permitted.
+
+
+## 2026-12-04 CI が3つの OS で成功 / CI green on all three systems
+
+**日本語**
+- 試験の見本の C に未定義動作が2つありました(`strncpy.c` の配列あふれ、`fstrcpy.c` の同じ領域への `strcat`)。手元の x86 では偶然通り、ARM の Linux と macOS の CI では異常終了していました。見本を直しました(`5e5e243`)。
+- 実測: CI(`test`)の `ubuntu-latest`・`ubuntu-24.04-arm`・`macos-latest` がすべて成功。
+- 今後は push のあと CI の結果も確認してから「成功」と書きます。
+
+**English**
+- Two C test samples had undefined behaviour (an array overflow in `strncpy.c` and a self-overlapping `strcat` in `fstrcpy.c`). They passed by luck on local x86 and aborted in CI on ARM Linux and macOS. The samples are fixed (`5e5e243`).
+- Verified: the CI (`test`) succeeded on `ubuntu-latest`, `ubuntu-24.04-arm` and `macos-latest`.
+- From now on, CI results are checked after a push before reporting success.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は実プロジェクトでのルート抽出の確認、RBootStrap の不足クラス、Perl の出力の骨組みです。pl2pl 最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。php-cli と Sinatra の導入は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: route extraction on real projects, missing RBootStrap classes, and a Perl output skeleton. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli or Sinatra until permitted.
