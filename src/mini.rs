@@ -1879,6 +1879,16 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
         } else if let Some(c) = printf.captures(&l) {
             let fmt = &c[1];
             let args = c.get(2).map(|m| split_args(m.as_str())).unwrap_or_default();
+            // `c2f`: `%x`・`%c` などを含む書式は、連結の式にして Fortran の補助関数で組み立てられる場合に使う
+            let joined = if fortran && Regex::new(r"%[-+ 0]*\d*(?:ll|l)?[xXoc]").unwrap().is_match(fmt) {
+                format_expr(fmt, &args).map(|e| f_integer_formats(&e)).filter(|e| !e.contains("pl_fmt"))
+            } else {
+                None
+            };
+            if let Some(e) = joined {
+                push_prints(&mut out, vec![Part::Val { expr: e, ty: Ty::Str, width: None, prec: None, g: false }], false);
+                continue;
+            }
             let flagged = if fortran { f_flagged_ints(fmt, &args) } else { None };
             let (fmt, args) = match &flagged {
                 Some((f, a)) => (f.as_str(), a.clone()),
