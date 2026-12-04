@@ -115,6 +115,48 @@ fn resolve_program(name: &str) -> std::path::PathBuf {
     resolve_in(&dirs, name)
 }
 
+/// 2poem / 2fastapi の出力に、起動の手順を書いた README.md を足す(既にあれば触らない)。
+fn write_python_readme(job: &Job) {
+    if job.program != "2poem" && job.program != "2fastapi" {
+        return;
+    }
+    let after = |flag: &str| job.args.iter().position(|a| a == flag).and_then(|i| job.args.get(i + 1));
+    let Some(dir) = after("-o").map(PathBuf::from) else { return };
+    let path = dir.join("README.md");
+    if !dir.is_dir() || path.exists() {
+        return;
+    }
+    let target = after("--target").map_or("fastapi", String::as_str);
+    let mut limit = "本文は 64KiB まで / request bodies up to 64 KiB";
+    let (start, port, report) = if job.program == "2poem" {
+        ("cargo run --release".to_string(), 3000, "")
+    } else {
+        let report = std::fs::read_to_string(dir.join("CONVERSION_REPORT.md")).unwrap_or_default();
+        if !dir.join("fa_safety.py").is_file() {
+            // 2fastapi が保護を足せなかった(入口にアプリが無い、古い版など)
+            limit = "**本文の上限と nosniff は付いていません**(自分で足してください)/ **no body limit or nosniff was added**";
+        }
+        let entry = if target == "rfastapi" { "run_rfastapi".to_string() } else { uvicorn_entry(&report, &dir) };
+        (format!("pip install -r requirements.txt\nuvicorn {entry}:app --host 127.0.0.1 --port 8000"), 8000, "- 変換の注意点は `CONVERSION_REPORT.md` / see `CONVERSION_REPORT.md` for warnings\n")
+    };
+    let text = format!(
+        "# pl2pl web: Python ({target})\n\n## 起動 / Run\n\n```sh\n{start}\n```\n\n- 待ち受け / listens on `127.0.0.1:{port}`。{limit}\n- URL は元のアプリのままです。/ URLs are kept from the original application.\n- 移植できていない処理がないか確認してください。/ Check for code that was not ported.\n{report}"
+    );
+    if let Err(e) = std::fs::write(&path, text) {
+        eprintln!("  README.md を書けませんでした / could not write README.md: {e}");
+    }
+}
+
+/// 2fastapi のレポートの `uvicorn <入口>:app` から入口を読む。無ければ main.py か app。
+fn uvicorn_entry(report: &str, dir: &Path) -> String {
+    report
+        .split_once("uvicorn ")
+        .and_then(|(_, rest)| rest.split_once(":app"))
+        .map(|(name, _)| name.to_string())
+        .filter(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.'))
+        .unwrap_or_else(|| if dir.join("main.py").is_file() { "main".into() } else { "app".into() })
+}
+
 pub fn run(dir: &Path, out: &Path, target: &str, dry: bool) -> i32 {
     let jobs = plan(dir, out, target);
     if jobs.is_empty() {
@@ -129,7 +171,7 @@ pub fn run(dir: &Path, out: &Path, target: &str, dry: bool) -> i32 {
         }
         let exe = if j.program == "pl2pl" { std::env::current_exe().unwrap_or_else(|_| "pl2pl".into()) } else { resolve_program(&j.program) };
         match Command::new(exe).args(&j.args).status() {
-            Ok(s) if s.success() => {}
+            Ok(s) if s.success() => write_python_readme(j),
             Ok(s) => {
                 eprintln!("  失敗(終了コード {:?})", s.code());
                 fail += 1;
@@ -179,6 +221,26 @@ mod tests {
         let mut none = vec![job("java_to")];
         add_rpoem_path(&mut none, None);
         assert!(none[0].args.is_empty());
+    }
+
+    #[test]
+    fn python_outputs_get_a_readme_with_the_start_command() {
+        let d = std::env::temp_dir().join(format!("pl2pl_pyr_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("CONVERSION_REPORT.md"), "Run: `uvicorn pkg.server:app --reload`\n").unwrap();
+        let _ = std::fs::remove_file(d.join("README.md"));
+        let dir = d.to_string_lossy().to_string();
+        let job = Job { label: String::new(), program: "2fastapi".into(), args: vec!["-o".into(), dir, "--target".into(), "fastapi".into()], note: String::new() };
+        write_python_readme(&job);
+        let text = std::fs::read_to_string(d.join("README.md")).unwrap();
+        assert!(text.contains("uvicorn pkg.server:app --host 127.0.0.1 --port 8000"), "{text}");
+        assert!(text.contains("no body limit"), "{text}");
+        std::fs::remove_file(d.join("README.md")).unwrap();
+        std::fs::write(d.join("fa_safety.py"), "").unwrap();
+        write_python_readme(&job);
+        assert!(std::fs::read_to_string(d.join("README.md")).unwrap().contains("up to 64 KiB"));
+        assert_eq!(uvicorn_entry("uvicorn x;rm:app", &d), "app");
+        std::fs::remove_dir_all(&d).ok();
     }
 
     #[test]

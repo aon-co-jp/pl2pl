@@ -9,6 +9,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PL2PL=${PL2PL:-pl2pl}
 UVICORN=${UVICORN:-uvicorn}
 WORK=${WORK:-$(mktemp -d)}
+mkdir -p "$WORK"
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$WORK/target}
 fail=0
 
