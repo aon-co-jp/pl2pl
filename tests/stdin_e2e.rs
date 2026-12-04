@@ -50,6 +50,7 @@ fn stdin_outputs_match() {
     compare("fgetsnull", FGETS_INPUTS);
     compare("words", WORD_INPUTS);
     compare("scanc", SCANC_INPUTS);
+    compare("structs", INPUTS);
 }
 
 fn compare(name: &str, inputs: [&str; 4]) {
