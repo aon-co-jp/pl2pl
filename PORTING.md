@@ -3170,3 +3170,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Go の出力の終了コードを他とそろえる(`exit` を足す)ことと、RPoem 版の gRPC での `exit` の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: add `exit` to the Go output to match the others, and check `exit` over gRPC in the RPoem output. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 RPoem の出力で素の gRPC が通るように修正・Go に exit を追加 / Native gRPC now works in the RPoem output; Go adds exit
+
+**日本語**
+- 不具合: `pl2pl web --backend rpoem` の出力は「gRPC / gRPC-web / Connect を1つの口で受ける」と書いていましたが、HTTP/1.1 しか受けておらず、素の gRPC(HTTP/2)はつながりませんでした。HTTP/1.1 と h2c の両方を受けるように直しました。
+- Go の出力は、終了コードが0以外のとき `exit` も返します(今までの `error` も残します)。
+- 実測(WSL): rpoem の出力で、Connect(JSON)、gRPC-web、素の gRPC(h2c、`grpc-status: 0`)の呼び出しが成功し、終了コード3が `exit` で返ることを確認。64KiB 超の gRPC 要求は HTTP 413。COBOL × rpoem は呼び出し200・404・画面200・413。Go は `exit: 3` と `error` を返し、`go vet` と `gofmt` で指摘なし。pl2pl の試験は Windows と WSL で成功。
+- 前回の push の CI: docs-latest は成功、test は確認時点で実行中でした。
+
+**English**
+- Bug: the output of `pl2pl web --backend rpoem` claimed to serve gRPC, gRPC-web and Connect on one port, but it only spoke HTTP/1.1, so native gRPC (HTTP/2) could not connect. It now accepts both HTTP/1.1 and h2c.
+- The Go output now also returns `exit` for a non-zero exit code (the existing `error` stays).
+- Verified (WSL): on the rpoem output, Connect (JSON), gRPC-web and native gRPC (h2c, `grpc-status: 0`) calls succeed and exit code 3 comes back as `exit`. A gRPC request over 64 KiB gets HTTP 413. COBOL with rpoem gives call 200, 404, page 200 and 413. Go returns `exit: 3` and `error`, with no `go vet` or `gofmt` findings. pl2pl tests pass on Windows and WSL.
+- CI of the previous push: docs-latest succeeded; test was still running when checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は rust-axum・rust-poem・rporea の出力の説明と実際に受ける通信の食い違いがないかの確認と、試験スクリプト(matrix.sh)への異常終了の項目の追加。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check that the descriptions of the rust-axum, rust-poem and rporea outputs match what they actually serve, and add crash cases to the test script (matrix.sh). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
