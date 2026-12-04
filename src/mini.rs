@@ -553,6 +553,9 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
         };
         return Some(format!("{}{v} = {value};{}", &c[1], &c[5]));
     }
+    if line.trim_start().starts_with("for") {
+        return unsigned_for(line, names, unit);
+    }
     let condition = Regex::new(r"^([ \t]*(?:\}[ \t]*)?(?:else[ \t]+)?(?:if|while)[ \t]*\()(.*)(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
     if let Some(c) = condition.captures(line) {
         return Some(format!("{}{}{}", &c[1], unsigned_condition(&c[2], names, unit)?, &c[3]));
@@ -580,6 +583,51 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
         s[0].to_string()
     });
     (ok && k == args.len()).then(|| format!("{head}\"{format}\", {});{tail}", args.join(", ")))
+}
+
+/// `unsigned` の変数を使う `for`。回り込みが起きないと言える `for (v = A; v < B; v++)` の形だけで、
+/// `A` は負でない定数か `unsigned` の変数、`B` は同じもの(`<=` は定数だけ)。
+fn unsigned_for(line: &str, names: &[String], unit: &[&str]) -> Option<String> {
+    let header = Regex::new(r"^([ \t]*for[ \t]*\([ \t]*)(unsigned(?:[ \t]+int)?[ \t]+|int[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*(\w+)[ \t]*;[ \t]*([A-Za-z_]\w*)[ \t]*(<=?)[ \t]*(\w+)[ \t]*;[ \t]*(?:([A-Za-z_]\w*)[ \t]*\+\+|\+\+[ \t]*([A-Za-z_]\w*))[ \t]*(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
+    let c = header.captures(line)?;
+    let v = &c[3];
+    if &c[5] != v || c.get(8).or_else(|| c.get(9))?.as_str() != v {
+        return None;
+    }
+    let ours = |s: &str| names.iter().any(|n| n == s);
+    let constant = |s: &str| {
+        let digits = s.trim_end_matches(['u', 'U']);
+        (digits == "0" || !digits.starts_with('0')).then(|| digits.parse::<u32>().ok()).flatten()
+    };
+    let bound = |s: &str| -> Option<String> {
+        if ours(s) {
+            return Some(s.to_string());
+        }
+        let n = constant(s)?;
+        Some(if n <= i32::MAX as u32 { n.to_string() } else { format!("{n}L") })
+    };
+    let (start, end) = (bound(&c[4])?, bound(&c[7])?);
+    if &c[6] == "<=" && constant(&c[7]).is_none_or(|n| n == u32::MAX) {
+        return None;
+    }
+    let kind = c.get(2).map(|m| m.as_str());
+    // `int` の変数と `unsigned` の上限の比較は、0 以上の定数から数え上げる場合は同じになる。
+    // `for` の中で `unsigned` を宣言する形は扱わない
+    let declared = match kind {
+        Some(k) if k.starts_with("unsigned") || ours(v) => return None,
+        Some(k) => k,
+        None => "",
+    };
+    if !ours(v) && constant(&c[4]).is_none() {
+        return None;
+    }
+    // 本体で書き換える変数は、回り込みが起きないと言えない
+    let write = Regex::new(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
+    let declaration = Regex::new(&format!(r"^[ \t]*(?:unsigned(?:[ \t]+int)?|int)[ \t]+{v}\b")).unwrap();
+    if unit.iter().any(|l| !l.trim_start().starts_with("for") && !declaration.is_match(l) && write.is_match(l)) {
+        return None;
+    }
+    Some(format!("{}{declared}{v} = {start}; {v} {} {end}; {v}++{}", &c[1], &c[6], &c[10]))
 }
 
 /// `unsigned` の変数を使う条件。`&&`・`||` で区切った各項が、比較か、値そのもの(0 かどうか)の形だけ。

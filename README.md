@@ -2583,3 +2583,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` の大域変数か `for` の条件への対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: `unsigned` globals or `for` conditions. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 unsigned の for と、c2go の long の繰り返し変数 / unsigned in for loops, and long loop counters in c2go
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、`for (v = A; v < B; v++)` の形の `unsigned` の繰り返しを変換します(`A`・`B` は負でない定数か `unsigned` の変数。`<=` は定数だけ)。`int` の変数と `unsigned` の上限の形も同じです。本体で繰り返し変数を書き換える場合は、回り込みが起きないと言えないので変えません。
+- `c2go` で、先に `long` で宣言した変数を `for` で数えると、上限が `int32` に変換されてビルドできなかったのを直しました。
+- 実測: 見本 `ufor.c`(上限が 0 の場合と、繰り返しの後で変数を使う場合を含む)で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: `for (unsigned j = ..)` のように中で宣言する形、`--` や `+=` の増分、`<` と `<=` 以外の条件、`unsigned` の配列・大域変数、`unsigned long`。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert `unsigned` loops of the form `for (v = A; v < B; v++)` (`A` and `B` are non-negative constants or `unsigned` variables; `<=` only with a constant), including an `int` counter with an `unsigned` bound. If the body writes the counter, the loop is left alone because wrap-around cannot be ruled out.
+- Fixed `c2go`: counting a variable previously declared `long` in a `for` converted the bound to `int32` and failed to build.
+- Verified: for the sample `ufor.c` (including a zero bound and using the counter after the loop), gcc output matches all three converters on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: declarations inside the header such as `for (unsigned j = ..)`, `--` or `+=` steps, conditions other than `<` and `<=`, `unsigned` arrays and globals, and `unsigned long`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `for (unsigned j = ..)` のように中で宣言する繰り返しです。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: loops declaring the counter in the header, such as `for (unsigned j = ..)`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
