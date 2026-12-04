@@ -3200,3 +3200,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`Java_to`、`2Poem`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to にも同じ試験の CI があるかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `Java_to`, `2Poem` and `runo` and read the end of `runo/PORTING.md`. Next: check whether COBOL_to has a similar test workflow. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 COBOL_to に出力の通し比較と試験の CI / COBOL_to gets an output comparison and a test workflow
+
+**日本語**
+- COBOL_to(`cb99513`)に `tests/run-e2e.sh` と試験の CI を追加。見本を Python・Rust・Java へ変換して実行し、Python の出力と比べる(SQL の見本と misc は比較しない)。
+- 結果: 手元(Windows)で単体27件と比較24件がすべて成功。CI は通し比較・RPoem 出力のビルド検査・Linux と Windows の単体試験が成功。macOS の単体試験は実行待ちで未確認。
+- 前回の pl2pl の CI(`f4c60e1`)は成功。
+
+**English**
+- COBOL_to (`cb99513`) gained `tests/run-e2e.sh` and a test workflow: samples are converted to Python, Rust and Java, run, and compared with the Python output (SQL samples and misc are not compared).
+- Results: 27 unit tests and 24 comparisons pass locally (Windows). In CI the comparison, the RPoem build check and the Linux and Windows unit tests pass; the macOS unit job is still queued and unverified.
+- The previous pl2pl CI run (`f4c60e1`) succeeded.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`、`COBOL_to`、`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to の macOS の CI の確認と、Fortran・C の web 出力の抜けの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: check the COBOL_to macOS CI job and look for gaps in the Fortran and C web outputs. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
