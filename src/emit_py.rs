@@ -51,7 +51,7 @@ fn lex(s: &str) -> Option<Vec<String>> {
             let two: String = c[i..(i + 2).min(c.len())].iter().collect();
             if ["||", "&&", "==", "!=", "<=", ">=", "<<", ">>", "++", "--"].contains(&two.as_str()) {
                 j = i + 2;
-            } else if !"|^&<>+-*/%!(),[]".contains(ch) {
+            } else if !"|^&<>+-*/%!~(),[]".contains(ch) {
                 return None;
             }
         }
@@ -85,7 +85,7 @@ impl Parser {
         Some(l)
     }
     fn unary(&mut self) -> Option<Ex> {
-        for op in ["!", "-", "+"] {
+        for op in ["!", "-", "+", "~"] {
             if self.eat(op).is_some() {
                 return Some(Ex::Un(op, Box::new(self.unary()?)));
             }

@@ -175,6 +175,13 @@ impl<'a> Types<'a> {
                     o = convert(o, Ty::Int, changed);
                 }
                 let t = o.1;
+                // ビット反転は、Go では `^`
+                let op = if *op == "~" {
+                    *changed = true;
+                    "^"
+                } else {
+                    *op
+                };
                 (format!("{op}{}", wrap(o, 6)), t, 6)
             }
             Ex::Bin(op, l, r) => {

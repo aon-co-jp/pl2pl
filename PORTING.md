@@ -1878,3 +1878,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `~` 演算子と、他の出力先(Rust への変換など)でのループ後の変数の値の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: the `~` operator, and checking loop-variable values after loops in other targets such as Rust. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 ビット反転(~)への対応と、見つかった不具合2件 / The ~ operator, and two bugs found
+
+**日本語**
+- `c2py` と `c2go` が `~`(ビット反転)に対応しました。`#define` と `enum` の定数でも使えます。Go では `^` になります。
+- 実測: 見本 `bits.c` で gcc と変換後の Python・Go の出力が WSL で一致。試験は WSL と Windows で成功(Windows は gcc 比較を飛ばします)。
+- 見つかった不具合(まだ直していません): (1) Rust の整数に対する `!` はビット反転ですが、`rust2py`・`rust2go`・`rust2c` は論理否定にしてしまい、警告なしに結果が変わります。`rust2f` はコンパイルできません。(2) `c2rust` は、ループの外で宣言した変数をループの後で使うと、値が C と違います(見本 `loopvar.c` で確認)。`c2f` と `c2cpp` は一致しました。
+
+**English**
+- `c2py` and `c2go` now support `~` (bitwise not), including in `#define` and `enum` constants. In Go it becomes `^`.
+- Verified: for the sample `bits.c`, gcc output matches the converted Python and Go on WSL. Tests pass on WSL and Windows (gcc comparisons are skipped on Windows).
+- Bugs found (not fixed yet): (1) Rust `!` on an integer is bitwise not, but `rust2py`, `rust2go` and `rust2c` turn it into logical not, silently changing results; `rust2f` output does not compile. (2) With `c2rust`, a variable declared outside a loop and used after it has a different value from C (checked with `loopvar.c`). `c2f` and `c2cpp` matched.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、記録した不具合2件(`c2rust` のループ後の変数、Rust の整数の `!`)を直します。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: fix the two recorded bugs (loop variables after loops in `c2rust`, and Rust integer `!`). Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.

@@ -551,6 +551,7 @@ fn const_value(e: &crate::emit_py::Ex, known: &dyn Fn(&str) -> Option<i64>) -> O
         Ex::Name(n) => known(n)?,
         Ex::Un("-", x) => const_value(x, known)?.checked_neg()?,
         Ex::Un("+", x) => const_value(x, known)?,
+        Ex::Un("~", x) => !const_value(x, known)?,
         Ex::Bin(op, l, r) => {
             let (l, r) = (const_value(l, known)?, const_value(r, known)?);
             match *op {
@@ -1044,7 +1045,7 @@ pub(crate) fn expand_defines(src: &str, name: &str, rep: &mut Vec<String>) -> St
     let define = Regex::new(r"^\s*#\s*define\s+([A-Za-z_]\w*)(\(?)(.*)$").unwrap();
     let undef = Regex::new(r"^\s*#\s*undef\s+([A-Za-z_]\w*)").unwrap();
     let number = Regex::new(r"^(\d+(\.\d+)?|\.\d+)$").unwrap();
-    let simple = Regex::new(r"^[-+*/%()<>|&^ \t.0-9A-Za-z_]+$").unwrap();
+    let simple = Regex::new(r"^[-+*/%()<>|&^~ \t.0-9A-Za-z_]+$").unwrap();
     // 文字列・文字は読み飛ばし、名前だけを置き換える
     let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d[\w.]*|\b[A-Za-z_]\w*"#).unwrap();
     let word = Regex::new(r"\b[A-Za-z_]\w*").unwrap();
