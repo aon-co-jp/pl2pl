@@ -840,7 +840,7 @@ fn terminates(line: &str, v: &str, copy: &str) -> bool {
         return false;
     };
     // 文字定数は先に整数にしてあるので、終端の文字は 0
-    line.replace(char::is_whitespace, "") == format!("{v}[{}]=0;", n.replace(' ', ""))
+    line.replace(char::is_whitespace, "").replace("'\\0'", "0") == format!("{v}[{}]=0;", n.replace(' ', ""))
 }
 
 /// 初期値のない `char s[N];` へ `str(n)cpy`・`str(n)cat`・`sprintf`・`snprintf` だけで書き込む場合、
@@ -850,15 +850,16 @@ fn lower_strcpy(src: &str) -> String {
     lower_buffer_writes(src, false)
 }
 
-/// `plain` なら、`strcpy`・`strcat` だけで書き込む配列に限る(`c2f` は書式の補助関数を持たないため)。
+/// `plain`(`c2f`)なら、書式の指定が `%s` と `%d`(幅は `%s` だけ)で済む書き込みの配列に限る。
 fn lower_buffer_writes(src: &str, plain: bool) -> String {
     let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
     let mut out = src.to_string();
     for c in decl.captures_iter(src) {
         let (v, size) = (&c[1], &c[2]);
         let any = Regex::new(&format!(r"\b(?:strn?(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
-        let formatted = Regex::new(&format!(r"\b(?:strn(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
-        let mut ok = any.is_match(&out) && !(plain && formatted.is_match(&out));
+        // Fortran に無い書式の補助関数
+        let unavailable = Regex::new(r"\bpl_(?:fmt\w*|chr)\(").unwrap();
+        let mut ok = any.is_match(&out);
         let mut lines: Vec<String> = vec![];
         let mut it = out.split('\n').map(|l| l.trim_end_matches('\r'));
         while let Some(l) = it.next() {
@@ -870,7 +871,7 @@ fn lower_buffer_writes(src: &str, plain: bool) -> String {
             if l.trim_start().starts_with("strncpy") {
                 ok &= it.next().is_some_and(|next| terminates(next, v, l));
             }
-            ok &= new.is_some();
+            ok &= new.as_ref().is_some_and(|n| !(plain && unavailable.is_match(n)));
             lines.push(new.unwrap_or_else(|| l.to_string()));
         }
         if ok {
@@ -2950,6 +2951,43 @@ const PL_CAT_F: &str = r"  ! C の strcat と同じ連結
   end function pl_cat
 ";
 
+const PL_ITOA_F: &str = r"  ! C の sprintf の %d と同じ文字列
+  function pl_itoa(v) result(r)
+    integer, intent(in) :: v
+    character(len=:), allocatable :: r
+    character(len=32) :: b
+    write(b, '(i0)') v
+    r = trim(b)
+  end function pl_itoa
+";
+
+const PL_TRUNC_F: &str = r"  ! C の snprintf と同じく、大きさ n から終端の 1 バイトを引いた長さに切り詰める
+  function pl_trunc(s, n) result(r)
+    character(len=*), intent(in) :: s
+    integer, intent(in) :: n
+    character(len=:), allocatable :: r
+    intrinsic :: len, min
+    r = s(1:min(len(s), n - 1))
+  end function pl_trunc
+";
+
+const PL_PAD_F: &str = r"  ! C の %5s(右寄せ)と %-5s(負の幅、左寄せ)
+  function pl_pad(s, w) result(r)
+    character(len=*), intent(in) :: s
+    integer, intent(in) :: w
+    character(len=:), allocatable :: r
+    intrinsic :: len, abs, repeat
+    r = s
+    if (len(s) < abs(w)) then
+      if (w < 0) then
+        r = s // repeat(' ', -w - len(s))
+      else
+        r = repeat(' ', w - len(s)) // s
+      end if
+    end if
+  end function pl_pad
+";
+
 const RS_LEN_F: &str = r"  ! C の strlen と同じくバイト数
   function rs_len(s) result(r)
     character(len=*), intent(in) :: s
@@ -3198,6 +3236,15 @@ fn f_helpers(code: &str) -> String {
     if code.contains("rs_len(") {
         h.push_str(RS_LEN_F);
     }
+    if code.contains("pl_itoa(") {
+        h.push_str(PL_ITOA_F);
+    }
+    if code.contains("pl_trunc(") {
+        h.push_str(PL_TRUNC_F);
+    }
+    if code.contains("pl_pad(") {
+        h.push_str(PL_PAD_F);
+    }
     if code.contains("pl_cat(") {
         h.push_str(PL_CAT_F);
     }
@@ -3354,6 +3401,47 @@ fn c2f_files(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Strin
 }
 
 fn c2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    c2f_unwrapped(src, name, rep).into_iter().map(|(n, code)| (n, f_wrap(&code))).collect()
+}
+
+/// gfortran は 132 桁を超える行を拒否するので、長い行は文字列の外の `, ` か `(` の後ろで `&` を使って継続する。
+fn f_wrap(code: &str) -> String {
+    let mut out = String::new();
+    for line in code.split_inclusive('\n') {
+        let mut rest = line.trim_end_matches('\n').to_string();
+        while rest.len() > 128 && !rest.trim_start().starts_with('!') {
+            let (mut quote, mut cut) = (None, None);
+            let mut previous = ' ';
+            for (i, c) in rest.char_indices() {
+                if i > 120 {
+                    break;
+                }
+                match quote {
+                    Some(q) if c == q => quote = None,
+                    Some(_) => {}
+                    None if c == '\'' || c == '"' => quote = Some(c),
+                    // `, ` の後ろ、または呼び出しの `(` の後ろで切る
+                    None if c == ' ' && previous == ',' && i > 40 => cut = Some((i, i + 1)),
+                    None if c == '(' && i > 40 => cut = Some((i + 1, i + 1)),
+                    None => {}
+                }
+                previous = c;
+            }
+            let Some((end, next)) = cut else { break };
+            out.push_str(&rest[..end]);
+            out.push_str(" &\n");
+            // 名前や式の途中ではないので、継続行の `&` の後ろに空白を置いてよい
+            rest = format!("      & {}", &rest[next..]);
+        }
+        out.push_str(&rest);
+        if line.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    out
+}
+
+fn c2f_unwrapped(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let src = &f_lower_string_calls(&lower_buffer_writes(src, true));
     if let Some(c) = c2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
