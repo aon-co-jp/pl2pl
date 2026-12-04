@@ -539,9 +539,14 @@ fn lower_byte_scans(src: &str) -> String {
     out
 }
 
-/// `enum` の定数を値に、型の名前を `int` にする。値が整数か「前の定数 ± 整数」でない定義や、
+/// 変換元の `enum` の定数。出力先は同じ名前の定数として書き出す。
+pub(crate) fn enum_constants(src: &str) -> Vec<(String, i64)> {
+    lower_enums(&lower_chars(&expand_defines(src, "", &mut vec![]))).1
+}
+
+/// `enum` の型の名前を `int` にし、定数の一覧を返す。`case` と添字の中の定数は値にする。値が整数か「前の定数 ± 整数」でない定義や、
 /// 定数と同じ名前の変数があるプログラムは変えない(TODO のまま)。
-fn lower_enums(src: &str) -> String {
+fn lower_enums(src: &str) -> (String, Vec<(String, i64)>) {
     let def = Regex::new(r"(?m)^[ \t]*(typedef[ \t\r\n]+)?enum(?:[ \t]+(\w+))?\s*\{([^{}]*)\}[ \t]*(\w*)[ \t]*;[ \t\r]*$").unwrap();
     let comment = Regex::new(r"//[^\n]*|/\*(?s:.*?)\*/").unwrap();
     let value = Regex::new(r"^(?:(-?\d+)|([A-Za-z_]\w*)(?:\s*([+-])\s*(\d+))?)$").unwrap();
@@ -590,16 +595,17 @@ fn lower_enums(src: &str) -> String {
     let mut out = out.into_owned();
     let shadowed = consts.iter().any(|(n, _)| Regex::new(&format!(r"\b(?:int|long|double|float|char)[ \t*]+{n}\b")).unwrap().is_match(&out));
     if shadowed {
-        return src.to_string();
+        return (src.to_string(), vec![]);
     }
     for t in types {
         out = outside_strings(&out, &format!(r"\b{t}\b"), "int");
     }
-    for (n, v) in consts {
-        let v = if v < 0 { format!("({v})") } else { v.to_string() };
-        out = outside_strings(&out, &format!(r"\b{n}\b"), &v);
+    // `case` のラベルと配列の大きさは、後の処理が数値を前提にするので値にする
+    for (n, v) in &consts {
+        out = outside_strings(&out, &format!(r"\bcase[ \t]+{n}\b"), &format!("case {v}"));
+        out = outside_strings(&out, &format!(r"\[[ \t]*{n}[ \t]*\]"), &format!("[{v}]"));
     }
-    out
+    (out, consts)
 }
 
 /// 構造体の型: (宣言に使う書き方, (型, 項目名) の列)
@@ -882,7 +888,7 @@ pub(crate) type Unit = (String, Vec<(String, Ty)>, Option<Ty>, Vec<St>);
 pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
     let src = &lower_out_params(&expand_defines(src, name, rep));
     // 文字定数は引数の区切りや波括弧と紛れないよう、先に整数にする
-    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_byte_scans(&lower_putchar(&lower_structs(&lower_enums(&lower_chars(src))))))))))));
+    let src = &lower_strlen(&lower_strcmp(&lower_strcpy(&lower_char_vars(&lower_getchar(&lower_fgets(&lower_scan_words(&lower_byte_scans(&lower_putchar(&lower_structs(&lower_enums(&lower_chars(src)).0))))))))));
     let units = c_units(src);
     let funcs = string_funcs(src);
     if units.len() < 2 {

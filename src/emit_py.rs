@@ -640,7 +640,7 @@ const IDIV: &str = "def _idiv(a, b):\n    \"\"\"Integer division that truncates 
 const IMOD: &str = "def _imod(a, b):\n    \"\"\"Remainder that takes the sign of the dividend, as in C and Rust.\"\"\"\n    r = abs(a) % abs(b)\n    return r if a >= 0 else -r\n";
 const F64: &str = "def _f64(x):\n    \"\"\"Shortest round-trip form without an exponent, like Rust's `{}`.\"\"\"\n    s = format(Decimal(repr(float(x))), \"f\")\n    return s[:-2] if s.endswith(\".0\") else s\n";
 
-fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let mut c = Ctx::default();
     for (n, _, r, _) in &units {
         c.funcs.insert(n.clone(), r.unwrap_or(Ty::Int));
@@ -654,6 +654,7 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         c.vars.clear();
         c.arrays.clear();
         c.grids.clear();
+        c.vars.extend(consts.iter().map(|k| (k.0.clone(), Ty::Int)));
         let mut plain = vec![];
         for (p, t) in &params {
             // 配列はリストのまま渡す(C と同じく呼び出し先の変更が見える)
@@ -694,17 +695,23 @@ fn emit(units: Vec<mini::Unit>, name: &str, tag: &str, rep: &mut Vec<String>) ->
         o.push_str("\n\n");
         o.push_str(src);
     }
+    if !consts.is_empty() {
+        o.push_str("\n\n# enum\n");
+        for (n, v) in consts {
+            o.push_str(&format!("{} = {v}\n", py_name(n)));
+        }
+    }
     o.push_str(&funcs);
     o.push_str("\n\nif __name__ == \"__main__\":\n    main()\n");
     vec![(format!("{}.py", mini::base(name)), o)]
 }
 
 pub fn c2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::c_program(&mini::lower_args(src), name, rep), name, "c2py", rep)
+    emit(mini::c_program(&mini::lower_args(src), name, rep), &mini::enum_constants(src), name, "c2py", rep)
 }
 
 pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::rust_program(src, name, rep), name, "rust2py", rep)
+    emit(mini::rust_program(src, name, rep), &[], name, "rust2py", rep)
 }
 
 #[cfg(test)]

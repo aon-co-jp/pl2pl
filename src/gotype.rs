@@ -114,6 +114,13 @@ impl<'a> Types<'a> {
         t
     }
 
+    /// `enum` の定数は整数として扱う。
+    pub fn constants(&mut self, consts: &[(String, i64)]) {
+        for (n, _) in consts {
+            self.declare(n, Ty::Int);
+        }
+    }
+
     fn declare(&mut self, name: &str, ty: Ty) {
         let e = self.vars.entry(name.to_string()).or_insert(Some(ty));
         if *e != Some(ty) {
