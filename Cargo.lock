@@ -363,7 +363,7 @@ dependencies = [
 [[package]]
 name = "rbootstrap"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RBootStrap#4f01619e73f64ac4dddb253782d3bc08e4b0eda9"
+source = "git+https://github.com/aon-co-jp/RBootStrap#9b0594b1ffe98669172e16561e0696e88e7f046f"
 dependencies = [
  "rcss3",
 ]
