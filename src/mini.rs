@@ -3071,6 +3071,11 @@ fn f_literal(c: &str) -> String {
     parts.join(" // ")
 }
 
+/// 関数の戻り値の型。文字列は長さが呼び出しごとに変わるので可変長にする。
+fn f_result_ty(t: Ty) -> &'static str {
+    if t == Ty::Str { "character(len=:), allocatable" } else { f_ty(t) }
+}
+
 fn f_ty(t: Ty) -> &'static str {
     match t {
         Ty::Int => "integer",
@@ -3431,7 +3436,19 @@ fn c2f_files(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Strin
 }
 
 fn c2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    c2f_unwrapped(src, name, rep).into_iter().map(|(n, code)| (n, f_wrap(&code))).collect()
+    let files = c2f_unwrapped(src, name, rep);
+    files.iter().for_each(|(_, code)| report_c_library_calls(code, name, rep));
+    files.into_iter().map(|(n, code)| (n, f_wrap(&code))).collect()
+}
+
+/// 書き換えられず Fortran の式に残った C の文字列関数は、ビルドできないので知らせる。
+fn report_c_library_calls(code: &str, name: &str, rep: &mut Vec<String>) {
+    let call = Regex::new(r#""(?:[^"\n]|"")*"|'(?:[^'\n]|'')*'|\b(str[a-z]+)\s*\("#).unwrap();
+    for line in code.lines().filter(|l| !l.trim_start().starts_with('!')) {
+        if call.captures_iter(line).any(|c| c.get(1).is_some()) {
+            rep.push(format!("{name}: 未対応の C の文字列関数が残っています(c2f) `{}`", line.trim()));
+        }
+    }
 }
 
 /// gfortran は 132 桁を超える行を拒否するので、長い行は文字列の外の `, ` か `(` の後ろで `&` を使って継続する。
@@ -4138,7 +4155,7 @@ fn f_value_funcs(units: &[(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)])
         .iter()
         .zip(prints)
         .filter(|(u, _)| u.0 != "main")
-        .filter_map(|(u, p)| u.2.filter(|t| *t != Ty::Str).map(|t| (u.0.clone(), f_ty(t), p)))
+        .filter_map(|(u, p)| u.2.map(|t| (u.0.clone(), f_result_ty(t), p)))
         .collect()
 }
 
@@ -4229,6 +4246,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     let (mut main_o, mut funcs, mut helpers) = (String::new(), String::new(), String::new());
     // 値を返す関数(名前、Fortran の型、中で出力するか)
     let rets = f_value_funcs(&units);
+    let string_returns = string_funcs(src);
     // 配列の引数は型変換の対象外
     let signatures: Vec<(String, Vec<Ty>, Option<Ty>)> = units.iter().map(|u| (u.0.clone(), u.1.iter().map(|p| if p.0.contains('[') { Ty::Str } else { p.1 }).collect(), u.2)).collect();
     for (n, params, ret, lines) in units {
@@ -4245,10 +4263,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         if params.iter().any(|(p, t)| p.contains('[') && (!p.ends_with("[]") || *t == Ty::Str)) {
             rep.push(format!("{n}: 多次元・文字列の配列の引数は未対応(c2f)"));
         }
-        if ret == Some(Ty::Str) {
-            rep.push(format!("{n}: 文字列の戻り値は未対応(c2f)"));
-        }
-        let strings: Vec<String> = params.iter().filter(|p| p.1 == Ty::Str).map(|p| p.0.clone()).collect();
+        let strings: Vec<String> = params.iter().filter(|p| p.1 == Ty::Str).map(|p| p.0.clone()).chain(string_returns.iter().cloned()).collect();
         let sts = parse_c_fortran(&text, name, rep, !is_main, &strings);
         summary(rep, name, &sts, "c2f");
         report_inner_increments(&sts, name, rep);
@@ -4288,7 +4303,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         if ret.is_none() {
             funcs.push_str(&format!("{decls}{stmts}  end subroutine {n}\n\n"));
         } else {
-            funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_ty(ret.unwrap_or(Ty::Int))));
+            funcs.push_str(&format!("    {} :: rs_ret\n{decls}{stmts}  end function {n}\n\n", f_result_ty(ret.unwrap_or(Ty::Int))));
         }
     }
     let (main_o, funcs) = (f_fix_calls(&main_o, &rets, rep), f_fix_calls(&funcs, &rets, rep));
