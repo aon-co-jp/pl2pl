@@ -21,9 +21,11 @@ pub(crate) fn go_expr(e: &str) -> String {
     // C の整数の接尾辞(`9000000000LL` など)は Go に無い。文字列の中は変えない
     let suffix = Regex::new(r#""(?:[^"\\]|\\.)*"|\b(\d+)(?:[lL]{1,2})\b"#).unwrap();
     let e = &suffix.replace_all(e, |c: &regex::Captures| c.get(1).map_or(&c[0], |n| n.as_str()).to_string());
-    let cast = Regex::new(r"\(\s*(double|long long|long|int)\s*\)\s*(\([^()]*\)|\w+(?:\([^()]*\))?)").unwrap();
+    // 文字列定数の中の `(int)x` は型変換ではないので、そのまま残す
+    let cast = Regex::new(r#""(?:[^"\\]|\\.)*"|\(\s*(double|long long|long|int)\s*\)\s*(\([^()]*\)|\w+(?:\([^()]*\))?)"#).unwrap();
     let e = cast.replace_all(e, |c: &regex::Captures| {
-        let t = match &c[1] {
+        let Some(ty) = c.get(1) else { return c[0].to_string() };
+        let t = match ty.as_str() {
             "double" => "float64",
             "int" => "int32",
             _ => "int64",

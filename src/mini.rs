@@ -1695,7 +1695,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
     let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
     // 文字列変数は、Python・Go へ出すとき(`keep_return`)だけ扱う
     let funcs: Vec<String> = outer.iter().filter(|s| s.ends_with("()")).cloned().collect();
-    let mut strings = if keep_return { string_vars_with(src, &funcs) } else { vec![] };
+    let mut strings = if keep_return || fortran { string_vars_with(src, &funcs) } else { vec![] };
     strings.extend_from_slice(outer);
     let string_decl = Regex::new(&format!("^{STRING_DECL}$")).unwrap();
     let mut out = vec![];
@@ -2888,6 +2888,14 @@ fn f_casts(s: &str) -> String {
 }
 
 pub fn f_expr(e: &str) -> String {
+    // 文字列定数の中身は式の書き換えの対象にしないので、先に取り出しておく
+    let literal = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    let mut literals = vec![];
+    let e = literal.replace_all(e, |c: &regex::Captures| {
+        literals.push(f_literal(&c[0]));
+        format!("pLsTr{}q", literals.len() - 1)
+    });
+    let e = e.as_ref();
     let mut s = f_bits(e).unwrap_or_else(|| e.to_string());
     s = f_casts(&s);
     s = Regex::new(r"(\([^()]*\)|\w+)\s*%\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "mod($1, $2)").to_string();
@@ -2900,7 +2908,43 @@ pub fn f_expr(e: &str) -> String {
     s = Regex::new(r"\b(\d+\.\d*)([eE]([-+]?\d+))?").unwrap().replace_all(&s, |c: &regex::Captures| format!("{}d{}", &c[1], c.get(3).map(|m| m.as_str()).unwrap_or("0"))).to_string();
     // int に収まらない整数リテラルは 8 バイト(_8)に
     s = Regex::new(r"\b\d{10,}\b").unwrap().replace_all(&s, |c: &regex::Captures| if c[0].parse::<i64>().map(|v| v > i32::MAX as i64).unwrap_or(true) { format!("{}_8", &c[0]) } else { c[0].to_string() }).to_string();
-    Regex::new(r"\s+").unwrap().replace_all(s.trim(), " ").to_string()
+    let mut s = Regex::new(r"\s+").unwrap().replace_all(s.trim(), " ").to_string();
+    for (i, l) in literals.iter().enumerate() {
+        s = s.replace(&format!("pLsTr{i}q"), l);
+    }
+    s
+}
+
+/// C の文字列定数(引用符つき)を Fortran の文字列にする。`\n`・`\t` は連結にする。
+fn f_literal(c: &str) -> String {
+    let mut parts: Vec<String> = vec![];
+    let mut text = String::new();
+    let mut chars = c[1..c.len() - 1].chars();
+    while let Some(ch) = chars.next() {
+        if ch != '\\' {
+            text.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some(e @ ('n' | 't')) => {
+                if !text.is_empty() {
+                    parts.push(format!("\"{}\"", std::mem::take(&mut text)));
+                }
+                parts.push(if e == 'n' { "achar(10)".into() } else { "achar(9)".into() });
+            }
+            Some('"') => text.push_str("\"\""),
+            Some(e @ ('\\' | '\'')) => text.push(e),
+            Some(e) => {
+                text.push('\\');
+                text.push(e);
+            }
+            None => text.push('\\'),
+        }
+    }
+    if !text.is_empty() || parts.is_empty() {
+        parts.push(format!("\"{text}\""));
+    }
+    parts.join(" // ")
 }
 
 fn f_ty(t: Ty) -> &'static str {
@@ -2927,7 +2971,9 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
             _ => continue,
         };
         if !seen.iter().any(|x| x.eq_ignore_ascii_case(&n)) {
-            o.push_str(&format!("  {} :: {n}\n", f_ty(t)));
+            // C の文字列変数は長さが変わるので、末尾の空白が足されない可変長にする
+            let ty = if tag == "c2f" && t == Ty::Str { "character(len=:), allocatable" } else { f_ty(t) };
+            o.push_str(&format!("  {ty} :: {n}\n"));
             seen.push(n);
         }
     }
