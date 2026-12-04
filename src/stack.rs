@@ -429,8 +429,20 @@ fn cargo_with(cargo: &str, deps: &str) -> String {
 /// C / C++ / Fortran / Go は main(PROGRAM)を持つファイル、Python / PHP は Web フレームワークを
 /// 使わないディレクトリの、字下げ無しの出力(または `__main__`)を持つスクリプト。
 pub fn legacy_programs(dir: &Path) -> Vec<(String, &'static str, String)> {
+    scan_programs(dir).0
+}
+
+/// 橋渡しの対象にできなかったソース(相対パスと理由)。Web フレームワークの変換に回る Python / PHP は含めない。
+pub fn skipped_programs(dir: &Path) -> Vec<(String, &'static str)> {
+    scan_programs(dir).1
+}
+
+type Programs = Vec<(String, &'static str, String)>;
+
+fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
     let (_, _, py_frameworks, php_framework_files) = crate::web::detect(dir);
-    let mut v: Vec<(String, &'static str, String)> = vec![];
+    let mut skipped = vec![];
+    let mut v: Programs = vec![];
     let exts = ["c", "cc", "cpp", "cxx", "f", "for", "f77", "f90", "f95", "f03", "f08", "go", "py", "php"];
     for (p, rel) in crate::util::files(dir, &exts) {
         let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -446,10 +458,19 @@ pub fn legacy_programs(dir: &Path) -> Vec<(String, &'static str, String)> {
             "php" => ("php", php_framework_files == 0 && t.contains("<?php") && top(&["echo ", "print ", "printf(", "<?php echo "])),
             _ => ("fortran", t.lines().any(|l| l.trim_start().to_lowercase().starts_with("program "))),
         };
+        let rels = rel.to_string_lossy().replace(char::from(92), "/");
         if !runnable {
+            let why = match lang {
+                "c" | "cpp" => "main が無い / no main",
+                "fortran" => "PROGRAM 文が無い / no PROGRAM statement",
+                "go" => "単独で終わる main が無い / no main that terminates",
+                "python" if py_frameworks.is_empty() => "字下げ無しの print や __main__ が無い / no top-level print or __main__",
+                "php" if php_framework_files == 0 => "字下げ無しの出力が無い / no top-level output",
+                _ => continue,
+            };
+            skipped.push((rels, why));
             continue;
         }
-        let rels = rel.to_string_lossy().replace(char::from(92), "/");
         let stem = rels.rsplit_once('.').map_or(rels.as_str(), |(s, _)| s);
         let mut name: String = stem.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
         while v.iter().any(|(n, _, _)| *n == name) {
@@ -457,7 +478,7 @@ pub fn legacy_programs(dir: &Path) -> Vec<(String, &'static str, String)> {
         }
         v.push((name, lang, rels));
     }
-    v
+    (v, skipped)
 }
 
 /// build.sh に埋め込むパスを 1 つの引数にする(ファイル名の空白や記号をシェルに解釈させない)。
@@ -599,6 +620,20 @@ fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skipped_sources_are_reported() {
+        let d = std::env::temp_dir().join(format!("pl2pl-skip-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("a.c"), "int main(void) { return 0; }\n").unwrap();
+        std::fs::write(d.join("lib.c"), "int add(int a) { return a; }\n").unwrap();
+        std::fs::write(d.join("quiet.py"), "x = 1\n").unwrap();
+        let mut names: Vec<String> = skipped_programs(&d).into_iter().map(|(p, _)| p).collect();
+        names.sort();
+        assert_eq!(names, vec!["lib.c", "quiet.py"]);
+        assert_eq!(legacy_programs(&d).len(), 1);
+        std::fs::remove_dir_all(&d).ok();
+    }
     #[test]
     fn finds_sql_programs() {
         let d = std::env::temp_dir().join(format!("pl2pl_sql_{}", std::process::id()));

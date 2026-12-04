@@ -184,6 +184,16 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
     if rb + pl > 0 {
         println!("検出のみ(変換は未実装): Ruby {rb} 本・Perl {pl} 本。/ Detected only (conversion not implemented yet): Ruby {rb}, Perl {pl}.");
     }
+    let skipped = crate::stack::skipped_programs(dir);
+    if !skipped.is_empty() {
+        println!("橋渡しの対象外 {} 本(呼び出せるプログラムにはなりません)。/ {} file(s) not bridged (they get no callable program):", skipped.len(), skipped.len());
+        for (path, why) in skipped.iter().take(20) {
+            println!("  {path}: {why}");
+        }
+        if skipped.len() > 20 {
+            println!("  ... 他 {} 本 / {} more", skipped.len() - 20, skipped.len() - 20);
+        }
+    }
     let (j, c, py, ph) = detect(dir);
     let mut code = 0;
     if st.backend == "go" && (j + py.len() + ph > 0 || (c == 0 && legacy.is_empty())) {
