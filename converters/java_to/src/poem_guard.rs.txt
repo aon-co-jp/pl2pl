@@ -1,0 +1,14 @@
+/// 本文は 64KiB まで(超過は 413)、応答に nosniff を付ける。
+async fn guard<E: poem::Endpoint>(next: std::sync::Arc<E>, mut req: poem::Request) -> poem::Result<poem::Response> {
+    let body = req.take_body().into_bytes_limit(64 * 1024).await;
+    let mut response = match body {
+        Ok(body) => {
+            req.set_body(body);
+            poem::Endpoint::get_response(&*next, req).await
+        }
+        Err(_) => poem::IntoResponse::into_response(poem::http::StatusCode::PAYLOAD_TOO_LARGE),
+    };
+    response.headers_mut().insert("x-content-type-options", poem::http::HeaderValue::from_static("nosniff"));
+    Ok(response)
+}
+
