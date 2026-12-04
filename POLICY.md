@@ -2295,3 +2295,22 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の文字列を返す関数です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: functions returning strings in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 c2f の文字列を返す関数 / Functions returning strings in c2f
+
+**日本語**
+- `c2f` が、`const char *` / `char *` を返す関数と、その戻り値の代入・`printf` の `%s`・文としての呼び出しを変換します(戻り値は可変長の文字列)。
+- 改善: 書き換えられず Fortran に残った C の文字列関数(`strcmp(w(), "a")` など)は、ビルドできない出力のままレポートに出ていなかったので、レポートに出すようにしました。
+- 実測: 見本 `fstrret.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: 関数呼び出しの結果を直接 `strcmp` に渡す形(3つの変換とも)、`c2f` の `sprintf` の `%f`・`%x` など。
+
+**English**
+- `c2f` now converts functions returning `char *` / `const char *`, including assigning the result, passing it to `printf` `%s` and calling them as statements (results are allocatable strings).
+- Improved: C string functions left in the Fortran (such as `strcmp(w(), "a")`) produced output that did not build with nothing reported; they are now reported.
+- Verified: for the sample `fstrret.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: passing a function call result directly to `strcmp` (all three converters), and `%f`, `%x` and others in `c2f` `sprintf`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、文字列を返す関数の呼び出しを直接 `strcmp`・`strlen` に渡す形の対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: pass string-returning calls directly to `strcmp` and `strlen`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
