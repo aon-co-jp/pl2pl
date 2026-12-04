@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -21,17 +22,22 @@ var routes = []route{
 }
 
 // "{name}" を含む区切りは、空でない任意の 1 区切りに一致します。
+// path は符号化されたままのパス。区切ってから復号するので、%2F は区切りになりません。
 func matches(pattern, path string) bool {
 	p, s := strings.Split(pattern, "/"), strings.Split(path, "/")
 	if len(p) != len(s) {
 		return false
 	}
 	for i := range p {
+		segment, err := url.PathUnescape(s[i])
+		if err != nil {
+			return false
+		}
 		if strings.Contains(p[i], "{") {
-			if s[i] == "" {
+			if segment == "" {
 				return false
 			}
-		} else if p[i] != s[i] {
+		} else if p[i] != segment {
 			return false
 		}
 	}
@@ -49,7 +55,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, route := range routes {
-		if route.method == r.Method && matches(route.path, r.URL.Path) {
+		if route.method == r.Method && matches(route.path, r.URL.EscapedPath()) {
 			w.Header().Set("content-type", "application/json")
 			w.WriteHeader(http.StatusNotImplemented)
 			_ = json.NewEncoder(w).Encode(map[string]string{"todo": route.place})
