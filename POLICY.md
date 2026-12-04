@@ -2124,3 +2124,20 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `sprintf` の対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: support `sprintf` in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 c2f の1次元配列の引数 / One-dimensional array parameters in c2f
+
+**日本語**
+- `c2f` が、1次元の数値配列を引数に取る関数(`void fill(int a[], int n)`)を変換します。Fortran では 0 始まりの配列 `a(0:*)` にし、書き換えは C と同じく呼び出し元に反映されます。
+- 実測: 見本 `arrparam.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: 多次元・文字列の配列の引数、`c2f` の `sprintf`(どちらもレポートに出ます)。ポインタ(`int *a`)の引数の `c2f` は今回確認していません。
+
+**English**
+- `c2f` now converts functions taking one-dimensional numeric arrays (`void fill(int a[], int n)`). They become zero-based `a(0:*)` arrays in Fortran, and writes are visible to the caller as in C.
+- Verified: for the sample `arrparam.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: multi-dimensional and string array parameters, and `sprintf` in `c2f` (both reported). Pointer parameters (`int *a`) in `c2f` were not checked this time.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` のポインタ引数(配列として使う場合)の確認と対応です。その後に `c2f` の `sprintf`。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check and support pointer parameters used as arrays in `c2f`, then `sprintf` in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
