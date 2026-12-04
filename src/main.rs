@@ -17,6 +17,8 @@ mod f2rust;
 mod cport;
 mod gpu;
 mod ir;
+mod ir_more;
+mod front;
 mod ir_emit;
 mod kokkos;
 mod pyhpc;
@@ -63,7 +65,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl kokkos <dir|file> --out <dir>        C++ の独立ループを Kokkos へ
   pl2pl pyai   <dir|file> --out <dir>  Python 2/3 の判定と 2→3 変換、AI ライブラリ(numpy・torch 等)の Rust 側の対応先
   pl2pl pyhpc  <dir|file> --out <dir> [--mpi]  Python の数値関数へ Numba、--mpi で mpi4py の雛形
-  pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] [--also tauri,cosmo,nodejs,...] --out <dir>
+  pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea> [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] [--html html5|rhtml] [--css css3|rcss] [--script typescript|rtypescript|javascript] [--ui bootstrap|rbootstrap] [--also tauri,cosmo,nodejs,...] --out <dir>
                                               COBOL(など)を、選んだ組み合わせのアプリの骨組みごと変換(最優先機能)
   pl2pl web    <dir> --target <fastapi|rfastapi|rust-poem|rpoem> --out <dir> [--dry-run]
                                               Java/COBOL/Flask/Django を判定し java_to・cobol_to・2fastapi・2poem へ振り分け
@@ -186,7 +188,28 @@ fn main() {
                 }
             }
             match stack::Stack::new(&b, arg(&a, "--frontend").as_deref(), arg(&a, "--db").as_deref()) {
-                Ok(st) => std::process::exit(web::run_stack(&input, &out, &st, dry)),
+                Ok(st) => {
+                    let front = match front::Front::new(arg(&a, "--html").as_deref(), arg(&a, "--css").as_deref(), arg(&a, "--script").as_deref(), arg(&a, "--ui").as_deref()) {
+                        Ok(f) => f,
+                        Err(e) => {
+                            eprintln!("pl2pl web: {e}");
+                            std::process::exit(2);
+                        }
+                    };
+                    if !front.is_standard() && st.frontend != "bootstrap-ts" {
+                        eprintln!("pl2pl web: --html / --css / --script / --ui は --frontend bootstrap-ts のときに選べます / these options need --frontend bootstrap-ts");
+                        std::process::exit(2);
+                    }
+                    let code = web::run_stack(&input, &out, &st, dry);
+                    if code == 0 && !dry && !front.is_standard() {
+                        let (pages, notes) = front::apply(&out, &front);
+                        println!("画面の部品の選択を {pages} か所に反映しました / front-end choices applied to {pages} page(s)");
+                        for n in notes {
+                            println!("注意: {n}");
+                        }
+                    }
+                    std::process::exit(code)
+                }
                 Err(e) => {
                     eprintln!("pl2pl web: {e}");
                     std::process::exit(2);
@@ -199,7 +222,8 @@ fn main() {
     if cmd == "ir" {
         // 共通の中間表現(試作): 入力のルートを IR にして、json か openapi で書き出す
         let fmt = arg(&a, "--format").unwrap_or_else(|| "json".into());
-        let files: Vec<(String, String)> = util::files(&input, &["php", "py", "java"]).into_iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(&p))).collect();
+        let extensions: Vec<&str> = ["php", "py", "java"].iter().chain(ir_more::EXTENSIONS).copied().collect();
+        let files: Vec<(String, String)> = util::files(&input, &extensions).into_iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(&p))).collect();
         let mut w: Vec<String> = vec![];
         let php_files: Vec<(String, String)> = files.iter().filter(|(n, _)| n.ends_with(".php")).cloned().collect();
         // 入力側は拡張子で自動判定(PHP / Python / Java)。出力側は --format で選ぶ
@@ -207,6 +231,10 @@ fn main() {
         eps.extend(ir::from_python(&files));
         eps.extend(ir::from_java(&files));
         eps.extend(ir::from_java_other(&files));
+        eps.extend(ir_more::from_files(&files, &mut w));
+        for warning in &w {
+            eprintln!("pl2pl ir: {warning}");
+        }
         // ルートが1つも見つからなかったファイルは黙って捨てず、報告する(正規表現による検出なので取りこぼしがありうる)
         let silent: Vec<&str> = files.iter().filter(|(n, _)| !eps.iter().any(|e| &e.source == n)).map(|(n, _)| n.as_str()).collect();
         if !silent.is_empty() {

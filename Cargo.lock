@@ -331,7 +331,11 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "open-cpu",
+ "rbootstrap",
+ "rcss3",
  "regex",
+ "rhtml5",
+ "rtypescript",
  "sha2",
  "sysinfo",
  "ureq",
@@ -355,6 +359,19 @@ checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
 ]
+
+[[package]]
+name = "rbootstrap"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RBootStrap#4f01619e73f64ac4dddb253782d3bc08e4b0eda9"
+dependencies = [
+ "rcss3",
+]
+
+[[package]]
+name = "rcss3"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RCSS#d15a7d5f6d499f8e9213b0a963f8039460dd6e6c"
 
 [[package]]
 name = "regex"
@@ -386,6 +403,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
+name = "rhtml5"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RHTML#c6c04162715385a04be0d7588285cd392bb7ef9d"
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -398,6 +420,11 @@ dependencies = [
  "untrusted",
  "windows-sys 0.52.0",
 ]
+
+[[package]]
+name = "rtypescript"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RTypeScript#56d55169c394ec48f9c397fbd607e27ab5d3be87"
 
 [[package]]
 name = "rustc_version"

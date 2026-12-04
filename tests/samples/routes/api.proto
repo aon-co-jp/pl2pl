@@ -1,0 +1,6 @@
+syntax = "proto3";
+package app;
+message Q {}
+service Api {
+  rpc Run (Q) returns (Q);
+}
