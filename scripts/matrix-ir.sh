@@ -34,6 +34,15 @@ check() { # run inside the generated skeleton
   done < <(sed -n 's/^	{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*\.\.\.}/1\/2%2F3/g; s/{[^}]*}/1/g'
     # same table with encoded characters (slash, space, non-ASCII) in the parameters
     sed -n 's/^\t{"\([A-Z]*\)", "\([^"]*{[^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*\.\.\.}/a\/b%20%E3%81%82\/c/g; s/{[^}]*}/a%2Fb%20%E3%81%82/g')
+  # sample specific expectations: "URL STATUS" lines in expect.txt of the sample
+  if [ -f "$ROOT/$sample/expect.txt" ]; then
+    while read -r p c; do
+      case $p in '' | '#'*) continue ;; esac
+      all=$((all + 1))
+      m=$(curl -s -g -m 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$p")
+      [ "$m" = "${c%$'\r'}" ] || { bad=$((bad + 1)); echo "  expect $p $c got $m" >>server.log; }
+    done <"$ROOT/$sample/expect.txt"
+  fi
   kill $pid 2>/dev/null
   wait $pid 2>/dev/null
   echo "$method $path=$code routes=$all failed=$bad missing=$miss big=$big nosniff=$head"
