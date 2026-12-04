@@ -25,10 +25,18 @@ check() { # run inside the generated skeleton
   miss=$(curl -s -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/pl2pl-no-such-path)
   big=$(head -c 100000 /dev/zero | curl -s -m 20 -o /dev/null -w '%{http_code}' -X "$method" -H 'Transfer-Encoding: chunked' --data-binary @- "http://127.0.0.1:8080$path")
   head=$(curl -s -m 10 -D - -o /dev/null "http://127.0.0.1:8080/" | grep -ci 'x-content-type-options: nosniff')
+  # 表のすべての行が 501 を返すこと
+  local m p c all=0 bad=0
+  while read -r m p; do
+    all=$((all + 1))
+    c=$(curl -s -g -m 10 -o /dev/null -w '%{http_code}' -X "$m" "http://127.0.0.1:8080$p")
+    [ "$c" = 501 ] || { bad=$((bad + 1)); echo "  $m $p -> $c" >>server.log; }
+  done < <(sed -n 's/^	{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*}/1/g')
   kill $pid 2>/dev/null
   wait $pid 2>/dev/null
-  echo "$method $path=$code missing=$miss big=$big nosniff=$head"
-  [ "$code" = 501 ] && [ "$miss" = 404 ] && [ "$big" = 413 ] && [ "$head" = 1 ]
+  echo "$method $path=$code routes=$all failed=$bad missing=$miss big=$big nosniff=$head"
+  [ "$bad" = 0 ] || tail -5 server.log
+  [ "$bad" = 0 ] && [ "$code" = 501 ] && [ "$miss" = 404 ] && [ "$big" = 413 ] && [ "$head" = 1 ]
 }
 
 for sample in scripts/samples-py/flask scripts/samples-py/django tests/samples/php tests/samples/routes; do
