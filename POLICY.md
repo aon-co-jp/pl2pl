@@ -2010,3 +2010,22 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `static` の局所変数の扱いの確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check handling of `static` locals. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 符号の続く型変換と、static の確認 / Casts followed by a sign; static locals checked
+
+**日本語**
+- 不具合を修正: `(int)-d` のように型変換の直後に符号や `!` が続く式は、`c2go` と `c2f` の出力がビルドできませんでした。`(int)-3.9` のような小数の定数の型変換も、`c2go` でビルドできるようになりました(C と同じく0の方向へ切り捨て)。
+- 実測: 見本 `casts.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 確認(未対応): `static` の局所変数は3つの変換とも TODO になり、レポートに行番号つきで出ます。変換には対応していません。
+- 未対応: `c2f` の `printf` の `%-4d`・`%04d`・`%+d`(TODO とレポート)。
+
+**English**
+- Bug fixed: casts followed directly by a sign or `!`, such as `(int)-d`, produced `c2go` and `c2f` output that did not build. Casting decimal constants such as `(int)-3.9` now builds in `c2go` too (truncated toward zero as in C).
+- Verified: for the sample `casts.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Checked (unsupported): `static` locals become TODO in all three converters and are reported with a line number. They are not converted.
+- Unsupported: `%-4d`, `%04d` and `%+d` in `c2f` `printf` (TODO and report).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の `printf` の `%-4d`・`%04d`・`%+d` への対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: support `%-4d`, `%04d` and `%+d` in `c2f` `printf`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
