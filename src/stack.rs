@@ -462,8 +462,8 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
         if !runnable {
             let why = match lang {
                 "c" | "cpp" => "main が無い(同じフォルダーのプログラムで必要なら一緒にリンクします) / no main (linked into programs in the same folder when needed)",
-                "fortran" => "PROGRAM 文が無い / no PROGRAM statement",
-                "go" => "単独で終わる main が無い / no main that terminates",
+                "fortran" => "PROGRAM 文が無い(同じフォルダーのプログラムで必要なら一緒にリンクします) / no PROGRAM statement (linked into programs in the same folder when needed)",
+                "go" => "単独で終わる main が無い(package main の分割ファイルは一緒にビルドします) / no main that terminates (split package main files are built together)",
                 "python" if py_frameworks.is_empty() => "字下げ無しの print や __main__ が無い / no top-level print or __main__",
                 "php" if php_framework_files == 0 => "字下げ無しの出力が無い / no top-level output",
                 _ => continue,
@@ -499,6 +499,7 @@ fn companion_objects(out: &Path, src: &Path, progs: &[(String, &'static str, Str
     let slash = |p: &Path| p.to_string_lossy().replace(char::from(92), "/");
     let dir_of = |rel: &str| rel.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
     let mut links = std::collections::HashMap::new();
+    fortran_objects(out, src, progs, build, &mut links);
     if !progs.iter().any(|(_, lang, _)| matches!(*lang, "c" | "cpp")) {
         return links;
     }
@@ -552,6 +553,100 @@ fn companion_objects(out: &Path, src: &Path, progs: &[(String, &'static str, Str
     links
 }
 
+const FORTRAN_EXTS: [&str; 7] = ["f", "for", "f77", "f90", "f95", "f03", "f08"];
+
+fn is_fortran_program(text: &str) -> bool {
+    text.lines().any(|l| l.trim_start().to_lowercase().starts_with("program "))
+}
+
+/// Fortran の分割されたソース(モジュールや副プログラム): PROGRAM 文の無いファイルを、同じフォルダーのプログラム用に先にコンパイルする。
+fn fortran_objects(out: &Path, src: &Path, progs: &[(String, &'static str, String)], build: &mut String, links: &mut std::collections::HashMap<String, (String, String)>) {
+    if !progs.iter().any(|(_, lang, _)| *lang == "fortran") {
+        return;
+    }
+    let slash = |p: &Path| p.to_string_lossy().replace(char::from(92), "/");
+    let dir_of = |rel: &str| rel.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
+    let copy = |p: &Path, rel: &str| {
+        let to = out.join("legacy").join(rel);
+        if let Some(d) = to.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::copy(p, to);
+    };
+    // INCLUDE で取り込まれるファイル
+    for (p, rel) in crate::util::files(src, &["inc", "fi", "h"]) {
+        copy(&p, &slash(&rel));
+    }
+    let mut parts: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for (p, rel) in crate::util::files(src, &FORTRAN_EXTS) {
+        if is_fortran_program(&crate::util::read(&p)) {
+            continue;
+        }
+        let rel = slash(&rel);
+        copy(&p, &rel);
+        parts.entry(dir_of(&rel)).or_default().push(rel);
+    }
+    let mut objects = std::collections::BTreeMap::new();
+    for (k, (dir, files)) in parts.into_iter().enumerate() {
+        let mods = format!("obj/f{k}");
+        build.push_str(&format!("mkdir -p {mods}\n"));
+        let compile: Vec<(String, String)> = files
+            .iter()
+            .enumerate()
+            .map(|(i, rel)| {
+                let obj = format!("obj/f{k}_{i}.o");
+                (obj.clone(), format!("gfortran -O2 -J{mods} -I{mods} -c {} -o {obj}", sh_quote(&format!("legacy/{rel}"))))
+            })
+            .collect();
+        for (obj, _) in &compile {
+            build.push_str(&format!("rm -f {obj}\n"));
+        }
+        // モジュールの依存順は調べず、成功するまで(最大でファイル数の回数)くり返す
+        if compile.len() > 1 {
+            build.push_str(&format!("for pass in $(seq {}); do\n", compile.len() - 1));
+            for (obj, cmd) in &compile {
+                build.push_str(&format!("  [ -f {obj} ] || {cmd} 2>/dev/null || true\n"));
+            }
+            build.push_str("done\n");
+        }
+        for (obj, cmd) in &compile {
+            build.push_str(&format!("[ -f {obj} ] || {cmd} || echo 'skipped a source without PROGRAM' >&2\n"));
+        }
+        objects.insert(dir, (format!(" -J{mods} -I{mods}"), format!(" $(ls obj/f{k}_*.o 2>/dev/null)")));
+    }
+    for (_, lang, rel) in progs {
+        if *lang == "fortran" {
+            if let Some(found) = objects.get(&dir_of(rel)) {
+                links.insert(rel.clone(), found.clone());
+            }
+        }
+    }
+}
+
+/// 同じフォルダーにある、main を持たない `package main` の Go ファイル(`go build` に一緒に渡す)。
+fn go_companions(out: &Path, src: &Path, rel: &str) -> String {
+    let dir = rel.rsplit_once('/').map_or("", |(d, _)| d);
+    let mut with = String::new();
+    for (p, other) in crate::util::files(src, &["go"]) {
+        let other = other.to_string_lossy().replace(char::from(92), "/");
+        if other.rsplit_once('/').map_or("", |(d, _)| d) != dir || other.ends_with("_test.go") {
+            continue;
+        }
+        let text = crate::util::read(&p);
+        if !text.lines().any(|l| l.starts_with("package main")) || text.lines().any(|l| l.starts_with("func main(")) {
+            continue;
+        }
+        let to = out.join("legacy").join(&other);
+        if let Some(d) = to.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::copy(&p, to);
+        with.push(' ');
+        with.push_str(&sh_quote(&format!("legacy/{other}")));
+    }
+    with
+}
+
 /// 元のプログラムをそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
 pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, String)], s: &Stack) -> usize {
     let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
@@ -565,7 +660,7 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         let _ = std::fs::copy(&from, &to);
         let source = sh_quote(&format!("legacy/{rel}"));
         build.push_str(&match *lang {
-            "go" => format!("go build -o bin/{name} {source}\n"),
+            "go" => format!("go build -o bin/{name} {source}{}\n", go_companions(out, src, rel)),
             // スクリプトは書き換えず、実行ファイルの代わりになる小さな起動スクリプトを置く
             "python" | "php" => {
                 let run = if *lang == "python" { "python3" } else { "php" };
@@ -693,6 +788,24 @@ fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn split_fortran_and_go_sources_are_built_together() {
+        let d = std::env::temp_dir().join(format!("pl2pl-split-{}", std::process::id()));
+        let (src, out) = (d.join("in"), d.join("out"));
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("app.f90"), "program app\n  use m\nend program app\n").unwrap();
+        std::fs::write(src.join("m.f90"), "module m\nend module\n").unwrap();
+        std::fs::write(src.join("main.go"), "package main\n\nfunc main() { f() }\n").unwrap();
+        std::fs::write(src.join("f.go"), "package main\n\nfunc f() {}\n").unwrap();
+        std::fs::write(src.join("f_test.go"), "package main\n").unwrap();
+        let progs = legacy_programs(&src);
+        scaffold_legacy(&out, &src, &progs, &Stack::new("rust-axum", None, None).unwrap());
+        let build = std::fs::read_to_string(out.join("build.sh")).unwrap();
+        assert!(build.contains("-c 'legacy/m.f90'") && build.contains("obj/f0_*.o"), "{build}");
+        assert!(build.contains("'legacy/main.go' 'legacy/f.go'\n") && !build.contains("f_test.go"), "{build}");
+        std::fs::remove_dir_all(&d).ok();
+    }
 
     #[test]
     fn c_sources_without_main_are_linked_into_the_program() {

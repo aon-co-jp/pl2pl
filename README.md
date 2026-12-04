@@ -3114,3 +3114,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、分割された Fortran(module)と複数ファイルの Go が橋渡しでビルドできるかの確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check whether split Fortran (modules) and multi-file Go build through the bridge. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 橋渡しで分割された Fortran と Go もビルドできるように / Split Fortran and Go programs build through the bridge
+
+**日本語**
+- Fortran: PROGRAM 文の無いファイル(モジュール・副プログラム)を先にコンパイルします。モジュールの依存順は調べず、成功するまで繰り返します。INCLUDE されるファイルも写します。まず本体だけでリンクし、足りないときだけ同じフォルダーのオブジェクトを足します。
+- Go: 同じフォルダーの、main を持たない `package main` のファイルを `go build` に一緒に渡します(`_test.go` は除く)。
+- 実測(WSL): 依存順がファイル名の順と逆のモジュール2つ・副プログラム・INCLUDE を使う Fortran と、2ファイルの Go が、ビルドでき、結果が正しいことを確認。`build.sh` の2回目も成功。C・Fortran・Go × 6つの backend の総当たり18通りが合格。pl2pl の試験は Windows と WSL で成功(単体126件ほか)。
+- 制限: 別のフォルダーに分けたソース、go.mod の下位パッケージ、外部ライブラリは扱いません。
+- 前回 push の CI(test)は成功。
+
+**English**
+- Fortran: files without a PROGRAM statement (modules, subprograms) are compiled first, repeating until they succeed instead of analysing module order. INCLUDEd files are copied. The main file is linked alone; only if that fails are the objects from the same folder added.
+- Go: `package main` files without a main in the same folder are passed to `go build` together (`_test.go` excluded).
+- Verified (WSL): a Fortran sample with two modules whose dependency order is the reverse of the file names, a subroutine and an INCLUDE, and a two-file Go program, build and print correct results; running `build.sh` twice works. All 18 matrix combinations of C, Fortran and Go over six backends pass. pl2pl tests pass on Windows and WSL (126 unit tests and the others).
+- Limits: sources split across folders, sub-packages under go.mod and external libraries are not handled.
+- The CI (test) of the previous push succeeded.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡しの Python / PHP スクリプトが同じフォルダーの別ファイルを読み込む場合の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check bridged Python / PHP scripts that load other files from the same folder. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
