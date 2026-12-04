@@ -30,7 +30,8 @@ pub enum St {
     /// 固定長の 2 次元配列。`rows` は行ごとの初期値で、足りない分は 0。
     Grid { name: String, ty: Ty, dims: (usize, usize), rows: Vec<Vec<String>> },
     Assign { lhs: String, op: String, rhs: String },
-    For { var: String, from: String, to: String, incl: bool, down: bool, step: String },
+    /// `outer` は、ループの変数がループの外で宣言されている(終了後の値が残る)こと。
+    For { var: String, from: String, to: String, incl: bool, down: bool, step: String, outer: bool },
     While(String),
     If(String),
     ElseIf(String),
@@ -539,6 +540,38 @@ fn lower_byte_scans(src: &str) -> String {
     out
 }
 
+/// 整数の定数式の値。32 ビットの int に収まらないもの、読めないものは `None`。
+fn const_value(e: &crate::emit_py::Ex, known: &dyn Fn(&str) -> Option<i64>) -> Option<i64> {
+    use crate::emit_py::Ex;
+    let v = match e {
+        Ex::Atom(s, _) => match s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+            Some(h) => i64::from_str_radix(h.trim_end_matches(['l', 'L', 'u', 'U']), 16).ok()?,
+            None => s.parse().ok()?,
+        },
+        Ex::Name(n) => known(n)?,
+        Ex::Un("-", x) => const_value(x, known)?.checked_neg()?,
+        Ex::Un("+", x) => const_value(x, known)?,
+        Ex::Bin(op, l, r) => {
+            let (l, r) = (const_value(l, known)?, const_value(r, known)?);
+            match *op {
+                "+" => l.checked_add(r)?,
+                "-" => l.checked_sub(r)?,
+                "*" => l.checked_mul(r)?,
+                "/" => l.checked_div(r)?,
+                "%" => l.checked_rem(r)?,
+                "|" => l | r,
+                "&" => l & r,
+                "^" => l ^ r,
+                "<<" if (0..31).contains(&r) => l.checked_mul(1 << r)?,
+                ">>" if (0..31).contains(&r) => l >> r,
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    i32::try_from(v).ok().map(i64::from)
+}
+
 /// 変換元の `enum` の定数。出力先は同じ名前の定数として書き出す。
 pub(crate) fn enum_constants(src: &str) -> Vec<(String, i64)> {
     lower_enums(&lower_chars(&expand_defines(src, "", &mut vec![]))).1
@@ -549,7 +582,6 @@ pub(crate) fn enum_constants(src: &str) -> Vec<(String, i64)> {
 fn lower_enums(src: &str) -> (String, Vec<(String, i64)>) {
     let def = Regex::new(r"(?m)^[ \t]*(typedef[ \t\r\n]+)?enum(?:[ \t]+(\w+))?\s*\{([^{}]*)\}[ \t]*(\w*)[ \t]*;[ \t\r]*$").unwrap();
     let comment = Regex::new(r"//[^\n]*|/\*(?s:.*?)\*/").unwrap();
-    let value = Regex::new(r"^(?:(-?\d+)|([A-Za-z_]\w*)(?:\s*([+-])\s*(\d+))?)$").unwrap();
     let mut consts: Vec<(String, i64)> = vec![];
     let mut types: Vec<String> = vec![];
     let out = def.replace_all(src, |c: &regex::Captures| {
@@ -567,14 +599,7 @@ fn lower_enums(src: &str) -> (String, Vec<(String, i64)>) {
             };
             let v = match init {
                 None => Some(next),
-                Some(i) => value.captures(i).and_then(|m| match m.get(1) {
-                    Some(n) => n.as_str().parse().ok(),
-                    None => {
-                        let base = consts.iter().chain(&found).find(|k| k.0 == m[2])?.1;
-                        let by: i64 = m.get(4).map_or(Ok(0), |x| x.as_str().parse()).ok()?;
-                        if m.get(3).is_some_and(|o| o.as_str() == "-") { base.checked_sub(by) } else { base.checked_add(by) }
-                    }
-                }),
+                Some(i) => crate::emit_py::parse(i).and_then(|e| const_value(&e, &|n| consts.iter().chain(&found).find(|k| k.0 == n).map(|k| k.1))),
             };
             let Some(v) = v else {
                 return c[0].to_string();
@@ -1019,7 +1044,7 @@ pub(crate) fn expand_defines(src: &str, name: &str, rep: &mut Vec<String>) -> St
     let define = Regex::new(r"^\s*#\s*define\s+([A-Za-z_]\w*)(\(?)(.*)$").unwrap();
     let undef = Regex::new(r"^\s*#\s*undef\s+([A-Za-z_]\w*)").unwrap();
     let number = Regex::new(r"^(\d+(\.\d+)?|\.\d+)$").unwrap();
-    let simple = Regex::new(r"^[-+*/%() \t.0-9A-Za-z_]+$").unwrap();
+    let simple = Regex::new(r"^[-+*/%()<>|&^ \t.0-9A-Za-z_]+$").unwrap();
     // 文字列・文字は読み飛ばし、名前だけを置き換える
     let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d[\w.]*|\b[A-Za-z_]\w*"#).unwrap();
     let word = Regex::new(r"\b[A-Za-z_]\w*").unwrap();
@@ -1159,7 +1184,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
     let elsere = Regex::new(r"^\}\s*else\s*\{$").unwrap();
     let printf = Regex::new(r#"^printf\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?\)\s*;$"#).unwrap();
     let puts = Regex::new(r#"^puts\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*;$"#).unwrap();
-    let assign = Regex::new(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\]){0,2})\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
+    let assign = Regex::new(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\]){0,2})\s*(\+|-|\*|/|%|\||&|\^|<<|>>)?=\s*([^=].*);$").unwrap();
     let incdec = Regex::new(r"^(?:(\w+(?:\[[^\[\]=]*\]){0,2})\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\]){0,2}))\s*;$").unwrap();
     let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
     // 文字列変数は、Python・Go へ出すとき(`keep_return`)だけ扱う
@@ -1236,7 +1261,8 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
                 Some(n) if !n.is_empty() && n.chars().all(|ch| ch.is_ascii_digit()) => n,
                 _ => step,
             };
-            out.push(St::For { var: v.into(), from: a.into(), to: b.into(), incl: cmp.ends_with('='), down, step });
+            let outer = !Regex::new(r"^for\s*\(\s*(?:int|long)\s").unwrap().is_match(&l);
+            out.push(St::For { var: v.into(), from: a.into(), to: b.into(), incl: cmp.ends_with('='), down, step, outer });
             depth += 1;
         } else if let Some(c) = ifre.captures(&l) {
             if c.get(1).is_some() {
@@ -1337,7 +1363,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
                 None => (&c[4], &c[3]),
             };
             out.push(St::Assign { lhs: v.into(), op: op[..1].into(), rhs: "1".into() });
-        } else if let Some(c) = assign.captures(&l) {
+        } else if let Some(c) = assign.captures(&l).filter(|c| keep_return || !c.get(2).is_some_and(|op| ["|", "&", "^", "<<", ">>"].contains(&op.as_str()))) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: c[3].trim().into() });
         } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| {
             // 文字列定数の引数は Python・Go へ出すときだけ受け付ける。定数の中の記号は判定しない
@@ -1744,9 +1770,9 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
             vars.insert(v.to_string(), Ty::Int);
             if rev {
                 let from = if incl { b } else { format!("{b} - 1") };
-                out.push(St::For { var: v.into(), from, to: a, incl: true, down: true, step: "1".into() });
+                out.push(St::For { var: v.into(), from, to: a, incl: true, down: true, step: "1".into(), outer: false });
             } else {
-                out.push(St::For { var: v.into(), from: a, to: b, incl, down: false, step: step.unwrap_or_else(|| "1".into()) });
+                out.push(St::For { var: v.into(), from: a, to: b, incl, down: false, step: step.unwrap_or_else(|| "1".into()), outer: false });
             }
             depth += 1;
         } else if let Some(c) = forre.captures(&l) {
@@ -1756,7 +1782,7 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
                 continue;
             }
             vars.insert(c[1].to_string(), Ty::Int);
-            out.push(St::For { var: c[1].into(), from: rust_expr(&c[3]), to: rust_expr(&c[5]), incl: !c[4].is_empty(), down: false, step: "1".into() });
+            out.push(St::For { var: c[1].into(), from: rust_expr(&c[3]), to: rust_expr(&c[5]), incl: !c[4].is_empty(), down: false, step: "1".into(), outer: false });
             depth += 1;
         } else if let Some(c) = ifre.captures(&l) {
             if c.get(1).is_some() {
@@ -1876,7 +1902,7 @@ pub fn emit_c(sts: &[St], tag: &str, rep: &mut Vec<String>) -> String {
             // guard_bounds で TODO に置き換わる(念のための出力)
             St::Read { .. } => o.push_str("/* TODO: scanf */\n"),
             St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}/* TODO: array {name} */\n")),
-            St::For { var, from, to, incl, down, step } => {
+            St::For { var, from, to, incl, down, step, .. } => {
                 let cmp = match (down, incl) {
                     (false, false) => "<",
                     (false, true) => "<=",
@@ -2025,7 +2051,7 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
             }
             St::Read { .. } => o.push_str("/* TODO: scanf */\n"),
             St::Array { name, .. } | St::Grid { name, .. } => o.push_str(&format!("{ind}! TODO: array {name}\n")),
-            St::For { var, from, to, incl, down, step } => {
+            St::For { var, from, to, incl, down, step, .. } => {
                 let (f, t, st) = (f_expr(from), f_expr(to), f_expr(step));
                 let t = match (incl, down) {
                     (true, _) => t,
