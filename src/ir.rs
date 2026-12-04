@@ -287,18 +287,29 @@ def {}({}):
 {}", e.verb, q(&path), fname, args.join(", "), body)
 }
 
-/// 出力側 3: FastAPI の骨組み。本体は IR に無ければ TODO を残す(黙って作り話をしない)。同じ関数名は連番にする。
+/// 出力側 3: FastAPI の骨組み。本体が IR に無ければ 501 と元の場所を返す(黙って作り話をしない)。
+/// 同じ関数名は連番にし、固定のパスを引数つきより先に登録する。
 pub fn to_fastapi(eps: &[Endpoint]) -> String {
-    let mut out = String::from("from fastapi import FastAPI
-
-app = FastAPI()
-");
-    let mut used: Vec<String> = vec![];
+    // 雛形の中の名前は、ルートの関数名に使わせない
+    let mut used: Vec<String> = ["app", "guard", "todo", "FastAPI", "Request", "JSONResponse", "MAX_BODY"].map(String::from).to_vec();
+    let mut routes: Vec<(usize, String)> = vec![];
     for e in eps.iter().filter(|e| ["get", "post", "put", "patch", "delete"].contains(&e.verb.as_str())) {
         let name = unique_name(&e.name, &mut used);
-        out.push_str(&emit_fastapi_route(e, &name));
+        let text = match &e.body {
+            Body::Python(_) => emit_fastapi_route(e, &name),
+            Body::Todo(why) => {
+                let (path, ps) = split_params(&e.path);
+                // Python の引数名にできないパス引数は、関数の引数にしない
+                let args: Vec<String> = ps.iter().filter(|(p, _)| unique_name(p, &mut vec![]) == *p).map(|(p, t)| format!("{p}: {}", match *t { "integer" => "int", "number" => "float", _ => "str" })).collect();
+                let place: String = format!("{}:{}", e.source, e.line).chars().filter(|c| !c.is_control()).collect();
+                let why: String = why.chars().filter(|c| !c.is_control()).collect();
+                format!("\n\n@app.{}({})\ndef {name}({}):\n    # TODO(pl2pl): 本体は未変換です({why})\n    return todo({})\n", e.verb, q(&path), args.join(", "), q(&place))
+            }
+        };
+        routes.push((split_params(&e.path).0.matches('{').count(), text));
     }
-    out
+    routes.sort_by_key(|r| r.0);
+    include_str!("templates/fastapi_ir.py").to_string() + &routes.into_iter().map(|r| r.1).collect::<String>()
 }
 
 #[cfg(test)]
@@ -364,6 +375,7 @@ public class S extends HttpServlet {
     fn fastapi_backend() {
         let eps = vec![ep("get", "/u/{int:id}", "show", "a.py", 3), ep("post", "/u", "show", "a.py", 9), ep("delete", "/x", "9bad-name", "a.py", 12), ep("get", "/l", "lambda", "a.py", 15)];
         let f = to_fastapi(&eps);
+        assert!(f.find("@app.get(\"/l\")").unwrap() < f.find("@app.get(\"/u/{id}\")").unwrap() && f.contains("return todo(\"a.py:3\")"), "{f}");
         assert!(f.contains("@app.get(\"/u/{id}\")") && f.contains("def show(id: int):") && f.contains("def show_2():") && f.contains("def route_9bad_name():") && f.contains("def lambda_():"), "{f}");
     }
 
