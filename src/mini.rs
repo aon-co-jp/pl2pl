@@ -1688,6 +1688,70 @@ fn rust_expr(e: &str) -> String {
     Regex::new(r"(\d)_(\d)").unwrap().replace_all(&s, "$1$2").to_string()
 }
 
+/// Rust の `!` は、整数に使うとビット反転。型が整数だと分かる所は `~` に書き換える。
+/// 型が分からない所はそのままにして、`unknown` に返す。
+fn rust_bit_not(line: &str, vars: &HashMap<String, Ty>, unknown: &mut Vec<String>) -> String {
+    let operand = Regex::new(r"^\s*(?:(\d\w*)|([A-Za-z_]\w*))?\s*").unwrap();
+    let c: Vec<char> = line.chars().collect();
+    let mut out: Vec<char> = c.clone();
+    let mut quoted = false;
+    let mut i = 0;
+    while i < c.len() {
+        if quoted {
+            if c[i] == '\\' {
+                i += 1;
+            } else if c[i] == '"' {
+                quoted = false;
+            }
+        } else if c[i] == '"' {
+            quoted = true;
+        } else if c[i] == '!' && c.get(i + 1) != Some(&'=') && !(i > 0 && (c[i - 1].is_alphanumeric() || c[i - 1] == '_')) {
+            // `!!x` は内側の対象で判定する
+            let mut j = i + 1;
+            while c.get(j).is_some_and(|x| *x == '!' || x.is_whitespace()) {
+                j += 1;
+            }
+            let rest: String = c[j..].iter().collect();
+            let m = operand.captures(&rest).unwrap();
+            let name = m.get(2).map(|n| n.as_str());
+            let tail = &rest[m.get(0).map_or(0, |a| a.end())..];
+            let ty = if m.get(1).is_some() {
+                Some(Ty::Int)
+            } else if let Some(n) = name {
+                if n == "true" || n == "false" {
+                    Some(Ty::Bool)
+                } else if tail.starts_with('.') || tail.starts_with('[') || tail.starts_with("::") {
+                    None
+                } else {
+                    vars.get(n).copied()
+                }
+            } else if tail.starts_with('(') {
+                let mut depth = 0;
+                let end = tail.char_indices().find(|(_, x)| {
+                    depth += match x {
+                        '(' => 1,
+                        ')' => -1,
+                        _ => 0,
+                    };
+                    depth == 0
+                });
+                end.map(|(e, _)| infer(&tail[1..e].replace("<<", "+").replace(">>", "+"), vars))
+            } else {
+                None
+            };
+            match ty {
+                Some(Ty::Int | Ty::Long) => out[i..j].iter_mut().filter(|x| **x == '!').for_each(|x| *x = '~'),
+                Some(Ty::Bool) => {}
+                _ => unknown.push(line.to_string()),
+            }
+            i = j;
+            continue;
+        }
+        i += 1;
+    }
+    out.into_iter().collect()
+}
+
 fn infer(e: &str, vars: &HashMap<String, Ty>) -> Ty {
     let e = e.trim();
     if e == "true" || e == "false" || Regex::new(r"==|!=|<|>|&&|\|\|").unwrap().is_match(e) && !e.contains("?") {
@@ -1751,6 +1815,11 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
             }
             continue;
         };
+        let mut unknown = vec![];
+        let l = rust_bit_not(&l, &vars, &mut unknown);
+        for u in unknown {
+            rep.push(format!("{name}:{}: `!` の対象の型が分からないので論理否定にしました。整数ならビット反転(~)に直してください `{u}`", i + 1));
+        }
         // Rust の `if c { break; }` は複数行で書かれる前提。ここは単独の break / continue
         if let Some((None, st)) = loop_jump(&l) {
             out.push(st);
@@ -1989,6 +2058,32 @@ const RS_F64_F: &str = "contains\n  ! Rust の f64 の {} と同じ最短表記(
 
 // ---------------- 中間表現 → Fortran ----------------
 
+/// C の `~x` を Fortran の `not(x)` へ。
+fn f_bit_not(e: &str) -> String {
+    let mut s = e.to_string();
+    let head = Regex::new(r"^\s*(\w*)\s*").unwrap();
+    while let Some(i) = s.rfind('~') {
+        let rest = s[i + 1..].to_string();
+        let mut end = head.find(&rest).map_or(0, |m| m.end());
+        if rest[end..].starts_with('(') {
+            let mut depth = 0;
+            let close = rest[end..].char_indices().find(|(_, x)| {
+                depth += match x {
+                    '(' => 1,
+                    ')' => -1,
+                    _ => 0,
+                };
+                depth == 0
+            });
+            end += close.map_or(rest.len() - end, |(c, _)| c + 1);
+        }
+        let x = rest[..end].trim();
+        let x = x.strip_prefix('(').and_then(|v| v.strip_suffix(')')).unwrap_or(x);
+        s = format!("{}not({x}){}", &s[..i], &rest[end..]);
+    }
+    s
+}
+
 /// C の書き方の式を Fortran へ(演算子・小数リテラルを倍精度に・型変換)。
 pub fn f_expr(e: &str) -> String {
     let mut s = e.to_string();
@@ -1998,6 +2093,7 @@ pub fn f_expr(e: &str) -> String {
     s = Regex::new(r"(\([^()]*\)|\w+)\s*%\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "mod($1, $2)").to_string();
     s = s.replace("&&", " .and. ").replace("||", " .or. ").replace("!=", "/=");
     s = Regex::new(r"!\s*").unwrap().replace_all(&s, ".not. ").to_string();
+    s = f_bit_not(&s);
     s = Regex::new(r"\btrue\b").unwrap().replace_all(&s, ".true.").to_string();
     s = Regex::new(r"\bfalse\b").unwrap().replace_all(&s, ".false.").to_string();
     // 1.5 → 1.5d0(倍精度)。指数付き 1e3 → 1d3

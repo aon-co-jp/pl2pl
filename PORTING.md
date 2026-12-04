@@ -1914,3 +1914,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust の整数の `!`(ビット反転)を `rust2py`・`rust2go`・`rust2c`・`rust2f` で正しく変換することです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert Rust integer `!` (bitwise not) correctly in `rust2py`, `rust2go`, `rust2c` and `rust2f`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 Rust の整数の ! を正しく変換 / Rust integer ! converted correctly
+
+**日本語**
+- 不具合を修正: Rust の整数に対する `!` はビット反転です。`rust2py`・`rust2go`・`rust2c`・`rust2f` が型を調べ、整数ならビット反転(`~`・`^`・`not()`)に、`bool` なら論理否定に変換します。
+- 型が分からない対象(配列の要素、メソッド呼び出しなど)は論理否定のままにして、レポートに出します。
+- 実測: 見本 `rust_bitnot.rs` で rustc と4つの変換後の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未確認: レポートに出る側の見本は試していません。Rust と C・Fortran の演算の優先順位の違い(`a & 1 == 0` など)は次に確認します。
+
+**English**
+- Bug fixed: Rust `!` on an integer is bitwise not. `rust2py`, `rust2go`, `rust2c` and `rust2f` now check the type and emit bitwise not (`~`, `^`, `not()`) for integers and logical not for `bool`.
+- Operands of unknown type (array elements, method calls and so on) stay logical not and are listed in the report.
+- Verified: for the sample `rust_bitnot.rs`, rustc output matches all four converted outputs on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unverified: the report path was not exercised by a sample. Operator precedence differences between Rust and C or Fortran (such as `a & 1 == 0`) are next to check.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、Rust と変換先の言語で演算の優先順位が違うビット演算(`a & 1 == 0` など)の確認と修正です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check and fix bit operations whose precedence differs between Rust and the target languages (such as `a & 1 == 0`). Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
