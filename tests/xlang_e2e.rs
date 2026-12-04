@@ -273,7 +273,7 @@ fn xlang_outputs_match() {
         }
     }
     // 関数の引数・戻り値に比較やビット演算を使う C
-    for file in ["fnbool", "forgeneral"] {
+    for file in ["fnbool", "forgeneral", "forbare"] {
     let src = s.join(format!("{file}.c"));
     let e = t.join(file);
     let want = ok(build("gcc", &["-std=c11"], &src, &e), &e);

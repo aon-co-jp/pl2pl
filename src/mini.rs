@@ -1175,6 +1175,11 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     parse_c_body(src, name, rep, keep_return, &[])
 }
 
+/// 丸括弧の対応がとれた行か。
+fn balanced(l: &str) -> bool {
+    l.matches('(').count() == l.matches(')').count()
+}
+
 /// 繰り返しの回数がループの変数の範囲で表せない `for`(条件が `j + 1 < n`、`i < n && x` など)を、
 /// `初期化; while (条件) { 本体; 更新; }` に開く。`continue` の前にも更新を置く。
 /// 本体に内側の繰り返しと `continue` の両方があるなど、安全に開けない形はそのまま残す(TODO になる)。
@@ -1186,10 +1191,25 @@ fn lower_general_for(src: &str) -> String {
     let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
     let loop_word = Regex::new(r"\b(?:for|while|do)\b").unwrap();
     let cont = Regex::new(r"\bcontinue\b").unwrap();
+    let one_line_cont = Regex::new(r"^(if\s*\(.*\))\s*continue\s*;$").unwrap();
+    let bare = Regex::new(r"^for\s*\([^;]*;[^;]*;[^;{}]*\)$").unwrap();
+    let single = Regex::new(r"^[^{}]*;$").unwrap();
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
     let mut i = 0;
     while i < lines.len() {
-        let t = lines[i].trim().to_string();
+        let mut t = lines[i].trim().to_string();
+        // 次の行の `{` や、波括弧の無い 1 文の本体は、先に `for (..) {` の形にそろえる
+        if bare.is_match(&t) {
+            let next = lines.get(i + 1).map(|l| l.trim().to_string()).unwrap_or_default();
+            if next == "{" {
+                lines[i] = format!("{t} {{");
+                lines.remove(i + 1);
+            } else if single.is_match(&next) && balanced(&next) {
+                lines[i] = format!("{t} {{");
+                lines.insert(i + 2, "}".to_string());
+            }
+            t = lines[i].trim().to_string();
+        }
         let Some(c) = head.captures(&t) else {
             i += 1;
             continue;
@@ -1210,16 +1230,48 @@ fn lower_general_for(src: &str) -> String {
             i += 1;
             continue;
         };
-        let body = &lines[i + 1..end];
-        let has_cont = body.iter().any(|l| cont.is_match(&quoted.replace_all(l, "")));
-        let unsafe_cont = has_cont
-            && (body.iter().any(|l| loop_word.is_match(&quoted.replace_all(l, "")))
-                || body.iter().any(|l| cont.is_match(l) && l.trim() != "continue;"));
-        if unsafe_cont {
+        // 本体の `if (..) continue;` は波括弧つきに直す
+        let mut body = vec![];
+        for l in &lines[i + 1..end] {
+            match one_line_cont.captures(l.trim()) {
+                Some(m) => body.extend([format!("{} {{", &m[1]), "continue;".to_string(), "}".to_string()]),
+                None => body.push(l.clone()),
+            }
+        }
+        let steps: Vec<String> = split_args(step).into_iter().filter(|x| !x.trim().is_empty()).map(|x| format!("{};", x.trim())).collect();
+        // この繰り返しに属する `continue;` の前にだけ更新を置く(内側の繰り返しのものは対象外)
+        let mut blocks: Vec<bool> = vec![];
+        let mut opened = vec![];
+        let mut safe = true;
+        for l in &body {
+            let code = quoted.replace_all(l.split("//").next().unwrap_or(""), "").trim().to_string();
+            let is_loop = loop_word.is_match(&code);
+            // 波括弧の無い内側の繰り返しは、どこまでが本体か分からない
+            if is_loop && !code.ends_with('{') && !code.starts_with('}') && cont.is_match(&body.join("\n")) {
+                safe = false;
+            }
+            if cont.is_match(&code) && !blocks.contains(&true) {
+                if code == "continue;" {
+                    opened.extend(steps.iter().cloned());
+                } else {
+                    safe = false;
+                }
+            }
+            opened.push(l.clone());
+            for ch in code.chars() {
+                match ch {
+                    '{' => blocks.push(is_loop),
+                    '}' => {
+                        blocks.pop();
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if !safe {
             i += 1;
             continue;
         }
-        let steps: Vec<String> = split_args(step).into_iter().filter(|x| !x.trim().is_empty()).map(|x| format!("{};", x.trim())).collect();
         let declares = init.starts_with("int ") || init.starts_with("long ");
         let mut out = vec![];
         if declares {
@@ -1232,13 +1284,8 @@ fn lower_general_for(src: &str) -> String {
             out.extend(split_args(init).into_iter().filter(|x| !x.trim().is_empty()).map(|x| format!("{};", x.trim())));
         }
         out.push(format!("while ({}) {{", if cond.is_empty() { "1" } else { cond }));
-        for l in body {
-            if l.trim() == "continue;" {
-                out.extend(steps.iter().cloned());
-            }
-            out.push(l.clone());
-        }
-        out.extend(steps.iter().cloned());
+        out.extend(opened);
+        out.extend(steps);
         out.push("}".to_string());
         if declares {
             out.push("}".to_string());
