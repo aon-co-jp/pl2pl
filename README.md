@@ -1894,3 +1894,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、条件がループの変数で始まらない `for`(`j + 1 < n` など)の変換です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert `for` loops whose condition does not start with the loop variable (such as `j + 1 < n`). Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 一般形の for の変換 / General for loops
+
+**日本語**
+- 不具合を修正: `for (j = 0; j + 1 < n; j++)` のように条件がループの変数で始まらない形と、`i != 8` のような条件は TODO になり、後の行の対応も崩れていました。`i < n && a[i] < 6` は上限の式として読まれていました。これらを `while` に開いて変換します(`c2py`・`c2go`・`c2f`)。
+- 実測: 見本 `forgeneral.c`(`continue` と、ループ内で宣言した変数を含む)で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: 本体に内側の繰り返しと `continue` の両方がある一般形、`if (x) continue;` のような1行形式の `continue` がある一般形(TODO のまま)。波括弧の無い一般形の `for` は確認していません。
+
+**English**
+- Bug fixed: loops whose condition does not start with the loop variable (`for (j = 0; j + 1 < n; j++)`) or uses `!=` became TODO and put the following lines out of step; `i < n && a[i] < 6` was read as the upper bound. They are now opened into `while` (`c2py`, `c2go`, `c2f`).
+- Verified: for the sample `forgeneral.c` (with `continue` and loop-declared variables), gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported (left as TODO): general loops containing both a nested loop and `continue`, or a one-line `if (x) continue;`. General `for` loops without braces were not checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は波括弧の無い一般形の `for` と、1行形式の `continue` の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check general `for` loops without braces and one-line `continue`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
