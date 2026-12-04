@@ -1688,6 +1688,79 @@ fn rust_expr(e: &str) -> String {
     Regex::new(r"(\d)_(\d)").unwrap().replace_all(&s, "$1$2").to_string()
 }
 
+/// Rust は `& ^ |` が比較より強く、C などは弱い。比較の隣にあるビット演算を括弧で囲み、意味を保つ。
+fn rust_precedence(line: &str) -> String {
+    let head = Regex::new(r"^(\s*(?:(?:else\s+)?if\b|while\b|return\b|else\b)?\s*)(.*?)(\s*)$").unwrap();
+    fn walk(c: &[char], i: &mut usize, head: &Regex) -> String {
+        let (mut out, mut seg) = (String::new(), String::new());
+        let (mut bit, mut after_cmp) = (false, false);
+        let flush = |out: &mut String, seg: &mut String, bit: &mut bool, wrap: bool| {
+            match head.captures(seg).filter(|_| *bit && wrap) {
+                Some(m) => out.push_str(&format!("{}({}){}", &m[1], &m[2], &m[3])),
+                None => out.push_str(seg),
+            }
+            seg.clear();
+            *bit = false;
+        };
+        while *i < c.len() {
+            let x = c[*i];
+            let two: String = c[*i..(*i + 2).min(c.len())].iter().collect();
+            if x == '"' {
+                seg.push(x);
+                *i += 1;
+                while *i < c.len() {
+                    seg.push(c[*i]);
+                    *i += 1;
+                    if c[*i - 1] == '\\' && *i < c.len() {
+                        seg.push(c[*i]);
+                        *i += 1;
+                    } else if c[*i - 1] == '"' {
+                        break;
+                    }
+                }
+            } else if x == '(' || x == '[' {
+                *i += 1;
+                seg.push(x);
+                seg.push_str(&walk(c, i, head));
+                if *i < c.len() {
+                    seg.push(c[*i]);
+                    *i += 1;
+                }
+            } else if x == ')' || x == ']' {
+                break;
+            } else if two == "<<" || two == ">>" {
+                seg.push_str(&two);
+                *i += 2;
+            } else {
+                let cmp = ["==", "!=", "<=", ">="].contains(&two.as_str()) || x == '<' || x == '>';
+                let wide = ["==", "!=", "<=", ">=", "&&", "||"].contains(&two.as_str());
+                let compound = two.ends_with('=') && "+-*/%&|^".contains(x);
+                if cmp || wide || compound || ",;{}=".contains(x) {
+                    flush(&mut out, &mut seg, &mut bit, after_cmp || cmp);
+                    let n = if wide || compound { 2 } else { 1 };
+                    out.extend(&c[*i..*i + n]);
+                    *i += n;
+                    after_cmp = cmp;
+                } else {
+                    if "&|^".contains(x) && seg.trim_end().ends_with(|p: char| p.is_alphanumeric() || "_)]".contains(p)) {
+                        bit = true;
+                    }
+                    seg.push(x);
+                    *i += 1;
+                }
+            }
+        }
+        flush(&mut out, &mut seg, &mut bit, after_cmp);
+        out
+    }
+    let c: Vec<char> = line.chars().collect();
+    let mut i = 0;
+    let mut out = walk(&c, &mut i, &head);
+    // 対応しない閉じ括弧があれば、残りはそのまま
+    out.extend(&c[i..]);
+    out
+}
+
 /// Rust の `!` は、整数に使うとビット反転。型が整数だと分かる所は `~` に書き換える。
 /// 型が分からない所はそのままにして、`unknown` に返す。
 fn rust_bit_not(line: &str, vars: &HashMap<String, Ty>, unknown: &mut Vec<String>) -> String {
@@ -1735,7 +1808,7 @@ fn rust_bit_not(line: &str, vars: &HashMap<String, Ty>, unknown: &mut Vec<String
                     };
                     depth == 0
                 });
-                end.map(|(e, _)| infer(&tail[1..e].replace("<<", "+").replace(">>", "+"), vars))
+                end.map(|(e, _)| infer(&tail[1..e], vars))
             } else {
                 None
             };
@@ -1753,7 +1826,9 @@ fn rust_bit_not(line: &str, vars: &HashMap<String, Ty>, unknown: &mut Vec<String
 }
 
 fn infer(e: &str, vars: &HashMap<String, Ty>) -> Ty {
-    let e = e.trim();
+    // シフトは比較ではない
+    let e = &e.trim().replace("<<", "+").replace(">>", "+");
+    let e = e.as_str();
     if e == "true" || e == "false" || Regex::new(r"==|!=|<|>|&&|\|\|").unwrap().is_match(e) && !e.contains("?") {
         return Ty::Bool;
     }
@@ -1816,7 +1891,7 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
             continue;
         };
         let mut unknown = vec![];
-        let l = rust_bit_not(&l, &vars, &mut unknown);
+        let l = rust_bit_not(&rust_precedence(&l), &vars, &mut unknown);
         for u in unknown {
             rep.push(format!("{name}:{}: `!` の対象の型が分からないので論理否定にしました。整数ならビット反転(~)に直してください `{u}`", i + 1));
         }
@@ -1869,7 +1944,7 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
         } else if let Some(c) = letre.captures(&l) {
             let n = c[2].to_string();
             let init = c.get(4).map(|m| rust_expr(m.as_str()));
-            if init.as_deref().map(|e| Regex::new(r#"\w!|\.\w+\(|"|&|\[|::"#).unwrap().is_match(e)).unwrap_or(false) {
+            if init.as_deref().map(|e| Regex::new(r#"\w!|\.\w+\(|"|(?:^|[(,=!+*/%<>|^~-]|&&)\s*&[A-Za-z_(\[]|\[|::"#).unwrap().is_match(e)).unwrap_or(false) {
                 todo(&mut out, rep, "式", name, i, &l);
                 continue;
             }
@@ -2349,7 +2424,26 @@ pub(crate) fn summary(rep: &mut Vec<String>, name: &str, sts: &[St], tag: &str) 
     }
 }
 
+/// Fortran の出力に残ったビット演算(`& | ^ << >>`)を知らせる。
+fn report_f_bits(files: &[(String, String)], tag: &str, rep: &mut Vec<String>) {
+    let text = Regex::new(r"'[^']*'|!.*").unwrap();
+    let op = Regex::new(r"[\w)]\s*(?:&|\||\^|<<|>>)\s*[\w(~-]").unwrap();
+    for (name, body) in files {
+        for l in body.lines() {
+            if op.is_match(&text.replace_all(l, "")) {
+                rep.push(format!("{name}: 未対応({tag}) ビット演算は Fortran の iand/ior/ieor/ishft に直してください `{}`", l.trim()));
+            }
+        }
+    }
+}
+
 pub fn c2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let files = c2f_files(src, name, rep);
+    report_f_bits(&files, "c2f", rep);
+    files
+}
+
+fn c2f_files(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     if let Some(c) = c2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
     }
@@ -2457,6 +2551,12 @@ pub fn rust2c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Stri
 }
 
 pub fn rust2f(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let files = rust2f_files(src, name, rep);
+    report_f_bits(&files, "rust2f", rep);
+    files
+}
+
+fn rust2f_files(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     if let Some(c) = rust2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
     }
