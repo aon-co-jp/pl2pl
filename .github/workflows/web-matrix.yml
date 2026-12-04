@@ -5,7 +5,7 @@ name: web-matrix
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'converters/**', 'scripts/matrix.sh', '.github/workflows/web-matrix.yml']
+    paths: ['src/**', 'converters/**', 'scripts/matrix*.sh', '.github/workflows/web-matrix.yml']
   schedule:
     - cron: '23 19 * * *'
   workflow_dispatch:
@@ -48,15 +48,22 @@ jobs:
           python3 -m venv "$HOME/venv"
           "$HOME/venv/bin/pip" install --quiet fastapi uvicorn
           gcc --version | head -1; gfortran --version | head -1; go version; php --version | head -1
-      - name: pl2pl と cobol_to をビルド
+      - name: pl2pl と変換器をビルド
         run: |
           mkdir -p "$HOME/bin"
           cargo build --release --manifest-path pl2pl/Cargo.toml
           cargo build --release --manifest-path pl2pl/converters/cobol_to/Cargo.toml
-          cp pl2pl/target/release/pl2pl pl2pl/converters/cobol_to/target/release/cobol_to "$HOME/bin/"
+          cargo build --release --manifest-path pl2pl/converters/java_to/Cargo.toml
+          cp pl2pl/target/release/pl2pl pl2pl/converters/cobol_to/target/release/cobol_to pl2pl/converters/java_to/target/release/java_to "$HOME/bin/"
       - name: 総当たり
         run: |
           export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
           export PL2PL="$HOME/bin/pl2pl" RPOEM_DIR="$GITHUB_WORKSPACE/RPoem" RPOREA_DIR="$GITHUB_WORKSPACE/RPoRea"
           export CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-target"
           bash pl2pl/scripts/matrix.sh
+      - name: Java の見本の総当たり
+        if: success() || failure()
+        run: |
+          export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
+          export PL2PL="$HOME/bin/pl2pl" RPOEM_DIR="$GITHUB_WORKSPACE/RPoem" CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-java-target"
+          bash pl2pl/scripts/matrix-java.sh
