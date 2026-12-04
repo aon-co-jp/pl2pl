@@ -1175,9 +1175,126 @@ pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_re
     parse_c_body(src, name, rep, keep_return, &[])
 }
 
-/// 丸括弧の対応がとれた行か。
-fn balanced(l: &str) -> bool {
-    l.matches('(').count() == l.matches(')').count()
+/// コメントと文字列を除いた行。
+fn bare_code(l: &str) -> String {
+    let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+    quoted.replace_all(l, "\"\"").split("//").next().unwrap_or("").trim().to_string()
+}
+
+/// 本体が次の行から始まる見出し(`if (..)`・`else if (..)`・`else`・`for (..)`・`while (..)`)か。
+fn is_open_header(code: &str) -> bool {
+    let c = code.strip_prefix('}').unwrap_or(code).trim_start();
+    if c == "else" {
+        return true;
+    }
+    let c = c.strip_prefix("else ").unwrap_or(c).trim_start();
+    let Some(rest) = ["if", "for", "while"].iter().find_map(|k| c.strip_prefix(k)).map(str::trim_start) else { return false };
+    if !rest.starts_with('(') {
+        return false;
+    }
+    let mut depth = 0;
+    let close = rest.char_indices().find(|(_, x)| {
+        depth += match x {
+            '(' => 1,
+            ')' => -1,
+            _ => 0,
+        };
+        depth == 0
+    });
+    close.is_some_and(|(i, _)| i + 1 == rest.len())
+}
+
+/// `i` 行目から始まる 1 つの文を、本体を必ず波括弧で囲んだ形にして `out` へ足す。次の行の番号を返す。
+fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
+    let one_line = Regex::new(r"^(?:\}\s*)?(?:else\s+)?if\s*\(.*\)\s*[^{}()\s].*;$").unwrap();
+    let plain_else = Regex::new(r"^(\}\s*)?else\s+([^{\s].*;)$").unwrap();
+    let mut line = lines[i].trim().to_string();
+    let mut code = bare_code(&line);
+    let mut next = i + 1;
+    let follows_else = |k: usize| lines.get(k).is_some_and(|l| {
+        let c = bare_code(l);
+        c == "else" || c.starts_with("else ") || c.starts_with("else{")
+    });
+    // `else 文;` は見出しと本体に分ける
+    if let Some(m) = plain_else.captures(&line).filter(|m| !m[2].starts_with("if")) {
+        let header = format!("{}else {{", m.get(1).map_or("", |_| "} "));
+        out.extend([header, m[2].to_string(), "}".to_string()]);
+        return next;
+    }
+    // 1 行の `if (c) 文;` に `else` が続くときも分ける
+    if follows_else(next) && one_line.is_match(&code) {
+        let open = line.find('(').unwrap_or(0);
+        let mut depth = 0;
+        let close = line[open..].char_indices().find(|(_, x)| {
+            depth += match x {
+                '(' => 1,
+                ')' => -1,
+                _ => 0,
+            };
+            depth == 0
+        });
+        if let Some((c, _)) = close {
+            let (h, body) = line.split_at(open + c + 1);
+            out.extend([format!("{h} {{"), body.trim().to_string()]);
+            let mut closing = lines.to_vec();
+            closing[next] = format!("}} {}", lines[next].trim());
+            return next + brace_statement(&closing[next..], 0, out);
+        }
+    }
+    if is_open_header(&code) {
+        if lines.get(next).is_some_and(|l| l.trim() == "{") {
+            line = format!("{line} {{");
+            code = format!("{code} {{");
+            next += 1;
+        } else if next < lines.len() {
+            let is_if = code.contains("if");
+            out.push(format!("{line} {{"));
+            next = brace_statement(lines, next, out);
+            if is_if && follows_else(next) {
+                let mut joined = lines.to_vec();
+                joined[next] = format!("}} {}", lines[next].trim());
+                return next + brace_statement(&joined[next..], 0, out);
+            }
+            out.push("}".to_string());
+            return next;
+        }
+    }
+    out.push(line);
+    if !code.ends_with('{') {
+        return next;
+    }
+    // 波括弧のある本体: 閉じる行まで、中の文を 1 つずつ
+    while next < lines.len() {
+        let c = bare_code(&lines[next]);
+        if c.starts_with('}') {
+            if c.contains("else") {
+                return next + brace_statement(&lines[next..], 0, out);
+            }
+            if follows_else(next + 1) {
+                let mut joined = lines.to_vec();
+                joined[next + 1] = format!("}} {}", lines[next + 1].trim());
+                return next + 1 + brace_statement(&joined[next + 1..], 0, out);
+            }
+            out.push(lines[next].clone());
+            return next + 1;
+        }
+        next = brace_statement(lines, next, out);
+    }
+    next
+}
+
+/// 波括弧を省いた `if`・`else`・`for`・`while` の本体を波括弧で囲む。省いたままだと、
+/// 条件の行だけが TODO になり、本体が無条件に実行される出力になってしまう。
+fn add_braces(src: &str) -> String {
+    let lines: Vec<String> = src.lines().map(str::to_string).collect();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < lines.len() {
+        i = brace_statement(&lines, i, &mut out);
+    }
+    let mut r = out.join("\n");
+    r.push('\n');
+    r
 }
 
 /// 繰り返しの回数がループの変数の範囲で表せない `for`(条件が `j + 1 < n`、`i < n && x` など)を、
@@ -1192,24 +1309,10 @@ fn lower_general_for(src: &str) -> String {
     let loop_word = Regex::new(r"\b(?:for|while|do)\b").unwrap();
     let cont = Regex::new(r"\bcontinue\b").unwrap();
     let one_line_cont = Regex::new(r"^(if\s*\(.*\))\s*continue\s*;$").unwrap();
-    let bare = Regex::new(r"^for\s*\([^;]*;[^;]*;[^;{}]*\)$").unwrap();
-    let single = Regex::new(r"^[^{}]*;$").unwrap();
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
     let mut i = 0;
     while i < lines.len() {
-        let mut t = lines[i].trim().to_string();
-        // 次の行の `{` や、波括弧の無い 1 文の本体は、先に `for (..) {` の形にそろえる
-        if bare.is_match(&t) {
-            let next = lines.get(i + 1).map(|l| l.trim().to_string()).unwrap_or_default();
-            if next == "{" {
-                lines[i] = format!("{t} {{");
-                lines.remove(i + 1);
-            } else if single.is_match(&next) && balanced(&next) {
-                lines[i] = format!("{t} {{");
-                lines.insert(i + 2, "}".to_string());
-            }
-            t = lines[i].trim().to_string();
-        }
+        let t = lines[i].trim().to_string();
         let Some(c) = head.captures(&t) else {
             i += 1;
             continue;
@@ -1300,7 +1403,7 @@ fn lower_general_for(src: &str) -> String {
 
 /// `outer` は、この本体の外(関数の引数)で宣言された文字列の名前。
 fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool, outer: &[String]) -> Vec<St> {
-    let src = &lower_general_for(src);
+    let src = &lower_general_for(&add_braces(src));
     let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
     let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*(?:\([^()]*\)|[^()]+)|-=\s*(?:\([^()]*\)|[^()]+))\s*\)\s*\{$").unwrap();
