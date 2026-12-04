@@ -251,6 +251,36 @@ fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
     (k == args.len()).then(|| it.fold(first, |a, b| format!("pl_cat({a}, {b})")))
 }
 
+/// `c2f` 用: `%-4d`・`%04d`・`%+d`・`% d`(`int` だけ)を、値を文字列にする補助関数 `rs_fmtd` の `%s` に置き換える。
+/// 幅だけの `%5d` も、Fortran の `i5` はあふれると `*` になるので同じ補助関数にする。対象が無ければ `None`。
+fn f_flagged_ints(fmt: &str, args: &[String]) -> Option<(String, Vec<String>)> {
+    let spec = Regex::new(r"%([-+ 0#]*)(\d*|\*)(\.\d*|\.\*)?((?:ll|l)?)([a-zA-Z%])").unwrap();
+    let (mut out, mut args, mut last, mut k, mut found) = (String::new(), args.to_vec(), 0, 0, false);
+    for c in spec.captures_iter(fmt) {
+        let w = c.get(0).unwrap();
+        out.push_str(&fmt[last..w.start()]);
+        last = w.end();
+        if &c[5] == "%" {
+            out.push_str(w.as_str());
+            continue;
+        }
+        let flags = &c[1];
+        if !(flags.is_empty() && c[2].is_empty()) && matches!(&c[5], "d" | "i") && c[4].is_empty() && c.get(3).is_none() && !flags.contains('#') && &c[2] != "*" && c[2].len() <= 3 {
+            let a = args.get(k)?;
+            let bits = [('-', 1), ('0', 2), ('+', 4), (' ', 8)].iter().filter(|(f, _)| flags.contains(*f)).map(|(_, b)| b).sum::<i32>();
+            let width = c[2].parse::<u32>().unwrap_or(0);
+            args[k] = format!("rs_fmtd({a}, {width}, {bits})");
+            out.push_str("%s");
+            found = true;
+        } else {
+            out.push_str(w.as_str());
+        }
+        k += 1;
+    }
+    out.push_str(&fmt[last..]);
+    found.then_some((out, args))
+}
+
 /// `printf` の書式のうち、出力先の書式にそのまま写すと C と結果が違う(か読めない)ものがあるか。
 /// フラグ、`%c`・`%x`・`%u`・`%o`・`%e`・`%G`、`%s` の幅と桁、`%g` の桁。
 fn needs_format_expr(fmt: &str) -> bool {
@@ -977,7 +1007,7 @@ fn c_program_units(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
         .map(|(n, params, ret, lines)| {
             let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
             let strings: Vec<String> = params.iter().filter(|p| p.1 == Ty::Str).map(|p| p.0.clone()).chain(funcs.iter().cloned()).collect();
-            let mut sts = parse_c_body(&text, name, rep, true, &strings);
+            let mut sts = parse_c_body(&text, name, rep, true, &strings, false);
             for (p, _) in params.iter().filter(|(p, _)| p.starts_with('*')) {
                 rep.push(format!("{name}: {n} のポインタ引数 `{p}` は未対応"));
                 sts.insert(0, St::Todo(format!("ポインタ引数 {p}")));
@@ -1226,12 +1256,13 @@ fn undef_names(src: &str, define: &Regex, undef: &Regex) -> Vec<String> {
     bad
 }
 
-pub fn parse_c(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
-    parse_c_with(&expand_defines(src, name, rep), name, rep, false)
+pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
+    parse_c_body(src, name, rep, keep_return, &[], false)
 }
 
-pub(crate) fn parse_c_with(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
-    parse_c_body(src, name, rep, keep_return, &[])
+/// `c2f` 用。Python・Go 向けの `printf` の書き換えは使わず、Fortran 向けに読む。
+fn parse_c_fortran(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool) -> Vec<St> {
+    parse_c_body(src, name, rep, keep_return, &[], true)
 }
 
 /// コメントと文字列を除いた行。
@@ -1646,7 +1677,7 @@ fn lower_general_for(src: &str) -> String {
 }
 
 /// `outer` は、この本体の外(関数の引数)で宣言された文字列の名前。
-fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool, outer: &[String]) -> Vec<St> {
+fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool, outer: &[String], fortran: bool) -> Vec<St> {
     let src = &lower_general_for(&lower_increments(&add_braces(src)));
     let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
@@ -1782,9 +1813,14 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
         } else if let Some(c) = printf.captures(&l) {
             let fmt = &c[1];
             let args = c.get(2).map(|m| split_args(m.as_str())).unwrap_or_default();
+            let flagged = if fortran { f_flagged_ints(fmt, &args) } else { None };
+            let (fmt, args) = match &flagged {
+                Some((f, a)) => (f.as_str(), a.clone()),
+                None => (&fmt[..], args),
+            };
             if needs_format_expr(fmt) {
                 // Python・Go へは `sprintf` と同じ連結の式にして出す。他の出力先は黙って違う結果にせず TODO
-                match format_expr(fmt, &args).filter(|_| keep_return) {
+                match format_expr(fmt, &args).filter(|_| keep_return && !fortran) {
                     Some(e) => push_prints(&mut out, vec![Part::Val { expr: e, ty: Ty::Str, width: None, prec: None, g: false }], false),
                     None => todo(&mut out, rep, "printf の書式", name, i, &l),
                 }
@@ -1815,7 +1851,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
                     "s" | "c" => Ty::Str,
                     _ => Ty::Double,
                 };
-                if conv == "c" || (conv == "s" && !a.starts_with('"') && !a.starts_with("pl_arg(") && !strings.contains(a) && !is_string_call(a, &strings)) {
+                if conv == "c" || (conv == "s" && !a.starts_with('"') && !a.starts_with("rs_fmtd(") && !a.starts_with("pl_arg(") && !strings.contains(a) && !is_string_call(a, &strings)) {
                     bad = true;
                 }
                 let prec = m.get(2).and_then(|x| x.as_str().parse().ok()).or(if conv.ends_with('f') { Some(6) } else { None });
@@ -2947,7 +2983,7 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                                 }
                                 Ty::Double => f.push(format!("f{w}.{}", prec.unwrap_or(6))),
                             }
-                            a.push(if matches!(ty, Ty::Int | Ty::Long) { value(expr, false) } else { f_expr(expr) });
+                            a.push(if matches!(ty, Ty::Int | Ty::Long) || expr.starts_with("rs_fmtd(") { value(expr, false) } else { f_expr(expr) });
                         }
                     }
                 }
@@ -2997,12 +3033,60 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
         }
         res.push('\n');
     }
-    if res.contains("rs_f64(") {
-        res.push_str(RS_F64_F);
+    let helpers = f_helpers(&res);
+    if !helpers.is_empty() {
+        res.push_str("contains\n");
+        res.push_str(&helpers);
     }
     res.push_str(&format!("end program {prog}\n"));
     res
 }
+
+/// 出力が使っている Fortran の補助関数(`contains` より後に書く部分)。
+fn f_helpers(code: &str) -> String {
+    let mut h = String::new();
+    if code.contains("rs_f64(") {
+        h.push_str(RS_F64_F.trim_start_matches("contains\n"));
+    }
+    if code.contains("rs_fmtd(") {
+        h.push_str(RS_FMTD_F);
+    }
+    h
+}
+
+/// C の `%d` のフラグ(1: `-`、2: `0`、4: `+`、8: 空白)と幅を再現する。
+const RS_FMTD_F: &str = r"  ! C の printf の %-4d・%04d・%+d・% d と同じ文字列
+  function rs_fmtd(v, w, flags) result(r)
+    integer, intent(in) :: v, w, flags
+    character(len=:), allocatable :: r
+    character(len=32) :: b
+    character(len=1) :: s
+    integer :: n
+    write(b, '(i0)') abs(int(v, 8))
+    r = trim(b)
+    s = ''
+    if (v < 0) then
+      s = '-'
+    else if (iand(flags, 4) /= 0) then
+      s = '+'
+    end if
+    n = len(r) + len_trim(s)
+    if (s == '' .and. v >= 0 .and. iand(flags, 8) /= 0) n = n + 1
+    if (iand(flags, 3) == 2 .and. w > n) r = repeat('0', w - n) // r
+    if (s /= '') then
+      r = s // r
+    else if (iand(flags, 8) /= 0) then
+      r = ' ' // r
+    end if
+    if (len(r) < w) then
+      if (iand(flags, 1) /= 0) then
+        r = r // repeat(' ', w - len(r))
+      else
+        r = repeat(' ', w - len(r)) // r
+      end if
+    end if
+  end function rs_fmtd
+";
 
 pub(crate) fn base(name: &str) -> String {
     let b = name.rsplit('/').next().unwrap_or(name);
@@ -3119,7 +3203,7 @@ fn c2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, S
     if let Some(c) = c2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
     }
-    let sts = parse_c(src, name, rep);
+    let sts = parse_c_fortran(&expand_defines(src, name, rep), name, rep, false);
     summary(rep, name, &sts, "c2f");
     report_inner_increments(&sts, name, rep);
     vec![(format!("{}.f90", base(name)), emit_f(&sts, "c2f", &prog_name(name), rep))]
@@ -3260,7 +3344,7 @@ mod tests {
     fn c2f_basic() {
         let mut r = vec![];
         let t = &c2f(C, "a.c", &mut r)[0].1;
-        for want in ["integer :: s", "real(8) :: x", "x = 1.5d0", "do i = 0, n - 1", "if (mod(i, 2) == 0 .and. i /= 4) then", "else if (i > 7) then", "s = s + (i)", "x = x * 2.0d0", "end if", "end do", "do while (n > 0)", "write(*, '(a,i0,a,f0.2,a,i5)') 's=', s, ' x=', x, ' n=', n", "end program a"] {
+        for want in ["integer :: s", "real(8) :: x", "x = 1.5d0", "do i = 0, n - 1", "if (mod(i, 2) == 0 .and. i /= 4) then", "else if (i > 7) then", "s = s + (i)", "x = x * 2.0d0", "end if", "end do", "do while (n > 0)", "write(*, '(a,i0,a,f0.2,a,a)') 's=', s, ' x=', x, ' n=', rs_fmtd(n, 5, 0)", "function rs_fmtd", "end program a"] {
             assert!(t.contains(want), "missing {want}\n{t}");
         }
         assert!(r.is_empty(), "{r:?}");
@@ -3656,7 +3740,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         return None;
     }
     let decl = Regex::new(r"^  \S.* :: \w+(?:\(0:\d+\))?$").unwrap();
-    let (mut main_o, mut funcs, mut helper) = (String::new(), String::new(), false);
+    let (mut main_o, mut funcs, mut helpers) = (String::new(), String::new(), String::new());
     for (n, params, ret, lines) in units {
         let is_main = n == "main";
         let text = format!("int main(void) {{\n{}\n}}\n", lines.join("\n"));
@@ -3669,11 +3753,11 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
         if ret == Some(Ty::Str) {
             rep.push(format!("{n}: 文字列の戻り値は未対応(c2f)"));
         }
-        let sts = parse_c_with(&text, name, rep, !is_main);
+        let sts = parse_c_fortran(&text, name, rep, !is_main);
         summary(rep, name, &sts, "c2f");
         report_inner_increments(&sts, name, rep);
         let f = emit_f(&sts, "c2f", "u", rep);
-        helper |= f.contains("rs_f64(");
+        helpers.push_str(&f);
         let a = f.find("  implicit none\n").map(|i| i + "  implicit none\n".len()).unwrap_or(0);
         let b = f.find("contains\n").or_else(|| f.rfind("end program")).unwrap_or(f.len());
         let body = &f[a..b];
@@ -3707,9 +3791,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     }
     let prog = prog_name(name);
     let mut o = format!("! {}\nprogram {prog}\n  implicit none\n{main_o}contains\n{funcs}", crate::i18n::cm_f("hdr", &[("tool", "c2f")], ""));
-    if helper {
-        o.push_str(RS_F64_F.trim_start_matches("contains\n"));
-    }
+    o.push_str(&f_helpers(&helpers));
     o.push_str(&format!("end program {prog}\n"));
     Some(o)
 }
