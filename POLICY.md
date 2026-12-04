@@ -3335,3 +3335,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は pl2pl の未確認項目の洗い出し(go 出力の Java・Web フレームワーク未対応、Ruby・Perl は検出のみ)。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: review pl2pl's unverified items (no go output for converted Java and web frameworks; Ruby and Perl are detected only). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 依存と Actions の版を更新、リリース用ビルドを確認 / Dependencies and action versions updated; release build checked
+
+**日本語**
+- 依存更新の PR(open-cpu、まとめ更新)が失敗していたのは、PR の土台が古く、ファイルの並び順をそろえる修正より前だったためと判断。main で `cargo update` し直して反映(`dc112b5`)。Actions も checkout v7・setup-python v7・upload-artifact v7・download-artifact v8 に更新。
+- リリース用の通し(手動実行。公開はしない)が、更新前も更新後も成功。Windows(x64・arm64)・Linux(amd64・arm64)・macOS(arm64・x64)でインストーラーの作成と導入・実行の確認を含みます。
+- 結果: pl2pl の試験・audit・web-matrix(113通り)も成功。単体試験は 129・27・44件。
+- 残り: 古い「url を 2.5.9 に更新」の PR が8件開いたままです。main の Cargo.lock に url は含まれていないので不要と思われますが、閉じていません。
+
+**English**
+- The failing dependency PRs (open-cpu and the grouped update) were most likely stale: their base predates the fix that sorts file order. Re-ran `cargo update` on main (`dc112b5`) and bumped actions to checkout v7, setup-python v7, upload-artifact v7 and download-artifact v8.
+- The release workflow (manual run, nothing published) succeeds both before and after the update, including building and installing/running the installers on Windows (x64, arm64), Linux (amd64, arm64) and macOS (arm64, x64).
+- Results: the pl2pl test, audit and web-matrix (113 combinations) succeed; unit tests 129, 27 and 44.
+- Remaining: eight old "bump url to 2.5.9" PRs are still open. main's Cargo.lock files do not contain url, so they appear unnecessary, but they were not closed.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to・Java_to・2FastAPI に溜まった依存更新の確認。pl2pl の古い url の PR(1〜8番)を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check pending dependency updates in COBOL_to, Java_to and 2FastAPI. Whether to close pl2pl's old url PRs (1-8) is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
