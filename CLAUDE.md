@@ -3645,3 +3645,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は web-matrix(`27bee50`)の結果確認と、残る未対応(Java・Web フレームワークの go 出力)の検討。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the web-matrix run for `27bee50` and consider the remaining gap (go output for converted Java and web frameworks). Whether to close the old url PRs is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-05 追加の通し試験の確認と COBOL+JCL の CI / Extra end-to-end checks and COBOL + JCL in CI
+
+**日本語**
+- WSL(Ubuntu-24.04)で確認: OpenMP 変換の結果一致、COBOL+JCL の実行(`RECORDS=0003`)、cport の実行、kokkos・gpu の出力生成、doctor。前回の web-matrix(`27bee50`)も成功。
+- これまで COBOL+JCL の実行は PR とリリース時だけだったので、push のたびの試験の CI(ubuntu-latest)に追加(`40c5187`)。最初の版は改行の誤りで失敗し、`7ee1be1` で直して成功を確認。
+- 未確認: Numba で同じ結果になるかの確認(numba の導入が必要なので今回は行っていない)、Kokkos の実ビルド(取得とビルドが必要)。kokkos と gpu は出力の生成だけを確認。
+
+**English**
+- Verified on WSL (Ubuntu-24.04): identical results for the OpenMP conversion, COBOL + JCL execution (`RECORDS=0003`), running the cport output, generating kokkos and gpu outputs, and doctor. The previous web-matrix run (`27bee50`) succeeded.
+- COBOL + JCL execution ran only on pull requests and releases, so it was added to the per-push test CI (ubuntu-latest) (`40c5187`). The first version failed because of broken line breaks; `7ee1be1` fixes it and the step succeeds.
+- Unverified: the Numba same-result check (needs installing numba, not done) and a real Kokkos build (needs downloading and building it). For kokkos and gpu only output generation was checked.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は残る未対応(Java・Web フレームワークの go 出力)の検討。Numba と Kokkos の実確認は導入の許可が必要です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: consider the remaining gap (go output for converted Java and web frameworks). Real Numba and Kokkos checks need permission to install. Whether to close the old url PRs is the owner's decision. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious locally, download a JDBC driver, or publish RFastAPI until permitted.
