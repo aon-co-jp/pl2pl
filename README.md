@@ -3057,3 +3057,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は rust-axum・rust-poem・rporea の出力の説明と実際に受ける通信の食い違いがないかの確認と、試験スクリプト(matrix.sh)への異常終了の項目の追加。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check that the descriptions of the rust-axum, rust-poem and rporea outputs match what they actually serve, and add crash cases to the test script (matrix.sh). Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
+
+
+## 2026-12-04 総当たり試験に異常終了と終了コードの項目を追加 / Matrix test now covers crashes and exit codes
+
+**日本語**
+- `scripts/matrix.sh` に、C・C++・Python(と PHP)の異常終了と終了コード3の見本を追加し、500 と `exit: 3` を合格の条件にしました。
+- 実測(WSL): C・C++・Python × rust-axum・rust-poem・rpoem・rporea・fastapi・go の18通りがすべて合格。COBOL・Fortran × 同じ6つは従来の項目で合格。
+- 説明の確認: 生成コードで gRPC を受けると書いているのは rpoem の出力だけで、直前の修正で実際に通ります。
+- 未確認: PHP の項目(試験環境に PHP がありません)、rfastapi の今回の再実行。Python は `print` などの出力が無いファイルは橋渡しの対象になりません。
+- 前回 push の CI(test・docs-latest)は成功。
+
+**English**
+- `scripts/matrix.sh` now includes crash and exit-code-3 samples for C, C++, Python (and PHP) and requires 500 and `exit: 3`.
+- Verified (WSL): all 18 combinations of C, C++ and Python with rust-axum, rust-poem, rpoem, rporea, fastapi and go pass. COBOL and Fortran with the same six pass the existing checks.
+- Description check: only the rpoem output states that it serves gRPC, and it does after the previous fix.
+- Unverified: the PHP cases (no PHP in the test environment) and rfastapi in this rerun. A Python file with no output statement such as `print` is not bridged.
+- The CI of the previous push (test, docs-latest) succeeded.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は、橋渡しの対象外になったファイルを利用者に知らせる表示の確認。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check whether users are told about files the bridge skips. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. Do not install php-cli, Sinatra or Mojolicious, download a JDBC driver, or publish RFastAPI until permitted.
