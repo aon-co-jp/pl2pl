@@ -2399,3 +2399,22 @@ Sources: [yas-sim/floppy_image_library_d88_d77](https://github.com/yas-sim/flopp
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` 型の変数の扱いの確認です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: checking how variables declared `unsigned` are handled. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
+
+
+## 2026-12-04 unsigned の局所変数 / Local unsigned variables
+
+**日本語**
+- `c2py`・`c2go`・`c2f` が、関数の中の `unsigned`(`unsigned int`)の変数を変換します。64 ビットの整数にして、書き込みのたびに下位 32 ビットを取ります(ハッシュのような桁あふれも C と同じ値)。
+- 対象は、書き込み(`=`・`+=` などと `++`・`--`)と、`printf` の `%u`・`%x`・`%X`・`%o` だけで使う変数です。比較・条件・`return`・関数への受け渡しなどに使う変数は変えず、TODO とレポートのままにします(黙って違う値を出さないため)。
+- 実測: 見本 `uvars.c` で gcc と3つの出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未対応: `unsigned` の引数・戻り値・配列・大域変数、`unsigned long`、`<<` と `<<=`、式の中の `/`・`%`・`>>`(変数と正の定数の形は対応)。
+
+**English**
+- `c2py`, `c2go` and `c2f` now convert `unsigned` (`unsigned int`) local variables. They become 64-bit integers masked to the low 32 bits on every write, so wrap-around (as in hashes) matches C.
+- Only variables used in writes (`=`, `+=` and so on, `++`, `--`) and in `printf` with `%u`, `%x`, `%X` or `%o` are converted. Variables used in comparisons, conditions, `return`, calls and the like are left as TODO with a report, to avoid silently different values.
+- Verified: for the sample `uvars.c`, gcc output matches all three converters on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unsupported: `unsigned` parameters, return types, arrays and globals, `unsigned long`, `<<` and `<<=`, and `/`, `%` or `>>` inside larger expressions (a variable with a positive constant is supported).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `unsigned` の変数を比較や条件で使う形への対応です。2026-12-04 17:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、毎回引っ越し可能な再開メッセージを書く、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: using `unsigned` variables in comparisons and conditions. Keep going automatically at one-minute intervals until 2026-12-04 17:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, write a portable resume message each time, reply in Japanese.
