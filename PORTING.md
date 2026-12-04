@@ -2138,3 +2138,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は式の中の `++`・`--` を TODO にしてレポートに出すことです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: turn `++` and `--` inside expressions into reported TODOs. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 式の中の ++ / -- をレポートに出す / ++ and -- inside expressions are reported
+
+**日本語**
+- 不具合を修正: `s += ++i > 0` のように式の中で `++`・`--` を使う行は変換していないのに、レポートに出ないことがありました。`c2py`・`c2go`・`c2f` で、行番号と式をレポートに出します。
+- これは報告だけの修正です。式そのものの変換はしていません。出力はビルドできないか、実行時に止まる状態のままなので、前後の別の文に分けて書き直してください。
+- 実測: 追加した単体試験(5行目を1件だけ報告し、文字列の中の `--` は報告しないこと)を含め、全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未確認: `for` の見出しや配列の添字の中の形の報告は、今回の試験では確かめていません(添字の中の `++` は以前から TODO です)。
+
+**English**
+- Bug fixed: lines using `++` or `--` inside an expression, such as `s += ++i > 0`, were not converted yet could be missing from the report. `c2py`, `c2go` and `c2f` now report them with the line number and expression.
+- This is a reporting fix only; the expression is still not converted. The output does not build or stops at run time, so rewrite it as separate statements.
+- Verified: all tests, including a new unit test (exactly one report for line 5, none for `--` inside a string), pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unverified: reporting for these inside `for` headers or array indexes was not checked here (`++` in an index was already a TODO).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は式の中の `++i`・`i++` を、安全に書き換えられる単純な形から変換することです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert simple, safely rewritable uses of `++i` and `i++` inside expressions. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
