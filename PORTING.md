@@ -2311,3 +2311,20 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2py` で整数の引数に小数の式を渡す場合の切り捨てです。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: truncate floating expressions passed to integer parameters in `c2py`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 c2py の整数への切り捨て漏れと、ループ終了時点のまとめ / Missing truncation in c2py, and end-of-loop summary
+
+**日本語**
+- 不具合を修正: `c2py` は、整数の引数へ小数の式を渡すと切り捨てず、gcc と違う結果になっていました(`whole(x * 3)`)。整数を返す関数の小数の `return` も切り捨てます。あわせて `c2go` の `(int)関数呼び出し` がビルドできない不具合も直しました。
+- 実測: 見本 `trunc.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 既知の不具合・未対応: 戻り値が `long` の関数は変換されず、`c2f` と `c2go` の出力がビルドできません(`c2f` はレポートにも出ません)。`c2f` の `%5ld` の幅あふれ、`x * -5` の形への gfortran の警告も残っています。
+
+**English**
+- Bug fixed: `c2py` did not truncate floating expressions passed to integer parameters (`whole(x * 3)`), so results differed from gcc. Floating `return` values of int functions are truncated too. Also fixed a `c2go` build failure for `(int)` applied to a function call.
+- Verified: for the sample `trunc.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Known bugs / unsupported: functions returning `long` are not converted, so `c2f` and `c2go` output does not build (`c2f` does not report it). `%5ld` width overflow in `c2f` and a gfortran warning on forms like `x * -5` also remain.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は戻り値が `long` の関数の変換です。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert functions returning `long`. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
