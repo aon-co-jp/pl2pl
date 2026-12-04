@@ -2273,3 +2273,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` で戻り値のある関数を文として呼ぶ場合の対応です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: handle value-returning functions called as statements in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 c2f で戻り値のある関数を文として呼ぶ / Calling value-returning functions in c2f
+
+**日本語**
+- 不具合を修正: 戻り値のある関数を文として呼ぶ C(`show(i);`)は、`c2f` の出力がビルドできず、レポートにも出ませんでした。一時変数で受ける `block` にします。
+- `printf` の引数で、中で出力する関数を呼ぶ場合も、先に一時変数へ受けてから出力します。1つの `printf` で出力する関数を2回以上呼ぶ式は TODO とレポートになります(C は評価の順が決まっていないため)。
+- 実測: 見本 `fcall.c` で gcc と `c2py`・`c2go`・`c2f` の出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 既知の不具合: `c2f` で `double` の引数に整数(`half(5)`)を渡すと、Fortran の型が合わずビルドできません。`%5ld` の幅あふれも未対応です。
+
+**English**
+- Bug fixed: C calling a value-returning function as a statement (`show(i);`) produced `c2f` output that did not build, with nothing reported. The value is now received into a temporary inside a `block`.
+- A function that itself prints, called in a `printf` argument, is also evaluated into a temporary before the output. An expression calling printing functions twice or more in one `printf` becomes TODO and is reported (C leaves the order unspecified).
+- Verified: for the sample `fcall.c`, gcc output matches `c2py`, `c2go` and `c2f` on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Known bugs: in `c2f`, passing an integer to a `double` parameter (`half(5)`) does not build because of the Fortran type mismatch. `%5ld` width overflow is also unsupported.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` で `double` の引数に整数を渡す場合の型変換です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: convert integer arguments passed to `double` parameters in `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
