@@ -1839,3 +1839,22 @@ English: `strip`/`lstrip`/`rstrip` now also remove U+001C..U+001F as Python does
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` で比較の結果を整数として使う書き方への対応と、`|=` などの複合代入です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: comparison results used as integers in `c2f`, and compound assignments such as `|=`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
+
+
+## 2026-12-04 c2f: 比較の結果と整数の混在 / c2f: comparisons used as integers
+
+**日本語**
+- `c2f` が、C の「真偽値も整数」という書き方に対応しました。比較の結果を整数として表示・代入・加算する所は `merge(1, 0, ...)` にし、整数を条件に使う所(`if (a)`、`while (i)`、`!a`)は 0 との比較にします。
+- 複合代入 `|=` `&=` `^=` `<<=` `>>=` も Fortran に変換します。
+- 実測: 見本 `fbool.c` で gcc と gfortran で作った出力が WSL で一致。全試験が WSL と Windows で成功(Windows は gcc などが無い比較を飛ばします)。
+- 未確認: 関数に分かれたプログラムの戻り値や引数に比較を使う形は、見本で試していません。配列、文字列は `c2f` の未対応のままです。
+
+**English**
+- `c2f` now handles C's use of truth values as integers: comparison results printed, assigned or added become `merge(1, 0, ...)`, and integers used as conditions (`if (a)`, `while (i)`, `!a`) become comparisons with zero.
+- Compound assignments `|=`, `&=`, `^=`, `<<=` and `>>=` are converted to Fortran too.
+- Verified: for the sample `fbool.c`, gcc output matches the gfortran build on WSL. All tests pass on WSL and Windows (comparisons needing gcc and others are skipped on Windows).
+- Unverified: comparisons in function arguments or return values of multi-function programs were not exercised by a sample. Arrays and strings remain unsupported in `c2f`.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は `c2f` の関数の引数・戻り値に比較やビット演算を使う形の確認です。2026-12-04 13:00 まで1分間隔で自動で進めます。pl2pl 最優先、確認不要、実測してから完了、秘密は書かない、新しい REST は作らない、毎回日英で README・CLAUDE・PORTING・POLICY を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check comparisons and bit operations in function arguments and return values with `c2f`. Keep going automatically at one-minute intervals until 2026-12-04 13:00. pl2pl first, no confirmation needed, verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS each time, reply in Japanese.
