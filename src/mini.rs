@@ -2915,6 +2915,43 @@ pub fn f_expr(e: &str) -> String {
     s
 }
 
+/// `c2f` 用: 文字列変数・文字列定数の `strlen` と、`strcmp` の一致・不一致を補助関数の呼び出しにする。
+/// Fortran の `==` は末尾の空白を無視し、`len` は変数名と紛れるので、どちらも専用の関数にする。大小の比較は変えない。
+fn f_lower_string_calls(src: &str) -> String {
+    let mut operand = r#""(?:[^"\\]|\\.)*""#.to_string();
+    for v in string_vars(src) {
+        operand.push_str(&format!(r"|\b{v}\b"));
+    }
+    let length = Regex::new(&format!(r"\bstrlen\s*\(\s*({operand})\s*\)")).unwrap();
+    let call = format!(r"\bstrcmp\s*\(\s*({operand})\s*,\s*({operand})\s*\)");
+    let compared = Regex::new(&format!(r"{call}\s*([=!])=\s*0\b")).unwrap();
+    let negated = Regex::new(&format!(r"!\s*{call}")).unwrap();
+    let src = length.replace_all(src, "rs_len($1)");
+    let src = compared.replace_all(&src, |c: &regex::Captures| format!("rs_streq({}, {}) == {}", &c[1], &c[2], if &c[3] == "=" { 1 } else { 0 }));
+    negated.replace_all(&src, "rs_streq($1, $2) == 1").into_owned()
+}
+
+const RS_LEN_F: &str = r"  ! C の strlen と同じくバイト数
+  function rs_len(s) result(r)
+    character(len=*), intent(in) :: s
+    integer :: r
+    intrinsic :: len
+    r = len(s)
+  end function rs_len
+";
+
+const RS_STREQ_F: &str = r"  ! C の strcmp(a, b) == 0 なら 1。Fortran の == と違い、末尾の空白も区別する
+  function rs_streq(a, b) result(r)
+    character(len=*), intent(in) :: a, b
+    integer :: r
+    intrinsic :: len
+    r = 0
+    if (len(a) == len(b)) then
+      if (a == b) r = 1
+    end if
+  end function rs_streq
+";
+
 /// C の文字列定数(引用符つき)を Fortran の文字列にする。`\n`・`\t` は連結にする。
 fn f_literal(c: &str) -> String {
     let mut parts: Vec<String> = vec![];
@@ -3139,6 +3176,12 @@ fn f_helpers(code: &str) -> String {
     if code.contains("rs_fmtd(") {
         h.push_str(RS_FMTD_F);
     }
+    if code.contains("rs_len(") {
+        h.push_str(RS_LEN_F);
+    }
+    if code.contains("rs_streq(") {
+        h.push_str(RS_STREQ_F);
+    }
     h
 }
 
@@ -3289,6 +3332,7 @@ fn c2f_files(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Strin
 }
 
 fn c2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let src = &f_lower_string_calls(src);
     if let Some(c) = c2f_units(src, name, rep) {
         return vec![(format!("{}.f90", base(name)), c)];
     }
