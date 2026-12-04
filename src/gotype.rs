@@ -107,7 +107,10 @@ impl<'a> Types<'a> {
         for s in sts {
             match s {
                 St::Decl { name, ty, .. } | St::Array { name, ty, .. } | St::Grid { name, ty, .. } => t.declare(name, *ty),
-                St::For { var, .. } => t.declare(var, Ty::Int),
+                // 先に `long` で宣言した変数を数える場合は、その型のまま
+                St::For { var, .. } => {
+                    t.vars.entry(var.clone()).or_insert(Some(Ty::Int));
+                }
                 _ => {}
             }
         }
@@ -126,6 +129,11 @@ impl<'a> Types<'a> {
         if *e != Some(ty) {
             *e = None;
         }
+    }
+
+    /// `for` で数える変数の型。分からなければ `int`。
+    pub fn counter(&self, name: &str) -> Ty {
+        self.var(name).unwrap_or(Ty::Int)
     }
 
     fn var(&self, name: &str) -> Option<Ty> {

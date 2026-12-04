@@ -133,6 +133,7 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
             }
             St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{}\n", ty_of.assign(lhs, op, rhs))),
             St::For { var, from, to, incl, down, step, outer } => {
+                let counter = if *outer { ty_of.counter(var) } else { Ty::Int };
                 let cmp = match (down, incl) {
                     (false, false) => "<",
                     (false, true) => "<=",
@@ -142,12 +143,12 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                 let inc = match (down, step.as_str()) {
                     (false, "1") => format!("{var}++"),
                     (true, "1") => format!("{var}--"),
-                    (false, s) => format!("{var} += {}", ty_of.expr(s, Some(Ty::Int))),
-                    (true, s) => format!("{var} -= {}", ty_of.expr(s, Some(Ty::Int))),
+                    (false, s) => format!("{var} += {}", ty_of.expr(s, Some(counter))),
+                    (true, s) => format!("{var} -= {}", ty_of.expr(s, Some(counter))),
                 };
                 // 外で宣言した変数はそのまま使う(`:=` だと別の変数になり、終了後の値が残らない)
-                let start = if *outer { format!("{var} = {}", ty_of.expr(from, Some(Ty::Int))) } else { format!("{var} := int32({})", go_expr(from)) };
-                o.push_str(&format!("{ind}for {start}; {var} {cmp} {}; {inc} {{\n", ty_of.expr(to, Some(Ty::Int))));
+                let start = if *outer { format!("{var} = {}", ty_of.expr(from, Some(counter))) } else { format!("{var} := int32({})", go_expr(from)) };
+                o.push_str(&format!("{ind}for {start}; {var} {cmp} {}; {inc} {{\n", ty_of.expr(to, Some(counter))));
                 d += 1;
             }
             St::While(c) => {
