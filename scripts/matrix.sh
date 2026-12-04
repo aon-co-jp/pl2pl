@@ -5,9 +5,9 @@
 # usage: matrix.sh [-l "c cobol"] [-b "rust-axum go"] [-x "--db sqlite --frontend none"]
 # -x: extra `pl2pl web` options (database, frontend) / pl2pl web への追加指定
 # env:   PL2PL (binary), RPOEM_DIR, RPOREA_DIR, UVICORN (default: uvicorn), WORK (default: new temp dir)
-# needs: cargo, gcc, g++, gfortran, go, php, python3, cobol_to (on PATH), go, curl; uvicorn + fastapi for the Python backends
+# needs: cargo, gcc, g++, gfortran, go, php, python3, ruby, perl, cobol_to (on PATH), go, curl; uvicorn + fastapi for the Python backends
 set -u
-LANGS="c cpp fortran cobol go php python"
+LANGS="c cpp fortran cobol go php python ruby perl"
 BACKENDS="rust-axum rust-poem rpoem rporea fastapi rfastapi go"
 EXTRA=""
 while getopts "l:b:x:" o; do
@@ -29,6 +29,10 @@ sample() { # $1=language $2=dir ; every sample prints HELLO and is called "hello
     go) printf 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("HELLO") }\n' >"$2/hello.go" ;;
     php) printf '<?php\necho "HELLO\\n";\n' >"$2/hello.php" ;;
     python) printf 'print("HELLO")\n' >"$2/hello.py" ;;
+    ruby) printf "require_relative 'greet'\nputs greet\n" >"$2/hello.rb"
+       printf 'def greet\n  "HELLO"\nend\n' >"$2/greet.rb" ;;
+    perl) printf 'use strict;\nuse Greet;\nprint Greet::text(), "\\n";\n' >"$2/hello.pl"
+       printf 'package Greet;\nsub text { return "HELLO" }\n1;\n' >"$2/Greet.pm" ;;
   esac
 }
 
@@ -41,6 +45,10 @@ failing() { # $1=language $2=dir
        printf '#include <cstdio>\nint main() { std::puts("BYE"); return 3; }\n' >"$2/three.cpp" ;;
     python) printf 'import os\n\nprint("A", flush=True)\nos.abort()\n' >"$2/crash.py"
        printf 'import sys\n\nprint("BYE")\nsys.exit(3)\n' >"$2/three.py" ;;
+    ruby) printf 'STDOUT.sync = true\nprint "A"\nProcess.kill(:KILL, Process.pid)\n' >"$2/crash.rb"
+       printf 'puts "BYE"\nexit 3\n' >"$2/three.rb" ;;
+    perl) printf '$| = 1;\nprint "A";\nkill "KILL", $$;\n' >"$2/crash.pl"
+       printf 'print "BYE\\n";\nexit 3;\n' >"$2/three.pl" ;;
     php) printf '<?php\necho "A";\nposix_kill(posix_getpid(), SIGABRT);\n' >"$2/crash.php"
        printf '<?php\necho "BYE\\n";\nexit(3);\n' >"$2/three.php" ;;
   esac

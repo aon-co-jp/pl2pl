@@ -445,7 +445,7 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
     let (_, _, py_frameworks, php_framework_files) = crate::web::detect(dir);
     let mut skipped = vec![];
     let mut v: Programs = vec![];
-    let exts = ["c", "cc", "cpp", "cxx", "f", "for", "f77", "f90", "f95", "f03", "f08", "go", "py", "php"];
+    let exts = ["c", "cc", "cpp", "cxx", "f", "for", "f77", "f90", "f95", "f03", "f08", "go", "py", "php", "rb", "pl"];
     for (p, rel) in crate::util::files(dir, &exts) {
         let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
         let t = crate::util::read(&p);
@@ -458,6 +458,9 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
             "go" => ("go", top(&["package main"]) && top(&["func main("]) && !t.contains("ListenAndServe")),
             "py" => ("python", py_frameworks.is_empty() && top(&["print(", "if __name__"])),
             "php" => ("php", php_framework_files == 0 && t.contains("<?php") && top(&["echo ", "print ", "printf(", "<?php echo "])),
+            "rb" => ("ruby", !crate::web::uses_script_framework("rb", &t) && top(&["puts ", "puts(", "print ", "print(", "printf", "p ", "$stdout.", "if __FILE__"])),
+            // `.pl` は Prolog のこともあるので、字下げ無しの Perl の出力があるものだけ
+            "pl" => ("perl", !crate::web::uses_script_framework("pl", &t) && top(&["print ", "print(", "printf", "say "])),
             _ => ("fortran", t.lines().any(|l| l.trim_start().to_lowercase().starts_with("program "))),
         };
         let rels = rel.to_string_lossy().replace(char::from(92), "/");
@@ -468,6 +471,8 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
                 "go" => "単独で終わる main が無い(package main の分割ファイルは一緒にビルドします) / no main that terminates (split package main files are built together)",
                 "python" if py_frameworks.is_empty() => "字下げ無しの print や __main__ が無い(import 用には写します) / no top-level print or __main__ (still copied for import)",
                 "php" if php_framework_files == 0 => "字下げ無しの出力が無い(読み込み用には写します) / no top-level output (still copied for require)",
+                "ruby" | "perl" if crate::web::uses_script_framework(&ext, &t) => "Web フレームワークを使うので橋渡しできません(web での変換は未対応) / uses a web framework (not bridged; web conversion is not implemented)",
+                "ruby" | "perl" => "字下げ無しの出力が無い(読み込み用には写します) / no top-level output (still copied for require)",
                 _ => continue,
             };
             skipped.push((rels, why));
@@ -649,7 +654,7 @@ fn go_companions(out: &Path, src: &Path, rel: &str) -> String {
     with
 }
 
-/// Python / PHP のスクリプトが読み込む別ファイル(import / require)を、同じ相対位置に写す。
+/// Python / PHP / Ruby / Perl のスクリプトが読み込む別ファイル(import / require)を、同じ相対位置に写す。
 fn copy_script_modules(out: &Path, src: &Path, progs: &[(String, &'static str, String)]) {
     let used = |lang: &str| progs.iter().any(|(_, l, _)| *l == lang);
     let mut exts: Vec<&str> = vec![];
@@ -658,6 +663,12 @@ fn copy_script_modules(out: &Path, src: &Path, progs: &[(String, &'static str, S
     }
     if used("php") {
         exts.extend(["php", "inc"]);
+    }
+    if used("ruby") {
+        exts.push("rb");
+    }
+    if used("perl") {
+        exts.extend(["pl", "pm"]);
     }
     if exts.is_empty() {
         return;
@@ -808,7 +819,7 @@ curl -H 'content-type: application/json' -H 'x-reaxt: 1' \\
 
 /// 元のプログラムをそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
 pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, String)], s: &Stack) -> usize {
-    let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
+    let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php / ruby / perl)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
     let links = companion_objects(out, src, progs, &mut build);
     copy_script_modules(out, src, progs);
     let data = copy_data_files(out, src);
@@ -827,10 +838,15 @@ pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, S
         build.push_str(&match *lang {
             "go" => format!("go build -o bin/{name}.bin {source}{}\n", go_companions(out, src, rel)) + &launcher(name, rel, &compiled),
             // スクリプトは書き換えず、起動スクリプトから呼ぶ
-            "python" | "php" => {
-                let run = if *lang == "python" { "python3" } else { "php" };
+            "python" | "php" | "ruby" | "perl" => {
+                // Perl は既定で現在のフォルダーを探さないので、同じフォルダーの .pm を読めるように -I. を付ける
+                let (run, options) = match *lang {
+                    "python" => ("python3", ""),
+                    "perl" => ("perl", " -I."),
+                    other => (other, ""),
+                };
                 let file = rel.rsplit_once('/').map_or(rel.as_str(), |(_, f)| f);
-                format!("command -v {run} >/dev/null\n") + &launcher(name, rel, &format!("{run} {}", sh_quote(&format!("./{file}"))))
+                format!("command -v {run} >/dev/null\n") + &launcher(name, rel, &format!("{run}{options} {}", sh_quote(&format!("./{file}"))))
             }
             _ => {
                 let cc = match *lang { "c" => "gcc", "cpp" => "g++", _ => "gfortran" };
@@ -956,6 +972,28 @@ fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ruby_and_perl_scripts_are_bridged() {
+        let d = std::env::temp_dir().join(format!("pl2pl-rbpl-{}", std::process::id()));
+        let (src, out) = (d.join("in"), d.join("out"));
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("a.rb"), "require_relative 'util'\nputs hi\n").unwrap();
+        std::fs::write(src.join("util.rb"), "def hi\n  'hi'\nend\n").unwrap();
+        std::fs::write(src.join("b.pl"), "use strict;\nuse Greet;\nprint Greet::hi();\n").unwrap();
+        std::fs::write(src.join("Greet.pm"), "package Greet; sub hi { 'hi' } 1;\n").unwrap();
+        std::fs::write(src.join("web.rb"), "require 'sinatra'\nputs 'x'\n").unwrap();
+        std::fs::write(src.join("web.pl"), "use Mojolicious::Lite;\nprint 'x';\n").unwrap();
+        std::fs::write(src.join("facts.pl"), "parent(tom, bob).\n").unwrap();
+        let progs = legacy_programs(&src);
+        let names: Vec<&str> = progs.iter().map(|p| p.0.as_str()).collect();
+        assert_eq!(names, ["a", "b"]);
+        scaffold_legacy(&out, &src, &progs, &Stack::new("rust-axum", None, None).unwrap());
+        let build = std::fs::read_to_string(out.join("build.sh")).unwrap();
+        assert!(build.contains("ruby ") && build.contains("perl -I. "), "{build}");
+        assert!(out.join("legacy/util.rb").is_file() && out.join("legacy/Greet.pm").is_file());
+        std::fs::remove_dir_all(&d).ok();
+    }
 
     #[test]
     fn modules_used_by_scripts_are_copied() {
