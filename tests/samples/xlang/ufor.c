@@ -25,6 +25,19 @@ void run(unsigned n) {
         printf("%x;", m);
     }
     printf("\n");
+    for (unsigned d = n; d > 0; d--) {
+        printf("%u.", d);
+    }
+    for (unsigned d = 20; d >= 5; d -= 5) {
+        printf("%u:", d);
+    }
+    for (unsigned e = 4294967280u; e < 4294967290u; e += 4) {
+        printf("%u;", e);
+    }
+    for (unsigned e = 30; e > 2; e -= 3) {
+        printf("%x ", e);
+    }
+    printf("\n");
 }
 
 int main(void) {
