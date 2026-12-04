@@ -2617,7 +2617,8 @@ fn f_tree(tree: &crate::emit_py::Ex, force: bool) -> Option<String> {
         match e {
             Ex::Bin(op, l, r) => matches!(*op, "&" | "|" | "^" | "<<" | ">>") || has(l) || has(r),
             Ex::Un(op, x) => *op == "~" || has(x),
-            Ex::Cast(_, x) => has(x),
+            // 符号や別の型変換が続く型変換は、文字の置き換えでは直せない
+            Ex::Cast(_, x) => matches!(**x, Ex::Un(..) | Ex::Cast(..)) || has(x),
             Ex::Call(_, a) => a.iter().any(has),
             Ex::Index(_, i) => i.len() == 1,
             _ => false,
