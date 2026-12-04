@@ -647,7 +647,7 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
 const TODO: &str = "def _todo(message):\n    raise NotImplementedError(message)\n";
 const SCAN: &str = "# split on ASCII white space only, like C scanf, and keep raw bytes intact\nsys.stdout.reconfigure(errors=\"surrogateescape\")\n_tokens = (w.decode(\"utf-8\", \"surrogateescape\") for line in sys.stdin.buffer for w in line.split())\n\n\ndef _scan(*old):\n    return _try_scan(*old)[0]\n\n\ndef _try_scan(*old):\n    \"\"\"C の scanf と同じく空白区切りで読み、(値, 読めた個数) を返す。読めない所は元の値。\"\"\"\n    new = list(old)\n    got = 0\n    for i, v in enumerate(old):\n        try:\n            new[i] = type(v)(next(_tokens))\n            got += 1\n        except (StopIteration, ValueError):\n            break\n    return new, got\n";
 /// `mini::lower_args` が使う補助関数: (名前, 戻り値の型, 定義)
-const ARGS: [(&str, Ty, &str); 23] = [
+const ARGS: [(&str, Ty, &str); 24] = [
     ("pl_skip", Ty::Int, "def pl_skip():\n    \"\"\"Skip ASCII white space; 1 if input remains.\"\"\"\n    while True:\n        b = sys.stdin.buffer.peek(1)[:1]\n        if not b:\n            return 0\n        if not b.isspace():\n            return 1\n        sys.stdin.buffer.read(1)\n"),
     ("pl_word", Ty::Str, "# keep raw bytes intact when they are written back\nsys.stdout.reconfigure(errors=\"surrogateescape\")\n\n\ndef pl_word(n):\n    \"\"\"Up to n bytes of the next word, like C scanf %Ns after skipping space.\"\"\"\n    s = bytearray()\n    while len(s) < n:\n        b = sys.stdin.buffer.peek(1)[:1]\n        if not b or b.isspace():\n            break\n        s += sys.stdin.buffer.read(1)\n    return s.decode(\"utf-8\", \"surrogateescape\")\n"),
     ("pl_more", Ty::Int, "def pl_more():\n    \"\"\"1 while stdin has more input.\"\"\"\n    return 1 if sys.stdin.buffer.peek(1) else 0\n"),
@@ -666,6 +666,7 @@ const ARGS: [(&str, Ty, &str); 23] = [
     ("pl_itoa", Ty::Str, "def pl_itoa(n):\n    \"\"\"Like C %d.\"\"\"\n    return \"%d\" % n\n"),
     ("pl_trunc", Ty::Str, "def pl_trunc(s, n):\n    \"\"\"Keep at most n - 1 bytes, like C snprintf.\"\"\"\n    b = s.encode(\"utf-8\", \"surrogateescape\")[: n - 1]\n    return b.decode(\"utf-8\", \"surrogateescape\")\n"),
     ("pl_cat", Ty::Str, "def pl_cat(a, b):\n    return a + b\n"),
+        ("pl_same", Ty::Str, "def pl_same(s):\n    \"\"\"Marks a strcmp operand; returns it unchanged.\"\"\"\n    return s\n"),
         ("pl_len", Ty::Int, "def pl_len(s):\n    \"\"\"Byte length, like C strlen.\"\"\"\n    return len(s.encode(\"utf-8\", \"surrogateescape\"))\n"),
     ("pl_arg", Ty::Str, "def pl_arg(i):\n    return sys.argv[i]\n"),
     ("pl_argc", Ty::Int, "def pl_argc():\n    return len(sys.argv)\n"),

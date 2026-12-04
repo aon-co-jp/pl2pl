@@ -268,6 +268,9 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
     }
     o.push_str(&funcs);
     helpers.iter().for_each(|h| o.push_str(h));
+    if funcs.contains("pl_same(") {
+        o.push_str("\n// strcmp で比べる文字列の印(そのまま返す)\nfunc pl_same(s string) string {\n\treturn s\n}\n");
+    }
     if funcs.contains("pl_len(") {
         o.push_str("\n// C の strlen と同じくバイト数を返す\nfunc pl_len(s string) int32 {\n\treturn int32(len(s))\n}\n");
     }

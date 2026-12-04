@@ -153,8 +153,11 @@ fn lower_strcmp(src: &str) -> String {
     let call = format!(r"\bstrcmp\s*\(\s*({operand})\s*,\s*({operand})\s*\)");
     let compared = Regex::new(&format!(r"{call}\s*([=!]=)\s*0\b")).unwrap();
     let negated = Regex::new(&format!(r"!\s*{call}")).unwrap();
-    let src = compared.replace_all(src, "$1 $3 $2");
-    negated.replace_all(&src, "$1 == $2").into_owned()
+    // 変数どうしの比較は、そのまま `a == b` にすると C のアドレス比較と区別できなくなるので、右辺に印を付ける
+    let variable = Regex::new(r"^[A-Za-z_]\w*$").unwrap();
+    let equal = |a: &str, op: &str, b: &str| if variable.is_match(a) && variable.is_match(b) { format!("{a} {op} (pl_same({b}))") } else { format!("{a} {op} {b}") };
+    let src = compared.replace_all(src, |c: &regex::Captures| equal(&c[1], &c[3], &c[2]));
+    negated.replace_all(&src, |c: &regex::Captures| equal(&c[1], "==", &c[2])).into_owned()
 }
 
 /// 文字列変数・文字列定数・引数の `strlen(s)` を、C と同じくバイト数を返す `pl_len(s)` にする。
@@ -884,6 +887,8 @@ fn string_vars_with(src: &str, funcs: &[String]) -> Vec<String> {
     let decl = Regex::new(STRING_DECL).unwrap();
     // 宣言の `名前[]` を添字の利用と数えない
     let body = decl.replace_all(src, "$2;");
+    // 文字列定数の中の `a==b` などは使い方ではないので、中身を除いて調べる
+    let body = Regex::new(r#""(?:[^"\\\n]|\\.)*""#).unwrap().replace_all(&body, "\"\"");
     decl.captures_iter(src)
         .filter(|c| c[2].starts_with('"') || c[2].starts_with("pl_arg(") || is_string_call(&c[2], funcs))
         .map(|c| c[1].to_string())
