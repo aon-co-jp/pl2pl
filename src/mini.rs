@@ -1364,7 +1364,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
                 None => (&c[4], &c[3]),
             };
             out.push(St::Assign { lhs: v.into(), op: op[..1].into(), rhs: "1".into() });
-        } else if let Some(c) = assign.captures(&l).filter(|c| keep_return || !c.get(2).is_some_and(|op| ["|", "&", "^", "<<", ">>"].contains(&op.as_str()))) {
+        } else if let Some(c) = assign.captures(&l) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: c[3].trim().into() });
         } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| {
             // 文字列定数の引数は Python・Go へ出すときだけ受け付ける。定数の中の記号は判定しない
@@ -2136,6 +2136,11 @@ const RS_F64_F: &str = "contains\n  ! Rust の f64 の {} と同じ最短表記(
 /// ビット演算を含む式を、Fortran の関数(`iand` など)を使う形にする。含まない式、読めない式は `None`。
 /// ほかの演算子は C の書き方のまま返し、呼び出し元で直す。
 fn f_bits(e: &str) -> Option<String> {
+    f_tree(&crate::emit_py::parse(e)?, false)
+}
+
+/// `force` でなければ、ビット演算を含むときだけ組み立てる。
+fn f_tree(tree: &crate::emit_py::Ex, force: bool) -> Option<String> {
     use crate::emit_py::Ex;
     fn has(e: &Ex) -> bool {
         match e {
@@ -2215,11 +2220,75 @@ fn f_bits(e: &str) -> Option<String> {
             },
         })
     }
-    let tree = crate::emit_py::parse(e)?;
-    if !has(&tree) {
+    if !force && !has(tree) {
         return None;
     }
-    render(&tree)
+    render(tree)
+}
+
+/// C の式を、真偽値と整数を区別する形にする。`want` は真偽値が要る場所か。
+/// 変えた所があれば `changed` を立てる。
+fn c_typed(e: crate::emit_py::Ex, want: bool, bools: &[String], changed: &mut bool) -> crate::emit_py::Ex {
+    use crate::emit_py::Ex;
+    let zero = || Box::new(Ex::Atom("0".into(), Ty::Int));
+    let walk = |x: Box<Ex>, w: bool, changed: &mut bool| Box::new(c_typed(*x, w, bools, changed));
+    let (node, boolean) = match e {
+        Ex::Bin(op @ ("&&" | "||"), l, r) => {
+            let l = walk(l, true, changed);
+            (Ex::Bin(op, l, walk(r, true, changed)), true)
+        }
+        Ex::Bin(op @ ("==" | "!=" | "<" | ">" | "<=" | ">="), l, r) => {
+            let l = walk(l, false, changed);
+            (Ex::Bin(op, l, walk(r, false, changed)), true)
+        }
+        Ex::Bin(op, l, r) => {
+            let l = walk(l, false, changed);
+            (Ex::Bin(op, l, walk(r, false, changed)), false)
+        }
+        Ex::Un("!", x) => {
+            let boolean_x = match &*x {
+                Ex::Bin(op, ..) => matches!(*op, "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="),
+                Ex::Un(op, _) => *op == "!",
+                Ex::Name(n) => bools.contains(n),
+                _ => false,
+            };
+            if boolean_x {
+                (Ex::Un("!", walk(x, true, changed)), true)
+            } else {
+                // `!x` は「x が 0」
+                *changed = true;
+                (Ex::Bin("==", walk(x, false, changed), zero()), true)
+            }
+        }
+        Ex::Un(op, x) => (Ex::Un(op, walk(x, false, changed)), false),
+        Ex::Cast(t, x) => (Ex::Cast(t, walk(x, false, changed)), false),
+        Ex::Call(f, a) => (Ex::Call(f, a.into_iter().map(|x| c_typed(x, false, bools, changed)).collect()), false),
+        Ex::Name(n) => {
+            let b = bools.contains(&n);
+            (Ex::Name(n), b)
+        }
+        Ex::Atom(a, t) => (Ex::Atom(a, t), t == Ty::Bool),
+        other => (other, false),
+    };
+    match (want, boolean) {
+        (true, false) => {
+            *changed = true;
+            Ex::Bin("!=", Box::new(node), zero())
+        }
+        (false, true) => {
+            *changed = true;
+            Ex::Call("merge".into(), vec![Ex::Atom("1".into(), Ty::Int), Ex::Atom("0".into(), Ty::Int), node])
+        }
+        _ => node,
+    }
+}
+
+/// C から Fortran にする式。直す所が無ければ元の書き方のまま。
+fn c_value(expr: &str, want: bool, bools: &[String]) -> String {
+    let Some(tree) = crate::emit_py::parse(expr) else { return expr.to_string() };
+    let mut changed = false;
+    let tree = c_typed(tree, want, bools, &mut changed);
+    changed.then(|| f_tree(&tree, true)).flatten().unwrap_or_else(|| expr.to_string())
 }
 
 /// 結果が整数のビット演算か。
@@ -2308,18 +2377,23 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
             seen.push(n);
         }
     }
+    let bools: Vec<String> = sts.iter().filter_map(|s| match s { St::Decl { name, ty: Ty::Bool, .. } => Some(name.clone()), _ => None }).collect();
+    // C は真偽値も整数。Fortran は区別するので、C からの変換だけ書き分ける
+    let value = |e: &str, want: bool| if tag == "c2f" { f_expr(&c_value(e, want, &bools)) } else { f_expr(e) };
+    let cond = |c: &str| if tag == "c2f" { f_expr(&c_value(c, true, &bools)) } else { f_cond(c) };
     let mut d = 1usize;
     for s in sts {
         let ind = "  ".repeat(d);
         match s {
             St::Decl { name, ty, init } => {
                 let v = init.clone().unwrap_or_else(|| if *ty == Ty::Bool { "false".into() } else { "0".into() });
-                o.push_str(&format!("{ind}{name} = {}\n", f_expr(&v)));
+                o.push_str(&format!("{ind}{name} = {}\n", value(&v, *ty == Ty::Bool)));
             }
             St::Assign { lhs, op, rhs } => {
-                let r = f_expr(rhs);
+                let r = value(rhs, op.is_empty() && bools.contains(lhs));
                 let v = match op.as_str() {
                     "" => r,
+                    "&" | "|" | "^" | "<<" | ">>" => f_expr(&format!("{lhs} {op} ({rhs})")),
                     "%" => format!("mod({lhs}, {r})"),
                     o => format!("{lhs} {o} ({r})"),
                 };
@@ -2344,14 +2418,14 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
             }
             St::WhileRead { .. } => {}
             St::While(c) => {
-                o.push_str(&format!("{ind}do while ({})\n", f_cond(c)));
+                o.push_str(&format!("{ind}do while ({})\n", cond(c)));
                 d += 1;
             }
             St::If(c) => {
-                o.push_str(&format!("{ind}if ({}) then\n", f_cond(c)));
+                o.push_str(&format!("{ind}if ({}) then\n", cond(c)));
                 d += 1;
             }
-            St::ElseIf(c) => o.push_str(&format!("{}else if ({}) then\n", "  ".repeat(d - 1), f_cond(c))),
+            St::ElseIf(c) => o.push_str(&format!("{}else if ({}) then\n", "  ".repeat(d - 1), cond(c))),
             St::Else => o.push_str(&format!("{}else\n", "  ".repeat(d - 1))),
             St::End => {
                 d = d.saturating_sub(1).max(1);
@@ -2390,7 +2464,7 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
                                 }
                                 Ty::Double => f.push(format!("f{w}.{}", prec.unwrap_or(6))),
                             }
-                            a.push(f_expr(expr));
+                            a.push(if matches!(ty, Ty::Int | Ty::Long) { value(expr, false) } else { f_expr(expr) });
                         }
                     }
                 }
@@ -2415,7 +2489,7 @@ pub fn emit_f(sts: &[St], tag: &str, prog: &str, rep: &mut Vec<String>) -> Strin
             }
             // `return;`(値なし、void 関数)は `return` だけ。値ありは `rs_ret = 式` のあとに `return`
             St::Return(e) if e.trim().is_empty() => o.push_str(&format!("{ind}return\n")),
-            St::Return(e) => o.push_str(&format!("{ind}rs_ret = {}\n{ind}return\n", f_expr(e))),
+            St::Return(e) => o.push_str(&format!("{ind}rs_ret = {}\n{ind}return\n", value(e, false))),
             St::Call(c) => o.push_str(&format!("{ind}call {c}\n")),
             St::Break => o.push_str(&format!("{ind}exit\n")),
             St::Continue => o.push_str(&format!("{ind}cycle\n")),
