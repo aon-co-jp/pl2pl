@@ -1,3 +1,5 @@
+**表付きの読みやすい版 / Easy-to-read version with tables**: [日本語](docs/i18n/ja/README.md) | [English](docs/i18n/en/README.md)
+
 
 ## Versionless API の方針 / Versionless API policy (2026-11-25)
 **日本語**: このリポジトリのAPIは **Versionless**(URL・パッケージ名に `v1` 等を付けず、互換性を壊さず足すだけで進化させる)。欄は足すだけ・足す欄は省略可能・知らない欄は無視・名前変更は新名を足して旧を非推奨に(期限は既定で6か月以上、使用0を確認してから削除)・enumは未知の値を許容・安全上の緊急修正は例外。既存の `.v1` は呼び出し側を壊さないよう当面残し、版なしの別名を追加して段階的に畳む。詳細・出典は [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md) 末尾。適用はこれから順に行う。
@@ -3931,3 +3933,16 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust 出力(axum・Poem など)の EXEC SQL を `--db` の接続につなぐ作業と、Reaxt の画面の対応範囲の確認です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: wire EXEC SQL in Rust output (axum, Poem and others) to the `--db` connection, and check how far Reaxt pages are supported. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 表付きの日本語版を追加 / Added a Japanese version with tables
+
+**日本語**
+- 表のある英語版 `docs/i18n/en/README.md` をもとに `docs/i18n/ja/README.md` を作り、README の一番上と英語版からリンクした。内容は英語版と同じ範囲で、それより新しい機能は一番上の階層の README にある。
+
+**English**
+- Created `docs/i18n/ja/README.md` from the English version with tables (`docs/i18n/en/README.md`) and linked it from the top of the README and from the English page. It covers the same range as the English page; newer features are in the root README.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust 出力の EXEC SQL を `--db` の接続につなぐ作業と、表付きの日本語版・英語版への新しい機能の反映です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: wire EXEC SQL in Rust output to the `--db` connection, and bring newer features into the Japanese and English pages with tables. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done, no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
