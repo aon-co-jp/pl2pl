@@ -105,10 +105,10 @@ RFastAPI は **Mojo から使える仕様**を保ちます(Python の書き方�
 
 | 変換先(`--backend`) | 画面(`--frontend`) | EXEC SQL(データベース)の扱い |
 |---|---|---|
-| `rust-axum` / `rust-poem` | `bootstrap-ts`・`rust-wasm`・`react-ts`・`none` | `--db sqlite` で自動接続 |
-| `rpoem` / `rporea` | `rust-wasm`・`none` | `--db sqlite` で自動接続 |
+| `rust-axum` / `rust-poem` | `bootstrap-ts`・`rust-wasm`・`react-ts`・`none` | `--db sqlite`・`mysql`・`mariadb`・`tidb` で自動接続 |
+| `rpoem` / `rporea` | `rust-wasm`・`none` | `--db sqlite`・`mysql`・`mariadb`・`tidb` で自動接続 |
 | `fastapi` / `rfastapi` | `bootstrap-ts`・`react-ts`・`none` | `--db` を指定し、`DATABASE_URL` で接続 |
-| `go` | `bootstrap-ts`・`none` | `--db sqlite` で自動接続 |
+| `go` | `bootstrap-ts`・`none` | `--db sqlite`・`mysql`・`mariadb`・`tidb` で自動接続 |
 | `java` | `none` | 接続先の登録を自分で書きます |
 | `java-servlet` | `jsp`・`react-ts` | `--db` を指定し、`DB_URL` などで接続(JDBC) |
 | `php` | `none`・`react-ts` | SQLite(環境変数 `COBOL_SQL_DB`) |
@@ -116,7 +116,7 @@ RFastAPI は **Mojo から使える仕様**を保ちます(Python の書き方�
 
 `--db` に指定できる名前: `mysql`・`mariadb`・`tidb`・`postgres`・`cockroachdb`・`yugabytedb`・`aruaru-db`・`redshift`・`sqlite`・`oracle`・`sqlserver`・`db2`・`snowflake`(`laravel` は `oracle`・`db2`・`snowflake` を除きます)。
 
-**確認した範囲**: `fastapi`・`laravel`・`java-servlet` は、PostgreSQL・MySQL・MariaDB・CockroachDB・TiDB・YugabyteDB に実際につないで、SQL の見本7本の一致を確かめました(自動試験の中の使い捨てのデータベース。失敗したときの番号は、Java だけがデータベース固有の値になります)。Rust と Go の出力は SQLite だけです。ほかのデータベースは、設定や部品を用意するところまでです。Go・PHP などほかの言語から Java や PHP への変換はまだできません。
+**確認した範囲**: `fastapi`・`laravel`・`java-servlet` は、PostgreSQL・MySQL・MariaDB・CockroachDB・TiDB・YugabyteDB に実際につないで、SQL の見本7本の一致を確かめました(自動試験の中の使い捨てのデータベース。失敗したときの番号は、Java だけがデータベース固有の値になります)。Rust と Go の出力は、SQLite と、MySQL・MariaDB・TiDB(`rust-axum` と `go` で確認)です。ほかのデータベースは、設定や部品を用意するところまでです。Go・PHP などほかの言語から Java や PHP への変換はまだできません。
 
 ## もっと知りたい方へ
 [LANGUAGES.md](../../LANGUAGES.md)(言語の一覧)/ [COMBINATIONS.md](../../COMBINATIONS.md)(組み合わせ)/ [DESIGN.md](../../DESIGN.md)(作者が書いた設計)/ [components/README.md](../../../components/README.md)(いっしょに入る部品)。
