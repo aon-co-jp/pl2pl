@@ -5,7 +5,7 @@ name: realdb
 on:
   push:
     branches: [main]
-    paths: ['converters/cobol_to/**', 'src/templates/javaweb/**', 'src/java_web.rs', 'src/templates/python_db.py', 'src/templates/rust_mysqldb.rs', 'src/templates/rust_pgdb.rs', 'src/stack.rs', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', 'tests/samples/realdb/**', '.github/workflows/realdb.yml']
+    paths: ['converters/cobol_to/**', 'src/templates/javaweb/**', 'src/java_web.rs', 'src/templates/python_db.py', 'src/templates/rust_mysqldb.rs', 'src/templates/rust_pgdb.rs', 'src/stack.rs', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', 'scripts/matrix-realdb-tls.sh', 'tests/samples/realdb/**', '.github/workflows/realdb.yml']
   schedule:
     - cron: '41 20 * * 0'
   workflow_dispatch:
@@ -91,3 +91,18 @@ jobs:
           export RUST_BACKENDS="rust-axum go" CARGO_TARGET_DIR="$RUNNER_TEMP/rust-db-target"
           case "$DB" in postgres | cockroachdb | yugabytedb) export RUST_SCHEME=postgres ;; esac
           bash scripts/matrix-realdb.sh
+      - name: 暗号化(TLS)の PostgreSQL に証明書を確かめてつなぐ
+        if: matrix.db == 'postgres'
+        run: |
+          mkdir certs && cd certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout ca.key -out ca.crt -subj "/CN=ci test CA"
+          openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj "/CN=127.0.0.1"
+          printf 'subjectAltName=IP:127.0.0.1\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' >ext.cnf
+          openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 2 -extfile ext.cnf -out server.crt
+          sudo chown 999:999 server.key && sudo chmod 600 server.key
+          docker run -d --name dbtls -p 5434:5432 -e POSTGRES_PASSWORD=ci_only -e POSTGRES_DB=app -v "$PWD:/certs:ro" postgres:17 \
+            -c ssl=on -c ssl_cert_file=/certs/server.crt -c ssl_key_file=/certs/server.key
+          for _ in $(seq 60); do docker exec dbtls pg_isready -h 127.0.0.1 -U postgres -d app >/dev/null 2>&1 && break; sleep 3; done
+          cd ..
+          PL2PL="$HOME/bin/pl2pl" CARGO_TARGET_DIR="$RUNNER_TEMP/rust-db-target" CA="$PWD/certs/ca.crt" \
+            TLS_URL='postgres://postgres:ci_only@127.0.0.1:5434/app?sslmode=require' bash scripts/matrix-realdb-tls.sh || { docker logs dbtls | tail -20; exit 1; }

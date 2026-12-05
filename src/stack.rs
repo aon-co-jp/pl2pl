@@ -84,7 +84,7 @@ impl Stack {
         match self.db.as_str() {
             "sqlite" => Some((include_str!("templates/rust_sqldb.rs"), "rusqlite = { version = \"0.37\", features = [\"bundled\"] }\n")),
             "mysql" | "mariadb" | "tidb" => Some((include_str!("templates/rust_mysqldb.rs"), "mysql = { version = \"28\", default-features = false, features = [\"minimal-rust\"] }\n")),
-            "postgres" | "cockroachdb" | "yugabytedb" | "aruaru-db" => Some((include_str!("templates/rust_pgdb.rs"), "postgres = \"0.19\"\n")),
+            "postgres" | "cockroachdb" | "yugabytedb" | "aruaru-db" => Some((include_str!("templates/rust_pgdb.rs"), "postgres = \"0.19\"\npostgres-native-tls = \"0.5\"\nnative-tls = \"0.2\"\n")),
             _ => None,
         }
     }
@@ -797,7 +797,7 @@ pub fn write_cobol_readme(out: &Path, s: &Stack) {
     let sql = if sql_programs(out).is_empty() {
         ""
     } else if s.sql_driver().is_some() && s.db != "sqlite" {
-        "\n- DB: EXEC SQL は環境変数 `DATABASE_URL`(mysql://… か postgres://…、秘密はコミットしない)の接続で実行します。PostgreSQL 系は暗号化なしの接続です。未設定なら SQLCODE -1。1回の呼び出しが1つのまとまりです。/ EXEC SQL runs on the connection in `DATABASE_URL` (mysql://… or postgres://…; never commit secrets); without it SQLCODE is -1. PostgreSQL connections are unencrypted. One call is one transaction."
+        "\n- DB: EXEC SQL は環境変数 `DATABASE_URL`(mysql://… か postgres://…、秘密はコミットしない)の接続で実行します。PostgreSQL 系の暗号化は `sslmode` に従い、証明書を確かめます(Linux のビルドには OpenSSL の開発用ファイルが必要)。未設定なら SQLCODE -1。1回の呼び出しが1つのまとまりです。/ EXEC SQL runs on the connection in `DATABASE_URL` (mysql://… or postgres://…; never commit secrets); without it SQLCODE is -1. PostgreSQL TLS follows `sslmode` and verifies certificates (building on Linux needs the OpenSSL development files). One call is one transaction."
     } else if s.sql_driver().is_some() {
         "\n- DB: EXEC SQL は SQLite で実行します。ファイルは環境変数 `COBOL_SQL_DB`(無ければ呼び出しごとのメモリ上)。1回の呼び出しが1つのまとまりです。/ EXEC SQL runs on SQLite; set `COBOL_SQL_DB` to a file (otherwise in memory per call). One call is one transaction. Building needs a C compiler."
     } else {
