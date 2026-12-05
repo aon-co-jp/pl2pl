@@ -81,9 +81,9 @@ if [ -n "${JDBC_URL:-}" ]; then
   same=0 differ=0
   for name in $names; do
     reset_db || { echo "cannot reset the database"; exit 1; }
-    want=$(expected "$name" | sed -E 's/SQLCODE=-[0-9]+/SQLCODE=-1/g')
+    want=$(expected "$name" | sed -E 's/(SQLCODE=|ERROR )-[0-9]+/\1-1/g')
     status=$(curl -s -m 60 -o "$WORK/res" -w '%{http_code}' -d "{\"program\":\"$name\"}" "$URL_HTTP/cobol_to.Program/Run")
-    got=$("$PYTHON" -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1])).get("output", ""))' "$WORK/res" 2>/dev/null | sed -E 's/SQLCODE=-[0-9]+/SQLCODE=-1/g')
+    got=$("$PYTHON" -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1])).get("output", ""))' "$WORK/res" 2>/dev/null | sed -E 's/(SQLCODE=|ERROR )-[0-9]+/\1-1/g')
     if [ "$status" = 200 ] && [ "$want" = "$got" ]; then same=$((same + 1)); else
       differ=$((differ + 1)); echo "DIFF java $name ($status)"; diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | head -8; grep -m3 'SQL failed' "$WORK/jetty.log" | cut -c1-300; : >"$WORK/jetty.log"
     fi

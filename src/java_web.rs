@@ -75,7 +75,7 @@ pub fn scaffold_servlet(dir: &Path, st: &Stack) -> std::io::Result<usize> {
         put("src/main/java/app/Db.java", template!("Db.java").replace("__BIND__", bind))?;
         let register: String = sql_classes.iter().map(|c| format!("        cobolto.{c}.setSqlHandler(Db::call);\n")).collect();
         put("src/main/java/app/DbSetup.java", template!("DbSetup.java").replace("__DRIVER__", class).replace("        // __REGISTER__\n", &register))?;
-        setup = format!("\n\n## DB ({}) / Database\n\n環境変数 `DB_URL`(例 `{url}`)・`DB_USER`・`DB_PASSWORD` を設定してから起動します。未設定なら EXEC SQL は SQLCODE=-1。\nSet `DB_URL` (for example `{url}`), `DB_USER` and `DB_PASSWORD` before starting; without them EXEC SQL returns SQLCODE -1.\n文ごとに接続する自動コミットで、COMMIT / ROLLBACK のまとまりは保たれません。/ Each statement uses its own auto-commit connection; COMMIT / ROLLBACK units are not preserved.\n", st.db);
+        setup = format!("\n\n## DB ({}) / Database\n\n環境変数 `DB_URL`(例 `{url}`)・`DB_USER`・`DB_PASSWORD` を設定してから起動します。未設定なら EXEC SQL は SQLCODE=-1。\nSet `DB_URL` (for example `{url}`), `DB_USER` and `DB_PASSWORD` before starting; without them EXEC SQL returns SQLCODE -1.\n文ごとに接続する自動コミットで、COMMIT / ROLLBACK のまとまりは保たれません。/ Each statement uses its own auto-commit connection; COMMIT / ROLLBACK units are not preserved.\n失敗したときの SQLCODE は、データベースの番号に負号を付けた値です(例: MySQL の文法エラーは -1064。Python・PHP の出力は -1)。/ On failure SQLCODE is the negated vendor error code (for example -1064 for a MySQL syntax error; the Python and PHP outputs give -1).\n", st.db);
     }
     put("pom.xml", template!("pom.xml").replace("__DRIVER__", &dependency))?;
     let front = if react { "```\ncd frontend\nnpm install\nnpm run build      # → src/main/webapp/app\ncd ..\n```\n\n" } else { "" };
