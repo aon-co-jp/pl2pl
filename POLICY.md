@@ -3979,3 +3979,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、利用者の同意があれば SQL Server・Oracle・Db2 の確認、aruaru-db の確認。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: SQL Server, Oracle and Db2 if the user accepts their terms, and aruaru-db. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Rust と Go の出力を MySQL・MariaDB・TiDB につないだ / Rust and Go output on MySQL, MariaDB and TiDB
+
+**日本語**
+- `--backend rust-axum|rust-poem|rpoem|rporea|go --db mysql|mariadb|tidb` で、COBOL の EXEC SQL が自動でつながる(`src/sqldb.rs`、`mysql` クレート)。接続先は環境変数 `DATABASE_URL`(mysql://…)。1回の呼び出しが1つのまとまり。失敗の記録に接続先は出さない。
+- 実測(CI の使い捨ての本物の DB): MySQL 8.4・MariaDB 11.4・TiDB 8.5 で、rust-axum と go の出力が SQL の見本7本すべて SQLite の実行と一致。同じ実行で Python・Laravel・Java の確認もすべて成功。単体試験135件成功。
+- 未確認: rust-poem・rpoem・rporea と MySQL 系の実行(部品は同じ)、MySQL 系での異常終了時の取り消し。未実装: PostgreSQL 系の Rust・Go。SQL Server・Oracle・Db2 は利用条件への同意がないため未実施。
+
+**English**
+- With `--backend rust-axum|rust-poem|rpoem|rporea|go --db mysql|mariadb|tidb`, COBOL EXEC SQL is wired automatically (`src/sqldb.rs`, `mysql` crate). The connection comes from `DATABASE_URL` (mysql://…). One call is one transaction; failure logs never include the connection string.
+- Measured on real throwaway databases in CI: on MySQL 8.4, MariaDB 11.4 and TiDB 8.5 the rust-axum and go outputs match the SQLite run on all 7 SQL samples. The Python, Laravel and Java checks in the same run also passed. 135 unit tests pass.
+- Unverified: rust-poem, rpoem and rporea on the MySQL family (same part), and rollback on abnormal exit there. Not implemented: Rust and Go on the PostgreSQL family. SQL Server, Oracle and Db2 are not run without acceptance of their terms.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust と Go の出力を PostgreSQL 系につなぐ作業。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: connect Rust and Go output to the PostgreSQL family. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
