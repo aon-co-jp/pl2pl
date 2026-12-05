@@ -106,3 +106,21 @@ jobs:
           cd ..
           PL2PL="$HOME/bin/pl2pl" CARGO_TARGET_DIR="$RUNNER_TEMP/rust-db-target" CA="$PWD/certs/ca.crt" \
             TLS_URL='postgres://postgres:ci_only@127.0.0.1:5434/app?sslmode=require' bash scripts/matrix-realdb-tls.sh || { docker logs dbtls | tail -20; exit 1; }
+      - name: 暗号化(TLS)の MySQL / MariaDB に証明書を確かめてつなぐ
+        if: matrix.db == 'mysql' || matrix.db == 'mariadb'
+        env:
+          DB: ${{ matrix.db }}
+        run: |
+          mkdir certs && cd certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout ca.key -out ca.crt -subj "/CN=ci test CA"
+          openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj "/CN=127.0.0.1"
+          printf 'subjectAltName=IP:127.0.0.1\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' >ext.cnf
+          openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 2 -extfile ext.cnf -out server.crt
+          sudo chown 999:999 server.key && sudo chmod 600 server.key
+          if [ "$DB" = mysql ]; then image=mysql:8.4 prefix=MYSQL client=mysql; else image=mariadb:11.4 prefix=MARIADB client=mariadb; fi
+          docker run -d --name dbtls -p 3307:3306 -e "${prefix}_ROOT_PASSWORD=ci_only" -e "${prefix}_DATABASE=app" -v "$PWD:/certs:ro" "$image" \
+            --ssl-ca=/certs/ca.crt --ssl-cert=/certs/server.crt --ssl-key=/certs/server.key --require-secure-transport=ON
+          for _ in $(seq 60); do docker exec dbtls $client -h 127.0.0.1 -uroot -pci_only -e 'select 1' app >/dev/null 2>&1 && break; sleep 3; done
+          cd ..
+          PL2PL="$HOME/bin/pl2pl" CARGO_TARGET_DIR="$RUNNER_TEMP/rust-db-target" CA="$PWD/certs/ca.crt" \
+            TLS_URL='mysql://root:ci_only@127.0.0.1:3307/app?sslmode=require' bash scripts/matrix-realdb-tls.sh || { docker logs dbtls | tail -20; exit 1; }
