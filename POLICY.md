@@ -3898,3 +3898,16 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は COBOL_to の test の CI 確認、そのあと Go の出力の EXEC SQL の接続。SQLite 以外の実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: check the COBOL_to test workflow, then connect EXEC SQL in Go output. Checks on real databases other than SQLite need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 COBOL_to 本体の PHP・Laravel の CI 確認 / Upstream COBOL_to CI verified
+
+**日本語**
+- `COBOL_to` の `1841ec9` の CI が全ジョブ成功。PHP と Laravel の出力はどちらも見本19本が Python 版と一致(SQL は SQLite のみ確認)。
+
+**English**
+- All CI jobs passed for `1841ec9` in `COBOL_to`. Both PHP and Laravel outputs match the Python output on 19 samples (SQL verified on SQLite only).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Go の出力の EXEC SQL を SQLite につなぐ作業。SQLite 以外の実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: connect EXEC SQL in Go output to SQLite. Checks on real databases other than SQLite need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
