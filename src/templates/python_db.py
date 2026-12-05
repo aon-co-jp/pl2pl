@@ -8,6 +8,7 @@ import os
 import sys
 import threading
 from contextlib import contextmanager
+from datetime import timedelta
 
 log = logging.getLogger("sqldb")
 _local = threading.local()
@@ -35,6 +36,17 @@ def named(sql: str, params: list) -> tuple[str, dict]:
     return "".join(out), values
 
 
+def shown(value) -> str:
+    """値を文字列にする。MySQL 系の TIME は timedelta で届くので `時:分:秒` の形にそろえる。"""
+    if not isinstance(value, timedelta):
+        return str(value)
+    micros = value // timedelta(microseconds=1)
+    sign, micros = ("-", -micros) if micros < 0 else ("", micros)
+    seconds, fraction = divmod(micros, 1_000_000)
+    text = f"{sign}{seconds // 3600:02}:{seconds // 60 % 60:02}:{seconds % 60:02}"
+    return f"{text}.{fraction:06}" if fraction else text
+
+
 def _connection():
     if getattr(_local, "conn", None) is None:
         _local.conn = _engine.connect()
@@ -59,7 +71,7 @@ def _handler(null: str):
                 return 0, []
             statement, values = named(sql, [None if x == null else x for x in params])
             result = conn.execute(text(statement), values)
-            rows = [[null if v is None else str(v) for v in r] for r in result.fetchall()] if result.returns_rows else []
+            rows = [[null if v is None else shown(v) for v in r] for r in result.fetchall()] if result.returns_rows else []
             return 0, rows
         except Exception:
             log.exception("SQL failed")

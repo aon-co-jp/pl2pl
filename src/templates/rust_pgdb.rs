@@ -52,6 +52,7 @@ impl<'a> FromSql<'a> for Shown {
             Type::NUMERIC => numeric(raw).ok_or("unsupported numeric value")?,
             Type::DATE => date(i32::from_be_bytes(raw.try_into()?) as i64),
             Type::TIMESTAMP => timestamp(i64::from_be_bytes(raw.try_into()?)),
+            Type::TIME => time(i64::from_be_bytes(raw.try_into()?)),
             Type::TEXT | Type::VARCHAR | Type::BPCHAR | Type::NAME | Type::UNKNOWN => String::from_utf8_lossy(raw).into_owned(),
             _ => return Err(format!("column type {ty} is not supported").into()),
         }))
@@ -99,6 +100,16 @@ fn date(days: i64) -> String {
     let mp = (5 * doy + 2) / 153;
     let (day, month) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
     format!("{:04}-{month:02}-{day:02}", yoe + era * 400 + i64::from(month <= 2))
+}
+
+/// 0時からのマイクロ秒を `時:分:秒` にする(端数があれば6桁を足す)。
+fn time(micros: i64) -> String {
+    let seconds = micros / 1_000_000;
+    let mut out = format!("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if micros % 1_000_000 != 0 {
+        out.push_str(&format!(".{:06}", micros % 1_000_000));
+    }
+    out
 }
 
 /// 2000-01-01 00:00:00 からのマイクロ秒を `年-月-日 時:分:秒` にする(端数があれば6桁を足す)。
@@ -250,6 +261,7 @@ mod tests {
         assert_eq!((date(0), date(-1), date(59), date(9835)), ("2000-01-01".into(), "1999-12-31".into(), "2000-02-29".into(), "2026-12-05".into()));
         assert_eq!(timestamp(9835 * 86_400_000_000 + 49_530_000_000), "2026-12-05 13:45:30");
         assert_eq!(timestamp(-1), "1999-12-31 23:59:59.999999");
+        assert_eq!((time(0), time(32_700_000_000), time(86_399_000_001)), ("00:00:00".into(), "09:05:00".into(), "23:59:59.000001".into()));
     }
 
     #[test]
