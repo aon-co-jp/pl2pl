@@ -109,5 +109,23 @@ RFastAPI keeps the **specification of being usable from Mojo** (Python syntax, R
 - `f2rust`: 2-D `where` and whole-array assignment (f63) now work. Still open: 3-D `where`.
 - `c2rust`: `va_copy` now works (c_variadic5). Still open: passing a `va_list` to `vprintf` and similar functions.
 
+## 2026-12-05 Choosing the target for COBOL
+Choose with `pl2pl web <dir> --backend <target> [--frontend <page>] [--db <database>] --out <dir>`. Every target has one Connect entry (`POST /cobol_to.Program/Run`) and no REST.
+
+| Target (`--backend`) | Page (`--frontend`) | EXEC SQL (database) |
+|---|---|---|
+| `rust-axum` / `rust-poem` | `bootstrap-ts`, `rust-wasm`, `react-ts`, `none` | Connected automatically with `--db sqlite` |
+| `rpoem` / `rporea` | `rust-wasm`, `none` | Connected automatically with `--db sqlite` |
+| `fastapi` / `rfastapi` | `bootstrap-ts`, `react-ts`, `none` | Give `--db`, then connect with `DATABASE_URL` |
+| `go` | `bootstrap-ts`, `none` | Not connected yet |
+| `java` | `none` | You write the connection yourself |
+| `java-servlet` | `jsp`, `react-ts` | Give `--db`, then connect with `DB_URL` and friends (JDBC) |
+| `php` | `none`, `react-ts` | SQLite (environment variable `COBOL_SQL_DB`) |
+| `laravel` | `none`, `react-ts` | Give `--db`, then it uses the connection in `.env` |
+
+Names for `--db`: `mysql`, `mariadb`, `tidb`, `postgres`, `cockroachdb`, `yugabytedb`, `aruaru-db`, `redshift`, `sqlite`, `oracle`, `sqlserver`, `db2`, `snowflake` (`laravel` does not take `oracle`, `db2` or `snowflake`).
+
+**What we checked**: SQLite is the only database we have actually run. For the others we only prepare settings and parts. Converting from other languages, such as Go or PHP, into Java or PHP is not possible yet.
+
 ## Learn more
 [LANGUAGES.md](../../LANGUAGES.md) (list of languages) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinations) / [DESIGN.md](../../DESIGN.md) (the design, written by the owner) / [components/README.md](../../../components/README.md) (parts that come with it). These files are in Japanese.
