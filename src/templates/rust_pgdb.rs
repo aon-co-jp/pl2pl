@@ -1,8 +1,11 @@
 //! EXEC SQL の実行先: PostgreSQL / CockroachDB / YugabyteDB(postgres クレート)。環境変数 DATABASE_URL(postgres://利用者:パスワード@ホスト:ポート/名前)。
-//! 値はサーバー側の引数として渡す(SQL の文には埋め込まない)。通信は暗号化なし(TLS が要る接続は部品を足してください)。
+//! 値はサーバー側の引数として渡す(SQL の文には埋め込まない)。
+//! 暗号化(TLS)は接続先の sslmode に従う: disable は使わない、require は必須、指定が無ければサーバーが対応していれば使う。
+//! TLS を使うときは証明書と名前を必ず確かめる(信頼先は OS の設定。自己署名なら SSL_CERT_FILE などで指定するか sslmode=disable)。
 //! 1回の呼び出しが1つのまとまり: 正常に終われば COMMIT、異常終了なら ROLLBACK。プログラム中の COMMIT / ROLLBACK も有効。
 use postgres::types::{private::BytesMut, to_sql_checked, Format, FromSql, IsNull, ToSql, Type};
-use postgres::{Client, NoTls};
+use postgres::Client;
+use postgres_native_tls::MakeTlsConnector;
 use std::cell::RefCell;
 use std::error::Error;
 
@@ -143,7 +146,17 @@ fn connect() -> Result<Session, String> {
     let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set".to_string())?;
     // 失敗の内容に接続先(パスワードを含む)を出さない
     let config: postgres::Config = url.parse().map_err(|_| "DATABASE_URL is not a postgres:// URL".to_string())?;
-    let client = config.connect(NoTls).map_err(|e| e.to_string())?;
+    let tls = native_tls::TlsConnector::new().map_err(|e| e.to_string())?;
+    let client = config.connect(MakeTlsConnector::new(tls)).map_err(|e| {
+        // 原因(証明書など)まで記録する
+        let mut text = e.to_string();
+        let mut cause = e.source();
+        while let Some(c) = cause {
+            text.push_str(&format!(": {c}"));
+            cause = c.source();
+        }
+        text
+    })?;
     Ok(Session { client, open: false })
 }
 
