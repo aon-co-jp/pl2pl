@@ -73,7 +73,14 @@ fi
 if [ -n "${JDBC_URL:-}" ]; then
   "$PL2PL" web "$WORK/src" --backend java-servlet --db "$DB" --out "$WORK/java" >"$WORK/gen-java.log" 2>&1 || { tail -5 "$WORK/gen-java.log"; exit 1; }
   APP="$WORK/java/cobol"
-  (cd "$APP" && mvn -q -B package >"$WORK/mvn.log" 2>&1) || { tail -30 "$WORK/mvn.log"; exit 1; }
+  # Maven Central の一時的な失敗に備えて3回まで試す
+  built=
+  for i in 1 2 3; do
+    (cd "$APP" && mvn -q -B -U package >"$WORK/mvn.log" 2>&1) && built=1 && break
+    grep -qE 'could not be resolved|Could not transfer' "$WORK/mvn.log" || break
+    sleep $((i * 30))
+  done
+  [ -n "$built" ] || { tail -30 "$WORK/mvn.log"; exit 1; }
   for _ in $(seq 50); do curl -s -o /dev/null "$URL_HTTP/" || break; sleep 0.2; done
   (cd "$APP" && DB_URL="$JDBC_URL" exec mvn -B jetty:run >"$WORK/jetty.log" 2>&1) &
   pid=$!

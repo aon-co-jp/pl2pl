@@ -11,6 +11,17 @@ SAMPLES="$ROOT/converters/cobol_to/tests/samples"
 VARIANTS=${VARIANTS:-"java java-servlet:jsp java-servlet:react-ts"}
 fail=0
 
+# Maven Central の一時的な失敗に備えて3回まで試す(-U で失敗の記憶を取り直す)
+package() { # $1=log
+  local i
+  for i in 1 2 3; do
+    mvn -q -B -U package >"$1" 2>&1 && return 0
+    grep -qE 'could not be resolved|Could not transfer' "$1" || return 1
+    echo "retry $i: Maven download failed" >&2; sleep $((i * 30))
+  done
+  return 1
+}
+
 probe() { # $1=base URL $2=has a page (1/0)
   local ok="" page run miss big get head
   for _ in $(seq 600); do curl -s -o /dev/null "$1/" && ok=1 && break; sleep 0.5; done
@@ -43,7 +54,7 @@ check() { # run inside the generated app; $1=variant
       (cd frontend && npm install --no-audit --no-fund >../npm.log 2>&1 && npm run build >>../npm.log 2>&1) || { tail -15 npm.log; return 1; }
       [ -f src/main/webapp/app/app.js ] || { echo "no app.js"; return 1; }
     fi
-    mvn -q -B package >build.log 2>&1 || { tail -30 build.log; return 1; }
+    package build.log || { tail -30 build.log; return 1; }
     mvn -B jetty:run >server.log 2>&1 &
     pid=$!
     result=$(probe http://127.0.0.1:8080 1)
