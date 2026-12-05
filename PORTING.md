@@ -4422,3 +4422,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は RKintone の利用者と権限や CSV 取り込み、aruaru-db の `ORDER BY`・`NULL`・`SUM`、VBA の `On Error`。本番の aruaru-db の入れ替えは利用者の許可があるまで行わない。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: users, permissions and CSV import in RKintone, `ORDER BY`, `NULL` and `SUM` in aruaru-db, and `On Error` in VBA. Do not swap the production aruaru-db without the owner's permission. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
+
+
+## 2026-12-05 RKintone に CSV と読み取り専用トークンを追加 / CSV and a read-only token in RKintone
+
+**日本語**
+- RKintone `89403c3`: `rkintone.Records/Import`(1行でも誤りがあれば何も登録しない)、`rkintone.Records/Export`(表計算ソフトで式にならないように `'` を付ける)、読むだけの呼び出しに使う `RKINTONE_READ_TOKEN`。
+- 確認: 試験4件成功、CI(Linux・Windows)成功。VPS は clone の更新だけで、サービスは起動していません。
+- 未対応: 利用者ごとの権限、64 KiB を超える CSV の取り込み、画面からの CSV 操作。
+- このほか、方針の自動配布(`versionless-sync`)が RKintone の4文書に方針を追記しました。
+
+**English**
+- RKintone `89403c3`: `rkintone.Records/Import` (nothing is added if any row is invalid), `rkintone.Records/Export` (prefixes `'` so spreadsheets do not run formulas) and `RKINTONE_READ_TOKEN` for read-only calls.
+- Verified: 4 tests pass; CI passes on Linux and Windows. The VPS only has an updated clone; no service runs.
+- Not supported: per-user permissions, CSV imports above 64 KiB, CSV from the web page.
+- Separately, the automatic policy rollout (`versionless-sync`) added policy sections to RKintone's four documents.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は aruaru-db の `ORDER BY`・`NULL`・`SUM`、VBA の `On Error`、RKintone の画面からの CSV 操作と利用者の権限。本番の aruaru-db の入れ替えは利用者の許可があるまで行わない。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: `ORDER BY`, `NULL` and `SUM` in aruaru-db, `On Error` in VBA, CSV from the RKintone page and user permissions. Do not swap the production aruaru-db without the owner's permission. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
