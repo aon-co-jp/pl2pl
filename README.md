@@ -4385,3 +4385,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。RKintone に業務テンプレート、自動見積もりのサンプル、Excel・CSV・テンプレートの読み込みと登録を追加します。残りはゲートウェイのログの伏せ字とパスワード交換(交換は利用者の確認が必要)、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。実測してから完了とし、秘密は書かず、新しい REST は作りません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Add business templates, a sample auto-quotation app, and import/registration of Excel, CSV and templates to RKintone. Also open: mask the gateway's log and rotate the password (rotation needs the user's confirmation), reconnection in aruaru.pro, `On Error` in VBA, per-user permissions in RKintone. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
+
+
+## 2026-12-05 RKintone: 表・テンプレート・読み込みと書き出し / Spreadsheet, templates, import and export in RKintone
+
+**日本語**
+- RKintone に表の画面を追加した(最初から見えるマス目の線、罫線、書式と色、フォーム部品、簡単な計算式、下のシート見出し、印刷設定)。業務テンプレート24種、テンプレートの登録、自動見積もりのサンプル、Excel・CSV・JSON の読み込みと書き出しを追加。詳しい範囲と未実装は RKintone の README。
+- 確認: `cargo test` の API 試験7件が成功。手元のブラウザで自動見積もりの計算、テンプレートの利用と登録、.xlsx の読み込み、Excel 出力の再読み込み、Shift_JIS の CSV、全部の書き出しと読み込みを確認し、CSP 違反なし。
+- 未確認・未実装: 本物の Excel との相互確認、印刷の実物。Excel と Kintone の全機能ではない。画面やアプリを HTML5・CSS3・TypeScript・Bootstrap・Python/FastAPI・aruaru-db へ出力する機能はこれから。
+
+**English**
+- Added to RKintone: a spreadsheet screen (visible gridlines, borders, formatting and colors, form controls, simple formulas, sheet tabs, print settings), 24 business templates, user templates, a sample auto-quotation sheet, and Excel/CSV/JSON import and export. The RKintone README lists scope and gaps.
+- Verified: 7 API tests pass; in a local browser the quotation math, template use and registration, .xlsx import, re-import of the Excel export, a Shift_JIS CSV and a full export/import worked, with no CSP violations.
+- Not verified / not done: interoperability with real Excel and real printing. This is not all of Excel or Kintone. Generating HTML5, CSS3, TypeScript, Bootstrap, Python/FastAPI and aruaru-db code from screens and apps is still to come.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は RKintone の画面とアプリを HTML5・CSS3・TypeScript・Bootstrap・Python/FastAPI(Connect 形式、REST は作らない)・aruaru-db へ出力する機能です。残りはゲートウェイのログの伏せ字とパスワード交換(交換は利用者の確認が必要)、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。実測してから完了とし、秘密は書きません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: generate HTML5, CSS3, TypeScript, Bootstrap, Python/FastAPI (Connect style, no REST) and aruaru-db code from RKintone screens and apps. Also open: mask the gateway log and rotate the password (rotation needs the user's confirmation), reconnection in aruaru.pro, `On Error` in VBA, per-user permissions in RKintone. Verify before claiming done, no secrets, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
