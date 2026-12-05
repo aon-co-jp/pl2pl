@@ -3674,3 +3674,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。利用者の要望: COBOL(ほかの言語も)から PHP+Laravel / Python+FastAPI / Rust(Poem・RPoem・RPoRea+RHTML・RCSS・RTypeScript・RBootstrap+aruaru-db) / Java+JSP+Servlet を選べ、画面は React か Reaxt、DB は幅広く。次は FastAPI・Rust 系の画面の選択、その次に COBOL → PHP(Laravel)。実 DB の確認(ドライバーの取得を伴う)は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. The user wants COBOL (and other languages) convertible to a chosen stack: PHP+Laravel, Python+FastAPI, Rust (Poem, RPoem, RPoRea with RHTML, RCSS, RTypeScript, RBootstrap and aruaru-db) or Java+JSP+Servlet, with React or Reaxt pages and a wide choice of databases. Next: page choices for FastAPI and Rust, then COBOL to PHP (Laravel). Real database checks (which download drivers) need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 axum・Poem・FastAPI でも React(TypeScript)の画面を選べる / React (TypeScript) pages for axum, Poem and FastAPI
+
+**日本語**
+- `--frontend react-ts` を `rust-axum`・`rust-poem`・`fastapi`・`rfastapi` でも選べるようにした。`frontend/` に React + TypeScript + Bootstrap + Vite を出力し、`npm run build` で `web/` に組み立てる。組み立てる前は案内を表示する。
+- `rpoem`・`rporea` は方針どおり `rust-wasm` か `none`(RHTML・RCSS・RTypeScript・RBootstrap は従来の `--html` などの指定)。
+- 実測: 単体133件(Windows)、rust-poem の生成物の中身を確認。React のビルドと起動は CI の `scripts/matrix-react.sh`(4つの出力先、結果は push 後に確認)。
+- 未実装: Reaxt の画面を FastAPI・PHP と組み合わせる形、COBOL → PHP(Laravel)。
+
+**English**
+- `--frontend react-ts` is now available for `rust-axum`, `rust-poem`, `fastapi` and `rfastapi`. It writes React + TypeScript + Bootstrap + Vite under `frontend/`; `npm run build` builds into `web/`. Until built, a short notice page is served.
+- `rpoem` and `rporea` keep `rust-wasm` or `none` by design (RHTML, RCSS, RTypeScript and RBootstrap use the existing `--html` and related options).
+- Verified: 133 unit tests (Windows) and the generated rust-poem files. Building and running the React pages happens in CI via `scripts/matrix-react.sh` (four backends; checked after pushing).
+- Not implemented yet: Reaxt pages combined with FastAPI or PHP, and COBOL to PHP (Laravel).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。要望: COBOL(ほかの言語も)から PHP+Laravel / Python+FastAPI / Rust(Poem・RPoem・RPoRea+RHTML・RCSS・RTypeScript・RBootstrap+aruaru-db)/ Java+JSP+Servlet を選べ、画面は React か Reaxt、DB は幅広く。次は COBOL → PHP(Laravel)の変換。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. The user wants COBOL (and other languages) convertible to PHP+Laravel, Python+FastAPI, Rust (Poem, RPoem, RPoRea with RHTML, RCSS, RTypeScript, RBootstrap and aruaru-db) or Java+JSP+Servlet, with React or Reaxt pages and many databases. Next: COBOL to PHP (Laravel). Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
