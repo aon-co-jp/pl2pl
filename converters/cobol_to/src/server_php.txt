@@ -1,0 +1,41 @@
+<?php
+// COBOL_to が生成した入口。起動: php -S 127.0.0.1:8080 server.php
+// POST /cobol_to.Program/Run {"program":"名前"} -> {"output":...}(Connect の JSON、REST なし)
+declare(strict_types=1);
+
+require __DIR__ . '/src/cobolto/programs.php';
+
+const MAX_BODY = 65536;
+
+function reply(int $code, array $body): void
+{
+    http_response_code($code);
+    header('content-type: application/json');
+    header('x-content-type-options: nosniff');
+    echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+}
+
+if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== '/cobol_to.Program/Run') {
+    reply(404, ['code' => 'not_found']);
+} elseif ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    reply(405, ['code' => 'unimplemented']);
+} else {
+    $raw = (string) file_get_contents('php://input', false, null, 0, MAX_BODY + 1);
+    $data = strlen($raw) > MAX_BODY ? null : json_decode($raw, true, 8);
+    if (strlen($raw) > MAX_BODY) {
+        reply(413, ['code' => 'resource_exhausted']);
+    } elseif (!is_array($data) || !is_string($data['program'] ?? null)) {
+        reply(400, ['code' => 'invalid_argument']);
+    } elseif (!isset(\Cobolto\PROGRAMS[$data['program']])) {
+        reply(404, ['code' => 'not_found']);
+    } else {
+        // 30 秒を超えると PHP が打ち切る(応答は 500)
+        set_time_limit(30);
+        try {
+            reply(200, ['output' => \Cobolto\PROGRAMS[$data['program']]::run()]);
+        } catch (\Throwable $e) {
+            error_log('program failed: ' . $e->getMessage());
+            reply(500, ['code' => 'internal']);
+        }
+    }
+}

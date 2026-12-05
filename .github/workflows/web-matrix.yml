@@ -91,6 +91,13 @@ jobs:
         run: |
           export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
           PL2PL="$HOME/bin/pl2pl" UVICORN="$HOME/venv/bin/uvicorn" CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-target" bash pl2pl/scripts/matrix-react.sh
+      - name: COBOL から PHP(Python 版と出力を比較)
+        if: success() || failure()
+        run: |
+          export PATH="$HOME/bin:$PATH"
+          php --version | head -1; php -m | grep -i sqlite
+          COBOL_TO="$HOME/bin/cobol_to" bash pl2pl/scripts/matrix-php.sh
+          "$HOME/bin/pl2pl" web pl2pl/converters/cobol_to/tests/samples --backend php --out "$RUNNER_TEMP/web-php" >/dev/null && test -f "$RUNNER_TEMP/web-php/cobol/server.php"
       - name: DB 指定と画面なしの組み合わせ
         if: success() || failure()
         run: |
