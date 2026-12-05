@@ -4041,3 +4041,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、日付型の列への対応、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: date columns and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 日付・日時・小数の列を確認 / Date, timestamp and decimal columns verified
+
+**日本語**
+- Rust の PostgreSQL 系の出力が DATE と TIMESTAMP の列を読めるようにした(直前の「日付型の列は未対応」はこの2つの型で解消)。
+- DATE・TIMESTAMP・DECIMAL・VARCHAR の列を使う見本(`tests/samples/realdb/sqltypes.cbl`)を実 DB の確認に追加。実測(CI): 6種の DB × Python・Laravel・Java・Rust・Go の30通りすべてで、見本8本が SQLite の実行と一致。
+- 未確認: TIME・TIMESTAMP WITH TIME ZONE・バイナリの列、秒の端数のある日時(Rust の単体試験のみ)。
+
+**English**
+- Rust output on the PostgreSQL family now reads DATE and TIMESTAMP columns (resolving "date columns unsupported" for these two types).
+- Added a sample using DATE, TIMESTAMP, DECIMAL and VARCHAR columns (`tests/samples/realdb/sqltypes.cbl`) to the real database check. Measured in CI: all 30 combinations (six databases x Python, Laravel, Java, Rust, Go) match the SQLite run on 8 samples.
+- Unverified: TIME, TIMESTAMP WITH TIME ZONE and binary columns, and fractional seconds (Rust unit test only).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、TIME などほかの型、PostgreSQL 系の TLS 接続、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: other types such as TIME, TLS for the PostgreSQL family, and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
