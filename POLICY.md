@@ -4157,3 +4157,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は pl2pl の jQuery・Next.js・Nuxt.js・Nest.js 対応、VBA の対応範囲の拡大、kintone のカスタマイズ JavaScript の解析、RKintone の利用者と権限や CSV 取り込み。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: jQuery, Next.js, Nuxt.js and Nest.js in pl2pl, wider VBA coverage, analysing kintone customisation JavaScript, and users, permissions and CSV import in RKintone. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
+
+
+## 2026-12-05 Next.js・Nuxt・NestJS・jQuery の出力と kintone の解析 / Next.js, Nuxt, NestJS, jQuery output and kintone analysis
+
+**日本語**
+- `pl2pl ir --format nextjs|nuxt|nestjs|jquery` を追加しました。サーバー3種はルートの骨組みで、本体は移植せず 501 を返します。jQuery は各ルートを呼ぶ関数(`client.js`)です。入力として、Nuxt の `server/api`・`server/routes`・`pages/*.vue` と、jQuery の固定 URL の `$.get`・`$.post`・`$.getJSON` も読みます。
+- 確認(CI `irjs`、`fd8008a`): 生成した Next.js・Nuxt・NestJS を実際にビルドして起動し、6経路すべてが 501 と `nosniff` を返しました。jQuery のファイルは偽の `$.ajax` で URL とメソッドを確認しました(本物の jQuery とブラウザでは未確認)。
+- 追加: `pl2pl kintone <dir> --out <dir>`。kintone のカスタマイズ用 JavaScript から、イベント・項目コード・API の呼び出しを一覧にし(`KINTONE.md`)、RKintone のアプリ定義の下書き(`rkintone-app.json`、型はすべて text)を作ります。処理の中身は変換しません。kintone には VBA やマクロはありません。
+- 確認: 単体試験141件成功。見本の下書きが、手元の RKintone でアプリ作成に成功(200)。本物の kintone のカスタマイズでの確認はしていません。
+- aruaru-db: `=` 以外の `WHERE` が無視され `DELETE`・`UPDATE` が全行を対象にする不具合を修正(`85aa39a`)。**本番は未入れ替え**(利用者の許可待ち)。
+
+**English**
+- Added `pl2pl ir --format nextjs|nuxt|nestjs|jquery`. The three server outputs are route skeletons that answer 501; bodies are not ported. The jQuery output (`client.js`) provides a function per route. Nuxt `server/api`, `server/routes`, `pages/*.vue` and jQuery `$.get`, `$.post`, `$.getJSON` with literal URLs are also read as input.
+- Verified (CI `irjs`, `fd8008a`): the generated Next.js, Nuxt and NestJS apps were built and started, and all six routes answered 501 with `nosniff`. The jQuery file was checked with a fake `$.ajax` (not with real jQuery in a browser).
+- Added `pl2pl kintone <dir> --out <dir>`: lists events, field codes and API calls found in kintone customization JavaScript (`KINTONE.md`) and drafts an RKintone app definition (`rkintone-app.json`, every field as text). Logic is not converted. kintone has no VBA or macros.
+- Verified: 141 unit tests pass; the sample draft created an app in a local RKintone (200). Not tried on real kintone customizations.
+- aruaru-db: fixed `WHERE` conditions other than `=` being ignored so `DELETE` and `UPDATE` hit every row (`85aa39a`). **Production not swapped** (waiting for the owner's permission).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は VBA の対応範囲の拡大、RKintone の利用者と権限や CSV 取り込み、aruaru-db の `ORDER BY`・`NULL`・`SUM`。本番の aruaru-db の入れ替えは利用者の許可があるまで行わない。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: wider VBA coverage, users, permissions and CSV import in RKintone, and `ORDER BY`, `NULL` and `SUM` in aruaru-db. Do not swap the production aruaru-db without the owner's permission. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
