@@ -4364,3 +4364,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は RKintone の結合・列幅・固定・フィルター・表示形式・グラフ、ゲートウェイのログの伏せ字、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。本番の aruaru-db の入れ替えと DB パスワードの交換は利用者の確認が必要です。実測してから完了とし、秘密は書かず、新しい REST は作りません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: merged cells, column widths, freeze panes, filters, number formats and charts in RKintone; masking the gateway log; aruaru.pro reconnection; VBA `On Error`; per-user permissions in RKintone. The production aruaru-db swap and the password rotation need the user's confirmation. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
+
+
+## 2026-12-05 RKintone の表: 列幅・行高・固定・表示形式 / RKintone sheets: sizes, freeze panes and number formats
+
+**日本語**
+- 列幅と行高の指定、上の行と左の列の固定、表示形式(整数・小数2桁・桁区切り・円・%)を追加。Connect の `rkintone.Sheets/Layout` で保存し、複製と JSON の書き出し・読み込みにも残ります。
+- 行と列の挿入・削除では幅と高さもずれ、元に戻せます。横に動かすと左上の角が消える不具合も直しました。
+- 実測: 計算式の試験と `cargo test`(9件)が成功、CI も成功(`af6c1ec`)。ブラウザで円の表示、幅、高さ、固定、挿入と元に戻す、読み直し後の保持、CSP 違反なしを確認。
+- 未対応: 列幅と表示形式は Excel の書き出し・読み込みに含みません。出力した HTML の表に固定はありません。テンプレートに登録すると列幅と固定は残りません。
+- RKintone には `rustfmt.toml` が無く、`cargo fmt` は無関係な行まで書き換えるので使いません。
+
+**English**
+- Added column widths, row heights, frozen top rows and left columns, and number formats (integer, 2 decimals, thousands, yen, percent), saved through the Connect method `rkintone.Sheets/Layout` and kept by copy and JSON export/import.
+- Inserting or deleting rows and columns shifts the sizes and can be undone. Fixed the top-left corner disappearing on horizontal scroll.
+- Verified: formula tests and `cargo test` (9) pass and CI succeeds (`af6c1ec`). In a browser: yen format, width, height, freeze, insert with undo, persistence after reload, no CSP violations.
+- Not supported: widths and formats are not part of Excel import/export, exported HTML sheets do not freeze, and saved templates drop widths and freezing.
+- RKintone has no `rustfmt.toml`; do not run `cargo fmt`, which rewrites unrelated lines.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は RKintone の結合・フィルター・条件付き書式・グラフ・Excel 読み書きでの列幅と表示形式、ゲートウェイのログの伏せ字、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。本番の aruaru-db の入れ替えと DB パスワードの交換は利用者の確認が必要です。実測してから完了とし、秘密は書かず、新しい REST は作りません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: merged cells, filters, conditional formatting, charts and Excel import/export of widths and formats in RKintone; masking the gateway log; aruaru.pro reconnection; VBA `On Error`; per-user permissions in RKintone. The production aruaru-db swap and the password rotation need the user's confirmation. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
