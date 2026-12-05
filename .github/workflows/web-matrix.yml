@@ -80,6 +80,12 @@ jobs:
       - name: ir の FastAPI 出力のワイルドカード
         if: success() || failure()
         run: PL2PL="$HOME/bin/pl2pl" UVICORN="$HOME/venv/bin/uvicorn" bash pl2pl/scripts/matrix-ir-fastapi.sh
+      - name: COBOL から Java / Servlet+JSP+React
+        if: success() || failure()
+        run: |
+          export PATH="$HOME/bin:$PATH"
+          java -version 2>&1 | head -1; mvn -v | head -1; node --version
+          PL2PL="$HOME/bin/pl2pl" bash pl2pl/scripts/matrix-java-web.sh
       - name: DB 指定と画面なしの組み合わせ
         if: success() || failure()
         run: |

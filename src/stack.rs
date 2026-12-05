@@ -10,9 +10,8 @@ pub struct Stack {
     pub db: String,
 }
 
-pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea", "go"];
-pub const FRONTENDS: &[&str] = &["bootstrap-ts", "rust-wasm", "none"];
-pub const DBS: &[&str] = &["none", "mysql", "mariadb", "postgres", "sqlite"];
+pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea", "go", "java", "java-servlet"];
+pub const FRONTENDS: &[&str] = &["bootstrap-ts", "rust-wasm", "none", "jsp", "react-ts"];
 
 impl Stack {
     pub fn new(backend: &str, frontend: Option<&str>, db: Option<&str>) -> Result<Stack, String> {
@@ -21,13 +20,26 @@ impl Stack {
         }
         let wasm_only = matches!(backend, "rpoem" | "rporea");
         let python = backend.ends_with("fastapi");
-        let frontend = frontend.unwrap_or(if wasm_only { "rust-wasm" } else { "bootstrap-ts" });
+        let default_frontend = match backend {
+            "java" => "none",
+            "java-servlet" => "jsp",
+            _ if wasm_only => "rust-wasm",
+            _ => "bootstrap-ts",
+        };
+        let frontend = frontend.unwrap_or(default_frontend);
         let db = db.unwrap_or("none");
         if !FRONTENDS.contains(&frontend) {
             return Err(format!("frontend は {} から選んでください", FRONTENDS.join(" | ")));
         }
-        if !DBS.contains(&db) {
-            return Err(format!("db は {} から選んでください", DBS.join(" | ")));
+        if db != "none" && crate::db::get(db).is_none() {
+            return Err(format!("db は {} から選んでください", crate::db::names()));
+        }
+        let servlet_frontend = matches!(frontend, "jsp" | "react-ts");
+        if backend == "java" && (frontend != "none" || db != "none") {
+            return Err("java は JDK だけのアプリです(frontend=none、db=none)。画面や DB は java-servlet を選んでください。/ java is a JDK-only app (frontend=none, db=none); choose java-servlet for pages or a database.".into());
+        }
+        if (backend == "java-servlet") != servlet_frontend {
+            return Err("java-servlet の frontend は jsp か react-ts です(この 2 つは java-servlet 専用)。/ java-servlet takes jsp or react-ts, and those two are only for java-servlet.".into());
         }
         if wasm_only && frontend == "bootstrap-ts" {
             return Err("rpoem / rporea は Bootstrap・TypeScript を使わない設計ですので、ご選択できません(rust-wasm か none を選んでください)。/ RPoem and RPoRea do not use Bootstrap or TypeScript by design, so they cannot be selected (choose rust-wasm or none).".into());
@@ -42,6 +54,7 @@ impl Stack {
         match self.backend.as_str() {
             "fastapi" => "fastapi",
             "rfastapi" => "rfastapi",
+            "java" | "java-servlet" => "java",
             "rpoem" | "rporea" => "rpoem",
             _ => "rust-poem", // axum も poem も同じ Rust の登録表(PROGRAMS)から作る
         }
@@ -59,25 +72,16 @@ fn w(out: &Path, rel: &str, s: &str) {
     let _ = std::fs::write(p, s);
 }
 
-fn sqlx_feature(db: &str) -> &'static str {
-    match db {
-        "mysql" | "mariadb" => "mysql",
-        "postgres" => "postgres",
-        _ => "sqlite",
+/// 例の接続先(Python の書き方から、ドライバー名を外して Rust 向けにする)。
+fn rust_url(d: &crate::db::Db) -> String {
+    let (scheme, rest) = d.python.1.split_once("://").unwrap_or(("sqlite", "app.db"));
+    let base = scheme.split('+').next().unwrap_or(scheme);
+    if d.sqlx == Some("sqlite") {
+        return "sqlite://app.db".to_string();
     }
+    let base = if d.sqlx == Some("postgres") { "postgres" } else { base };
+    format!("{base}://{rest}")
 }
-
-fn db_url(db: &str) -> &'static str {
-    match db {
-        "mysql" | "mariadb" => "mysql://user:password@127.0.0.1:3306/app", // MariaDB は MySQL 互換の接続
-        "postgres" => "postgres://user:password@127.0.0.1:5432/app",
-        _ => "sqlite://app.db",
-    }
-}
-
-const SCHEMA: &str = "-- COBOL のプログラムの実行記録(例)。必要に応じて直してください。\nCREATE TABLE IF NOT EXISTS program_runs (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  program VARCHAR(64) NOT NULL,\n  output TEXT,\n  ran_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);\n";
-const SCHEMA_SQLITE: &str = "CREATE TABLE IF NOT EXISTS program_runs (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  program TEXT NOT NULL,\n  output TEXT,\n  ran_at TEXT DEFAULT CURRENT_TIMESTAMP\n);\n";
-const SCHEMA_PG: &str = "CREATE TABLE IF NOT EXISTS program_runs (\n  id BIGSERIAL PRIMARY KEY,\n  program VARCHAR(64) NOT NULL,\n  output TEXT,\n  ran_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);\n";
 
 /// 生成物にも依存の自動更新を付ける(メンテナンスを減らすため)。
 const DEPENDABOT: &str = "version: 2\nupdates:\n  - package-ecosystem: cargo\n    directory: \"/\"\n    schedule:\n      interval: weekly\n    groups:\n      minor-and-patch:\n        update-types: [minor, patch]\n";
@@ -308,12 +312,11 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         n += 1;
     };
     if s.db != "none" {
-        put("db/schema.sql", match sqlx_feature(&s.db) {
-            "postgres" => SCHEMA_PG,
-            "sqlite" => SCHEMA_SQLITE,
-            _ => SCHEMA,
-        });
-        put(".env.example", &format!("DATABASE_URL={}\n", db_url(&s.db)));
+        if let Some(d) = crate::db::get(&s.db) {
+            put("db/schema.sql", d.schema);
+            let url = if s.is_python() { d.python.1.to_string() } else { rust_url(d) };
+            put(".env.example", &format!("DATABASE_URL={url}\n"));
+        }
     }
     match s.frontend.as_str() {
         "bootstrap-ts" => {
@@ -339,12 +342,7 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
 ");
     }
     if s.is_python() {
-        let extra = match s.db.as_str() {
-            "none" => "",
-            "mysql" | "mariadb" => "sqlalchemy>=2,<3\npymysql>=1.1,<2\n",
-            "postgres" => "sqlalchemy>=2,<3\npsycopg[binary]>=3.2,<4\n",
-            _ => "sqlalchemy>=2,<3\n",
-        };
+        let extra = crate::db::get(&s.db).map_or("", |d| d.python.0);
         let cur = std::fs::read_to_string(out.join("requirements.txt")).unwrap_or_default();
         put("requirements.txt", &python_requirements(&cur, extra));
         let main = if s.backend == "rfastapi" { format!("{PY_MAIN}{RFASTAPI_TAIL}") } else { PY_MAIN.to_string() };
@@ -352,7 +350,6 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         return n;
     }
     // Rust 系
-    let feat = sqlx_feature(&s.db);
     let (web_dep0, main_rs) = match s.backend.as_str() {
         "rust-axum" => ("axum = \"0.8\"\ntower-http = { version = \"0.7\", features = [\"fs\", \"set-header\"] }\nserde_json = \"1\"\n".to_string(), AXUM_MAIN),
         "rust-poem" => ("poem = { version = \"3\", features = [\"static-files\"] }\nserde_json = \"1\"\n".to_string(), POEM_MAIN),
@@ -365,9 +362,12 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         deps.push_str("tokio = { version = \"1\", features = [\"macros\", \"rt-multi-thread\", \"net\", \"time\"] }\n");
     }
     deps.push_str(web_dep);
-    if s.db != "none" {
+    if let Some(d) = crate::db::get(&s.db) {
         // 使うまではコメントにして、不要な依存(ビルド時間・脆弱性対応)を増やさない
-        deps.push_str(&format!("# DB を使うコードを書くときに次の行の # を外す\n# sqlx = {{ version = \"0.9\", features = [\"runtime-tokio\", \"{feat}\"] }}\n"));
+        match d.sqlx {
+            Some(feat) => deps.push_str(&format!("# DB を使うコードを書くときに次の行の # を外す\n# sqlx = {{ version = \"0.9\", features = [\"runtime-tokio\", \"{feat}\"] }}\n")),
+            None => deps.push_str(&format!("# sqlx は {} に対応していません。専用のクレートを選んで足してください。/ sqlx does not support {}; add a dedicated crate.\n", d.name, d.name)),
+        }
     }
     let cargo = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
     put("Cargo.toml", &cargo_with(&cargo, &deps));
