@@ -281,9 +281,9 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
         println!("注意: Java / Python の変換結果は {} ではなく {used} で出力します。/ Note: converted Java / Python code is emitted for {used}, not {}.", st.backend, st.backend);
     }
     // Java の出力先は COBOL からだけ(Java の入力はそのまま Java、他の言語から Java への変換は無い)
-    if st.backend.starts_with("java") || st.backend == "php" {
+    if st.backend.starts_with("java") || matches!(st.backend.as_str(), "php" | "laravel") {
         if c == 0 || j + py.len() + ph > 0 || !legacy.is_empty() {
-            eprintln!("java / java-servlet / php は COBOL だけのフォルダに対応です(他の言語やフレームワークからの変換は未実装)。/ java, java-servlet and php accept COBOL-only folders (converting other languages or frameworks to them is not implemented).");
+            eprintln!("java / java-servlet / php / laravel は COBOL だけのフォルダに対応です(他の言語やフレームワークからの変換は未実装)。/ java, java-servlet, php and laravel accept COBOL-only folders (converting other languages or frameworks to them is not implemented).");
             return 2;
         }
         let code = run(dir, out, st.converter_target(), dry);
@@ -291,6 +291,12 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
             return code;
         }
         let cobol_out = out.join("cobol");
+        if st.backend == "laravel" {
+            if let Err(e) = crate::laravel::scaffold(&cobol_out, st) {
+                eprintln!("Laravel の設定を書けませんでした / could not write the Laravel settings: {e}");
+                return 1;
+            }
+        }
         if st.backend == "java-servlet" {
             match crate::java_web::scaffold_servlet(&cobol_out, st) {
                 Ok(n) => println!("COBOL: Java Servlet アプリを {n} ファイル書きました → {}(使い方は README.md)", cobol_out.display()),

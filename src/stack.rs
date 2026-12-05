@@ -10,7 +10,7 @@ pub struct Stack {
     pub db: String,
 }
 
-pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea", "go", "java", "java-servlet", "php"];
+pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea", "go", "java", "java-servlet", "php", "laravel"];
 pub const FRONTENDS: &[&str] = &["bootstrap-ts", "rust-wasm", "none", "jsp", "react-ts"];
 
 impl Stack {
@@ -21,7 +21,7 @@ impl Stack {
         let wasm_only = matches!(backend, "rpoem" | "rporea");
         let python = backend.ends_with("fastapi");
         let default_frontend = match backend {
-            "java" | "php" => "none",
+            "java" | "php" | "laravel" => "none",
             "java-servlet" => "jsp",
             _ if wasm_only => "rust-wasm",
             _ => "bootstrap-ts",
@@ -39,7 +39,10 @@ impl Stack {
             return Err("java は JDK だけのアプリです(frontend=none、db=none)。画面や DB は java-servlet を選んでください。/ java is a JDK-only app (frontend=none, db=none); choose java-servlet for pages or a database.".into());
         }
         if backend == "php" && (frontend != "none" || db != "none") {
-            return Err("php は PHP の標準機能だけのアプリです(frontend=none、db=none)。Laravel・画面・DB の指定はまだありません。/ php is a plain PHP app (frontend=none, db=none); Laravel, pages and database options are not available yet.".into());
+            return Err("php は PHP の標準機能だけのアプリです(frontend=none、db=none)。画面・DB を使う場合の DB 指定は laravel で選べます(画面はまだありません)。/ php is a plain PHP app (frontend=none, db=none); use laravel to choose a database (pages are not available yet).".into());
+        }
+        if backend == "laravel" && (frontend != "none" || (db != "none" && crate::laravel::driver(db).is_none())) {
+            return Err("laravel は frontend=none で、db は mysql・mariadb・tidb・postgres・cockroachdb・yugabytedb・aruaru-db・redshift・sqlite・sqlserver から選べます。/ laravel takes frontend=none and one of mysql, mariadb, tidb, postgres, cockroachdb, yugabytedb, aruaru-db, redshift, sqlite or sqlserver.".into());
         }
         if backend == "java-servlet" && !servlet_frontend {
             return Err("java-servlet の frontend は jsp か react-ts です。/ java-servlet takes jsp or react-ts.".into());
@@ -65,6 +68,7 @@ impl Stack {
             "rfastapi" => "rfastapi",
             "java" | "java-servlet" => "java",
             "php" => "php",
+            "laravel" => "laravel",
             "rpoem" | "rporea" => "rpoem",
             _ => "rust-poem", // axum も poem も同じ Rust の登録表(PROGRAMS)から作る
         }

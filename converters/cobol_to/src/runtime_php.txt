@@ -168,6 +168,8 @@ final class Registry
     public static array $external = [];
     /** @var callable|null SQL の実行先: fn(string $sql, array $params): array{0:int,1:array} */
     public static $sql = null;
+    /** @var callable|null 標準の実行先が使う接続: fn(): \PDO */
+    public static $pdo = null;
 }
 
 function register_ext(string $name, callable $f): void
@@ -189,7 +191,7 @@ function _sql_default(string $sql, array $params): array
     static $db = null;
     try {
         if ($db === null) {
-            $db = new \PDO('sqlite:' . (getenv('COBOL_SQL_DB') ?: ':memory:'));
+            $db = Registry::$pdo ? (Registry::$pdo)() : new \PDO('sqlite:' . (getenv('COBOL_SQL_DB') ?: ':memory:'));
             $db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         }
         $head = strtoupper(strtok(ltrim($sql), " \t\r\n") ?: '');
