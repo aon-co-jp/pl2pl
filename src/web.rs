@@ -281,12 +281,12 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
         println!("注意: Java / Python の変換結果は {} ではなく {used} で出力します。/ Note: converted Java / Python code is emitted for {used}, not {}.", st.backend, st.backend);
     }
     // Java の出力先は COBOL からだけ(Java の入力はそのまま Java、他の言語から Java への変換は無い)
-    if st.backend.starts_with("java") {
+    if st.backend.starts_with("java") || st.backend == "php" {
         if c == 0 || j + py.len() + ph > 0 || !legacy.is_empty() {
-            eprintln!("java / java-servlet は COBOL だけのフォルダに対応です(他の言語やフレームワークから Java への変換は未実装)。/ java and java-servlet accept COBOL-only folders (converting other languages or frameworks to Java is not implemented).");
+            eprintln!("java / java-servlet / php は COBOL だけのフォルダに対応です(他の言語やフレームワークからの変換は未実装)。/ java, java-servlet and php accept COBOL-only folders (converting other languages or frameworks to them is not implemented).");
             return 2;
         }
-        let code = run(dir, out, "java", dry);
+        let code = run(dir, out, st.converter_target(), dry);
         if dry || code != 0 {
             return code;
         }

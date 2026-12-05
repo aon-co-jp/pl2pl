@@ -1,0 +1,384 @@
+<?php
+// COBOL_to の PHP 出力が使う共通の関数。
+declare(strict_types=0);
+
+namespace Cobolto;
+
+const SQL_NULL = "\0NULL";
+
+function _rdiv(int $a, int $b): int
+{
+    $q = intdiv(abs($a) * 2 + abs($b), abs($b) * 2);
+    return ($a < 0) === ($b < 0) ? $q : -$q;
+}
+
+function _mod(int $a, int $b): int
+{
+    $r = $a % $b;
+    return $r !== 0 && ($r < 0) !== ($b < 0) ? $r + $b : $r;
+}
+
+function _fmt(int $v, int $scale): string
+{
+    $d = str_pad((string) abs($v), $scale + 1, '0', STR_PAD_LEFT);
+    return ($v < 0 ? '-' : '') . substr($d, 0, -$scale) . '.' . substr($d, -$scale);
+}
+
+function _num(string $x): int
+{
+    $t = trim($x);
+    return preg_match('/^[+-]?\d+$/', $t) ? (int) $t : 0;
+}
+
+/** UTF-8 の文字の配列 */
+function _chars(string $s): array
+{
+    return preg_split('//u', $s, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+}
+
+function _len(string $s): int
+{
+    return count(_chars($s));
+}
+
+function _reverse(string $s): string
+{
+    return implode('', array_reverse(_chars($s)));
+}
+
+function _sub(string $s, int $from, int $length): string
+{
+    $c = _chars($s);
+    return implode('', array_slice($c, max(0, $from - 1), $length < 0 ? null : $length));
+}
+
+function _upto(string $s, string $d): string
+{
+    return $d === '' ? $s : explode($d, $s)[0];
+}
+
+function _split(string $s, string $d, bool $all): array
+{
+    $u = $d === '' ? [$s] : explode($d, $s);
+    return $all ? array_values(array_filter($u, fn ($x) => $x !== '')) : $u;
+}
+
+function _is_class(string $s, string $kind): bool
+{
+    if ($kind === 'NUMERIC') {
+        return preg_match('/^-*\d+$/', $s) === 1;
+    }
+    $t = str_replace(' ', '', $s);
+    if ($kind === 'ALPHABETIC-LOWER') {
+        return preg_match('/[a-z]/', $t) === 1 && preg_match('/[A-Z]/', $t) === 0;
+    }
+    if ($kind === 'ALPHABETIC-UPPER') {
+        return preg_match('/[A-Z]/', $t) === 1 && preg_match('/[a-z]/', $t) === 0;
+    }
+    return preg_match('/^\p{L}+$/u', $t) === 1;
+}
+
+function _tally(string $x, ?string $pattern, bool $leading): int
+{
+    if ($pattern === null) {
+        return _len($x);
+    }
+    if ($pattern === '') {
+        return 0;
+    }
+    if (!$leading) {
+        return substr_count($x, $pattern);
+    }
+    $n = 0;
+    while (substr($x, $n * strlen($pattern), strlen($pattern)) === $pattern) {
+        $n++;
+    }
+    return $n;
+}
+
+function _replace_first(string $x, string $from, string $to): string
+{
+    $at = $from === '' ? false : strpos($x, $from);
+    return $at === false ? $x : substr($x, 0, $at) . $to . substr($x, $at + strlen($from));
+}
+
+function _replace_lead(string $x, string $from, string $to): string
+{
+    if ($from === '') {
+        return $x;
+    }
+    $n = _tally($x, $from, true);
+    return str_repeat($to, $n) . substr($x, $n * strlen($from));
+}
+
+function _convert(string $x, string $a, string $b): string
+{
+    $from = _chars($a);
+    $to = _chars($b);
+    $map = [];
+    foreach ($from as $i => $c) {
+        if (isset($to[$i]) && !isset($map[$c])) {
+            $map[$c] = $to[$i];
+        }
+    }
+    return $map === [] ? $x : strtr($x, $map);
+}
+
+/** INSPECT の AFTER INITIAL / BEFORE INITIAL の範囲で [前, 対象, 後] に分ける */
+function _scope(string $t, ?string $after, ?string $before): array
+{
+    $s = 0;
+    $e = strlen($t);
+    if ($after !== null) {
+        $i = $after === '' ? 0 : strpos($t, $after);
+        $s = $i === false ? strlen($t) : $i + strlen($after);
+    }
+    if ($before !== null) {
+        $j = $before === '' ? $s : strpos($t, $before, $s);
+        $e = $j === false ? strlen($t) : $j;
+    }
+    return [substr($t, 0, $s), substr($t, $s, $e - $s), substr($t, $e)];
+}
+
+function _accept(): string
+{
+    if (!defined('STDIN')) {
+        return '';
+    }
+    $line = fgets(STDIN);
+    return $line === false ? '' : rtrim($line, "\r\n");
+}
+
+function _sys(string $kind): string
+{
+    $n = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+    switch ($kind) {
+        case 'DATE': return $n->format('ymd');
+        case 'DATE8': return $n->format('Ymd');
+        case 'DAY': return $n->format('y') . sprintf('%03d', (int) $n->format('z') + 1);
+        case 'DAY7': return $n->format('Y') . sprintf('%03d', (int) $n->format('z') + 1);
+        case 'DAY-OF-WEEK': return $n->format('N');
+        default: return $n->format('His') . substr($n->format('u'), 0, 2);
+    }
+}
+
+/** CALL "NAME" の呼び先: register_ext('NAME', function (...$args) {}) */
+final class Registry
+{
+    public static array $external = [];
+    /** @var callable|null SQL の実行先: fn(string $sql, array $params): array{0:int,1:array} */
+    public static $sql = null;
+}
+
+function register_ext(string $name, callable $f): void
+{
+    Registry::$external[$name] = $f;
+}
+
+function call_ext(string $name, array $args): void
+{
+    if (!isset(Registry::$external[$name])) {
+        throw new \RuntimeException("COBOL_to: CALL $name は登録されていない(register_ext)");
+    }
+    (Registry::$external[$name])(...$args);
+}
+
+/** 標準の実行先は PDO の SQLite(環境変数 COBOL_SQL_DB、無ければメモリ上)。差し替えは Registry::$sql。 */
+function _sql_default(string $sql, array $params): array
+{
+    static $db = null;
+    try {
+        if ($db === null) {
+            $db = new \PDO('sqlite:' . (getenv('COBOL_SQL_DB') ?: ':memory:'));
+            $db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        }
+        $head = strtoupper(strtok(ltrim($sql), " \t\r\n") ?: '');
+        if ($head === 'COMMIT' || $head === 'ROLLBACK') {
+            try {
+                $db->exec($head);
+            } catch (\PDOException $e) {
+                // 開いているまとまりが無い
+            }
+            return [0, []];
+        }
+        $st = $db->prepare($sql);
+        $st->execute(array_map(fn ($x) => $x === SQL_NULL ? null : $x, $params));
+        $rows = [];
+        if ($st->columnCount() > 0) {
+            foreach ($st->fetchAll(\PDO::FETCH_NUM) as $r) {
+                $rows[] = array_map(fn ($v) => $v === null ? SQL_NULL : (string) $v, $r);
+            }
+        }
+        return [0, $rows];
+    } catch (\Throwable $e) {
+        error_log('SQL failed: ' . $e->getMessage());
+        return [-1, []];
+    }
+}
+
+function _sql(string $sql, array $params): array
+{
+    return (Registry::$sql ?? __NAMESPACE__ . '\\_sql_default')($sql, $params);
+}
+
+function _sqlnum(string $x, int $scale): int
+{
+    if (!preg_match('/^([+-]?)(\d*)(?:\.(\d*))?$/', trim($x), $m) || ($m[2] === '' && ($m[3] ?? '') === '')) {
+        return 0;
+    }
+    $v = (int) (($m[2] === '' ? '0' : $m[2]) . str_pad(substr($m[3] ?? '', 0, $scale), $scale, '0'));
+    return $m[1] === '-' ? -$v : $v;
+}
+
+function _sort_records(array &$records, array $keys): void
+{
+    usort($records, function ($a, $b) use ($keys) {
+        foreach ($keys as [$off, $width, $numeric, $descending]) {
+            $ka = (string) substr($a, $off, $width);
+            $kb = (string) substr($b, $off, $width);
+            $c = $numeric ? _num($ka) <=> _num($kb) : strcmp($ka, $kb) <=> 0;
+            if ($c !== 0) {
+                return $descending ? -$c : $c;
+            }
+        }
+        return 0;
+    });
+}
+
+/** 変換したプログラムの共通部分: 段落の実行順、ファイル、整列。 */
+abstract class State
+{
+    public string $_out = '';
+    public string $_goto = '';
+    protected array $_files = [];
+    protected array $_order = [];
+    protected array $_handles = [];
+    protected array $_sort = [];
+    protected int $_sort_pos = 0;
+    protected array $_cur = [];
+    protected array $_prep = [];
+
+    public static function run(): string
+    {
+        $s = new static();
+        $s->main();
+        foreach ($s->_handles as $h) {
+            fclose($h);
+        }
+        return $s->_out;
+    }
+
+    public function main(): int
+    {
+        for ($i = 0; $i < count($this->_order); $i++) {
+            $r = $this->{'p_' . $this->_order[$i]}();
+            if ($r === 1) {
+                return 1;
+            }
+            if ($r === 2) {
+                $k = array_search($this->_goto, $this->_order, true);
+                if ($k === false) {
+                    return 2;
+                }
+                $i = $k - 1;
+            }
+        }
+        return 0;
+    }
+
+    private function path(string $name): string
+    {
+        $f = $this->_files[$name];
+        if ($f['literal']) {
+            return $f['assign'];
+        }
+        $env = getenv(strtoupper($f['assign']));
+        return $env === false ? strtolower($f['assign']) : $env;
+    }
+
+    private function status(string $name, string $code): void
+    {
+        $s = $this->_files[$name]['status'];
+        if ($s !== null) {
+            $this->$s = is_int($this->$s) ? (int) $code : $code;
+        }
+    }
+
+    protected function f_open(string $name, string $mode): void
+    {
+        $h = @fopen($this->path($name), ['input' => 'rb', 'output' => 'wb', 'extend' => 'ab', 'io' => 'rb'][$mode]);
+        if ($h === false) {
+            $this->status($name, '35');
+            return;
+        }
+        $this->_handles[$name] = $h;
+        $this->status($name, '00');
+    }
+
+    protected function f_close(string $name): void
+    {
+        if (isset($this->_handles[$name])) {
+            fclose($this->_handles[$name]);
+            unset($this->_handles[$name]);
+        }
+    }
+
+    protected function f_unpack(string $name, string $line): void
+    {
+        $pos = 0;
+        foreach ($this->_files[$name]['fields'] as [$field, $width, $numeric]) {
+            $seg = _sub($line, $pos + 1, $width);
+            $pos += $width;
+            $this->$field = $numeric ? _num($seg) : rtrim($seg);
+        }
+    }
+
+    protected function f_pack(string $name): string
+    {
+        $buf = '';
+        foreach ($this->_files[$name]['fields'] as [$field, $width, $numeric]) {
+            $v = $this->$field;
+            if ($numeric) {
+                $buf .= $v < 0 ? '-' . str_pad((string) -$v, $width - 1, '0', STR_PAD_LEFT) : str_pad((string) $v, $width, '0', STR_PAD_LEFT);
+            } else {
+                $s = _sub((string) $v, 1, $width);
+                $buf .= $s . str_repeat(' ', max(0, $width - _len($s)));
+            }
+        }
+        return $buf;
+    }
+
+    protected function f_read(string $name): bool
+    {
+        $line = isset($this->_handles[$name]) ? fgets($this->_handles[$name]) : false;
+        if ($line === false) {
+            $this->status($name, '10');
+            return false;
+        }
+        $this->f_unpack($name, rtrim($line, "\r\n"));
+        $this->status($name, '00');
+        return true;
+    }
+
+    protected function f_write(string $name): void
+    {
+        $record = $this->f_pack($name);
+        if (isset($this->_handles[$name])) {
+            fwrite($this->_handles[$name], $record . "\n");
+            $this->status($name, '00');
+        }
+    }
+
+    protected function sort_read(string $name): void
+    {
+        $lines = @file($this->path($name), FILE_IGNORE_NEW_LINES);
+        foreach ($lines ?: [] as $line) {
+            $this->_sort[] = rtrim($line, "\r");
+        }
+    }
+
+    protected function sort_write(string $name): void
+    {
+        file_put_contents($this->path($name), implode('', array_map(fn ($r) => $r . "\n", $this->_sort)));
+    }
+}

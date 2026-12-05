@@ -2551,6 +2551,10 @@ enum Lang {
     Jv,
 }
 
+#[path = "phpgen.rs"]
+mod phpgen;
+pub use phpgen::to_php;
+
 fn p10(k: u32) -> String {
     10i64.pow(k).to_string()
 }

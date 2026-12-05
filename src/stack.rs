@@ -10,7 +10,7 @@ pub struct Stack {
     pub db: String,
 }
 
-pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea", "go", "java", "java-servlet"];
+pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea", "go", "java", "java-servlet", "php"];
 pub const FRONTENDS: &[&str] = &["bootstrap-ts", "rust-wasm", "none", "jsp", "react-ts"];
 
 impl Stack {
@@ -21,7 +21,7 @@ impl Stack {
         let wasm_only = matches!(backend, "rpoem" | "rporea");
         let python = backend.ends_with("fastapi");
         let default_frontend = match backend {
-            "java" => "none",
+            "java" | "php" => "none",
             "java-servlet" => "jsp",
             _ if wasm_only => "rust-wasm",
             _ => "bootstrap-ts",
@@ -37,6 +37,9 @@ impl Stack {
         let servlet_frontend = matches!(frontend, "jsp" | "react-ts");
         if backend == "java" && (frontend != "none" || db != "none") {
             return Err("java は JDK だけのアプリです(frontend=none、db=none)。画面や DB は java-servlet を選んでください。/ java is a JDK-only app (frontend=none, db=none); choose java-servlet for pages or a database.".into());
+        }
+        if backend == "php" && (frontend != "none" || db != "none") {
+            return Err("php は PHP の標準機能だけのアプリです(frontend=none、db=none)。Laravel・画面・DB の指定はまだありません。/ php is a plain PHP app (frontend=none, db=none); Laravel, pages and database options are not available yet.".into());
         }
         if backend == "java-servlet" && !servlet_frontend {
             return Err("java-servlet の frontend は jsp か react-ts です。/ java-servlet takes jsp or react-ts.".into());
@@ -61,6 +64,7 @@ impl Stack {
             "fastapi" => "fastapi",
             "rfastapi" => "rfastapi",
             "java" | "java-servlet" => "java",
+            "php" => "php",
             "rpoem" | "rporea" => "rpoem",
             _ => "rust-poem", // axum も poem も同じ Rust の登録表(PROGRAMS)から作る
         }
