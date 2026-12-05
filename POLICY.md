@@ -4115,3 +4115,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、小数秒や時間帯つきの型、aruaru-db の確認です。期限は 2026-12-05 19:00。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next candidates: fractional seconds, time-zone types and checking aruaru-db. Deadline 2026-12-05 19:00. Verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
+
+
+## 2026-12-05 aruaru-db への接続の確認 / Checking the aruaru-db connection
+
+**日本語**
+- 手元の WSL で aruaru-db をビルドして起動し、`pl2pl web --backend rust-axum --db aruaru-db` の出力をつないで、COBOL の SQL 見本9本を SQLite の既定の実行と比べました。接続と認証(`ARUARU_USERS` で利用者を作り、`DATABASE_URL=postgres://利用者:パスワード@…?sslmode=disable`)はできます。
+- 見つけた aruaru-db の不具合2件(列の並びを省いた `INSERT`、`DECIMAL(10,2)` の列の数え違い)を直して push しました(aruaru-db `2fb025e`、試験64件成功)。
+- **一致は9本中4本**です(`sql2`・`sql5`・`sql6`・`sql7`)。残り: `sql1`(行が1つ多い)と `sqltime`(`<` の条件で別の行)は、比較が正しくなく、**誤った結果がエラーなしで返ります**。`sql3`・`sql4` は `NULL` が文字列になります。`sqltypes` は `SUM` が未対応です。
+- 現状では、aruaru-db を SQL の比較や `NULL`、集計に頼る変換結果の実行先にするのは勧められません。本番の aruaru-db は入れ替えていません。未確認: rust-axum 以外の出力。
+
+**English**
+- Built and ran aruaru-db locally on WSL, connected the output of `pl2pl web --backend rust-axum --db aruaru-db`, and compared the nine COBOL SQL samples with the default SQLite run. Connection and authentication work (create users with `ARUARU_USERS`; `DATABASE_URL=postgres://user:password@…?sslmode=disable`).
+- Fixed and pushed two aruaru-db bugs found this way: `INSERT` without a column list, and miscounted columns with `DECIMAL(10,2)` (aruaru-db `2fb025e`, 64 tests pass).
+- **Four of nine samples match** (`sql2`, `sql5`, `sql6`, `sql7`). Remaining: `sql1` (one extra row) and `sqltime` (a different row for a `<` condition) compare incorrectly and **return wrong results without an error**. `NULL` becomes a string in `sql3` and `sql4`. `SUM` is unsupported in `sqltypes`.
+- For now, aruaru-db is not recommended as a target for converted programs that rely on SQL comparisons, `NULL` or aggregates. The production aruaru-db was not swapped. Unverified: outputs other than rust-axum.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、aruaru-db の比較条件(数値と `<`)、`NULL`、`SUM` の修正と、同じ見本での再確認です。期限は 2026-12-05 19:00。実測してから完了、VPS に負荷をかけない、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Next: fix aruaru-db comparisons (numbers and `<`), `NULL` and `SUM`, and recheck with the same samples. Deadline 2026-12-05 19:00. Verify before claiming done, no load on the VPS, no secrets, no new REST, accepting licence terms needs the user's explicit permission, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
