@@ -116,7 +116,7 @@ RFastAPI は **Mojo から使える仕様**を保ちます(Python の書き方�
 
 `--db` に指定できる名前: `mysql`・`mariadb`・`tidb`・`postgres`・`cockroachdb`・`yugabytedb`・`aruaru-db`・`redshift`・`sqlite`・`oracle`・`sqlserver`・`db2`・`snowflake`(`laravel` は `oracle`・`db2`・`snowflake` を除きます)。
 
-**確認した範囲**: `fastapi` と `laravel` は、SQLite に加えて PostgreSQL・MySQL・MariaDB・CockroachDB に実際につないで、SQL の見本7本の一致を確かめました(自動試験の中の使い捨てのデータベース)。Rust と Go の出力は SQLite だけです。ほかのデータベースは、設定や部品を用意するところまでです。Go・PHP などほかの言語から Java や PHP への変換はまだできません。
+**確認した範囲**: `fastapi`・`laravel`・`java-servlet` は、PostgreSQL・MySQL・MariaDB・CockroachDB・TiDB・YugabyteDB に実際につないで、SQL の見本7本の一致を確かめました(自動試験の中の使い捨てのデータベース。失敗したときの番号は、Java だけがデータベース固有の値になります)。Rust と Go の出力は SQLite だけです。ほかのデータベースは、設定や部品を用意するところまでです。Go・PHP などほかの言語から Java や PHP への変換はまだできません。
 
 ## もっと知りたい方へ
 [LANGUAGES.md](../../LANGUAGES.md)(言語の一覧)/ [COMBINATIONS.md](../../COMBINATIONS.md)(組み合わせ)/ [DESIGN.md](../../DESIGN.md)(作者が書いた設計)/ [components/README.md](../../../components/README.md)(いっしょに入る部品)。
