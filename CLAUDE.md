@@ -4562,3 +4562,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。aruaru-db の引数の修正は本番へ未反映で、入れ替えは利用者の確認が必要です。次は RKintone の残る Excel 機能(結合、列幅、行列の挿入と削除、固定、並べ替え、フィルター、関数、グラフ)、ゲートウェイのログの伏せ字とパスワード交換(交換は確認が必要)、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。実測してから完了とし、秘密は書かず、新しい REST は作りません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. The aruaru-db parameter fix is not in production; swapping needs the user's confirmation. Next: remaining Excel features in RKintone (merges, column width, insert/delete rows and columns, freeze, sort, filter, functions, charts); mask the gateway log and rotate the password (needs confirmation); reconnection in aruaru.pro; `On Error` in VBA; per-user permissions in RKintone. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
+
+
+## 2026-12-05 RKintone の表: 計算式の拡張と行列の操作 / RKintone sheets: richer formulas and row/column operations
+
+**日本語**
+- 計算式を作り直し(`eval` を使わない)。`+ - * / ^ &`、比較、文字列、`$` つきの参照、IF・IFERROR・AND・OR・NOT・ROUND 系・COUNTIF・SUMIF・VLOOKUP・文字列関数・TODAY などを追加。
+- 行と列の挿入・削除(参照を直す)、選んだ行の並べ替え、下へコピー(`Ctrl+D`)。
+- 実測: `node scripts/test-formula.js` と `cargo test`(8件)が成功。CI は Windows と Ubuntu で成功(`9be9b86`)。ブラウザで自動見積もり(280000 / 308000)、挿入・削除と元に戻す、並べ替え、CSP 違反なし、出力した HTML の表の再計算を確認。
+- 未確認: 本物の Excel との結果の一致。結合、列幅、固定、フィルター、グラフはまだありません。
+- 本番の aruaru-db の2回目の入れ替えと、DB パスワードの交換は、利用者の確認待ちです。
+
+**English**
+- Formula engine rewritten without `eval`: `+ - * / ^ &`, comparisons, strings, `$` references, IF, IFERROR, AND, OR, NOT, the ROUND family, COUNTIF, SUMIF, VLOOKUP, text functions, TODAY and more.
+- Insert and delete rows and columns (references adjusted), sort selected rows, fill down (`Ctrl+D`).
+- Verified: `node scripts/test-formula.js` and `cargo test` (8) pass; CI succeeds on Windows and Ubuntu (`9be9b86`). In a browser: the sample quotation (280000 / 308000), insert/delete with undo, sorting, no CSP violations, and recalculation in the exported HTML sheet.
+- Unverified: matching real Excel results. Merged cells, column widths, freeze panes, filters and charts are still missing.
+- The second production aruaru-db swap and the database password rotation await the user's confirmation.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は RKintone の結合・列幅・固定・フィルター・表示形式・グラフ、ゲートウェイのログの伏せ字、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。本番の aruaru-db の入れ替えと DB パスワードの交換は利用者の確認が必要です。実測してから完了とし、秘密は書かず、新しい REST は作りません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: merged cells, column widths, freeze panes, filters, number formats and charts in RKintone; masking the gateway log; aruaru.pro reconnection; VBA `On Error`; per-user permissions in RKintone. The production aruaru-db swap and the password rotation need the user's confirmation. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
