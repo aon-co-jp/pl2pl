@@ -125,7 +125,7 @@ Choose with `pl2pl web <dir> --backend <target> [--frontend <page>] [--db <datab
 
 Names for `--db`: `mysql`, `mariadb`, `tidb`, `postgres`, `cockroachdb`, `yugabytedb`, `aruaru-db`, `redshift`, `sqlite`, `oracle`, `sqlserver`, `db2`, `snowflake` (`laravel` does not take `oracle`, `db2` or `snowflake`).
 
-**What we checked**: besides SQLite, `fastapi` and `laravel` were run against real PostgreSQL, MySQL, MariaDB and CockroachDB, and the 7 SQL samples matched (throwaway databases inside automated tests). Rust and Go output is checked on SQLite only. For the other databases we only prepare settings and parts. Converting from other languages, such as Go or PHP, into Java or PHP is not possible yet.
+**What we checked**: `fastapi`, `laravel` and `java-servlet` were run against real PostgreSQL, MySQL, MariaDB, CockroachDB, TiDB and YugabyteDB, and the 7 SQL samples matched (throwaway databases inside automated tests; on failure only Java reports the database vendor error number). Rust and Go output is checked on SQLite only. For the other databases we only prepare settings and parts. Converting from other languages, such as Go or PHP, into Java or PHP is not possible yet.
 
 ## Learn more
 [LANGUAGES.md](../../LANGUAGES.md) (list of languages) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinations) / [DESIGN.md](../../DESIGN.md) (the design, written by the owner) / [components/README.md](../../../components/README.md) (parts that come with it). These files are in Japanese.
