@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 暗号化(TLS)を使う PostgreSQL に、Rust の出力が証明書を確かめてつながることを確認する。
-# Check that the Rust PostgreSQL output connects over TLS and verifies the certificate.
+# 暗号化(TLS)を使うデータベース(DB=postgres|mysql|mariadb)に、Rust の出力が証明書を確かめてつながることを確認する。
+# Check that the Rust output connects over TLS and verifies the certificate.
 # env: TLS_URL (postgres://...?sslmode=require), CA (CA certificate file), PL2PL, WORK / needs: cargo, curl, python3
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -10,7 +10,7 @@ URL_HTTP=http://127.0.0.1:8080
 : "${TLS_URL:?}" "${CA:?}"
 rm -rf "$WORK/tls"; mkdir -p "$WORK/tls/src"
 cp "$ROOT"/tests/samples/realdb/sqltypes.cbl "$WORK/tls/src/"
-"$PL2PL" web "$WORK/tls/src" --backend rust-axum --db postgres --out "$WORK/tls/out" >"$WORK/tls/gen.log" 2>&1 || { tail -5 "$WORK/tls/gen.log"; exit 1; }
+"$PL2PL" web "$WORK/tls/src" --backend rust-axum --db "${DB:-postgres}" --out "$WORK/tls/out" >"$WORK/tls/gen.log" 2>&1 || { tail -5 "$WORK/tls/gen.log"; exit 1; }
 cd "$WORK/tls/out/cobol" || exit 1
 cargo build -q >"$WORK/tls/build.log" 2>&1 || { grep -m3 -A8 '^error' "$WORK/tls/build.log"; exit 1; }
 
