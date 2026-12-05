@@ -1,0 +1,230 @@
+"""VBA から変換したコードが使う小さな実行部品 / Small runtime for code converted from VBA.
+
+Excel の表はメモリ上の仮の表(`xl`)、Access のデータベースは SQLite(`db`)に置き換える。
+Excel sheets become an in-memory sheet (`xl`) and the Access database becomes SQLite (`db`).
+"""
+import math
+import os
+import sqlite3
+
+
+def text(v) -> str:
+    """VBA の文字列化(整数になる小数は整数の形)/ VBA-like string conversion."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "True" if v else "False"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def cat(a, b) -> str:
+    return text(a) + text(b)
+
+
+def idiv(a, b) -> int:
+    """`\\` 演算子: 両辺を丸めてから0方向へ切り捨てる。"""
+    x, y = round(a), round(b)
+    q = abs(x) // abs(y)
+    return q if (x < 0) == (y < 0) else -q
+
+
+def mod(a, b) -> int:
+    x, y = round(a), round(b)
+    return x - y * idiv(x, y)
+
+
+def and_(a, b):
+    return (a and b) if isinstance(a, bool) and isinstance(b, bool) else int(a) & int(b)
+
+
+def or_(a, b):
+    return (a or b) if isinstance(a, bool) and isinstance(b, bool) else int(a) | int(b)
+
+
+def not_(a):
+    return (not a) if isinstance(a, bool) else ~int(a)
+
+
+def span(start, stop, step=1):
+    """`For i = start To stop Step step`(終わりを含む)。"""
+    if step == 0:
+        raise ValueError("Step 0")
+    i = start
+    while i <= stop if step > 0 else i >= stop:
+        yield i
+        i += step
+
+
+def len_(s) -> int:
+    return len(text(s))
+
+
+def left(s, n) -> str:
+    return text(s)[: int(n)]
+
+
+def right(s, n) -> str:
+    s = text(s)
+    return s[max(len(s) - int(n), 0):]
+
+
+def mid(s, start, length=None) -> str:
+    s, i = text(s), int(start) - 1
+    return s[i:] if length is None else s[i : i + int(length)]
+
+
+def ucase(s) -> str:
+    return text(s).upper()
+
+
+def lcase(s) -> str:
+    return text(s).lower()
+
+
+def trim(s) -> str:
+    return text(s).strip(" ")
+
+
+def instr(s, part) -> int:
+    return text(s).find(text(part)) + 1
+
+
+def replace(s, old, new) -> str:
+    return text(s).replace(text(old), text(new))
+
+
+def cstr(v) -> str:
+    return text(v)
+
+
+def clng(v) -> int:
+    return round(float(v))
+
+
+def cdbl(v) -> float:
+    return float(v)
+
+
+def val(s) -> float:
+    import re
+
+    m = re.match(r"\s*[-+]?(\d+(\.\d*)?|\.\d+)", text(s))
+    return float(m.group()) if m else 0.0
+
+
+def int_(v) -> int:
+    return math.floor(v)
+
+
+def abs_(v):
+    return abs(v)
+
+
+def split(s, sep=" ") -> list:
+    return text(s).split(sep)
+
+
+def join(items, sep=" ") -> str:
+    return sep.join(text(x) for x in items)
+
+
+def ubound(a) -> int:
+    return len(a) - 1
+
+
+def lbound(a) -> int:
+    return 0
+
+
+def msgbox(message, *_):
+    print(text(message))
+    return 1
+
+
+class Cell:
+    def __init__(self, store, key):
+        self._store, self._key = store, key
+
+    @property
+    def value(self):
+        return self._store.get(self._key)
+
+    @value.setter
+    def value(self, v):
+        self._store[self._key] = v
+
+
+def _address(a: str) -> tuple:
+    letters = "".join(c for c in a if c.isalpha()).upper()
+    digits = "".join(c for c in a if c.isdigit())
+    if not letters or not digits or ":" in a:
+        raise NotImplementedError(f"Range({a!r}) is not supported (single cells only)")
+    col = 0
+    for c in letters:
+        col = col * 26 + ord(c) - 64
+    return int(digits), col
+
+
+class Sheet:
+    def __init__(self):
+        self.data = {}
+
+    def cells(self, row, col) -> Cell:
+        return Cell(self.data, (int(row), int(col)))
+
+    def range(self, address) -> Cell:
+        return Cell(self.data, _address(address))
+
+
+class Workbook(Sheet):
+    """名前を指定しなければ最初の表(ActiveSheet に相当)。"""
+
+    def __init__(self):
+        super().__init__()
+        self.sheets = {}
+
+    def sheet(self, name) -> Sheet:
+        return self.sheets.setdefault(name, Sheet())
+
+
+class Recordset:
+    def __init__(self, cursor):
+        self.names = [d[0].lower() for d in cursor.description or []]
+        self.rows, self.at = cursor.fetchall(), 0
+
+    @property
+    def eof(self) -> bool:
+        return self.at >= len(self.rows)
+
+    def field(self, name):
+        return self.rows[self.at][self.names.index(name.lower())]
+
+    def movenext(self):
+        self.at += 1
+
+    def close(self):
+        pass
+
+
+class Database:
+    """Access の CurrentDb / DoCmd.RunSQL の代わり。VBART_DB でファイルを指定できる。"""
+
+    def __init__(self):
+        self._connection = None
+
+    def _open(self):
+        if self._connection is None:
+            self._connection = sqlite3.connect(os.environ.get("VBART_DB", ":memory:"), isolation_level=None)
+        return self._connection
+
+    def execute(self, sql, *_):
+        self._open().execute(sql)
+
+    def openrecordset(self, sql, *_) -> Recordset:
+        return Recordset(self._open().execute(sql))
+
+
+xl = Workbook()
+db = Database()

@@ -1,0 +1,891 @@
+//! VBA(Excel・Access のマクロ)→ Python の最初の一歩。入力は書き出した標準モジュール(.bas・.cls・.vba)。
+//! 扱えない行は `NotImplementedError` にして報告する(黙って捨てない)。Excel の表はメモリ上の仮の表、Access の DB は SQLite。
+use regex::Regex;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const RUNTIME: &str = include_str!("templates/vbart.py");
+
+#[derive(Debug, Clone, PartialEq)]
+enum Tok {
+    Name(String),
+    Number(String),
+    Text(String),
+    Op(String),
+}
+
+fn lex(s: &str) -> Option<Vec<Tok>> {
+    let c: Vec<char> = s.chars().collect();
+    let (mut i, mut out) = (0, Vec::new());
+    while i < c.len() {
+        let ch = c[i];
+        if ch.is_whitespace() {
+            i += 1;
+        } else if ch == '"' {
+            let mut t = String::new();
+            i += 1;
+            loop {
+                if i >= c.len() {
+                    return None;
+                }
+                if c[i] == '"' {
+                    if c.get(i + 1) == Some(&'"') {
+                        t.push('"');
+                        i += 2;
+                        continue;
+                    }
+                    i += 1;
+                    break;
+                }
+                t.push(c[i]);
+                i += 1;
+            }
+            out.push(Tok::Text(t));
+        } else if ch.is_ascii_digit() || (ch == '.' && c.get(i + 1).is_some_and(char::is_ascii_digit)) {
+            let start = i;
+            while i < c.len() && (c[i].is_ascii_digit() || c[i] == '.') {
+                i += 1;
+            }
+            let n: String = c[start..i].iter().collect();
+            // 型を表す末尾の記号(10& 1.5# など)は落とす
+            if i < c.len() && "&#!@".contains(c[i]) {
+                i += 1;
+            }
+            out.push(Tok::Number(n));
+        } else if ch.is_alphabetic() || ch == '_' {
+            let start = i;
+            while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_') {
+                i += 1;
+            }
+            out.push(Tok::Name(c[start..i].iter().collect()));
+            if i < c.len() && "$%".contains(c[i]) {
+                i += 1;
+            }
+        } else {
+            let two: String = c[i..(i + 2).min(c.len())].iter().collect();
+            if ["<>", "<=", ">=", ":="].contains(&two.as_str()) {
+                out.push(Tok::Op(two));
+                i += 2;
+            } else if "+-*/\\^&=<>(),.!".contains(ch) {
+                out.push(Tok::Op(ch.to_string()));
+                i += 1;
+            } else {
+                return None;
+            }
+        }
+    }
+    Some(out)
+}
+
+/// コメントを除き、行継続(` _`)をつなぐ。(行番号, 本文)
+fn logical_lines(src: &str) -> Vec<(usize, String)> {
+    let mut out: Vec<(usize, String)> = Vec::new();
+    let mut pending: Option<(usize, String)> = None;
+    for (n, raw) in src.lines().enumerate() {
+        let mut quote = false;
+        let mut line = String::new();
+        for ch in raw.chars() {
+            if ch == '"' {
+                quote = !quote;
+            }
+            if ch == '\'' && !quote {
+                break;
+            }
+            line.push(ch);
+        }
+        let mut line = line.trim().to_string();
+        if line.eq_ignore_ascii_case("rem") || line.to_ascii_lowercase().starts_with("rem ") {
+            line.clear();
+        }
+        let (at, mut text) = match pending.take() {
+            Some((at, prefix)) => (at, prefix + " " + &line),
+            None => (n + 1, line),
+        };
+        if text.ends_with(" _") || text == "_" {
+            text.truncate(text.len() - 1);
+            pending = Some((at, text.trim_end().to_string()));
+        } else if !text.is_empty() {
+            out.push((at, text));
+        }
+    }
+    out.extend(pending);
+    out
+}
+
+const PY_RESERVED: &[&str] = &["and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield", "none", "true", "false", "vb", "xl", "db", "print"];
+
+/// 組み込み関数: VBA の名前(小文字)→ Python
+const BUILTINS: &[(&str, &str)] = &[
+    ("len", "vb.len_"), ("left", "vb.left"), ("right", "vb.right"), ("mid", "vb.mid"), ("ucase", "vb.ucase"), ("lcase", "vb.lcase"),
+    ("trim", "vb.trim"), ("instr", "vb.instr"), ("replace", "vb.replace"), ("cstr", "vb.cstr"), ("clng", "vb.clng"), ("cint", "vb.clng"),
+    ("cdbl", "vb.cdbl"), ("val", "vb.val"), ("int", "vb.int_"), ("abs", "vb.abs_"), ("split", "vb.split"), ("join", "vb.join"),
+    ("ubound", "vb.ubound"), ("lbound", "vb.lbound"), ("msgbox", "vb.msgbox"),
+];
+
+/// 名前の表。VBA は大文字と小文字を区別しないので、最初に出た書き方にそろえる。
+#[derive(Default, Clone)]
+struct Names(BTreeMap<String, String>);
+
+impl Names {
+    fn add(&mut self, name: &str) -> String {
+        let key = name.to_lowercase();
+        self.0.entry(key.clone()).or_insert_with(|| if PY_RESERVED.contains(&key.as_str()) { format!("{name}_") } else { name.to_string() }).clone()
+    }
+    fn get(&self, name: &str) -> Option<String> {
+        self.0.get(&name.to_lowercase()).cloned()
+    }
+}
+
+struct Scope<'a> {
+    globals: &'a Names,
+    locals: Names,
+    arrays: &'a BTreeSet<String>,
+    /// 今の Function の名前(小文字)
+    function: Option<String>,
+    with: Vec<String>,
+}
+
+impl Scope<'_> {
+    fn name(&mut self, raw: &str) -> String {
+        if let Some(n) = self.locals.get(raw).or_else(|| self.globals.get(raw)) {
+            return n;
+        }
+        self.locals.add(raw)
+    }
+}
+
+struct Parser<'a, 'b> {
+    t: Vec<Tok>,
+    i: usize,
+    s: &'a mut Scope<'b>,
+}
+
+impl Parser<'_, '_> {
+    fn peek_op(&self) -> Option<&str> {
+        match self.t.get(self.i) {
+            Some(Tok::Op(o)) => Some(o),
+            _ => None,
+        }
+    }
+    fn word(&self) -> Option<String> {
+        match self.t.get(self.i) {
+            Some(Tok::Name(n)) => Some(n.to_ascii_lowercase()),
+            _ => None,
+        }
+    }
+    fn eat(&mut self, op: &str) -> bool {
+        let hit = self.peek_op() == Some(op);
+        if hit {
+            self.i += 1;
+        }
+        hit
+    }
+    fn eat_word(&mut self, w: &str) -> bool {
+        let hit = self.word().as_deref() == Some(w);
+        if hit {
+            self.i += 1;
+        }
+        hit
+    }
+
+    fn expr(&mut self) -> Option<String> {
+        self.level(0)
+    }
+
+    /// 優先順位の低い順: Or / And / Not / 比較 / & / + - / Mod / \ / * / / 単項 - / ^
+    fn level(&mut self, n: usize) -> Option<String> {
+        match n {
+            0 | 1 => {
+                let (w, f) = if n == 0 { ("or", "vb.or_") } else { ("and", "vb.and_") };
+                let mut left = self.level(n + 1)?;
+                while self.eat_word(w) {
+                    left = format!("{f}({left}, {})", self.level(n + 1)?);
+                }
+                Some(left)
+            }
+            2 => {
+                if self.eat_word("not") {
+                    Some(format!("vb.not_({})", self.level(2)?))
+                } else {
+                    self.level(3)
+                }
+            }
+            3 => {
+                let mut left = self.level(4)?;
+                loop {
+                    let op = match self.peek_op() {
+                        Some("=") => "==",
+                        Some("<>") => "!=",
+                        Some("<") => "<",
+                        Some(">") => ">",
+                        Some("<=") => "<=",
+                        Some(">=") => ">=",
+                        _ => break,
+                    };
+                    self.i += 1;
+                    left = format!("({left} {op} {})", self.level(4)?);
+                }
+                Some(left)
+            }
+            4 => {
+                let mut left = self.level(5)?;
+                while self.eat("&") {
+                    left = format!("vb.cat({left}, {})", self.level(5)?);
+                }
+                Some(left)
+            }
+            5 => {
+                let mut left = self.level(6)?;
+                while let Some(op @ ("+" | "-")) = self.peek_op() {
+                    let op = op.to_string();
+                    self.i += 1;
+                    left = format!("({left} {op} {})", self.level(6)?);
+                }
+                Some(left)
+            }
+            6 => {
+                let mut left = self.level(7)?;
+                while self.eat_word("mod") {
+                    left = format!("vb.mod({left}, {})", self.level(7)?);
+                }
+                Some(left)
+            }
+            7 => {
+                let mut left = self.level(8)?;
+                while self.eat("\\") {
+                    left = format!("vb.idiv({left}, {})", self.level(8)?);
+                }
+                Some(left)
+            }
+            8 => {
+                let mut left = self.level(9)?;
+                while let Some(op @ ("*" | "/")) = self.peek_op() {
+                    let op = op.to_string();
+                    self.i += 1;
+                    left = format!("({left} {op} {})", self.level(9)?);
+                }
+                Some(left)
+            }
+            9 => {
+                if self.eat("-") {
+                    Some(format!("(-{})", self.level(9)?))
+                } else {
+                    self.level(10)
+                }
+            }
+            _ => {
+                let mut left = self.primary()?;
+                while self.eat("^") {
+                    left = format!("({left} ** {})", self.primary()?);
+                }
+                Some(left)
+            }
+        }
+    }
+
+    fn args(&mut self) -> Option<Vec<String>> {
+        let mut out = Vec::new();
+        if self.eat(")") {
+            return Some(out);
+        }
+        loop {
+            out.push(self.expr()?);
+            if self.eat(")") {
+                return Some(out);
+            }
+            if !self.eat(",") {
+                return None;
+            }
+        }
+    }
+
+    fn primary(&mut self) -> Option<String> {
+        let t = self.t.get(self.i)?.clone();
+        self.i += 1;
+        match t {
+            Tok::Number(n) => Some(n),
+            Tok::Text(s) => Some(py_string(&s)),
+            Tok::Op(o) if o == "(" => {
+                let e = self.expr()?;
+                self.eat(")").then(|| format!("({e})"))
+            }
+            Tok::Op(o) if o == "." => {
+                let target = self.s.with.last()?.clone();
+                self.i -= 1;
+                self.postfix(target)
+            }
+            Tok::Op(_) => None,
+            Tok::Name(n) => {
+                let low = n.to_ascii_lowercase();
+                let simple = match low.as_str() {
+                    "true" => Some("True"),
+                    "false" => Some("False"),
+                    "nothing" | "empty" | "null" => Some("None"),
+                    "vbcrlf" | "vbnewline" => Some("\"\\r\\n\""),
+                    "vblf" => Some("\"\\n\""),
+                    "vbtab" => Some("\"\\t\""),
+                    _ => None,
+                };
+                if let Some(v) = simple {
+                    return Some(v.to_string());
+                }
+                // Excel と Access の持ち物
+                let base = match low.as_str() {
+                    "cells" if self.eat("(") => format!("xl.cells({})", self.args()?.join(", ")),
+                    "range" if self.eat("(") => format!("xl.range({})", self.args()?.join(", ")),
+                    "worksheets" | "sheets" if self.eat("(") => format!("xl.sheet({})", self.args()?.join(", ")),
+                    "activesheet" | "thisworkbook" | "activeworkbook" => "xl".to_string(),
+                    "currentdb" => {
+                        if self.eat("(") && !self.eat(")") {
+                            return None;
+                        }
+                        "db".to_string()
+                    }
+                    _ => {
+                        let known = self.s.locals.get(&n).is_some() || self.s.globals.get(&n).is_some();
+                        let builtin = BUILTINS.iter().find(|b| b.0 == low).map(|b| b.1);
+                        let is_function = self.s.function.as_deref() == Some(low.as_str());
+                        let name = match builtin {
+                            Some(f) if !known => f.to_string(),
+                            _ => self.s.name(&n),
+                        };
+                        if self.eat("(") {
+                            let a = self.args()?;
+                            if self.s.arrays.contains(&low) {
+                                a.iter().fold(name, |acc, x| format!("{acc}[{x}]"))
+                            } else {
+                                format!("{name}({})", a.join(", "))
+                            }
+                        } else if is_function {
+                            "_result".to_string()
+                        } else {
+                            name
+                        }
+                    }
+                };
+                self.postfix(base)
+            }
+        }
+    }
+
+    /// `.Value` などの後ろに続く部分。分かるものだけ。
+    fn postfix(&mut self, mut base: String) -> Option<String> {
+        loop {
+            if self.eat("!") {
+                let Some(Tok::Name(f)) = self.t.get(self.i).cloned() else { return None };
+                self.i += 1;
+                base = format!("{base}.field({})", py_string(&f));
+                continue;
+            }
+            if !self.eat(".") {
+                return Some(base);
+            }
+            let Some(Tok::Name(m)) = self.t.get(self.i).cloned() else { return None };
+            self.i += 1;
+            base = match m.to_ascii_lowercase().as_str() {
+                "value" => format!("{base}.value"),
+                "eof" => format!("{base}.eof"),
+                "cells" if self.eat("(") => format!("{base}.cells({})", self.args()?.join(", ")),
+                "range" if self.eat("(") => format!("{base}.range({})", self.args()?.join(", ")),
+                "fields" if self.eat("(") => format!("{base}.field({})", self.args()?.join(", ")),
+                "openrecordset" if self.eat("(") => format!("{base}.openrecordset({})", self.args()?.join(", ")),
+                _ => return None,
+            };
+        }
+    }
+}
+
+fn py_string(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\r', "\\r").replace('\n', "\\n"))
+}
+
+fn expression(s: &mut Scope, text: &str) -> Option<String> {
+    let mut p = Parser { t: lex(text)?, i: 0, s };
+    let e = p.expr()?;
+    (p.i == p.t.len()).then_some(e)
+}
+
+/// 引用符とかっこの外にある `sep` で分ける。
+fn split_top(text: &str, sep: char) -> Vec<String> {
+    let (mut out, mut cur, mut quote, mut depth) = (Vec::new(), String::new(), false, 0i32);
+    for ch in text.chars() {
+        match ch {
+            '"' => quote = !quote,
+            '(' if !quote => depth += 1,
+            ')' if !quote => depth -= 1,
+            _ => {}
+        }
+        if ch == sep && !quote && depth == 0 {
+            out.push(std::mem::take(&mut cur).trim().to_string());
+        } else {
+            cur.push(ch);
+        }
+    }
+    out.push(cur.trim().to_string());
+    out
+}
+
+fn re(pattern: &str) -> Regex {
+    Regex::new(&format!("(?i)^{pattern}$")).expect("fixed pattern")
+}
+
+fn default_value(kind: &str) -> &'static str {
+    match kind.to_ascii_lowercase().as_str() {
+        "integer" | "long" | "byte" | "longlong" => "0",
+        "double" | "single" | "currency" => "0.0",
+        "string" => "\"\"",
+        "boolean" => "False",
+        _ => "None",
+    }
+}
+
+/// `x As Long`, `a(10) As String` の1つ分。(名前, 初期値の式, 配列か)
+fn declaration(s: &mut Scope, part: &str) -> Option<(String, String, bool)> {
+    let c = re(r"(\w+)[$%&#!]?\s*(\(([^)]*)\))?\s*(?:As\s+(?:New\s+)?([\w.]+))?").captures(part)?;
+    let name = s.locals.add(&c[1]);
+    let init = default_value(c.get(4).map_or("", |m| m.as_str()));
+    if c.get(2).is_none() {
+        return Some((name, init.to_string(), false));
+    }
+    let size = c[3].trim();
+    if size.is_empty() {
+        return Some((name, "[]".to_string(), true));
+    }
+    if size.contains(',') || size.to_ascii_lowercase().contains(" to ") {
+        return None;
+    }
+    let n = expression(s, size)?;
+    Some((name, format!("[{init}] * ({n} + 1)"), true))
+}
+
+/// 1つの文(ブロックを開かないもの)を Python の行にする。
+fn simple(s: &mut Scope, line: &str) -> Option<Vec<String>> {
+    if let Some(c) = re(r"(?:Dim|Static|Private|Public)\s+(.+)").captures(line) {
+        return split_top(&c[1], ',').iter().map(|p| declaration(s, p).map(|(n, v, _)| format!("{n} = {v}"))).collect();
+    }
+    if let Some(c) = re(r"Const\s+(\w+)(?:\s+As\s+\w+)?\s*=\s*(.+)").captures(line) {
+        let value = expression(s, &c[2])?;
+        let name = s.locals.add(&c[1]);
+        return Some(vec![format!("{name} = {value}")]);
+    }
+    if let Some(c) = re(r"Debug\.Print\b\s*(.*)").captures(line) {
+        let items: Option<Vec<String>> = split_top(&c[1], ';').iter().filter(|p| !p.is_empty()).map(|p| expression(s, p).map(|e| format!("vb.text({e})"))).collect();
+        let items = items?;
+        return Some(vec![if items.is_empty() { "print()".into() } else { format!("print({}, sep=\"\")", items.join(", ")) }]);
+    }
+    if let Some(c) = re(r"(?:DoCmd\.RunSQL|CurrentDb(?:\(\))?\.Execute)\s+(.+)").captures(line) {
+        let first = split_top(&c[1], ',').remove(0);
+        return Some(vec![format!("db.execute({})", expression(s, &first)?)]);
+    }
+    if let Some(c) = re(r"([\w.!]+)\.(MoveNext|Close)").captures(line) {
+        let target = expression(s, &c[1])?;
+        return Some(vec![format!("{target}.{}()", c[2].to_ascii_lowercase())]);
+    }
+    if let Some(c) = re(r"Exit\s+(Sub|Function)").captures(line) {
+        return Some(vec![if c[1].eq_ignore_ascii_case("Function") { "return _result".into() } else { "return".into() }]);
+    }
+    if re(r"(MsgBox)\b\s*[^=]*").is_match(line) && !line[6..].trim_start().starts_with('(') {
+        let a: Option<Vec<String>> = split_top(line[6..].trim(), ',').iter().map(|p| expression(s, p)).collect();
+        return Some(vec![format!("vb.msgbox({})", a?.join(", "))]);
+    }
+    // 代入: かっこと引用符の外にある最初の `=`
+    let line = Regex::new(r"(?i)^(?:Set|Let)\s+").expect("fixed pattern").replace(line, "").into_owned();
+    let parts = split_top(&line, '=');
+    if parts.len() >= 2 && !parts[0].is_empty() && !parts[0].ends_with(['<', '>']) {
+        let eq = line.find(&parts[0]).map(|p| p + parts[0].len())?;
+        let rest = line[eq..].trim_start().strip_prefix('=')?;
+        let left_ok = re(r"[\w.!]+\s*(\(.*\))?(\.\w+(\(.*\))?)*|\.\w+.*").is_match(&parts[0]);
+        if left_ok && !parts[0].contains(char::is_whitespace) || left_ok && parts[0].contains('(') {
+            let value = expression(s, rest)?;
+            if s.function.as_deref() == Some(parts[0].to_lowercase().as_str()) {
+                return Some(vec![format!("_result = {value}")]);
+            }
+            let target = expression(s, &parts[0])?;
+            if target.ends_with(')') {
+                return None;
+            }
+            return Some(vec![format!("{target} = {value}")]);
+        }
+    }
+    // 呼び出し: `Call f(a)`、`f a, b`、`f`
+    let call = Regex::new(r"(?i)^Call\s+").expect("fixed pattern").replace(&line, "").into_owned();
+    let c = re(r"(\w+)(\s*\(.*\)|\s+.+)?").captures(&call)?;
+    let known = s.globals.get(&c[1])?;
+    let rest = c.get(2).map_or("", |m| m.as_str()).trim();
+    let inner = if call.len() != line.len() { rest.strip_prefix('(').and_then(|r| r.strip_suffix(')')).unwrap_or(rest) } else { rest };
+    let args: Option<Vec<String>> = split_top(inner, ',').iter().filter(|p| !p.is_empty()).map(|p| expression(s, p)).collect();
+    Some(vec![format!("{known}({})", args?.join(", "))])
+}
+
+enum Block {
+    Plain(&'static str),
+    Select(String, bool),
+    DoUntilEnd,
+}
+
+struct Out {
+    lines: Vec<String>,
+    depth: usize,
+    /// 各段で文を出したか(空なら `pass`)
+    filled: Vec<bool>,
+}
+
+impl Out {
+    fn push(&mut self, text: &str) {
+        self.lines.push(format!("{}{text}", "    ".repeat(self.depth)));
+        if let Some(f) = self.filled.last_mut() {
+            *f = true;
+        }
+    }
+    fn open(&mut self, head: &str) {
+        self.push(head);
+        self.depth += 1;
+        self.filled.push(false);
+    }
+    fn close(&mut self) {
+        if self.filled.pop() == Some(false) {
+            self.lines.push(format!("{}pass", "    ".repeat(self.depth)));
+        }
+        self.depth = self.depth.saturating_sub(1);
+    }
+}
+
+/// `Exit For` / `Exit Do`。いちばん内側の繰り返しと種類が同じときだけ `break` にできる。
+fn exit_loop(blocks: &[Block], line: &str) -> Option<Vec<String>> {
+    let want_for = match line.to_ascii_lowercase().as_str() {
+        "exit for" => true,
+        "exit do" => false,
+        _ => return None,
+    };
+    let innermost = blocks.iter().rev().find_map(|b| match b {
+        Block::Plain("for") => Some(true),
+        Block::Plain("do") | Block::Plain("while") | Block::DoUntilEnd => Some(false),
+        _ => None,
+    });
+    (innermost == Some(want_for)).then(|| vec!["break".to_string()])
+}
+
+fn case_condition(s: &mut Scope, selector: &str, list: &str) -> Option<String> {
+    let parts: Option<Vec<String>> = split_top(list, ',')
+        .iter()
+        .map(|p| {
+            if let Some(c) = re(r"Is\s*(<=|>=|<>|=|<|>)\s*(.+)").captures(p) {
+                let op = match &c[1] {
+                    "=" => "==",
+                    "<>" => "!=",
+                    o => o,
+                }
+                .to_string();
+                Some(format!("{selector} {op} {}", expression(s, &c[2])?))
+            } else if let Some(c) = re(r"(.+?)\s+To\s+(.+)").captures(p) {
+                Some(format!("{} <= {selector} <= {}", expression(s, &c[1])?, expression(s, &c[2])?))
+            } else {
+                Some(format!("{selector} == {}", expression(s, p)?))
+            }
+        })
+        .collect();
+    Some(parts?.join(" or "))
+}
+
+pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, String)> {
+    let lines = logical_lines(src);
+    let head = re(r"(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?(Sub|Function)\s+(\w+)\s*(?:\((.*)\))?\s*(?:As\s+[\w.()]+)?");
+    // 先に、モジュールの名前(手続き・変数・配列)を集める
+    let (mut globals, mut arrays) = (Names::default(), BTreeSet::new());
+    let mut inside = false;
+    for (_, l) in &lines {
+        if let Some(c) = head.captures(l) {
+            globals.add(&c[2]);
+            inside = true;
+        } else if re(r"End\s+(Sub|Function)").is_match(l) {
+            inside = false;
+        }
+        let declared = re(r"(Dim|Static|Private|Public|Global|ReDim)\s+(?:Const\s+)?(.+)").captures(l);
+        if let Some(c) = declared.filter(|_| !head.is_match(l)) {
+            for part in split_top(&c[2], ',') {
+                let name: String = part.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                if part[name.len()..].trim_start().starts_with('(') {
+                    arrays.insert(name.to_lowercase());
+                }
+                if !inside && !name.is_empty() {
+                    globals.add(&name);
+                }
+            }
+        }
+    }
+    let procedures: BTreeSet<String> = lines.iter().filter_map(|(_, l)| head.captures(l).map(|c| c[2].to_lowercase())).collect();
+
+    let mut out = Out { lines: Vec::new(), depth: 0, filled: Vec::new() };
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut scope = Scope { globals: &globals, locals: Names::default(), arrays: &arrays, function: None, with: Vec::new() };
+    let mut body_start: Option<(usize, bool)> = None;
+    let mut assigned: BTreeSet<String> = BTreeSet::new();
+    let mut header_block = false;
+    let mut failures = 0;
+    for (n, line) in &lines {
+        let line = line.as_str();
+        let low = line.to_ascii_lowercase();
+        // クラスの書き出しにある見出し
+        if low.starts_with("version ") || low.starts_with("attribute ") || low.starts_with("option ") {
+            continue;
+        }
+        if low == "begin" {
+            header_block = true;
+        }
+        if header_block {
+            header_block = low != "end";
+            continue;
+        }
+        if let Some(c) = head.captures(line) {
+            let function = c[1].eq_ignore_ascii_case("function");
+            let name = globals.get(&c[2]).unwrap_or_else(|| c[2].to_string());
+            scope.locals = Names::default();
+            scope.function = function.then(|| c[2].to_lowercase());
+            let mut params = Vec::new();
+            for p in split_top(c.get(3).map_or("", |m| m.as_str()), ',').iter().filter(|p| !p.is_empty()) {
+                let p = Regex::new(r"(?i)^(?:(?:Optional|ByVal|ByRef|ParamArray)\s+)+").expect("fixed pattern").replace(p, "").into_owned();
+                if let Some(c) = re(r"(\w+)[$%&#!]?(?:\(\))?(?:\s+As\s+[\w.]+)?(?:\s*=\s*(.+))?").captures(&p) {
+                    let default = c.get(2).and_then(|d| expression(&mut scope, d.as_str()));
+                    let pname = scope.locals.add(&c[1]);
+                    params.push(match default {
+                        Some(d) => format!("{pname}={d}"),
+                        None => pname,
+                    });
+                }
+            }
+            out.push("");
+            out.push("");
+            out.open(&format!("def {name}({}):", params.join(", ")));
+            body_start = Some((out.lines.len(), function));
+            assigned.clear();
+            if function {
+                out.push("_result = None");
+            }
+            continue;
+        }
+        if re(r"End\s+(Sub|Function)").is_match(line) {
+            while out.depth > 1 {
+                out.close();
+            }
+            blocks.clear();
+            scope.with.clear();
+            if let Some((at, function)) = body_start.take() {
+                if function {
+                    out.push("return _result");
+                }
+                out.close();
+                if !assigned.is_empty() {
+                    out.lines.insert(at, format!("    global {}", assigned.iter().cloned().collect::<Vec<_>>().join(", ")));
+                }
+            }
+            scope.function = None;
+            scope.locals = Names::default();
+            continue;
+        }
+        let mut done = true;
+        if let Some(c) = re(r"If\s+(.+?)\s+Then").captures(line) {
+            match expression(&mut scope, &c[1]) {
+                Some(e) => out.open(&format!("if {e}:")),
+                None => {
+                    done = false;
+                    out.open("if True:");
+                }
+            }
+            blocks.push(Block::Plain("if"));
+        } else if let Some(c) = re(r"ElseIf\s+(.+?)\s+Then").captures(line) {
+            match expression(&mut scope, &c[1]) {
+                Some(e) => {
+                    out.close();
+                    out.open(&format!("elif {e}:"));
+                }
+                None => done = false,
+            }
+        } else if low == "else" {
+            out.close();
+            out.open("else:");
+        } else if let Some(c) = re(r"If\s+(.+?)\s+Then\s+(.+?)(?:\s+Else\s+(.+))?").captures(line) {
+            let cond = expression(&mut scope, &c[1]);
+            let yes = exit_loop(&blocks, &c[2]).or_else(|| simple(&mut scope, &c[2]));
+            let no = c.get(3).map(|m| exit_loop(&blocks, m.as_str()).or_else(|| simple(&mut scope, m.as_str())));
+            match (cond, yes, no) {
+                (Some(e), Some(yes), no) if !matches!(no, Some(None)) => {
+                    out.open(&format!("if {e}:"));
+                    yes.iter().for_each(|l| out.push(l));
+                    out.close();
+                    if let Some(Some(no)) = no {
+                        out.open("else:");
+                        no.iter().for_each(|l| out.push(l));
+                        out.close();
+                    }
+                }
+                _ => done = false,
+            }
+        } else if let Some(c) = re(r"For\s+Each\s+(\w+)\s+In\s+(.+)").captures(line) {
+            let v = scope.name(&c[1]);
+            match expression(&mut scope, &c[2]) {
+                Some(e) => out.open(&format!("for {v} in {e}:")),
+                None => {
+                    done = false;
+                    out.open("if True:");
+                }
+            }
+            blocks.push(Block::Plain("for"));
+        } else if let Some(c) = re(r"For\s+(\w+)\s*=\s*(.+?)\s+To\s+(.+?)(?:\s+Step\s+(.+))?").captures(line) {
+            let v = scope.name(&c[1]);
+            let a = expression(&mut scope, &c[2]);
+            let b = expression(&mut scope, &c[3]);
+            let step = c.get(4).map_or(Some("1".to_string()), |m| expression(&mut scope, m.as_str()));
+            match (a, b, step) {
+                (Some(a), Some(b), Some(step)) => out.open(&format!("for {v} in vb.span({a}, {b}, {step}):")),
+                _ => {
+                    done = false;
+                    out.open("if True:");
+                }
+            }
+            blocks.push(Block::Plain("for"));
+        } else if let Some(c) = re(r"(?:Do\s+(While|Until)|(While))\s+(.+)").captures(line) {
+            let until = c.get(1).is_some_and(|m| m.as_str().eq_ignore_ascii_case("until"));
+            match expression(&mut scope, &c[3]) {
+                Some(e) => out.open(&if until { format!("while not ({e}):") } else { format!("while {e}:") }),
+                None => {
+                    done = false;
+                    out.open("if True:");
+                }
+            }
+            blocks.push(Block::Plain(if c.get(2).is_some() { "while" } else { "do" }));
+        } else if low == "do" {
+            out.open("while True:");
+            blocks.push(Block::DoUntilEnd);
+        } else if let Some(c) = re(r"Loop\s+(While|Until)\s+(.+)").captures(line) {
+            match expression(&mut scope, &c[2]) {
+                Some(e) => {
+                    let test = if c[1].eq_ignore_ascii_case("until") { e } else { format!("not ({e})") };
+                    out.push(&format!("if {test}:"));
+                    out.push("    break");
+                }
+                None => done = false,
+            }
+            out.close();
+            blocks.pop();
+        } else if let Some(c) = re(r"Select\s+Case\s+(.+)").captures(line) {
+            let selector = format!("_case{n}");
+            match expression(&mut scope, &c[1]) {
+                Some(e) => out.push(&format!("{selector} = {e}")),
+                None => done = false,
+            }
+            blocks.push(Block::Select(selector, false));
+        } else if let Some(c) = re(r"Case\s+(.+)").captures(line) {
+            if let Some(Block::Select(selector, opened)) = blocks.last_mut() {
+                let (selector, first) = (selector.clone(), !*opened);
+                *opened = true;
+                if !first {
+                    out.close();
+                }
+                if c[1].eq_ignore_ascii_case("else") {
+                    out.open(if first { "if True:" } else { "else:" });
+                } else {
+                    let cond = case_condition(&mut scope, &selector, &c[1]);
+                    done = cond.is_some();
+                    out.open(&format!("{} {}:", if first { "if" } else { "elif" }, cond.unwrap_or_else(|| "False".into())));
+                }
+            } else {
+                done = false;
+            }
+        } else if low == "end select" {
+            if let Some(Block::Select(_, true)) = blocks.pop() {
+                out.close();
+            }
+        } else if low == "end if" || low == "next" || low.starts_with("next ") || low == "loop" || low == "wend" {
+            if matches!(blocks.pop(), Some(Block::DoUntilEnd) | Some(Block::Plain(_))) {
+                out.close();
+            } else {
+                done = false;
+            }
+        } else if low == "exit for" || low == "exit do" {
+            match exit_loop(&blocks, line) {
+                Some(v) => v.iter().for_each(|l| out.push(l)),
+                None => done = false,
+            }
+        } else if let Some(c) = re(r"With\s+(.+)").captures(line) {
+            match expression(&mut scope, &c[1]) {
+                Some(e) => scope.with.push(e),
+                None => {
+                    done = false;
+                    scope.with.push("None".into());
+                }
+            }
+        } else if low == "end with" {
+            scope.with.pop();
+        } else if out.depth == 0 && re(r"(Dim|Private|Public|Global|Const|Public\s+Const|Private\s+Const)\s+.+").is_match(line) {
+            // モジュールの変数と定数
+            let text = Regex::new(r"(?i)^(?:(?:Public|Private|Global)\s+)?(Const\s+)?").expect("fixed pattern").replace(line, "$1").into_owned();
+            let text = if text.to_ascii_lowercase().starts_with("const ") || text.to_ascii_lowercase().starts_with("dim ") { text } else { format!("Dim {text}") };
+            scope.locals = globals.clone();
+            match simple(&mut scope, &text) {
+                Some(v) => v.iter().for_each(|l| out.push(l)),
+                None => done = false,
+            }
+            scope.locals = Names::default();
+        } else {
+            match simple(&mut scope, line) {
+                Some(v) => {
+                    // 宣言でない代入がモジュールの変数なら global が要る
+                    let declares = re(r"(Dim|Static|Const)\s+.+").is_match(line);
+                    for l in &v {
+                        if let Some((target, _)) = l.split_once(" = ") {
+                            let key = target.to_lowercase();
+                            if !declares && !procedures.contains(&key) && globals.get(target).is_some() && scope.locals.get(target).is_none() {
+                                assigned.insert(target.to_string());
+                            }
+                        }
+                        out.push(l);
+                    }
+                }
+                None => done = false,
+            }
+        }
+        if !done {
+            failures += 1;
+            let shown = line.replace('\\', "/").replace('"', "'");
+            report.push(format!("{file}:{n}: 未対応の VBA(実行すると止まります): {shown}"));
+            out.push(&format!("raise NotImplementedError(\"VBA line {n}: {shown}\")"));
+        }
+    }
+    while out.depth > 0 {
+        out.close();
+    }
+    let mut text = format!("# pl2pl: {file} (VBA) から変換 / converted from VBA. 未対応 / unsupported: {failures}\nimport vbart as vb\nfrom vbart import db, xl\n");
+    text.push_str(&out.lines.join("\n"));
+    text.push('\n');
+    if let Some(main) = globals.get("main").filter(|_| procedures.contains("main")) {
+        text.push_str(&format!("\n\nif __name__ == \"__main__\":\n    {main}()\n"));
+    }
+    let stem = std::path::Path::new(file).file_stem().and_then(|s| s.to_str()).unwrap_or("module");
+    let stem: String = stem.chars().map(|c| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
+    let stem = if stem == "vbart" || stem.starts_with(|c: char| c.is_ascii_digit()) { format!("m_{stem}") } else { stem };
+    vec![(format!("{stem}.py"), text)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn py(src: &str) -> (String, Vec<String>) {
+        let mut r = Vec::new();
+        let out = convert(src, "m.bas", &mut r);
+        (out[0].1.clone(), r)
+    }
+
+    #[test]
+    fn expressions_and_blocks() {
+        let (p, r) = py("Sub Main()\n  Dim i As Long, s As String\n  For i = 1 To 3\n    If i Mod 2 = 0 Then s = s & i Else s = s & \"x\"\n  Next i\n  Debug.Print s\nEnd Sub\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
+        assert!(p.contains("for i in vb.span(1, 3, 1):") && p.contains("if (vb.mod(i, 2) == 0):") && p.contains("s = vb.cat(s, i)"), "{p}");
+    }
+
+    #[test]
+    fn unsupported_lines_are_reported_not_dropped() {
+        let (p, r) = py("Sub Main()\n  On Error GoTo fail\n  Range(\"A1\").Interior.Color = 1\nEnd Sub\n");
+        assert_eq!(r.len(), 2, "{r:?}\n{p}");
+        assert_eq!(p.matches("raise NotImplementedError").count(), 2);
+    }
+}
