@@ -38,8 +38,14 @@ impl Stack {
         if backend == "java" && (frontend != "none" || db != "none") {
             return Err("java は JDK だけのアプリです(frontend=none、db=none)。画面や DB は java-servlet を選んでください。/ java is a JDK-only app (frontend=none, db=none); choose java-servlet for pages or a database.".into());
         }
-        if (backend == "java-servlet") != servlet_frontend {
-            return Err("java-servlet の frontend は jsp か react-ts です(この 2 つは java-servlet 専用)。/ java-servlet takes jsp or react-ts, and those two are only for java-servlet.".into());
+        if backend == "java-servlet" && !servlet_frontend {
+            return Err("java-servlet の frontend は jsp か react-ts です。/ java-servlet takes jsp or react-ts.".into());
+        }
+        if frontend == "jsp" && backend != "java-servlet" {
+            return Err("jsp は java-servlet 専用です。/ jsp is only for java-servlet.".into());
+        }
+        if frontend == "react-ts" && !matches!(backend, "java-servlet" | "rust-axum" | "rust-poem" | "fastapi" | "rfastapi") {
+            return Err("react-ts は java-servlet・rust-axum・rust-poem・fastapi・rfastapi で選べます(RPoem・RPoRea は rust-wasm か none)。/ react-ts is available for java-servlet, rust-axum, rust-poem, fastapi and rfastapi (RPoem and RPoRea take rust-wasm or none).".into());
         }
         if wasm_only && frontend == "bootstrap-ts" {
             return Err("rpoem / rporea は Bootstrap・TypeScript を使わない設計ですので、ご選択できません(rust-wasm か none を選んでください)。/ RPoem and RPoRea do not use Bootstrap or TypeScript by design, so they cannot be selected (choose rust-wasm or none).".into());
@@ -325,6 +331,16 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
             put("web/app.ts", TS);
             put("web/app.js", JS); // tsc が無くても動くよう、同じ中身の素の JS も置く
             put("web/tsconfig.json", TSCONFIG);
+        }
+        "react-ts" => {
+            // React の画面は frontend/ で組み立てて web/ へ出力する。組み立てる前は案内を表示する
+            put("frontend/index.html", include_str!("templates/react/index.html"));
+            put("frontend/src/main.tsx", include_str!("templates/react/main.tsx"));
+            put("frontend/src/App.tsx", include_str!("templates/react/App.tsx"));
+            put("frontend/vite.config.ts", include_str!("templates/react/vite.config.ts"));
+            put("frontend/package.json", include_str!("templates/javaweb/package.json"));
+            put("frontend/tsconfig.json", include_str!("templates/javaweb/tsconfig.json"));
+            put("web/index.html", "<!doctype html>\n<meta charset=\"utf-8\">\n<p>画面は未ビルドです。<code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code> を実行してください。<br>The page is not built yet: run the command above.</p>\n");
         }
         "rust-wasm" => {
             let html = HTML.replace("<script src=\"app.js\"></script>", "<script type=\"module\" src=\"app.js\"></script>").replace("  <link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/bootstrap@5/dist/css/bootstrap.min.css\">\n", "").replace("<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/bootstrap@5/dist/css/bootstrap.min.css\">\n", "");
@@ -724,6 +740,7 @@ pub fn write_cobol_readme(out: &Path, s: &Stack) {
         "go" => "sh build.sh\ngo run .",
         _ => "cargo run --release",
     };
+    let start = if s.frontend == "react-ts" { format!("(cd frontend && npm install && npm run build)\n{start}") } else { start.to_string() };
     let needs = match s.backend.as_str() {
         "rpoem" => "\n- 依存の場所 / dependency location: `RPOEM_DIR`(生成時の指定、既定 `../RPoem`)",
         "rporea" => "\n- 依存の場所 / dependency location: `RPOREA_DIR`(生成時の指定、既定 `../RPoRea`)",
@@ -972,6 +989,18 @@ fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn react_pages_for_rust_and_python() {
+        for backend in ["rust-axum", "rust-poem", "fastapi", "rfastapi"] {
+            let d = std::env::temp_dir().join(format!("pl2pl-react-{backend}-{}", std::process::id()));
+            std::fs::create_dir_all(&d).unwrap();
+            scaffold(&d, &Stack::new(backend, Some("react-ts"), None).unwrap());
+            assert!(d.join("frontend/src/App.tsx").is_file() && d.join("web/index.html").is_file(), "{backend}");
+            std::fs::remove_dir_all(&d).ok();
+        }
+        assert!(Stack::new("rpoem", Some("react-ts"), None).is_err() && Stack::new("rust-axum", Some("jsp"), None).is_err());
+    }
 
     #[test]
     fn ruby_and_perl_scripts_are_bridged() {

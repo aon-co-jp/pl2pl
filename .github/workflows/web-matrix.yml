@@ -86,6 +86,11 @@ jobs:
           export PATH="$HOME/bin:$PATH"
           java -version 2>&1 | head -1; mvn -v | head -1; node --version
           PL2PL="$HOME/bin/pl2pl" bash pl2pl/scripts/matrix-java-web.sh
+      - name: React(TypeScript)の画面(axum・Poem・FastAPI)
+        if: success() || failure()
+        run: |
+          export PATH="$HOME/bin:$HOME/venv/bin:$PATH"
+          PL2PL="$HOME/bin/pl2pl" UVICORN="$HOME/venv/bin/uvicorn" CARGO_TARGET_DIR="$RUNNER_TEMP/matrix-target" bash pl2pl/scripts/matrix-react.sh
       - name: DB 指定と画面なしの組み合わせ
         if: success() || failure()
         run: |
