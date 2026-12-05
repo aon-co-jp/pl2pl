@@ -104,6 +104,12 @@ jobs:
           export PATH="$HOME/bin:$PATH"
           composer --version | head -1
           PL2PL="$HOME/bin/pl2pl" COBOL_TO="$HOME/bin/cobol_to" bash pl2pl/scripts/matrix-laravel.sh
+      - name: Python の EXEC SQL を DATABASE_URL の接続で実行
+        if: success() || failure()
+        run: |
+          export PATH="$HOME/bin:$PATH"
+          "$HOME/venv/bin/pip" install --quiet "sqlalchemy>=2,<3"
+          PL2PL="$HOME/bin/pl2pl" PYTHON="$HOME/venv/bin/python" bash pl2pl/scripts/matrix-python-db.sh
       - name: DB 指定と画面なしの組み合わせ
         if: success() || failure()
         run: |

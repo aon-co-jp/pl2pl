@@ -302,6 +302,10 @@ const PY_REQUIREMENTS: &str = "fastapi>=0.115,<1\nuvicorn>=0.30,<1\nopentelemetr
 
 const PY_MAIN: &str = include_str!("templates/fastapi_main.py");
 
+/// `--db` を指定した Python の出力: EXEC SQL を DATABASE_URL の接続へつなぐ。
+const PY_DB: &str = include_str!("templates/python_db.py");
+const PY_DB_TAIL: &str = "\n# DB(--db): DATABASE_URL を設定すると EXEC SQL はその接続を使う\nimport sqldb\nfrom app import PROGRAMS\n\nif sqldb.install(PROGRAMS.values()):\n    _run_without_db = run_program\n\n    def run_program(data: dict) -> dict:\n        with sqldb.unit():\n            return _run_without_db(data)\n";
+
 /// 固定した版の一覧に、変換元が足した他の依存を引き継ぐ。
 fn python_requirements(current: &str, database: &str) -> String {
     let base = format!("{PY_REQUIREMENTS}{database}");
@@ -369,7 +373,11 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         let extra = crate::db::get(&s.db).map_or("", |d| d.python.0);
         let cur = std::fs::read_to_string(out.join("requirements.txt")).unwrap_or_default();
         put("requirements.txt", &python_requirements(&cur, extra));
-        let main = if s.backend == "rfastapi" { format!("{PY_MAIN}{RFASTAPI_TAIL}") } else { PY_MAIN.to_string() };
+        let mut main = if s.backend == "rfastapi" { format!("{PY_MAIN}{RFASTAPI_TAIL}") } else { PY_MAIN.to_string() };
+        if s.db != "none" {
+            put("sqldb.py", PY_DB);
+            main.push_str(PY_DB_TAIL);
+        }
         put("main.py", &main);
         return n;
     }
