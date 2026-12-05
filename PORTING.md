@@ -4300,3 +4300,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、MySQL 系の TLS、TIME などほかの型、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: TLS for the MySQL family, other types such as TIME, and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 MySQL 系の暗号化接続(Rust の出力) / TLS for the MySQL family in Rust output
+
+**日本語**
+- `--db mysql|mariadb|tidb` の Rust の出力で、`DATABASE_URL` の末尾に `?sslmode=require`(`ssl-mode=REQUIRED` も可)を付けると暗号化して接続します。証明書と名前を必ず確かめます。指定が無いか `disable` なら、これまでどおり暗号化しません。それ以外の指定(`prefer` など)はエラーにします。
+- CI で確認: rust-axum の出力を、本物の MySQL 8.4 と MariaDB 11.4(暗号化必須)に接続。信頼する証明書では見本が正しく動き、信頼しないと証明書の検証で拒否されました。
+- データベース6種の実行比較(Python・Laravel・Java・rust-axum・Go)は、`82b6010` で全て成功。TiDB の1回目は Maven の部品の取得失敗で止まり、再実行で成功しました。
+- 注意: `go`・`rpoem` などで同じ Rust の部品を使う出力も、Linux のビルドに OpenSSL の開発用ファイルが必要になりました。
+- 未確認: TiDB の暗号化接続、rust-axum 以外の出力の暗号化接続、自己署名証明書を Windows で指定する方法、aruaru-db。
+
+**English**
+- With `--db mysql|mariadb|tidb`, the Rust output encrypts the connection when `DATABASE_URL` ends with `?sslmode=require` (`ssl-mode=REQUIRED` also works) and always verifies the certificate and name. Without it, or with `disable`, the connection stays unencrypted as before. Other values such as `prefer` are rejected.
+- Verified in CI: the rust-axum output against real MySQL 8.4 and MariaDB 11.4 requiring TLS. With the trusted certificate the sample runs correctly; without it the connection is refused by certificate verification.
+- The comparison on six databases (Python, Laravel, Java, rust-axum, Go) passes at `82b6010`. The first TiDB run stopped on a Maven download failure and passed on rerun.
+- Note: building any Rust output that uses this part (including `go` and `rpoem`) on Linux now needs the OpenSSL development files.
+- Unverified: TLS with TiDB, TLS in outputs other than rust-axum, how to trust a self-signed certificate on Windows, and aruaru-db.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、ほかの型(TIME など)への対応と aruaru-db の確認です。期限は 2026-12-05 19:00。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next candidates: other column types (TIME etc.) and checking aruaru-db. Deadline 2026-12-05 19:00. Verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
