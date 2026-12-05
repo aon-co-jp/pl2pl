@@ -3727,3 +3727,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は int の引数と path の引数が重なるルートの確認。残る未対応は Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check routes where int and path parameters overlap. Still open: converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
+
+
+## 2026-12-05 `pl2pl ir`: int の引数と path の引数が重なるルートを修正 / `pl2pl ir`: overlapping int and path routes fixed
+
+**日本語**
+- 不具合: `/files/<int:n>` と `/files/<path:p>` があると、`/files/abc` が FastAPI 出力では 422 になり、Go の骨組みでは int のルートに一致していた。
+- 修正: `.py` の入力の int の条件を保つ。FastAPI は `{n:int}`、Go は数字だけに一致する `{n#}`。数字の条件があるルートを、同じ形の条件なしより先に並べる。
+- 実測(WSL、実 FastAPI と Go): `/files/7` は int、`/files/abc` と `/files/-1` は path のルート。`scripts/matrix-ir-fastapi.sh`(13件)、`scripts/matrix-ir.sh`、`cargo test`(Windows)が成功。直前の「int と path の重なりは未確認」はこれで解消。
+- 制限: `float`・`uuid` の条件は保たない。Python 以外の入力の int の条件(ASP.NET など)も保たない。
+
+**English**
+- Bug: with `/files/<int:n>` and `/files/<path:p>`, `/files/abc` gave 422 in the FastAPI output and matched the int route in the Go skeleton.
+- Fix: int constraints from `.py` input are kept: `{n:int}` for FastAPI, and `{n#}` (digits only) for Go. Routes with the constraint come before same-shaped unconstrained ones.
+- Verified on WSL with real FastAPI and Go: `/files/7` hits the int route, `/files/abc` and `/files/-1` the path route. `scripts/matrix-ir-fastapi.sh` (13 cases), `scripts/matrix-ir.sh` and `cargo test` (Windows) pass. This resolves the earlier "int and path overlap unchecked".
+- Limits: `float` and `uuid` constraints are not kept, nor int constraints from non-Python input (ASP.NET and others).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残る未対応は float・uuid の条件、Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Still open: float and uuid constraints, converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
