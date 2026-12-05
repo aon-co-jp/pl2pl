@@ -235,7 +235,17 @@ fn main() {
                 kintone::scan(&name, &util::read(p), &mut found);
             }
         }
-        for (name, text) in kintone::outputs(&found) {
+        let jsons: Vec<(String, String)> = util::files(&input, &["json"])
+            .iter()
+            .filter(|(p, rel)| !rel.to_string_lossy().contains("node_modules") && std::fs::metadata(p).is_ok_and(|m| m.len() <= 4 * 1024 * 1024))
+            .map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p)))
+            .collect();
+        let mut outputs = kintone::outputs(&found);
+        if let Some((body, used)) = kintone::import_body(&jsons) {
+            println!("pl2pl kintone: {} → rkintone-import.json(RKintone の rkintone.Kintone/Import に渡せます / ready for RKintone)", used.join(", "));
+            outputs.push(("rkintone-import.json".to_string(), body));
+        }
+        for (name, text) in outputs {
             if let Err(e) = util::write(&out, Path::new(&name), &text) {
                 eprintln!("pl2pl kintone: 書き出せません {name}: {e}");
                 std::process::exit(1);

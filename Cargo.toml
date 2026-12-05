@@ -7,6 +7,7 @@ license = "MIT"
 
 [dependencies]
 regex = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 walkdir = "2"
 sha2 = "0.11"
 encoding_rs = "0.8"

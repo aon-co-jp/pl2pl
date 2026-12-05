@@ -1,6 +1,7 @@
 //! kintone のカスタマイズ用 JavaScript / TypeScript の解析。kintone には VBA やマクロは無く、カスタマイズは JavaScript。
 //! 使っているイベント・項目コード・API の呼び出しを一覧にし、RKintone のアプリ定義の下書きを作る。処理の中身は変換しない。
 use regex::Regex;
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
@@ -146,6 +147,31 @@ pub fn outputs(found: &Found) -> Vec<(String, String)> {
     out
 }
 
+/// kintone のフィールド定義の JSON(`app/form/fields` の応答)と、レコードの JSON があれば、
+/// RKintone の `rkintone.Kintone/Import` にそのまま渡せる本文を作る。定義が 1 つでなければ None。
+pub fn import_body(jsons: &[(String, String)]) -> Option<(String, Vec<String>)> {
+    let parsed: Vec<(&String, Value)> = jsons.iter().filter_map(|(n, t)| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok().map(|v| (n, v))).collect();
+    let definitions: Vec<&(&String, Value)> = parsed.iter().filter(|(_, v)| is_definition(v)).collect();
+    let [(name, definition)] = definitions.as_slice() else {
+        return None;
+    };
+    let mut used = vec![(*name).clone()];
+    let mut body = serde_json::json!({ "name": "imported", "definition": definition });
+    let records: Vec<(&&String, &Value)> = parsed
+        .iter()
+        .filter_map(|(n, v)| v.get("records").filter(|r| r.as_array().is_some_and(|a| a.iter().all(Value::is_object))).map(|r| (n, r)))
+        .collect();
+    if let [(name, list)] = records.as_slice() {
+        used.push((**name).clone());
+        body["records"] = (*list).clone();
+    }
+    Some((format!("{body:#}\n"), used))
+}
+
+fn is_definition(v: &Value) -> bool {
+    v.get("properties").and_then(Value::as_object).is_some_and(|p| !p.is_empty() && p.values().all(|f| f.get("type").is_some_and(Value::is_string) && f.get("code").is_some_and(Value::is_string)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,5 +187,21 @@ mod tests {
         assert!(f.fields["件名"].contains("a.js:5"));
         let out = outputs(&f);
         assert!(out[0].1.contains("\"code\": \"件名\"") && out[1].1.contains("kintone.proxy"));
+    }
+
+    #[test]
+    fn definition_json_becomes_an_import_body() {
+        let file = |n: &str, t: &str| (n.to_string(), t.to_string());
+        let jsons = vec![
+            file("package.json", r#"{"name":"x","properties":{}}"#),
+            file("fields.json", r#"{"properties":{"件名":{"code":"件名","type":"SINGLE_LINE_TEXT"}}}"#),
+            file("records.json", r#"{"records":[{"件名":{"value":"a"}}]}"#),
+        ];
+        let (body, used) = import_body(&jsons).unwrap();
+        let v: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(used, ["fields.json", "records.json"]);
+        assert_eq!(v["records"][0]["件名"]["value"], "a");
+        assert_eq!(v["definition"]["properties"]["件名"]["type"], "SINGLE_LINE_TEXT");
+        assert!(import_body(&jsons[..1]).is_none());
     }
 }
