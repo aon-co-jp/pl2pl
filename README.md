@@ -4153,3 +4153,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、TIME などほかの型、PostgreSQL 系の TLS 接続、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: other types such as TIME, TLS for the PostgreSQL family, and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Rust の PostgreSQL 出力が暗号化(TLS)接続に対応 / TLS for Rust PostgreSQL output
+
+**日本語**
+- Rust と Go の PostgreSQL 系の出力が TLS に対応した(`postgres-native-tls`)。`sslmode` に従い、TLS を使うときは証明書と名前を必ず確かめる。直前の記録の「通信は暗号化なし」はこれで古くなった。
+- 実測(CI): 使い捨ての認証局で署名したサーバーに `sslmode=require` でつなぎ、認証局を指定すると見本が成功し、指定しないと証明書の検証で失敗する(SQLCODE -1)。6種の DB の30通りも見本8本がすべて一致。
+- 注意: Linux のビルドには OpenSSL の開発用ファイルが必要。TLS を持つサーバーが自己署名の場合は、認証局を指定するか `sslmode=disable` にする。確認は rust-axum と PostgreSQL 17 のみ。
+
+**English**
+- Rust and Go output on the PostgreSQL family now supports TLS (`postgres-native-tls`). It follows `sslmode`, and whenever TLS is used the certificate and name are verified. This supersedes the earlier "unencrypted" note.
+- Measured in CI: connecting with `sslmode=require` to a server signed by a throwaway CA, the sample succeeds when the CA is trusted and fails certificate verification (SQLCODE -1) when it is not. All 30 combinations on six databases also match on 8 samples.
+- Note: building on Linux needs the OpenSSL development files. For a server with a self-signed certificate, trust its CA or use `sslmode=disable`. Only rust-axum with PostgreSQL 17 was checked for TLS.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、MySQL 系の TLS、TIME などほかの型、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: TLS for the MySQL family, other types such as TIME, and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
