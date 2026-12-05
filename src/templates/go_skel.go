@@ -22,7 +22,7 @@ var routes = []route{
 }
 
 // "{name}" を含む区切りは、空でない任意の 1 区切りに一致します。
-// "{name...}" は 1 区切り以上、"{name*...}" は 0 区切り以上に一致します(1 つのパスに 1 つまで)。
+// "{name#}" は数字だけの 1 区切り、"{name...}" は 1 区切り以上、"{name*...}" は 0 区切り以上に一致します(1 つのパスに 1 つまで)。
 // path は符号化されたままのパス。区切ってから復号するので、%2F は区切りになりません。
 func matches(pattern, path string) bool {
 	p, s := strings.Split(pattern, "/"), strings.Split(path, "/")
@@ -49,6 +49,9 @@ func matches(pattern, path string) bool {
 		}
 		segment, err := url.PathUnescape(part)
 		if err != nil {
+			return false
+		}
+		if strings.HasSuffix(p[i], "#}") && strings.Trim(segment, "0123456789") != "" {
 			return false
 		}
 		if strings.Contains(p[i], "{") {

@@ -1,5 +1,6 @@
 # URL and the status the FastAPI output must return (scripts/matrix-ir-fastapi.sh)
 /files/7 501
+/files/abc 501
 /files/a/b/c 501
 /docs/a/b/raw 501
 /docs/raw 404

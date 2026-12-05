@@ -314,7 +314,7 @@ def {}({}):
 pub fn to_fastapi(eps: &[Endpoint]) -> String {
     // 雛形の中の名前は、ルートの関数名に使わせない
     let mut used: Vec<String> = ["app", "guard", "todo", "FastAPI", "Request", "JSONResponse", "MAX_BODY"].map(String::from).to_vec();
-    let mut routes: Vec<((bool, usize), String)> = vec![];
+    let mut routes: Vec<((bool, usize, usize), String)> = vec![];
     for e in eps.iter().filter(|e| ["get", "post", "put", "patch", "delete"].contains(&e.verb.as_str())) {
         let name = unique_name(&e.name, &mut used);
         let text = match &e.body {
@@ -331,7 +331,7 @@ pub fn to_fastapi(eps: &[Endpoint]) -> String {
         };
         // 複数の区切りに一致するルートは最後に登録する
         let path = crate::ir_skel::fastapi_path(e);
-        routes.push(((path.contains(":path}"), path.matches('{').count()), text));
+        routes.push((crate::ir_skel::route_order(&path), text));
     }
     routes.sort_by_key(|r| r.0);
     include_str!("templates/fastapi_ir.py").to_string() + &routes.into_iter().map(|r| r.1).collect::<String>()
@@ -400,8 +400,8 @@ public class S extends HttpServlet {
     fn fastapi_backend() {
         let eps = vec![ep("get", "/u/{int:id}", "show", "a.py", 3), ep("post", "/u", "show", "a.py", 9), ep("delete", "/x", "9bad-name", "a.py", 12), ep("get", "/l", "lambda", "a.py", 15)];
         let f = to_fastapi(&eps);
-        assert!(f.find("@app.get(\"/l\")").unwrap() < f.find("@app.get(\"/u/{id}\")").unwrap() && f.contains("return todo(\"a.py:3\")"), "{f}");
-        assert!(f.contains("@app.get(\"/u/{id}\")") && f.contains("def show(id: int):") && f.contains("def show_2():") && f.contains("def route_9bad_name():") && f.contains("def lambda_():"), "{f}");
+        assert!(f.find("@app.get(\"/l\")").unwrap() < f.find("@app.get(\"/u/{id:int}\")").unwrap() && f.contains("return todo(\"a.py:3\")"), "{f}");
+        assert!(f.contains("@app.get(\"/u/{id:int}\")") && f.contains("def show(id: int):") && f.contains("def show_2():") && f.contains("def route_9bad_name():") && f.contains("def lambda_():"), "{f}");
     }
 
     #[test]
