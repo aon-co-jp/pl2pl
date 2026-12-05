@@ -4134,3 +4134,26 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、aruaru-db の比較条件(数値と `<`)、`NULL`、`SUM` の修正と、同じ見本での再確認です。期限は 2026-12-05 19:00。実測してから完了、VPS に負荷をかけない、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Next: fix aruaru-db comparisons (numbers and `<`), `NULL` and `SUM`, and recheck with the same samples. Deadline 2026-12-05 19:00. Verify before claiming done, no load on the VPS, no secrets, no new REST, accepting licence terms needs the user's explicit permission, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
+
+
+## 2026-12-05 VBA の変換(第1段)と RKintone の新設 / VBA conversion (first step) and the new RKintone
+
+**日本語**
+- 追加: `pl2pl vba2py <dir|file> --out <dir>`。書き出した Excel・Access の VBA(`.bas`・`.cls`・`.vba`)を Python にします。Sub/Function、If、For、For Each、Do、While、Select Case、With、配列(1次元)、主な文字列と数値の関数に対応。Excel の `Cells`・`Range`(1マス)はメモリ上の仮の表、Access の `CurrentDb`・`DoCmd.RunSQL`・レコードセットは SQLite です。
+- 扱えない行は `NotImplementedError` にしてレポートに出します(`On Error`、範囲の指定、書式、フォームなど)。
+- 確認(Windows): 見本1本の出力が、VBA の規則から求めた期待値と一致(`tests/vba_e2e.rs`)。本物の Excel・Access との比較はしていません。`.xlsm`・`.accdb` を直接は読みません(VBE から書き出してください)。`Debug.Print` の数値の前後の空白は再現しません。
+- kintone には VBA やマクロの機能はなく、カスタマイズは JavaScript です。kintone の変換は未着手です。
+- 新設: [RKintone](https://github.com/aon-co-jp/RKintone)(Rust 製の業務アプリ用データベース、公開、MIT/Apache-2.0、サイボウズとは無関係)。v0.1.0 はアプリ・項目・レコードの Connect API と簡単な画面。CI(Linux・Windows)成功、ブラウザで登録を確認。VPS には clone だけで、サービスは起動していません。
+- 未着手: jQuery の追加、Next.js・Nuxt.js・Nest.js への出力、Java 以外の追加の組み合わせ。
+
+**English**
+- Added `pl2pl vba2py <dir|file> --out <dir>`: converts exported Excel and Access VBA (`.bas`, `.cls`, `.vba`) to Python. Sub/Function, If, For, For Each, Do, While, Select Case, With, one-dimensional arrays and the main string and number functions. Excel `Cells` and single-cell `Range` use an in-memory sheet; Access `CurrentDb`, `DoCmd.RunSQL` and recordsets use SQLite.
+- Unsupported lines (`On Error`, ranges, formatting, forms and so on) raise `NotImplementedError` and are listed in the report.
+- Verified (Windows): one sample's output matches the values expected from VBA rules (`tests/vba_e2e.rs`). Not compared with real Excel or Access. `.xlsm` and `.accdb` are not read directly (export the modules from the VBE). The spaces `Debug.Print` puts around numbers are not reproduced.
+- kintone has no VBA or macro feature; it is customised with JavaScript. kintone conversion is not started.
+- New: [RKintone](https://github.com/aon-co-jp/RKintone), a business-app database in Rust (public, MIT/Apache-2.0, unaffiliated with Cybozu). v0.1.0 offers apps, fields and records over a Connect API plus a small page. CI passes on Linux and Windows; adding a record was checked in a browser. The VPS only has a clone; no service runs.
+- Not started: adding jQuery, and output to Next.js, Nuxt.js and Nest.js.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は pl2pl の jQuery・Next.js・Nuxt.js・Nest.js 対応、VBA の対応範囲の拡大、kintone のカスタマイズ JavaScript の解析、RKintone の利用者と権限や CSV 取り込み。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: jQuery, Next.js, Nuxt.js and Nest.js in pl2pl, wider VBA coverage, analysing kintone customisation JavaScript, and users, permissions and CSV import in RKintone. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
