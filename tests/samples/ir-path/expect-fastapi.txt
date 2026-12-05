@@ -1,0 +1,14 @@
+# URL and the status the FastAPI output must return (scripts/matrix-ir-fastapi.sh)
+/files/7 501
+/files/a/b/c 501
+/docs/a/b/raw 501
+/docs/raw 404
+/static/a/b 501
+# FastAPI redirects to /static/ (redirect_slashes), where the path parameter may be empty
+/static 307
+/v/a/b 501
+/spring/x/y 501
+/springx 404
+/one/a/info 501
+/one/a/b/info 404
+/cap/p/q 501

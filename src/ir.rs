@@ -285,7 +285,8 @@ pub fn unique_name(raw: &str, used: &mut Vec<String>) -> String {
 
 /// 出力側 3(共通): 1 本のルートを FastAPI の関数にする。PHP 変換もこれを通る。
 pub fn emit_fastapi_route(e: &Endpoint, fname: &str) -> String {
-    let (path, ps) = split_params(&e.path);
+    let ps = split_params(&e.path).1;
+    let path = crate::ir_skel::fastapi_path(e);
     let mut args: Vec<String> = if e.params.is_empty() { ps.iter().map(|(p, t)| format!("{p}: {}", match *t { "integer" => "int", "number" => "float", _ => "str" })).collect() } else { e.params.clone() };
     if args.is_empty() && e.params.is_empty() {
         args = vec![];
@@ -313,13 +314,14 @@ def {}({}):
 pub fn to_fastapi(eps: &[Endpoint]) -> String {
     // 雛形の中の名前は、ルートの関数名に使わせない
     let mut used: Vec<String> = ["app", "guard", "todo", "FastAPI", "Request", "JSONResponse", "MAX_BODY"].map(String::from).to_vec();
-    let mut routes: Vec<(usize, String)> = vec![];
+    let mut routes: Vec<((bool, usize), String)> = vec![];
     for e in eps.iter().filter(|e| ["get", "post", "put", "patch", "delete"].contains(&e.verb.as_str())) {
         let name = unique_name(&e.name, &mut used);
         let text = match &e.body {
             Body::Python(_) => emit_fastapi_route(e, &name),
             Body::Todo(why) => {
-                let (path, ps) = split_params(&e.path);
+                let ps = split_params(&e.path).1;
+                let path = crate::ir_skel::fastapi_path(e);
                 // Python の引数名にできないパス引数は、関数の引数にしない
                 let args: Vec<String> = ps.iter().filter(|(p, _)| unique_name(p, &mut vec![]) == *p).map(|(p, t)| format!("{p}: {}", match *t { "integer" => "int", "number" => "float", _ => "str" })).collect();
                 let place: String = format!("{}:{}", e.source, e.line).chars().filter(|c| !c.is_control()).collect();
@@ -327,7 +329,9 @@ pub fn to_fastapi(eps: &[Endpoint]) -> String {
                 format!("\n\n@app.{}({})\ndef {name}({}):\n    # TODO(pl2pl): 本体は未変換です({why})\n    return todo({})\n", e.verb, q(&path), args.join(", "), q(&place))
             }
         };
-        routes.push((split_params(&e.path).0.matches('{').count(), text));
+        // 複数の区切りに一致するルートは最後に登録する
+        let path = crate::ir_skel::fastapi_path(e);
+        routes.push(((path.contains(":path}"), path.matches('{').count()), text));
     }
     routes.sort_by_key(|r| r.0);
     include_str!("templates/fastapi_ir.py").to_string() + &routes.into_iter().map(|r| r.1).collect::<String>()

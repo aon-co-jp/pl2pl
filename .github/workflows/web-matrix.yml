@@ -77,6 +77,9 @@ jobs:
       - name: ir の Go の骨組み
         if: success() || failure()
         run: PL2PL="$HOME/bin/pl2pl" bash pl2pl/scripts/matrix-ir.sh
+      - name: ir の FastAPI 出力のワイルドカード
+        if: success() || failure()
+        run: PL2PL="$HOME/bin/pl2pl" UVICORN="$HOME/venv/bin/uvicorn" bash pl2pl/scripts/matrix-ir-fastapi.sh
       - name: DB 指定と画面なしの組み合わせ
         if: success() || failure()
         run: |
