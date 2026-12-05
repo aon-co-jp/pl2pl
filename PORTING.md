@@ -4153,3 +4153,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Go の SQLite の CI 確認。SQLite 以外の実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: check the Go SQLite CI step. Checks on real databases other than SQLite need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 12:45 Go の SQLite の CI 確認と区切り / Go SQLite verified in CI; end of this run
+
+**日本語**
+- `4f86e2c` の CI(test・web-matrix)が全手順成功。rust-axum・rust-poem・rpoem・rporea・go の5つで、SQL の見本7本と `hello` が Python 版と一致し、COMMIT した行だけが残った。
+- 12:55 を期限とした自動の繰り返しは、ここで終了。
+- 残り: SQLite 以外の実データベースの確認(利用者の許可が必要)、Java・PHP への他言語からの変換、Go の経路本体の移植、Reaxt の画面の対応範囲の拡大。
+
+**English**
+- All CI steps (test and web-matrix) passed for `4f86e2c`. On rust-axum, rust-poem, rpoem, rporea and go the 7 SQL samples and `hello` match the Python output and only the committed row survives.
+- The automatic loop with the 12:55 deadline ends here.
+- Open: checks on real databases other than SQLite (needs the user's permission), converting other languages into Java and PHP, porting route bodies into Go output, and wider Reaxt page support.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残りは、SQLite 以外の実データベースの確認(許可が必要)、他言語から Java・PHP への変換、Go の経路本体の移植、Reaxt の画面の拡大です。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Open: checks on real databases other than SQLite (permission needed), converting other languages into Java and PHP, porting route bodies into Go output, and wider Reaxt pages. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
