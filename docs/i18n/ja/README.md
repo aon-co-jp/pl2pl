@@ -116,7 +116,7 @@ RFastAPI は **Mojo から使える仕様**を保ちます(Python の書き方�
 
 `--db` に指定できる名前: `mysql`・`mariadb`・`tidb`・`postgres`・`cockroachdb`・`yugabytedb`・`aruaru-db`・`redshift`・`sqlite`・`oracle`・`sqlserver`・`db2`・`snowflake`(`laravel` は `oracle`・`db2`・`snowflake` を除きます)。
 
-**確認した範囲**: `fastapi`・`laravel`・`java-servlet` は、PostgreSQL・MySQL・MariaDB・CockroachDB・TiDB・YugabyteDB に実際につないで、SQL の見本8本(日付・日時・小数の列を含む)の一致を確かめました(自動試験の中の使い捨てのデータベース。失敗したときの番号は、Java だけがデータベース固有の値になります)。Rust と Go の出力も、同じ6種と SQLite で確かめています(`rust-axum` と `go` で確認。PostgreSQL 系は暗号化なしの接続です)。ほかのデータベースは、設定や部品を用意するところまでです。Go・PHP などほかの言語から Java や PHP への変換はまだできません。
+**確認した範囲**: `fastapi`・`laravel`・`java-servlet` は、PostgreSQL・MySQL・MariaDB・CockroachDB・TiDB・YugabyteDB に実際につないで、SQL の見本8本(日付・日時・小数の列を含む)の一致を確かめました(自動試験の中の使い捨てのデータベース。失敗したときの番号は、Java だけがデータベース固有の値になります)。Rust と Go の出力も、同じ6種と SQLite で確かめています(`rust-axum` と `go` で確認。Rust と Go の PostgreSQL 系は、証明書を確かめる暗号化接続にも対応しています)。ほかのデータベースは、設定や部品を用意するところまでです。Go・PHP などほかの言語から Java や PHP への変換はまだできません。
 
 ## もっと知りたい方へ
 [LANGUAGES.md](../../LANGUAGES.md)(言語の一覧)/ [COMBINATIONS.md](../../COMBINATIONS.md)(組み合わせ)/ [DESIGN.md](../../DESIGN.md)(作者が書いた設計)/ [components/README.md](../../../components/README.md)(いっしょに入る部品)。
