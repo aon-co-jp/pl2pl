@@ -3965,3 +3965,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Laravel の CI 結果の確認、PHP・Laravel の React 画面、Python+FastAPI の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the Laravel CI result, React pages for PHP and Laravel, and wiring EXEC SQL in the Python FastAPI output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Laravel の出力の CI 確認 / CI result for the Laravel output
+
+**日本語**
+- `c312e45` の CI(test・web-matrix)が成功。PHP 8.3.6 と Laravel 13.45.0 で起動し、見本19本の応答が Python 版の出力と一致(SQL の7本は Laravel の SQLite 接続を使用)。`misc` は対象外。404・405・413・`nosniff` を確認。`composer audit` の指摘なし。直前の記録の「Laravel の起動は未確認」はこれで解消。
+- 未確認: SQLite 以外の実データベース。
+
+**English**
+- CI (test and web-matrix) passed for `c312e45`. With PHP 8.3.6 and Laravel 13.45.0 the app starts and 19 samples answer with the same output as Python (the 7 SQL samples go through Laravel's SQLite connection). `misc` is excluded. 404, 405, 413 and `nosniff` were checked; `composer audit` reported no advisories. This resolves "Laravel start unverified" in the previous note.
+- Unverified: real databases other than SQLite.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は PHP・Laravel の React 画面、Python+FastAPI の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: React pages for PHP and Laravel, and wiring EXEC SQL in the Python FastAPI output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
