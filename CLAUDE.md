@@ -4435,3 +4435,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は aruaru-db の `ORDER BY`・`NULL`・`SUM`、VBA の `On Error`、RKintone の画面からの CSV 操作と利用者の権限。本番の aruaru-db の入れ替えは利用者の許可があるまで行わない。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: `ORDER BY`, `NULL` and `SUM` in aruaru-db, `On Error` in VBA, CSV from the RKintone page and user permissions. Do not swap the production aruaru-db without the owner's permission. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
+
+
+## 2026-12-05 aruaru-db の ORDER BY 対応 / ORDER BY in aruaru-db
+
+**日本語**
+- aruaru-db に1列の `ORDER BY`(`ASC`・`DESC`)を追加して push しました。COBOL の SQL 見本の一致は9本中6本です。残りは `NULL`(`sql3`・`sql4`)と `SUM`(`sqltypes`)。
+- 本番の aruaru-db は入れ替えていません(利用者の許可待ち)。
+
+**English**
+- Added single-column `ORDER BY` (`ASC`, `DESC`) to aruaru-db and pushed. Six of nine COBOL SQL samples now match; the rest need `NULL` (`sql3`, `sql4`) and `SUM` (`sqltypes`).
+- The production aruaru-db is not swapped (waiting for the owner's permission).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は aruaru-db の `NULL` と `SUM`、VBA の `On Error`、RKintone の利用者の権限。本番の aruaru-db の入れ替えは利用者の許可があるまで行わない。実測してから完了、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: `NULL` and `SUM` in aruaru-db, `On Error` in VBA, user permissions in RKintone. Do not swap the production aruaru-db without the owner's permission. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
