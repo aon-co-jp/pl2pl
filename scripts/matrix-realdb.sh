@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# 本物のデータベースに対して、COBOL の EXEC SQL の見本を Python(FastAPI)と Laravel の出力で実行し、
+# SQLite の既定の実行と同じ出力になることを確かめる。見本ごとにデータベースの表を全部消す。
+# Run the COBOL EXEC SQL samples against a real database through the Python (FastAPI) and Laravel
+# outputs and compare with the default SQLite run. All tables are dropped before each sample.
+# env: DB (--db name), DATABASE_URL, DB_CONNECTION / DB_HOST / DB_PORT / DB_DATABASE / DB_USERNAME / DB_PASSWORD,
+#      PL2PL, COBOL_TO, PYTHON, WORK / needs: python3 (venv), php, composer, curl
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PL2PL=${PL2PL:-pl2pl}
+COBOL_TO=${COBOL_TO:-cobol_to}
+PYTHON=${PYTHON:-python3}
+WORK=${WORK:-$(mktemp -d)}
+SAMPLES="$ROOT/converters/cobol_to/tests/samples"
+URL_HTTP=http://127.0.0.1:8080
+: "${DB:?}" "${DATABASE_URL:?}"
+mkdir -p "$WORK/src"
+cp "$SAMPLES"/sql*.cbl "$WORK/src/"
+"$COBOL_TO" --src "$WORK/src" --target fastapi --out "$WORK/base" >"$WORK/gen.log" 2>&1 || { tail -5 "$WORK/gen.log"; exit 1; }
+"$PL2PL" web "$WORK/src" --backend fastapi --db "$DB" --out "$WORK/py" >"$WORK/gen-py.log" 2>&1 || { tail -5 "$WORK/gen-py.log"; exit 1; }
+# 生成された requirements.txt だけで接続できることも確かめる
+"$PYTHON" -m pip install --quiet -r "$WORK/py/cobol/requirements.txt" || exit 1
+
+reset_db() {
+  "$PYTHON" -c 'import os; from sqlalchemy import create_engine, MetaData
+e = create_engine(os.environ["DATABASE_URL"]); m = MetaData()
+with e.begin() as c:
+    m.reflect(c); m.drop_all(c)'
+}
+expected() { PYTHONPATH="$WORK/base" env -u DATABASE_URL timeout 30 "$PYTHON" -c "import sys; from programs import $1 as m; sys.stdout.write(m.run())" 2>/dev/null; }
+names=$(cd "$WORK/src" && ls sql*.cbl | sed 's/\.cbl$//')
+fail=0
+
+# Python (FastAPI)
+same=0 differ=0
+for name in $names; do
+  reset_db || { echo "cannot reset the database"; exit 1; }
+  want=$(expected "$name")
+  got=$(cd "$WORK/py/cobol" && timeout 60 "$PYTHON" -c 'import sys, main; sys.stdout.write(main.run_program({"program": sys.argv[1]})["output"])' "$name" 2>"$WORK/err")
+  if [ $? = 0 ] && [ "$want" = "$got" ]; then same=$((same + 1)); else
+    differ=$((differ + 1)); echo "DIFF python $name"; grep -m4 -E 'Error|error|SQL failed' "$WORK/err" | cut -c1-300; diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | head -8
+  fi
+done
+echo "realdb $DB python: same=$same differ=$differ"
+[ $differ = 0 ] && [ $same -gt 0 ] || fail=1
+
+# Laravel
+if "$PL2PL" web "$WORK/src" --backend laravel --db "$DB" --out "$WORK/lar" >"$WORK/gen-lar.log" 2>&1; then
+  APP="$WORK/lar/cobol"
+  (cd "$APP" && composer install --no-interaction --no-progress --quiet) || exit 1
+  (cd "$APP" && exec php -S 127.0.0.1:8080 -t public public/index.php >"$WORK/server.log" 2>&1) &
+  pid=$!
+  for _ in $(seq 50); do curl -s -o /dev/null "$URL_HTTP/" && break; sleep 0.2; done
+  same=0 differ=0
+  for name in $names; do
+    reset_db || { echo "cannot reset the database"; exit 1; }
+    want=$(expected "$name")
+    status=$(curl -s -m 60 -o "$WORK/res" -w '%{http_code}' -d "{\"program\":\"$name\"}" "$URL_HTTP/cobol_to.Program/Run")
+    if [ "$status" = 200 ] && [ "$want" = "$("$PYTHON" -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1]))["output"])' "$WORK/res")" ]; then same=$((same + 1)); else
+      differ=$((differ + 1)); echo "DIFF laravel $name ($status): $(head -c 300 "$WORK/res")"; grep -m3 'SQL failed' "$WORK/server.log" "$APP"/storage/logs/*.log 2>/dev/null | cut -c1-300; : >"$WORK/server.log"
+    fi
+  done
+  kill $pid 2>/dev/null; wait $pid 2>/dev/null
+  echo "realdb $DB laravel: same=$same differ=$differ"
+  [ $differ = 0 ] && [ $same -gt 0 ] || fail=1
+else
+  echo "realdb $DB laravel: not available ($(tail -1 "$WORK/gen-lar.log" | cut -c1-120))"
+fi
+exit $fail

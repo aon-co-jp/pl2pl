@@ -1,0 +1,64 @@
+name: realdb
+
+# 本物のデータベース(CI の中だけの使い捨て)で、COBOL の EXEC SQL を確かめる(scripts/matrix-realdb.sh)。
+# Check COBOL EXEC SQL against real, throwaway databases inside CI.
+on:
+  push:
+    branches: [main]
+    paths: ['converters/cobol_to/**', 'src/templates/python_db.py', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', '.github/workflows/realdb.yml']
+  schedule:
+    - cron: '41 20 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [postgres, mysql, mariadb, cockroachdb]
+    steps:
+      - uses: actions/checkout@v7
+      - name: 依存と pl2pl・変換器のビルド
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev
+          python3 -m venv "$HOME/venv"
+          "$HOME/venv/bin/pip" install --quiet fastapi "opentelemetry-api!=1.46.0"
+          cargo build --release
+          cargo build --release --manifest-path converters/cobol_to/Cargo.toml
+          mkdir -p "$HOME/bin"
+          cp target/release/pl2pl converters/cobol_to/target/release/cobol_to "$HOME/bin/"
+      - name: データベースを起動(この実行の中だけ)
+        env:
+          DB: ${{ matrix.db }}
+        run: |
+          case "$DB" in
+            postgres) docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=ci_only -e POSTGRES_DB=app postgres:17
+              ready='pg_isready -h 127.0.0.1 -U postgres -d app' ;;
+            mysql) docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=ci_only -e MYSQL_DATABASE=app mysql:8.4
+              ready='mysql -h 127.0.0.1 -uroot -pci_only -e select(1) app' ;;
+            mariadb) docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=ci_only -e MARIADB_DATABASE=app mariadb:11.4
+              ready='mariadb -h 127.0.0.1 -uroot -pci_only -e select(1) app' ;;
+            cockroachdb) docker run -d --name db -p 26257:26257 cockroachdb/cockroach:latest-v25.2 start-single-node --insecure
+              ready='cockroach sql --insecure -e select(1)' ;;
+          esac
+          for _ in $(seq 60); do docker exec db $ready >/dev/null 2>&1 && exit 0; sleep 3; done
+          docker logs db | tail -30; exit 1
+      - name: COBOL の EXEC SQL を実行して比較
+        env:
+          DB: ${{ matrix.db }}
+        run: |
+          export PL2PL="$HOME/bin/pl2pl" COBOL_TO="$HOME/bin/cobol_to" PYTHON="$HOME/venv/bin/python"
+          export DB_HOST=127.0.0.1 DB_DATABASE=app
+          case "$DB" in
+            postgres) export DATABASE_URL=postgresql+psycopg://postgres:ci_only@127.0.0.1:5432/app DB_CONNECTION=pgsql DB_PORT=5432 DB_USERNAME=postgres DB_PASSWORD=ci_only ;;
+            mysql) export DATABASE_URL=mysql+pymysql://root:ci_only@127.0.0.1:3306/app DB_CONNECTION=mysql DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=ci_only ;;
+            mariadb) export DATABASE_URL=mysql+pymysql://root:ci_only@127.0.0.1:3306/app DB_CONNECTION=mariadb DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=ci_only ;;
+            cockroachdb) docker exec db cockroach sql --insecure -e 'CREATE DATABASE IF NOT EXISTS app'
+              export DATABASE_URL=cockroachdb+psycopg://root@127.0.0.1:26257/app?sslmode=disable DB_CONNECTION=pgsql DB_PORT=26257 DB_USERNAME=root DB_PASSWORD= DB_SSLMODE=disable ;;
+          esac
+          bash scripts/matrix-realdb.sh
