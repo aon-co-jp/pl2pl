@@ -3617,3 +3617,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残る未対応は Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Still open: converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
+
+
+## 2026-12-05 `pl2pl ir` の FastAPI 出力で複数区切りの引数を保つ / FastAPI output of `pl2pl ir` keeps multi-segment parameters
+
+**日本語**
+- 不具合: `<path:p>`・`{p:path}` が `{p}` になって複数区切りの URL に一致せず、`*`・`**`・`{*p}` は文字どおりのパスになっていた。`{p:path}` として出力し、そのルートは後ろに登録する。名前の無いワイルドカードが複数あるときは番号を付ける。
+- 実測(WSL、実 FastAPI): `scripts/matrix-ir-fastapi.sh`(CI にも追加)の12件が成功。Go の骨組みの5見本と `cargo test`(Windows)も成功。
+- FastAPI の動き: `/static` は `/static/` への転送(307)になる(Go の骨組みは 404)。区切り0個の扱いは出力先で異なる。int の引数のルートと path のルートが重なると、数でない値は int のルートで 422 になる可能性がある(未確認)。
+
+**English**
+- Bug: `<path:p>` and `{p:path}` became `{p}` and did not match multi-segment URLs, and `*`, `**` and `{*p}` were literal paths. They are now written as `{p:path}` and registered last; multiple unnamed wildcards are numbered.
+- Verified on WSL with real FastAPI: the 12 cases of `scripts/matrix-ir-fastapi.sh` (added to CI) pass. The five Go skeleton samples and `cargo test` (Windows) pass.
+- FastAPI behaviour: `/static` redirects (307) to `/static/` (the Go skeleton gives 404), so zero-segment handling differs between outputs. Where an int route overlaps a path route, a non-number may get 422 from the int route (not checked).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は int の引数と path の引数が重なるルートの確認。残る未対応は Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check routes where int and path parameters overlap. Still open: converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.

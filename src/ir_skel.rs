@@ -61,13 +61,20 @@ pub fn mojolicious(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
 /// Java の `**` と `{*p}` は区切りが 0 個にも一致するので `{p*...}` にする。
 fn wildcards(path: &str, source: &str) -> String {
     let one = source.ends_with(".java") || source.ends_with(".kt");
+    // 名前の無いワイルドカードが 2 つ以上あっても、名前が重ならないように番号を付ける
+    let mut count = std::collections::HashMap::new();
+    let mut numbered = |name: &str| {
+        let n = count.entry(name.to_string()).or_insert(0);
+        *n += 1;
+        if *n == 1 { name.to_string() } else { format!("{name}_{n}") }
+    };
     let segments: Vec<String> = path
         .split('/')
         .map(|s| match s {
-            "**" if one => "{rest*...}".to_string(),
-            "**" => "{rest...}".to_string(),
-            "*" if one => "{any}".to_string(),
-            "*" => "{rest...}".to_string(),
+            "**" if one => format!("{{{}*...}}", numbered("rest")),
+            "**" => format!("{{{}...}}", numbered("rest")),
+            "*" if one => format!("{{{}}}", numbered("any")),
+            "*" => format!("{{{}...}}", numbered("rest")),
             s => match s.strip_prefix("{*").and_then(|r| r.strip_suffix('}')) {
                 Some(name) if one => format!("{{{name}*...}}"),
                 Some(name) => format!("{{{name}...}}"),
@@ -78,10 +85,21 @@ fn wildcards(path: &str, source: &str) -> String {
     segments.join("/")
 }
 
+/// 複数の区切りに一致する引数(`<path:p>`・`{p:path}`)を `{p...}` にしてから、ワイルドカードも直す。
+fn multi_segments(e: &Endpoint) -> String {
+    let multi = regex::Regex::new(r"\{(?:path:(\w+)|(\w+):path)\}").unwrap();
+    wildcards(&multi.replace_all(&e.path, "{$1$2...}"), &e.source)
+}
+
+/// FastAPI の出力のパス。型の指定は外し、複数の区切りに一致する引数は `{p:path}` にする。
+pub fn fastapi_path(e: &Endpoint) -> String {
+    let rest = regex::Regex::new(r"\{(\w+)\*?\.\.\.\}").unwrap();
+    rest.replace_all(&split_params(&multi_segments(e)).0, "{$1:path}").into_owned()
+}
+
 pub fn go(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
     // 複数の区切りに一致する引数(Flask・Django の `<path:p>`、FastAPI の `{p:path}`)は `{p...}` にして残す
-    let multi = regex::Regex::new(r"\{(?:path:(\w+)|(\w+):path)\}").unwrap();
-    let eps: Vec<Endpoint> = eps.iter().map(|e| Endpoint { path: wildcards(&multi.replace_all(&e.path, "{$1$2...}"), &e.source), ..e.clone() }).collect();
+    let eps: Vec<Endpoint> = eps.iter().map(|e| Endpoint { path: multi_segments(e), ..e.clone() }).collect();
     let mut found = routes(&eps);
     found.sort_by_key(|r| r.1.contains("...}"));
     let mut table = String::new();
@@ -148,6 +166,9 @@ mod tests {
         assert_eq!(wildcards("/a/**", "A.java"), "/a/{rest*...}");
         assert_eq!(wildcards("/a/*/{*p}", "A.java"), "/a/{any}/{p*...}");
         assert_eq!(wildcards("/a/*", "app.js"), "/a/{rest...}");
+        assert_eq!(fastapi_path(&ep("get", "/f/{path:p}/{id:int}", "a", "a.py", 1)), "/f/{p:path}/{id}");
+        assert_eq!(fastapi_path(&ep("get", "/*/x/*", "a", "A.java", 1)), "/{any}/x/{any_2}");
+        assert_eq!(fastapi_path(&ep("get", "/c/{*q}", "a", "A.java", 1)), "/c/{q:path}");
         let m = &mojo(&[ep("get", "/p/{id}", "a", "a.go", 1)])[0].1;
         assert!(m.contains("if verb == \"GET\" and matches(\"/p/{id}\", path):"));
     }
