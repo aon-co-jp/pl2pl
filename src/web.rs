@@ -280,6 +280,28 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
         let used = if st.backend == "rporea" { "rpoem" } else { "Poem" };
         println!("注意: Java / Python の変換結果は {} ではなく {used} で出力します。/ Note: converted Java / Python code is emitted for {used}, not {}.", st.backend, st.backend);
     }
+    // Java の出力先は COBOL からだけ(Java の入力はそのまま Java、他の言語から Java への変換は無い)
+    if st.backend.starts_with("java") {
+        if c == 0 || j + py.len() + ph > 0 || !legacy.is_empty() {
+            eprintln!("java / java-servlet は COBOL だけのフォルダに対応です(他の言語やフレームワークから Java への変換は未実装)。/ java and java-servlet accept COBOL-only folders (converting other languages or frameworks to Java is not implemented).");
+            return 2;
+        }
+        let code = run(dir, out, "java", dry);
+        if dry || code != 0 {
+            return code;
+        }
+        let cobol_out = out.join("cobol");
+        if st.backend == "java-servlet" {
+            match crate::java_web::scaffold_servlet(&cobol_out, st) {
+                Ok(n) => println!("COBOL: Java Servlet アプリを {n} ファイル書きました → {}(使い方は README.md)", cobol_out.display()),
+                Err(e) => {
+                    eprintln!("Servlet アプリを作れませんでした / could not build the servlet app: {e}");
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
     let mut code = 0;
     if st.backend == "go" && (j + py.len() + ph > 0 || (c == 0 && legacy.is_empty())) {
         eprintln!("go は COBOL とプログラムの橋渡し(C/C++/Fortran/Go/Python/PHP/Ruby/Perl)に対応です(Java・Web フレームワークの変換結果に Go 出力は未実装)。/ The go backend currently supports COBOL and the program bridge (C/C++/Fortran/Go/Python/PHP/Ruby/Perl); Go output for converted Java and web frameworks is not implemented yet.");

@@ -3744,3 +3744,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残る未対応は float・uuid の条件、Java・Web フレームワークのルート本体の Go への変換、Numba と Kokkos の実確認(導入の許可が必要)です。古い url の PR を閉じるかは利用者の判断です。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。手元への php-cli・Sinatra・Mojolicious の導入、JDBC ドライバーの取得、RFastAPI の公開は許可があるまで行わない。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Still open: float and uuid constraints, converting Java and web-framework route bodies to Go, and real Numba and Kokkos checks (installs need permission). Closing the old url PRs is the owner's call. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese. No local php-cli, Sinatra or Mojolicious installs, JDBC driver download or RFastAPI release without permission.
+
+
+## 2026-12-05 COBOL → Java / Servlet+JSP+React の出力と、DB の選択肢の拡大 / COBOL to Java and Servlet+JSP+React; many more databases
+
+**日本語**(利用者の要望の第1段)
+- `pl2pl web <dir> --backend java`(JDK だけのアプリ)と `--backend java-servlet --frontend jsp|react-ts`(Servlet + JSP + HTML5/CSS3 + Bootstrap、`react-ts` は React + TypeScript)を追加。COBOL だけのフォルダーが対象。呼び出しは Connect(REST なし)、本文 64KiB、30秒、`nosniff`、127.0.0.1。
+- `--db` を拡大: mysql, mariadb, tidb, postgres, cockroachdb, yugabytedb, aruaru-db, redshift, sqlite, oracle, sqlserver, db2, snowflake。Java は JDBC(EXEC SQL を実行する `Db.java`)、Python は SQLAlchemy の依存と接続先の例、Rust は sqlx のコメント行(対応しない DB はその旨)とスキーマの例。JDBC の版は Maven Central の公開情報で確認。
+- 実測(Windows): 単体132件。見本20本を `java` に変換し JDK 17 で `javac`・起動して `hello` の呼び出しが 200。Servlet 版は Servlet 以外のクラスの `javac` まで。Servlet・JSP・React のビルドと起動は CI の `scripts/matrix-java-web.sh`(結果は push 後に確認)。
+- 未確認: 実データベースへの接続(どの DB も)、追加した Python パッケージの導入。DB 接続は文ごとの自動コミット。
+- 未実装(次): FastAPI・Rust 系への React / Reaxt 画面の選択、COBOL → PHP(Laravel)、COBOL 以外から Java への変換。
+
+**English** (first stage of the user's request)
+- Added `pl2pl web <dir> --backend java` (JDK-only app) and `--backend java-servlet --frontend jsp|react-ts` (Servlet + JSP + HTML5/CSS3 + Bootstrap; `react-ts` adds React with TypeScript). COBOL-only folders. Connect calls (no REST), 64 KiB bodies, 30 s limit, `nosniff`, 127.0.0.1.
+- `--db` now takes mysql, mariadb, tidb, postgres, cockroachdb, yugabytedb, aruaru-db, redshift, sqlite, oracle, sqlserver, db2 and snowflake. Java gets JDBC (`Db.java` runs EXEC SQL), Python gets SQLAlchemy requirements and an example URL, Rust gets a commented sqlx line (or a note when unsupported) and an example schema. JDBC versions were read from Maven Central metadata.
+- Verified (Windows): 132 unit tests. The 20 samples converted to `java` compile with JDK 17, start and answer the `hello` call with 200. For the servlet app only the non-servlet classes were compiled locally; building and running Servlet, JSP and React happens in CI via `scripts/matrix-java-web.sh` (checked after pushing).
+- Unverified: real connections to any database, and installing the added Python packages. Database calls auto-commit per statement.
+- Not implemented yet: choosing React / Reaxt pages for FastAPI and the Rust backends, COBOL to PHP (Laravel), and converting non-COBOL input to Java.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。利用者の要望: COBOL(ほかの言語も)から PHP+Laravel / Python+FastAPI / Rust(Poem・RPoem・RPoRea+RHTML・RCSS・RTypeScript・RBootstrap+aruaru-db) / Java+JSP+Servlet を選べ、画面は React か Reaxt、DB は幅広く。次は FastAPI・Rust 系の画面の選択、その次に COBOL → PHP(Laravel)。実 DB の確認(ドライバーの取得を伴う)は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. The user wants COBOL (and other languages) convertible to a chosen stack: PHP+Laravel, Python+FastAPI, Rust (Poem, RPoem, RPoRea with RHTML, RCSS, RTypeScript, RBootstrap and aruaru-db) or Java+JSP+Servlet, with React or Reaxt pages and a wide choice of databases. Next: page choices for FastAPI and Rust, then COBOL to PHP (Laravel). Real database checks (which download drivers) need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
