@@ -4232,3 +4232,16 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、日付型の列への対応、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: date columns and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Maven の一時的な取得失敗を自動でやり直す / Retry transient Maven download failures
+
+**日本語**
+- CI の Java の手順が、Maven Central からの部品の取得の一時的な失敗で2回失敗した(`5003df5` の直前の実行を含む)。試験スクリプトに、取得の失敗のときだけ3回までやり直す処理を入れた。結果は push 後の CI で確認する。
+
+**English**
+- The Java steps in CI failed twice on transient download errors from Maven Central (including the run just before `5003df5`). The check scripts now retry up to three times, only for download failures. The result is checked in CI after pushing.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、日付型の列への対応、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: date columns and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
