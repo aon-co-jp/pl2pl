@@ -92,4 +92,33 @@ if [ -n "${JDBC_URL:-}" ]; then
   echo "realdb $DB java: same=$same differ=$differ"
   [ $differ = 0 ] && [ $same -gt 0 ] || fail=1
 fi
+# Rust と Go(RUST_BACKENDS があるとき。DATABASE_URL は mysql:// の形にして渡す)
+for backend in ${RUST_BACKENDS:-}; do
+  out="$WORK/rust-$backend"
+  "$PL2PL" web "$WORK/src" --backend "$backend" --db "$DB" --out "$out" >"$WORK/gen-rust.log" 2>&1 || { tail -5 "$WORK/gen-rust.log"; fail=1; continue; }
+  APP="$out/cobol"
+  if [ "$backend" = go ]; then
+    (cd "$APP" && CARGO_TARGET_DIR=target sh build.sh && go build -o srv .) >"$WORK/rust-build.log" 2>&1 || { tail -20 "$WORK/rust-build.log"; fail=1; continue; }
+    bin="./srv"
+  else
+    (cd "$APP" && cargo build -q) >"$WORK/rust-build.log" 2>&1 || { grep -m3 -A8 '^error' "$WORK/rust-build.log"; fail=1; continue; }
+    bin="cargo run -q"
+  fi
+  for _ in $(seq 50); do curl -s -o /dev/null "$URL_HTTP/" || break; sleep 0.2; done
+  (cd "$APP" && DATABASE_URL="mysql://${DATABASE_URL#*://}" exec $bin >"$WORK/rust-server.log" 2>&1) &
+  pid=$!
+  for _ in $(seq 150); do curl -s -o /dev/null "$URL_HTTP/" && break; sleep 0.2; done
+  same=0 differ=0
+  for name in $names; do
+    reset_db || { echo "cannot reset the database"; exit 1; }
+    want=$(expected "$name")
+    status=$(curl -s -m 60 -o "$WORK/res" -w '%{http_code}' -H 'content-type: application/json' -H 'x-reaxt: 1' -d "{\"program\":\"$name\"}" "$URL_HTTP/cobol_to.Program/Run")
+    if [ "$status" = 200 ] && [ "$want" = "$("$PYTHON" -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1]))["output"])' "$WORK/res")" ]; then same=$((same + 1)); else
+      differ=$((differ + 1)); echo "DIFF $backend $name ($status): $(head -c 300 "$WORK/res")"; grep -m3 'SQL failed' "$WORK/rust-server.log" | cut -c1-300; : >"$WORK/rust-server.log"
+    fi
+  done
+  kill $pid 2>/dev/null; pkill -P $pid 2>/dev/null; wait $pid 2>/dev/null
+  echo "realdb $DB $backend: same=$same differ=$differ"
+  [ $differ = 0 ] && [ $same -gt 0 ] || fail=1
+done
 exit $fail

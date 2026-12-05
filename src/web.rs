@@ -337,7 +337,7 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
         crate::stack::write_cobol_readme(&cobol_out, st);
         println!("COBOL: 骨組みを {n} ファイル書きました → {}(使い方は README.md)", cobol_out.display());
         let sql = crate::stack::sql_programs(&cobol_out);
-        if !sql.is_empty() && !st.wires_sqlite() {
+        if !sql.is_empty() && st.sql_driver().is_none() {
             println!("注意: EXEC SQL を使うプログラム({})は DB の実行先が未登録です。このままでは SQLCODE=-1 になります。set_sql_handler で登録してください。/ Warning: programs using EXEC SQL ({}) have no database handler; every statement returns SQLCODE -1 until you register one with set_sql_handler.", sql.join(", "), sql.join(", "));
         }
     }
