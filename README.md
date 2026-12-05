@@ -3820,3 +3820,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。要望: COBOL(ほかの言語も)から PHP+Laravel / Python+FastAPI / Rust(Poem・RPoem・RPoRea+RHTML・RCSS・RTypeScript・RBootstrap+aruaru-db)/ Java+JSP+Servlet を選べ、画面は React か Reaxt、DB は幅広く。次は PHP の出力を Laravel の形にし、React と DB の指定を足す。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. The user wants COBOL (and other languages) convertible to PHP+Laravel, Python+FastAPI, Rust (Poem, RPoem, RPoRea with RHTML, RCSS, RTypeScript, RBootstrap and aruaru-db) or Java+JSP+Servlet, with React or Reaxt pages and many databases. Next: shape the PHP output as Laravel and add React and database options. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 COBOL → Laravel の出力を追加 / COBOL to Laravel output added
+
+**日本語**
+- `pl2pl web <dir> --backend laravel [--db ...]`(変換器は `cobol_to --target laravel`)。Laravel 13 のアプリの形で出力し、`composer install` のあと `php -S 127.0.0.1:8080 -t public public/index.php` で起動する。入口は Connect の1本(`POST /cobol_to.Program/Run`)、本文 64KiB、`nosniff`。
+- `--db` は mysql・mariadb・tidb・postgres・cockroachdb・yugabytedb・aruaru-db・redshift・sqlite・sqlserver。`.env.example` と表の例を書き、`.env` を設定すると EXEC SQL は Laravel の接続を使う。秘密は書かない。
+- 確認: 単体試験134件と変換器の試験が成功。生成した PHP は構文検査を通過。Laravel の起動と Python 版との比較は手元に composer が無いため未確認で、CI の `scripts/matrix-laravel.sh` で確かめる(結果は push 後)。実データベース(SQLite 以外)は未確認。
+- 未実装: Laravel の画面(React など)、30秒超過の 504。
+
+**English**
+- `pl2pl web <dir> --backend laravel [--db ...]` (converter: `cobol_to --target laravel`) emits a Laravel 13 application; run `composer install`, then `php -S 127.0.0.1:8080 -t public public/index.php`. One Connect entry (`POST /cobol_to.Program/Run`), 64 KiB bodies, `nosniff`.
+- `--db` accepts mysql, mariadb, tidb, postgres, cockroachdb, yugabytedb, aruaru-db, redshift, sqlite and sqlserver. It writes `.env.example` and an example table; once `.env` is set, EXEC SQL uses Laravel's connection. No secrets are written.
+- Verified: 134 unit tests and the converter tests pass; the generated PHP passes a syntax check. Starting Laravel and comparing with the Python output is unverified locally (no composer); CI runs `scripts/matrix-laravel.sh` (checked after pushing). Real databases other than SQLite are unverified.
+- Not implemented: Laravel pages (React and so on) and a 504 on timeout.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Laravel の CI 結果の確認、PHP・Laravel の React 画面、Python+FastAPI の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the Laravel CI result, React pages for PHP and Laravel, and wiring EXEC SQL in the Python FastAPI output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
