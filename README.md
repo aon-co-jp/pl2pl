@@ -4480,3 +4480,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は RKintone の結合・フィルター・条件付き書式・グラフ・Excel 読み書きでの列幅と表示形式、ゲートウェイのログの伏せ字、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。本番の aruaru-db の入れ替えと DB パスワードの交換は利用者の確認が必要です。実測してから完了とし、秘密は書かず、新しい REST は作りません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: merged cells, filters, conditional formatting, charts and Excel import/export of widths and formats in RKintone; masking the gateway log; aruaru.pro reconnection; VBA `On Error`; per-user permissions in RKintone. The production aruaru-db swap and the password rotation need the user's confirmation. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
+
+
+## 2026-12-05 RKintone の Excel 読み書きを拡張、停止して引き継ぎ / RKintone Excel round-trip, stop and hand-off
+
+**日本語**
+- Excel の読み込みと書き出しに、書式・罫線・列幅・行高・固定・数の表示形式を追加(`f1eeee4`、CI 成功、VPS のソース反映)。
+- 確認: この書き出しで作った試験ファイルを本物の Excel で開き、値・式・書式・大きさ・固定を確認。ブラウザで書き出しと読み込みの往復が43マスで差なし(既定フォント修正後)。Excel で作ったファイルは、読み取り処理をその XML で確認(ファイル全体の取り込み操作は未実行)。
+- 未対応: 日付の表示形式、結合、フィルター、条件付き書式、グラフ。
+- 利用者がパソコンを終了するため、1分ごとの繰り返しはここで停止しました。
+- 未回答: 本番の aruaru-db を安全修正版(`de21286`)へ入れ替えるか。DB パスワードを交換するか(起動ログに接続 URL が出るため推奨)。
+
+**English**
+- Excel import and export now carry styles, borders, column widths, row heights, frozen panes and number formats (`f1eeee4`, CI passed, VPS source updated).
+- Verified: a test file from this writer opens in real Excel with the expected values, formulas, styles, sizes and freezing; the browser round trip showed no differences over 43 cells (after fixing the default font). For an Excel-made file the readers were checked on its XML (a full import was not run).
+- Not supported: date formats, merged cells, filters, conditional formatting, charts.
+- The one-minute loop was stopped because the user is shutting down the PC.
+- Unanswered: whether to swap the production aruaru-db to the safety-fix version (`de21286`), and whether to rotate the database password (recommended, since the start-up log prints the connection URL).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。次は RKintone の結合・フィルター・条件付き書式・日付の表示形式・グラフ、ゲートウェイのログの伏せ字、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。本番の aruaru-db の入れ替えと DB パスワードの交換は利用者の確認が必要です。実測してから完了とし、秘密は書かず、新しい REST は作りません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Next: merged cells, filters, conditional formatting, date formats and charts in RKintone; masking the gateway log; aruaru.pro reconnection; VBA `On Error`; per-user permissions in RKintone. The production aruaru-db swap and the password rotation need the user's confirmation. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
