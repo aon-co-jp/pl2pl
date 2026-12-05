@@ -40,6 +40,12 @@ jobs:
         with: { repository: aon-co-jp/open-directx, path: open-directx }
       - uses: actions/checkout@v7
         with: { repository: aon-co-jp/RS-JSON, path: RS-JSON }
+      - name: Maven の部品を保存して使い回す(取得の失敗を減らす)
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ hashFiles('pl2pl/src/templates/javaweb/pom.xml', 'src/templates/javaweb/pom.xml', 'src/db.rs', 'pl2pl/src/db.rs') }}
+          restore-keys: m2-${{ runner.os }}-
       - uses: actions/setup-go@v5
         with: { go-version: stable, cache: false }
       - name: 依存(GUI のヘッダー、gfortran、Python の実行環境)

@@ -23,6 +23,12 @@ jobs:
         db: [postgres, mysql, mariadb, cockroachdb, tidb, yugabytedb]
     steps:
       - uses: actions/checkout@v7
+      - name: Maven の部品を保存して使い回す(取得の失敗を減らす)
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-${{ runner.os }}-${{ hashFiles('pl2pl/src/templates/javaweb/pom.xml', 'src/templates/javaweb/pom.xml', 'src/db.rs', 'pl2pl/src/db.rs') }}
+          restore-keys: m2-${{ runner.os }}-
       - name: 依存と pl2pl・変換器のビルド
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev
