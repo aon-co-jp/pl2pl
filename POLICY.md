@@ -3761,3 +3761,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は PHP・Laravel の React 画面、Python+FastAPI の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: React pages for PHP and Laravel, and wiring EXEC SQL in the Python FastAPI output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Python の出力の EXEC SQL を --db の接続につないだ / EXEC SQL in Python output now uses the --db connection
+
+**日本語**
+- `pl2pl web <dir> --backend fastapi|rfastapi --db ...` の出力に `sqldb.py` を追加。環境変数 `DATABASE_URL` を設定して起動すると、COBOL の EXEC SQL は SQLAlchemy でその接続を使う。未設定なら従来どおり SQLite のメモリ。
+- 1回の呼び出しが1つのまとまり(正常終了で COMMIT、例外で ROLLBACK)。プログラム中の COMMIT / ROLLBACK も効く。失敗の記録に値は出さない。
+- 確認: 単体試験134件が成功。SQLite での実行比較と COMMIT / ROLLBACK の確認は手元に SQLAlchemy が無いため未確認で、CI の `scripts/matrix-python-db.sh` で確かめる(結果は push 後)。SQLite 以外の実データベースは未確認。
+- 未対応: Rust の出力の EXEC SQL の接続(`set_sql_handler` の自分での登録が必要)。
+
+**English**
+- `pl2pl web <dir> --backend fastapi|rfastapi --db ...` now writes `sqldb.py`. When `DATABASE_URL` is set, COBOL EXEC SQL runs on that connection through SQLAlchemy; otherwise in-memory SQLite as before.
+- One call is one transaction (COMMIT on success, ROLLBACK on exceptions); COMMIT / ROLLBACK inside programs also work. Values are not written to failure logs.
+- Verified: 134 unit tests pass. The SQLite run comparison and the COMMIT / ROLLBACK check could not run locally (no SQLAlchemy); CI runs `scripts/matrix-python-db.sh` (checked after pushing). Real databases other than SQLite are unverified.
+- Not done: connecting EXEC SQL in Rust output (you still register `set_sql_handler` yourself).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Python の DB の CI 結果の確認、PHP・Laravel の React 画面、Rust 出力の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the Python database CI result, React pages for PHP and Laravel, and wiring EXEC SQL in Rust output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
