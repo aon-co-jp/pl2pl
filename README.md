@@ -4057,3 +4057,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、Java(JDBC)の出力を本物の DB で確認、SQL Server・Oracle・TiDB・YugabyteDB の追加確認。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: checking the Java (JDBC) output against real databases, and adding SQL Server, Oracle, TiDB and YugabyteDB. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Java の出力と TiDB・YugabyteDB も本物の DB で確認 / Java output, TiDB and YugabyteDB verified on real databases
+
+**日本語**
+- CI の使い捨ての本物の DB 6種(PostgreSQL 17・MySQL 8.4・MariaDB 11.4・CockroachDB・TiDB 8.5・YugabyteDB 2.25)で、Python(FastAPI)・Laravel・Java(Servlet、JDBC、Jetty)の出力が、SQL の見本7本すべてで SQLite の実行と一致した(18通り)。
+- 違いが1つある: 失敗した文の SQLCODE は、Java ではデータベースの番号に負号を付けた値(MySQL 系の文法エラーは -1064)、Python と PHP では -1。比較ではそろえ、生成する Java の README に書いた。
+- 未確認: SQL Server・Oracle・Db2(利用条件への同意が必要なため未実施)、Snowflake・Redshift(クラウドの契約が必要)、aruaru-db、Rust と Go の出力(SQLite のみ)。
+
+**English**
+- On six real throwaway databases in CI (PostgreSQL 17, MySQL 8.4, MariaDB 11.4, CockroachDB, TiDB 8.5, YugabyteDB 2.25) the Python (FastAPI), Laravel and Java (servlet, JDBC, Jetty) outputs match the SQLite run on all 7 SQL samples (18 combinations).
+- One difference: for a failed statement Java returns the negated vendor code as SQLCODE (-1064 for a syntax error on the MySQL family), while Python and PHP return -1. The comparison normalises it and the generated Java README says so.
+- Unverified: SQL Server, Oracle and Db2 (not run because they require accepting licence terms), Snowflake and Redshift (need cloud accounts), aruaru-db, and Rust and Go output beyond SQLite.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、利用者の同意があれば SQL Server・Oracle・Db2 の確認、aruaru-db の確認。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: SQL Server, Oracle and Db2 if the user accepts their terms, and aruaru-db. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
