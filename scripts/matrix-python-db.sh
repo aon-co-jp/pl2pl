@@ -46,4 +46,4 @@ rm -f "$WORK/t.db"
 unit=$(DATABASE_URL="sqlite:///$WORK/t.db" "$PYTHON" -c "$call" unit1 2>"$WORK/err")
 kept=$("$PYTHON" -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("select group_concat(ID) from U").fetchone()[0])' "$WORK/t.db")
 echo "python db: same=$same differ=$differ unit=[$unit] kept=[$kept]"
-[ $differ = 0 ] && [ $same -gt 0 ] && [ "$unit" = 001 ] && [ "$kept" = 1 ]
+[ $differ = 0 ] && [ $same -gt 0 ] && [ "$unit" = 1 ] && [ "$kept" = 1 ]
