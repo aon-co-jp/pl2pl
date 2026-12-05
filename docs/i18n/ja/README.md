@@ -108,7 +108,7 @@ RFastAPI は **Mojo から使える仕様**を保ちます(Python の書き方�
 | `rust-axum` / `rust-poem` | `bootstrap-ts`・`rust-wasm`・`react-ts`・`none` | `--db sqlite` で自動接続 |
 | `rpoem` / `rporea` | `rust-wasm`・`none` | `--db sqlite` で自動接続 |
 | `fastapi` / `rfastapi` | `bootstrap-ts`・`react-ts`・`none` | `--db` を指定し、`DATABASE_URL` で接続 |
-| `go` | `bootstrap-ts`・`none` | まだ接続しません |
+| `go` | `bootstrap-ts`・`none` | `--db sqlite` で自動接続 |
 | `java` | `none` | 接続先の登録を自分で書きます |
 | `java-servlet` | `jsp`・`react-ts` | `--db` を指定し、`DB_URL` などで接続(JDBC) |
 | `php` | `none`・`react-ts` | SQLite(環境変数 `COBOL_SQL_DB`) |
