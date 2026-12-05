@@ -4006,3 +4006,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Go の出力の EXEC SQL を SQLite につなぐ作業。SQLite 以外の実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: connect EXEC SQL in Go output to SQLite. Checks on real databases other than SQLite need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Go の出力の EXEC SQL も SQLite につないだ(不具合の修正を含む) / Go output EXEC SQL on SQLite, with a bug fix
+
+**日本語**
+- `--backend go --db sqlite` でも COBOL の EXEC SQL が SQLite につながる。
+- 不具合の修正: 直前の変更(`72fbb72`)以降、`go` と `--db sqlite` の組み合わせで SQL を使う COBOL は、依存 `rusqlite` が `Cargo.toml` に入らずビルドできない状態だった。依存を入れて直し、`go` を CI の確認対象に加えた。
+- 実測(WSL): go と rust-axum で SQL の見本7本と `hello` が Python 版と一致し、COMMIT した行だけが残った。単体試験135件が成功。CI は push 後に確認する。
+
+**English**
+- `--backend go --db sqlite` now runs COBOL EXEC SQL on SQLite.
+- Bug fix: since the previous change (`72fbb72`), `go` with `--db sqlite` on COBOL using SQL failed to build because the `rusqlite` dependency was missing from `Cargo.toml`. Added it, and added `go` to the CI check.
+- Measured on WSL: with go and rust-axum the 7 SQL samples and `hello` match the Python output and only the committed row survives. 135 unit tests pass. CI is checked after pushing.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Go の SQLite の CI 確認。SQLite 以外の実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: check the Go SQLite CI step. Checks on real databases other than SQLite need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
