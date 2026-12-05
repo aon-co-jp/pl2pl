@@ -3999,3 +3999,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Python の DB の CI 結果の確認、PHP・Laravel の React 画面、Rust 出力の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the Python database CI result, React pages for PHP and Laravel, and wiring EXEC SQL in Rust output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Python の DB の CI 結果と修正 / CI result for the Python database path, and a fix
+
+**日本語**
+- `4def582` の web-matrix は失敗。原因は確認スクリプトの期待値の誤り(件数の表示は `1` なのに `001` を期待)。結果は SQL の見本7本が SQLite の `DATABASE_URL` 接続で既定の実行と一致、不一致0、COMMIT した行だけが残った(`kept=1`)。
+- 期待値を直し、生成 README に DB の使い方を追記して push(単体試験134件成功)。直した後の CI の結果は push 後に確認する。
+
+**English**
+- The web-matrix run for `4def582` failed because the check script expected `001` where the program prints `1`. The measurements: the 7 SQL samples match the default run through a SQLite `DATABASE_URL` connection with no differences, and only the committed row survived (`kept=1`).
+- Fixed the expectation and added database usage to the generated README (134 unit tests pass). The CI result of the fix is checked after pushing.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は修正後の CI の確認、PHP・Laravel の React 画面、Rust 出力の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check CI after the fix, React pages for PHP and Laravel, and wiring EXEC SQL in Rust output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
