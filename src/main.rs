@@ -39,7 +39,7 @@ mod info;
 mod maturity;
 mod stack;
 mod web;
-mod util;
+mod vba; mod util;
 
 use std::path::{Path, PathBuf};
 
@@ -58,6 +58,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl f2c <dir|file> --out <dir>           (最初の一歩)単純な Fortran → C。わからない行は TODO で残す
   pl2pl c2go|rust2go <dir|file> --out <dir>  単純な C / Rust(変数・for・while・if・関数・出力)→ Go
   pl2pl c2py|rust2py <dir|file> --out <dir>  単純な C / Rust → Python 3(対応外は NotImplementedError)
+  pl2pl vba2py <dir|file> --out <dir>        (最初の一歩)書き出した Excel / Access の VBA(.bas・.cls・.vba)→ Python。表はメモリ上、Access の DB は SQLite
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
   pl2pl cpp2c <dir|file> --out <dir>         (最初の一歩)単純な C++(cout・nullptr・bool)→ C。class 等は TODO で残す
@@ -381,6 +382,13 @@ fn main() {
         "rust2go" => run(&input, &out, &["rs"], &mut rep, emit_go::rust2go),
         "c2py" => run(&input, &out, &["c"], &mut rep, emit_py::c2py),
         "rust2py" => run(&input, &out, &["rs"], &mut rep, emit_py::rust2py),
+        "vba2py" => {
+            let n = run(&input, &out, &["bas", "BAS", "cls", "vba"], &mut rep, vba::convert);
+            if n > 0 {
+                let _ = util::write(&out, Path::new("vbart.py"), vba::RUNTIME);
+            }
+            n
+        }
         "basic2rust" => {
             let d = arg(&a, "--dialect").unwrap_or_else(|| "n88".into());
             run(&input, &out, &["bas", "BAS", "n88"], &mut rep, |s, n, r| basic2rust::convert_dialect(s, n, r, &d))
