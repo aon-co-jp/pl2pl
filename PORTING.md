@@ -4403,3 +4403,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は VBA の対応範囲の拡大、RKintone の利用者と権限や CSV 取り込み、aruaru-db の `ORDER BY`・`NULL`・`SUM`。本番の aruaru-db の入れ替えは利用者の許可があるまで行わない。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: wider VBA coverage, users, permissions and CSV import in RKintone, and `ORDER BY`, `NULL` and `SUM` in aruaru-db. Do not swap the production aruaru-db without the owner's permission. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
+
+
+## 2026-12-05 VBA 変換の結果のずれを修正 / Fixed result differences in VBA conversion
+
+**日本語**
+- 直した「黙って違う結果になる」所: (1) 整数型の変数や戻り値に小数を入れると、VBA は丸めます(偶数丸め)が、変換後は小数のままでした。宣言した型(整数・小数・文字列)にそろえます。(2) VBA の引数は既定で参照渡しですが、変換後は呼び出し元に伝わりません。配列でない参照渡しの引数を書き換える行は、未対応としてレポートに出し、実行時に止めます(`ByVal` はそのまま変換)。(3) 配列の引数が関数呼び出しに変換されていました。
+- 追加: 2次元以上の配列、1次元の `ReDim` / `ReDim Preserve`。
+- 確認(Windows): 単体142件と、見本を実行する通し試験が成功。期待値は VBA の規則から求めたもので、本物の Excel・Access との比較はしていません。
+- 未確認・未対応: `On Error`、`Type`、`Format`、整数型の桁あふれ、`.xlsm`・`.accdb` の直接の読み込み。
+
+**English**
+- Fixed silent result differences: (1) VBA rounds (banker's rounding) when a fraction is stored into an integer variable or return value; the output now converts to the declared type (integer, floating point, string). (2) VBA passes arguments by reference by default, which the output cannot propagate; writing to a non-array by-reference parameter is now reported as unsupported and stops at run time (`ByVal` converts as before). (3) Array parameters were converted into function calls.
+- Added arrays of two or more dimensions and one-dimensional `ReDim` / `ReDim Preserve`.
+- Verified (Windows): 142 unit tests and the end-to-end sample run pass. Expected values follow VBA rules; not compared with real Excel or Access.
+- Unverified / unsupported: `On Error`, `Type`, `Format`, integer overflow, reading `.xlsm` / `.accdb` directly.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は RKintone の利用者と権限や CSV 取り込み、aruaru-db の `ORDER BY`・`NULL`・`SUM`、VBA の `On Error`。本番の aruaru-db の入れ替えは利用者の許可があるまで行わない。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo` and `aruaru-db` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: users, permissions and CSV import in RKintone, `ORDER BY`, `NULL` and `SUM` in aruaru-db, and `On Error` in VBA. Do not swap the production aruaru-db without the owner's permission. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
