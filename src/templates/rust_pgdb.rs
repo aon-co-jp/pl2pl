@@ -47,6 +47,8 @@ impl<'a> FromSql<'a> for Shown {
             Type::FLOAT8 => format!("{:?}", f64::from_sql(ty, raw)?),
             Type::BOOL => (if bool::from_sql(ty, raw)? { "1" } else { "0" }).to_string(),
             Type::NUMERIC => numeric(raw).ok_or("unsupported numeric value")?,
+            Type::DATE => date(i32::from_be_bytes(raw.try_into()?) as i64),
+            Type::TIMESTAMP => timestamp(i64::from_be_bytes(raw.try_into()?)),
             Type::TEXT | Type::VARCHAR | Type::BPCHAR | Type::NAME | Type::UNKNOWN => String::from_utf8_lossy(raw).into_owned(),
             _ => return Err(format!("column type {ty} is not supported").into()),
         }))
@@ -82,6 +84,30 @@ fn numeric(raw: &[u8]) -> Option<String> {
         out.push_str(&fraction[..scale]);
     }
     Some(out)
+}
+
+/// 2000-01-01 からの日数を `年-月-日` にする。
+fn date(days: i64) -> String {
+    let z = days + 10957 + 719468; // 0000-03-01 からの日数
+    let era = z.div_euclid(146097);
+    let doe = z.rem_euclid(146097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (day, month) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    format!("{:04}-{month:02}-{day:02}", yoe + era * 400 + i64::from(month <= 2))
+}
+
+/// 2000-01-01 00:00:00 からのマイクロ秒を `年-月-日 時:分:秒` にする(端数があれば6桁を足す)。
+fn timestamp(micros: i64) -> String {
+    let seconds = micros.div_euclid(1_000_000);
+    let (day, rest) = (seconds.div_euclid(86400), seconds.rem_euclid(86400));
+    let mut out = format!("{} {:02}:{:02}:{:02}", date(day), rest / 3600, rest / 60 % 60, rest % 60);
+    let fraction = micros.rem_euclid(1_000_000);
+    if fraction != 0 {
+        out.push_str(&format!(".{fraction:06}"));
+    }
+    out
 }
 
 /// 引数の `?` を `$1` の形にする。文字列の中の `?` はそのまま。
@@ -205,6 +231,13 @@ pub fn unit(register: fn(Handler), run: fn() -> String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates() {
+        assert_eq!((date(0), date(-1), date(59), date(9835)), ("2000-01-01".into(), "1999-12-31".into(), "2000-02-29".into(), "2026-12-05".into()));
+        assert_eq!(timestamp(9835 * 86_400_000_000 + 49_530_000_000), "2026-12-05 13:45:30");
+        assert_eq!(timestamp(-1), "1999-12-31 23:59:59.999999");
+    }
 
     #[test]
     fn placeholders_and_numeric() {

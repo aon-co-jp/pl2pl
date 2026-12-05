@@ -1,0 +1,33 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. SQLTYPES.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01 WS-ID      PIC 9(3)     VALUE 0.
+       01 WS-DAY     PIC X(10)    VALUE "2026-01-31".
+       01 WS-AT      PIC X(19)    VALUE SPACES.
+       01 WS-AMT     PIC 9(5)V99  VALUE 0.
+       01 WS-TOTAL   PIC 9(6)V99  VALUE 0.
+       01 WS-NAME    PIC X(10)    VALUE SPACES.
+       PROCEDURE DIVISION.
+           EXEC SQL CREATE TABLE T (ID INTEGER, D DATE,
+               TS TIMESTAMP, AMT DECIMAL(10,2), NAME VARCHAR(10))
+           END-EXEC.
+           EXEC SQL INSERT INTO T VALUES (1, '2026-12-05',
+               '2026-12-05 13:45:30', 12.50, 'ALICE') END-EXEC.
+           MOVE 2 TO WS-ID. MOVE 7.25 TO WS-AMT.
+           EXEC SQL INSERT INTO T VALUES (:WS-ID, :WS-DAY,
+               '2026-01-31 00:00:01', :WS-AMT, 'BOB') END-EXEC.
+           DISPLAY SQLCODE.
+           MOVE 1 TO WS-ID.
+           EXEC SQL SELECT D, TS, AMT, NAME
+               INTO :WS-DAY, :WS-AT, :WS-AMT, :WS-NAME
+               FROM T WHERE ID = :WS-ID END-EXEC.
+           DISPLAY WS-DAY " " WS-AT " " WS-AMT " " WS-NAME.
+           EXEC SQL SELECT SUM(AMT) INTO :WS-TOTAL FROM T END-EXEC.
+           DISPLAY WS-TOTAL " " SQLCODE.
+           MOVE "2026-12-05" TO WS-DAY.
+           EXEC SQL SELECT ID INTO :WS-ID FROM T
+               WHERE D < :WS-DAY END-EXEC.
+           DISPLAY WS-ID " " SQLCODE.
+           STOP RUN.
