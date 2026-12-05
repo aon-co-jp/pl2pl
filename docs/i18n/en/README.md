@@ -114,10 +114,10 @@ Choose with `pl2pl web <dir> --backend <target> [--frontend <page>] [--db <datab
 
 | Target (`--backend`) | Page (`--frontend`) | EXEC SQL (database) |
 |---|---|---|
-| `rust-axum` / `rust-poem` | `bootstrap-ts`, `rust-wasm`, `react-ts`, `none` | Connected automatically with `--db sqlite`, `mysql`, `mariadb` or `tidb` |
-| `rpoem` / `rporea` | `rust-wasm`, `none` | Connected automatically with `--db sqlite`, `mysql`, `mariadb` or `tidb` |
+| `rust-axum` / `rust-poem` | `bootstrap-ts`, `rust-wasm`, `react-ts`, `none` | Connected automatically when `--db` is SQLite, a MySQL-family or a PostgreSQL-family database |
+| `rpoem` / `rporea` | `rust-wasm`, `none` | Connected automatically when `--db` is SQLite, a MySQL-family or a PostgreSQL-family database |
 | `fastapi` / `rfastapi` | `bootstrap-ts`, `react-ts`, `none` | Give `--db`, then connect with `DATABASE_URL` |
-| `go` | `bootstrap-ts`, `none` | Connected automatically with `--db sqlite`, `mysql`, `mariadb` or `tidb` |
+| `go` | `bootstrap-ts`, `none` | Connected automatically when `--db` is SQLite, a MySQL-family or a PostgreSQL-family database |
 | `java` | `none` | You write the connection yourself |
 | `java-servlet` | `jsp`, `react-ts` | Give `--db`, then connect with `DB_URL` and friends (JDBC) |
 | `php` | `none`, `react-ts` | SQLite (environment variable `COBOL_SQL_DB`) |
@@ -125,7 +125,7 @@ Choose with `pl2pl web <dir> --backend <target> [--frontend <page>] [--db <datab
 
 Names for `--db`: `mysql`, `mariadb`, `tidb`, `postgres`, `cockroachdb`, `yugabytedb`, `aruaru-db`, `redshift`, `sqlite`, `oracle`, `sqlserver`, `db2`, `snowflake` (`laravel` does not take `oracle`, `db2` or `snowflake`).
 
-**What we checked**: `fastapi`, `laravel` and `java-servlet` were run against real PostgreSQL, MySQL, MariaDB, CockroachDB, TiDB and YugabyteDB, and the 7 SQL samples matched (throwaway databases inside automated tests; on failure only Java reports the database vendor error number). Rust and Go output is checked on SQLite and on MySQL, MariaDB and TiDB (with `rust-axum` and `go`). For the other databases we only prepare settings and parts. Converting from other languages, such as Go or PHP, into Java or PHP is not possible yet.
+**What we checked**: `fastapi`, `laravel` and `java-servlet` were run against real PostgreSQL, MySQL, MariaDB, CockroachDB, TiDB and YugabyteDB, and the 7 SQL samples matched (throwaway databases inside automated tests; on failure only Java reports the database vendor error number). Rust and Go output is checked on the same six and on SQLite (with `rust-axum` and `go`; PostgreSQL-family connections are unencrypted). For the other databases we only prepare settings and parts. Converting from other languages, such as Go or PHP, into Java or PHP is not possible yet.
 
 ## Learn more
 [LANGUAGES.md](../../LANGUAGES.md) (list of languages) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinations) / [DESIGN.md](../../DESIGN.md) (the design, written by the owner) / [components/README.md](../../../components/README.md) (parts that come with it). These files are in Japanese.
