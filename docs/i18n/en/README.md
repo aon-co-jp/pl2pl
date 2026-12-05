@@ -1,5 +1,7 @@
 > Note: the Japanese README.md in the repository root is the original. This English version uses plain words. It was translated by AI and then reviewed by AI for natural English. A human native speaker has not checked it yet.
 
+English | [日本語](../ja/README.md)
+
 # pl2pl
 
 ## What is pl2pl?
