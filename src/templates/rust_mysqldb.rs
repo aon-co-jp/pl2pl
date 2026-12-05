@@ -96,8 +96,18 @@ fn text(value: Value) -> String {
         Value::UInt(v) => v.to_string(),
         Value::Float(v) => format!("{v:?}"),
         Value::Double(v) => format!("{v:?}"),
-        other => other.as_sql(true).trim_matches('\'').to_string(), // 日付と時刻
+        Value::Time(negative, days, hours, minutes, seconds, micros) => time(negative, days * 24 + u32::from(hours), minutes, seconds, micros),
+        other => other.as_sql(true).trim_matches('\'').to_string(), // 日付
     }
+}
+
+/// TIME を `時:分:秒` にする(時は2桁以上。端数があれば6桁を足す)。
+fn time(negative: bool, hours: u32, minutes: u8, seconds: u8, micros: u32) -> String {
+    let mut out = format!("{}{hours:02}:{minutes:02}:{seconds:02}", if negative { "-" } else { "" });
+    if micros != 0 {
+        out.push_str(&format!(".{micros:06}"));
+    }
+    out
 }
 
 fn call(sql: &str, params: Vec<String>) -> (i64, Vec<Vec<String>>) {
@@ -150,6 +160,12 @@ pub fn unit(register: fn(Handler), run: fn() -> String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn times() {
+        assert_eq!(text(Value::Time(false, 0, 9, 5, 0, 0)), "09:05:00");
+        assert_eq!(text(Value::Time(true, 2, 1, 0, 7, 5)), "-49:00:07.000005");
+    }
 
     #[test]
     fn tls_setting() {
