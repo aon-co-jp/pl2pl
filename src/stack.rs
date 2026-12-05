@@ -760,6 +760,8 @@ pub fn write_cobol_readme(out: &Path, s: &Stack) {
     let needs = match s.backend.as_str() {
         "rpoem" => "\n- 依存の場所 / dependency location: `RPOEM_DIR`(生成時の指定、既定 `../RPoem`)",
         "rporea" => "\n- 依存の場所 / dependency location: `RPOREA_DIR`(生成時の指定、既定 `../RPoRea`)",
+        _ if s.is_python() && s.db != "none" => "
+- DB: 環境変数 `DATABASE_URL`(書き方は `.env.example`、秘密はコミットしない)を設定して起動すると、EXEC SQL はその接続を使います。1回の呼び出しが1つのまとまりです(正常終了で COMMIT)。SQLite 以外は未確認。/ Set `DATABASE_URL` (see `.env.example`; never commit secrets) to run EXEC SQL on that connection. One call is one transaction (committed on success). Only SQLite is verified.",
         _ => "",
     };
     let list: String = names.iter().map(|n| format!("- `{n}`\n")).collect();
