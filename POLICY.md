@@ -4026,3 +4026,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、日付型の列への対応、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: date columns and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Java の CI の安定化 / Stabilised the Java steps in CI
+
+**日本語**
+- 取得のやり直しだけでは、MySQL と TiDB の Java の手順が2回続けて失敗した(`maven-resources-plugin:3.5.0` が取得できない)。原因は特定できていない。生成する `pom.xml` でこの部品の版を 3.3.1 に固定し、CI では Maven の部品を保存して使い回すようにした。
+- 確認: `realdb` は6種の DB の30通りがすべて一致、`web-matrix` も全手順成功。
+
+**English**
+- Retrying alone was not enough: the Java steps for MySQL and TiDB failed twice in a row because `maven-resources-plugin:3.5.0` could not be fetched; the root cause was not identified. The generated `pom.xml` now pins that plugin to 3.3.1, and CI caches the Maven repository.
+- Verified: in `realdb` all 30 combinations across six databases match, and every `web-matrix` step passes.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、日付型の列への対応、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: date columns and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
