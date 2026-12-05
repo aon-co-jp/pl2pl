@@ -5,7 +5,7 @@ name: realdb
 on:
   push:
     branches: [main]
-    paths: ['converters/cobol_to/**', 'src/templates/python_db.py', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', '.github/workflows/realdb.yml']
+    paths: ['converters/cobol_to/**', 'src/templates/javaweb/**', 'src/java_web.rs', 'src/templates/python_db.py', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', '.github/workflows/realdb.yml']
   schedule:
     - cron: '41 20 * * 0'
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        db: [postgres, mysql, mariadb, cockroachdb]
+        db: [postgres, mysql, mariadb, cockroachdb, tidb, yugabytedb]
     steps:
       - uses: actions/checkout@v7
       - name: 依存と pl2pl・変換器のビルド
@@ -45,7 +45,20 @@ jobs:
               ready='mariadb -h 127.0.0.1 -uroot -pci_only -e select(1) app' ;;
             cockroachdb) docker run -d --name db -p 26257:26257 cockroachdb/cockroach:latest-v25.2 start-single-node --insecure
               ready='cockroach sql --insecure -e select(1)' ;;
+            tidb) docker run -d --name db -p 4000:4000 pingcap/tidb:v8.5.1
+              probe=mysql+pymysql://root@127.0.0.1:4000/test ;;
+            yugabytedb) docker run -d --name db -p 5433:5433 yugabytedb/yugabyte:2.25.2.0-b359 bin/yugabyted start --background=false
+              probe=postgresql+psycopg://yugabyte:yugabyte@127.0.0.1:5433/yugabyte ;;
           esac
+          if [ -n "${probe:-}" ]; then
+            # 画像の中に確認用の道具が無いので、外からつないで確かめ、app という入れ物を作る
+            "$HOME/venv/bin/pip" install --quiet "sqlalchemy>=2,<3" "pymysql>=1.1,<2" "psycopg[binary]>=3.2,<4"
+            for _ in $(seq 80); do
+              "$HOME/venv/bin/python" -c 'import sys; from sqlalchemy import create_engine, text; e = create_engine(sys.argv[1], isolation_level="AUTOCOMMIT"); e.connect().execute(text("CREATE DATABASE app"))' "$probe" 2>probe.log && exit 0
+              sleep 3
+            done
+            tail -3 probe.log; docker logs db | tail -30; exit 1
+          fi
           for _ in $(seq 60); do docker exec db $ready >/dev/null 2>&1 && exit 0; sleep 3; done
           docker logs db | tail -30; exit 1
       - name: COBOL の EXEC SQL を実行して比較
@@ -55,10 +68,18 @@ jobs:
           export PL2PL="$HOME/bin/pl2pl" COBOL_TO="$HOME/bin/cobol_to" PYTHON="$HOME/venv/bin/python"
           export DB_HOST=127.0.0.1 DB_DATABASE=app
           case "$DB" in
-            postgres) export DATABASE_URL=postgresql+psycopg://postgres:ci_only@127.0.0.1:5432/app DB_CONNECTION=pgsql DB_PORT=5432 DB_USERNAME=postgres DB_PASSWORD=ci_only ;;
-            mysql) export DATABASE_URL=mysql+pymysql://root:ci_only@127.0.0.1:3306/app DB_CONNECTION=mysql DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=ci_only ;;
-            mariadb) export DATABASE_URL=mysql+pymysql://root:ci_only@127.0.0.1:3306/app DB_CONNECTION=mariadb DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=ci_only ;;
+            postgres) export DATABASE_URL=postgresql+psycopg://postgres:ci_only@127.0.0.1:5432/app DB_CONNECTION=pgsql DB_PORT=5432 DB_USERNAME=postgres DB_PASSWORD=ci_only
+              export JDBC_URL=jdbc:postgresql://127.0.0.1:5432/app DB_USER=postgres ;;
+            mysql) export DATABASE_URL=mysql+pymysql://root:ci_only@127.0.0.1:3306/app DB_CONNECTION=mysql DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=ci_only
+              export JDBC_URL=jdbc:mysql://127.0.0.1:3306/app DB_USER=root ;;
+            mariadb) export DATABASE_URL=mysql+pymysql://root:ci_only@127.0.0.1:3306/app DB_CONNECTION=mariadb DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=ci_only
+              export JDBC_URL=jdbc:mariadb://127.0.0.1:3306/app DB_USER=root ;;
             cockroachdb) docker exec db cockroach sql --insecure -e 'CREATE DATABASE IF NOT EXISTS app'
-              export DATABASE_URL=cockroachdb+psycopg://root@127.0.0.1:26257/app?sslmode=disable DB_CONNECTION=pgsql DB_PORT=26257 DB_USERNAME=root DB_PASSWORD= DB_SSLMODE=disable ;;
+              export DATABASE_URL=cockroachdb+psycopg://root@127.0.0.1:26257/app?sslmode=disable DB_CONNECTION=pgsql DB_PORT=26257 DB_USERNAME=root DB_PASSWORD= DB_SSLMODE=disable
+              export JDBC_URL=jdbc:postgresql://127.0.0.1:26257/app?sslmode=disable DB_USER=root ;;
+            tidb) export DATABASE_URL=mysql+pymysql://root@127.0.0.1:4000/app DB_CONNECTION=mysql DB_PORT=4000 DB_USERNAME=root DB_PASSWORD=
+              export JDBC_URL=jdbc:mysql://127.0.0.1:4000/app DB_USER=root ;;
+            yugabytedb) export DATABASE_URL=postgresql+psycopg://yugabyte:yugabyte@127.0.0.1:5433/app DB_CONNECTION=pgsql DB_PORT=5433 DB_USERNAME=yugabyte DB_PASSWORD=yugabyte
+              export JDBC_URL=jdbc:postgresql://127.0.0.1:5433/app DB_USER=yugabyte ;;
           esac
           bash scripts/matrix-realdb.sh

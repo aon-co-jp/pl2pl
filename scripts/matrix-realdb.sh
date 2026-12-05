@@ -3,8 +3,10 @@
 # SQLite の既定の実行と同じ出力になることを確かめる。見本ごとにデータベースの表を全部消す。
 # Run the COBOL EXEC SQL samples against a real database through the Python (FastAPI) and Laravel
 # outputs and compare with the default SQLite run. All tables are dropped before each sample.
-# env: DB (--db name), DATABASE_URL, DB_CONNECTION / DB_HOST / DB_PORT / DB_DATABASE / DB_USERNAME / DB_PASSWORD,
-#      PL2PL, COBOL_TO, PYTHON, WORK / needs: python3 (venv), php, composer, curl
+# Java(Servlet、JDBC)の出力も確かめる(JDBC_URL があるとき)。失敗の SQLCODE は DB ごとの番号なので -1 にそろえて比べる。
+# The Java servlet (JDBC) output is checked too when JDBC_URL is set; negative SQLCODEs are vendor codes and are normalised to -1.
+# env: DB (--db name), DATABASE_URL, JDBC_URL, DB_CONNECTION / DB_HOST / DB_PORT / DB_DATABASE / DB_USERNAME / DB_PASSWORD,
+#      PL2PL, COBOL_TO, PYTHON, WORK / needs: python3 (venv), php, composer, curl; java and mvn for JDBC_URL
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PL2PL=${PL2PL:-pl2pl}
@@ -65,5 +67,29 @@ if "$PL2PL" web "$WORK/src" --backend laravel --db "$DB" --out "$WORK/lar" >"$WO
   [ $differ = 0 ] && [ $same -gt 0 ] || fail=1
 else
   echo "realdb $DB laravel: not available ($(tail -1 "$WORK/gen-lar.log" | cut -c1-120))"
+fi
+
+# Java (Servlet + JDBC)
+if [ -n "${JDBC_URL:-}" ]; then
+  "$PL2PL" web "$WORK/src" --backend java-servlet --db "$DB" --out "$WORK/java" >"$WORK/gen-java.log" 2>&1 || { tail -5 "$WORK/gen-java.log"; exit 1; }
+  APP="$WORK/java/cobol"
+  (cd "$APP" && mvn -q -B package >"$WORK/mvn.log" 2>&1) || { tail -30 "$WORK/mvn.log"; exit 1; }
+  for _ in $(seq 50); do curl -s -o /dev/null "$URL_HTTP/" || break; sleep 0.2; done
+  (cd "$APP" && DB_URL="$JDBC_URL" exec mvn -B jetty:run >"$WORK/jetty.log" 2>&1) &
+  pid=$!
+  for _ in $(seq 600); do curl -s -o /dev/null "$URL_HTTP/" && break; sleep 0.5; done
+  same=0 differ=0
+  for name in $names; do
+    reset_db || { echo "cannot reset the database"; exit 1; }
+    want=$(expected "$name" | sed -E 's/SQLCODE=-[0-9]+/SQLCODE=-1/g')
+    status=$(curl -s -m 60 -o "$WORK/res" -w '%{http_code}' -d "{\"program\":\"$name\"}" "$URL_HTTP/cobol_to.Program/Run")
+    got=$("$PYTHON" -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1])).get("output", ""))' "$WORK/res" 2>/dev/null | sed -E 's/SQLCODE=-[0-9]+/SQLCODE=-1/g')
+    if [ "$status" = 200 ] && [ "$want" = "$got" ]; then same=$((same + 1)); else
+      differ=$((differ + 1)); echo "DIFF java $name ($status)"; diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | head -8; grep -m3 'SQL failed' "$WORK/jetty.log" | cut -c1-300; : >"$WORK/jetty.log"
+    fi
+  done
+  kill $pid 2>/dev/null; pkill -P $pid 2>/dev/null; wait $pid 2>/dev/null
+  echo "realdb $DB java: same=$same differ=$differ"
+  [ $differ = 0 ] && [ $same -gt 0 ] || fail=1
 fi
 exit $fail
