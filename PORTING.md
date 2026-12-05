@@ -4020,3 +4020,16 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は修正後の CI の確認、PHP・Laravel の React 画面、Rust 出力の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check CI after the fix, React pages for PHP and Laravel, and wiring EXEC SQL in Rust output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Python の DB の CI 確認 / Python database path verified in CI
+
+**日本語**
+- `257648e` の web-matrix が全手順成功。FastAPI の出力で SQL の見本7本が SQLite の `DATABASE_URL` 接続で既定の実行と一致(不一致0)、COMMIT した行だけが残った。直前の記録の「未確認」は SQLite について解消。ほかの実データベースは未確認。
+
+**English**
+- All web-matrix steps passed for `257648e`. In FastAPI output the 7 SQL samples match the default run through a SQLite `DATABASE_URL` connection (no differences) and only the committed row survives. This resolves the earlier "unverified" for SQLite; other real databases remain unverified.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は PHP・Laravel の React 画面と、Rust 出力の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: React pages for PHP and Laravel, and wiring EXEC SQL in Rust output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
