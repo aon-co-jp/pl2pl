@@ -3948,3 +3948,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust 出力の EXEC SQL を `--db` の接続につなぐ作業と、表付きの日本語版・英語版への新しい機能の反映です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: wire EXEC SQL in Rust output to the `--db` connection, and bring newer features into the Japanese and English pages with tables. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done, no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Rust の出力の EXEC SQL を SQLite につないだ / EXEC SQL in Rust output now runs on SQLite
+
+**日本語**
+- `pl2pl web <dir> --backend rust-axum|rust-poem|rpoem|rporea --db sqlite` の出力に `src/sqldb.rs`(rusqlite)を追加し、EXEC SQL を使うプログラムを自動でつなぐ。ファイルは環境変数 `COBOL_SQL_DB`、無ければ呼び出しごとのメモリ上。1回の呼び出しが1つのまとまり(正常終了で COMMIT、異常終了で取り消し)。ビルドには C コンパイラが必要。
+- 実測(WSL Ubuntu-24.04): 4つの backend すべてで SQL の見本7本と `hello` が Python 版の出力と一致し、COMMIT した行だけが残った。単体試験135件が成功。CI の確認は push 後。
+- 未対応: SQLite 以外の DB(Rust の出力は `set_sql_handler` を自分で登録)、Go の出力の SQL。
+
+**English**
+- `pl2pl web <dir> --backend rust-axum|rust-poem|rpoem|rporea --db sqlite` now writes `src/sqldb.rs` (rusqlite) and wires every program that uses EXEC SQL. The file comes from `COBOL_SQL_DB`, otherwise memory per call. One call is one transaction (commit on success, discarded on failure). Building needs a C compiler.
+- Measured on WSL Ubuntu-24.04: on all four backends the 7 SQL samples and `hello` match the Python output, and only the committed row survives. 135 unit tests pass. CI is checked after pushing.
+- Not done: databases other than SQLite (register `set_sql_handler` yourself in Rust output) and SQL in Go output.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust の SQLite の CI 確認と、表付きの日本語版・英語版(`docs/i18n/ja`・`en`)への今日の機能の反映です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the Rust SQLite CI step and bring today's features into the Japanese and English pages with tables (`docs/i18n/ja` and `en`). Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
