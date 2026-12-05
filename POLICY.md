@@ -3945,3 +3945,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。残りは、SQLite 以外の実データベースの確認(許可が必要)、他言語から Java・PHP への変換、Go の経路本体の移植、Reaxt の画面の拡大です。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Open: checks on real databases other than SQLite (permission needed), converting other languages into Java and PHP, porting route bodies into Go output, and wider Reaxt pages. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 本物のデータベースでの確認と MySQL の不具合修正 / Real database checks and a MySQL fix
+
+**日本語**
+- CI の中の使い捨ての本物のデータベースで、COBOL の EXEC SQL を確認した(pl2pl の `realdb` ワークフロー)。PostgreSQL 17・CockroachDB・MySQL 8.4・MariaDB 11.4 のすべてで、Python(FastAPI)と Laravel の出力が SQL の見本7本とも SQLite の実行と一致した。
+- 見つけて直した不具合: 変換後の SQL が `COUNT ( * )` となり、MySQL と MariaDB で文法エラーになっていた。関数名と `(` の間を空けないようにした(試験を追加、変換器の試験28件成功)。
+- 未確認: Oracle・SQL Server・Db2・Snowflake・Redshift・TiDB・YugabyteDB・aruaru-db、Java(JDBC)の出力、Rust と Go の出力(SQLite のみ)。
+
+**English**
+- COBOL EXEC SQL was checked against real throwaway databases inside CI (the `realdb` workflow in pl2pl). On PostgreSQL 17, CockroachDB, MySQL 8.4 and MariaDB 11.4 both the Python (FastAPI) and Laravel outputs match the SQLite run on all 7 SQL samples.
+- Bug found and fixed: converted SQL read `COUNT ( * )`, a syntax error on MySQL and MariaDB. No space is now put between a function name and `(` (test added; 28 converter tests pass).
+- Unverified: Oracle, SQL Server, Db2, Snowflake, Redshift, TiDB, YugabyteDB, aruaru-db, the Java (JDBC) output, and Rust and Go output beyond SQLite.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、Java(JDBC)の出力を本物の DB で確認、SQL Server・Oracle・TiDB・YugabyteDB の追加確認。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: checking the Java (JDBC) output against real databases, and adding SQL Server, Oracle, TiDB and YugabyteDB. Verify before claiming done (check CI after pushing), no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
