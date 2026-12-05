@@ -186,6 +186,22 @@ struct Tok {
 
 /// 引用符内の空白を保持し、括弧を独立したトークンにし、文末の '.' は dot フラグにする。
 /// EXEC SQL ... END-EXEC の内側かどうかを、直近の語から更新する(内側ではカンマを語として残す)
+/// SQL の語をつなぐ。関数名と `(` の間は空けない(MySQL / MariaDB は `COUNT ( * )` を文法エラーにする)。
+fn join_sql(toks: &[String]) -> String {
+    const FUNCTIONS: [&str; 18] = ["AVG", "CAST", "CHAR_LENGTH", "COALESCE", "CONCAT", "COUNT", "EXTRACT", "LENGTH", "LOWER", "MAX", "MIN", "POSITION", "ROUND", "SUBSTR", "SUBSTRING", "SUM", "TRIM", "UPPER"];
+    let mut out = String::new();
+    let mut previous = "";
+    for t in toks {
+        let call = t.starts_with('(') && FUNCTIONS.iter().any(|f| f.eq_ignore_ascii_case(previous));
+        if !out.is_empty() && !call {
+            out.push(' ');
+        }
+        out.push_str(t);
+        previous = t;
+    }
+    out
+}
+
 fn sql_region(raw: &[String], in_sql: &mut bool) {
     if let Some(last) = raw.last() {
         if last.to_uppercase().starts_with("END-EXEC") {
@@ -297,7 +313,7 @@ impl P {
     }
     /// SQL 文の語の並びから、:変数 を ? に置き換えた文と、変数名(出現順)を作る
     fn sql_text(&mut self, toks: &[String]) -> Result<(String, Vec<String>), String> {
-        let joined = toks.join(" ");
+        let joined = join_sql(toks);
         let chars: Vec<char> = joined.chars().collect();
         let (mut out, mut params) = (String::new(), vec![]);
         let mut q: Option<char> = None;
@@ -4268,6 +4284,12 @@ mod tests {
         assert!(!to_python(&p).contains("TODO(COBOL_to)"));
         assert!(to_python(&p).contains("reversed(["));
         assert!(to_rust(&p).contains("sort_by"));
+    }
+
+    #[test]
+    fn sql_functions_have_no_space_before_the_parenthesis() {
+        let toks: Vec<String> = ["SELECT", "count", "(", "*", ")", "FROM", "T", "WHERE", "A", "IN", "(", "1", ")"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(super::join_sql(&toks), "SELECT count( * ) FROM T WHERE A IN ( 1 )");
     }
 
     #[test]
