@@ -4307,3 +4307,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は RKintone の画面とアプリを HTML5・CSS3・TypeScript・Bootstrap・Python/FastAPI(Connect 形式、REST は作らない)・aruaru-db へ出力する機能です。残りはゲートウェイのログの伏せ字とパスワード交換(交換は利用者の確認が必要)、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。実測してから完了とし、秘密は書きません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: generate HTML5, CSS3, TypeScript, Bootstrap, Python/FastAPI (Connect style, no REST) and aruaru-db code from RKintone screens and apps. Also open: mask the gateway log and rotate the password (rotation needs the user's confirmation), reconnection in aruaru.pro, `On Error` in VBA, per-user permissions in RKintone. Verify before claiming done, no secrets, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
+
+
+## 2026-12-05 RKintone: コード出力(分割 / 単一 index、複数言語) / Code generation in RKintone
+
+**日本語**
+- RKintone のアプリから、HTML5・CSS3・Bootstrap、TypeScript、Python/FastAPI(Connect 形式)と aruaru-db のコードを ZIP で出力できるようにした。画面は分割か `index.html` 1つ、出力言語と画面の表示言語(ja・en・zh・ko)は複数選択。表は HTML のみ。
+- 確認: API 試験8件成功。出力したアプリ(分割・単一)を手元の aruaru-db につなぎ、追加・更新・一覧・削除・各種の拒否を確認。ブラウザで画面、HTML の混入がないこと、表の出力の再計算を確認。`tsc` の型検査は未実行。
+- 見つけた制限: aruaru-db はバイナリ形式の整数の引数を正しく読めない(出力したコードは文字で送る)。aruaru-db 側の修正はこれから。
+
+**English**
+- RKintone apps can now be downloaded as a ZIP of HTML5/CSS3/Bootstrap, TypeScript, Python/FastAPI (Connect style) and aruaru-db code, with split files or a single `index.html`, several output languages and several UI languages (ja, en, zh, ko). Sheets export as HTML only.
+- Verified: 8 API tests pass; the generated app (split and single) against a local aruaru-db (add, update, list, delete, rejections); in a browser the screen, no HTML injection, and recalculation of an exported sheet. `tsc` type checking not run.
+- Limit found: aruaru-db does not read binary-format integer parameters correctly (the generated code sends strings). The aruaru-db fix is still to do.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 13:00。次は aruaru-db のバイナリ整数引数の修正、RKintone の残る Excel 機能(結合、列幅、行列の挿入と削除、固定、並べ替え、フィルター、関数、グラフ)、ゲートウェイのログの伏せ字とパスワード交換(交換は利用者の確認が必要)、aruaru.pro の再接続、VBA の `On Error`、RKintone の利用者の権限です。実測してから完了とし、秘密は書かず、新しい REST は作りません。日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映をしてください。返答は日本語のみです。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 13:00. Next: fix binary integer parameters in aruaru-db; remaining Excel features in RKintone (merges, column width, insert/delete rows and columns, freeze, sort, filter, functions, charts); mask the gateway log and rotate the password (rotation needs the user's confirmation); reconnection in aruaru.pro; `On Error` in VBA; per-user permissions in RKintone. Verify before claiming done, no secrets, no new REST, update the four docs in Japanese and English, commit, push and update the VPS. Reply in Japanese.
