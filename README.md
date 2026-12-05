@@ -4089,3 +4089,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust と Go の出力を PostgreSQL 系につなぐ作業。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next: connect Rust and Go output to the PostgreSQL family. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Rust と Go の出力を PostgreSQL 系にもつないだ / Rust and Go output on the PostgreSQL family
+
+**日本語**
+- `--db postgres|cockroachdb|yugabytedb|aruaru-db` でも、Rust と Go の出力で COBOL の EXEC SQL が自動でつながる(`postgres` クレート)。値はサーバー側の引数として渡し、SQL の文に埋め込まない。通信は暗号化なし(TLS が要る接続は未対応)。
+- 実測(CI の本物の DB): PostgreSQL 17・CockroachDB・YugabyteDB で rust-axum と go が SQL の見本7本とも一致。同じ実行で6種の DB の Python・Laravel・Java・Rust・Go の確認がすべて成功。単体試験135件と、生成物の単体試験(NUMERIC の読み取りなど)が成功。
+- 未確認: aruaru-db、rust-poem・rpoem・rporea と実 DB、日付型の列(未対応でエラーになる)、TLS 接続。SQL Server・Oracle・Db2 は利用条件への同意がないため未実施。
+
+**English**
+- With `--db postgres|cockroachdb|yugabytedb|aruaru-db`, COBOL EXEC SQL in Rust and Go output is now wired too (`postgres` crate). Values are sent as server-side parameters, never spliced into the SQL text. Connections are unencrypted (TLS is not supported yet).
+- Measured on real databases in CI: on PostgreSQL 17, CockroachDB and YugabyteDB the rust-axum and go outputs match on all 7 SQL samples, and every Python, Laravel, Java, Rust and Go check across six databases passed in the same run. 135 unit tests and the generated app's own test (NUMERIC decoding) pass.
+- Unverified: aruaru-db, rust-poem, rpoem and rporea on real databases, date columns (unsupported, they return an error) and TLS. SQL Server, Oracle and Db2 are not run without acceptance of their terms.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、日付型の列への対応、aruaru-db の確認。期限は 2026-12-05 19:00。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Candidates next: date columns and checking aruaru-db. Deadline 2026-12-05 19:00. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
