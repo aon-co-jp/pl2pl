@@ -10,6 +10,10 @@ Public Function Fact(ByVal n As Long) As Long
     End If
 End Function
 
+Function Half(ByVal v As Long) As Long
+    Half = v / 2
+End Function
+
 Sub AddUp(ByVal v As Long)
     total = total + v
 End Sub
@@ -55,4 +59,13 @@ Sub Main()
         rs.MoveNext
     Loop
     rs.Close
+    Dim n As Long
+    n = 7 / 2
+    Dim g(1, 2) As Long
+    g(1, 2) = n * 1.6
+    Dim d() As Long
+    ReDim d(1)
+    d(1) = 2.5
+    ReDim Preserve d(3)
+    Debug.Print n; " "; g(1, 2); " "; d(1); " "; UBound(d); " "; Half(9)
 End Sub

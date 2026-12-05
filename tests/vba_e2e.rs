@@ -1,7 +1,7 @@
 //! 書き出した VBA を Python へ変換して実行し、VBA の規則から求めた出力と比べる(Office は使わない)。
 use std::process::Command;
 
-const EXPECTED: &str = "total=55\nfact=120\n25\n3 -1 3.5 3\nMID 3 bcd\nok\n1:AL\n2:BO\n";
+const EXPECTED: &str = "total=55\nfact=120\n25\n3 -1 3.5 3\nMID 3 bcd\nok\n1:AL\n2:BO\n4 6 2 3 4\n";
 
 #[test]
 fn vba_sample_runs() {

@@ -142,9 +142,24 @@ struct Scope<'a> {
     /// 今の Function の名前(小文字)
     function: Option<String>,
     with: Vec<String>,
+    /// 変数名(小文字)→ 代入のときにそろえる関数。VBA は宣言した型に値を変換する
+    types: BTreeMap<String, &'static str>,
+    global_types: &'a BTreeMap<String, &'static str>,
+    /// 引数の配列
+    local_arrays: BTreeSet<String>,
+    /// 参照渡し(ByRef は VBA の既定)の配列でない引数
+    byref: BTreeSet<String>,
+    result_type: Option<&'static str>,
 }
 
 impl Scope<'_> {
+    fn coercion(&self, name: &str) -> Option<&'static str> {
+        let key = name.to_lowercase();
+        if self.locals.get(&key).is_some() {
+            return self.types.get(&key).copied();
+        }
+        self.global_types.get(&key).copied()
+    }
     fn name(&mut self, raw: &str) -> String {
         if let Some(n) = self.locals.get(raw).or_else(|| self.globals.get(raw)) {
             return n;
@@ -350,7 +365,7 @@ impl Parser<'_, '_> {
                         };
                         if self.eat("(") {
                             let a = self.args()?;
-                            if self.s.arrays.contains(&low) {
+                            if self.s.arrays.contains(&low) || self.s.local_arrays.contains(&low) {
                                 a.iter().fold(name, |acc, x| format!("{acc}[{x}]"))
                             } else {
                                 format!("{name}({})", a.join(", "))
@@ -438,11 +453,24 @@ fn default_value(kind: &str) -> &'static str {
     }
 }
 
+fn coercer(kind: &str) -> Option<&'static str> {
+    match kind.to_ascii_lowercase().as_str() {
+        "integer" | "long" | "byte" | "longlong" => Some("vb.clng"),
+        "double" | "single" | "currency" => Some("vb.cdbl"),
+        "string" => Some("vb.cstr"),
+        _ => None,
+    }
+}
+
 /// `x As Long`, `a(10) As String` の1つ分。(名前, 初期値の式, 配列か)
 fn declaration(s: &mut Scope, part: &str) -> Option<(String, String, bool)> {
     let c = re(r"(\w+)[$%&#!]?\s*(\(([^)]*)\))?\s*(?:As\s+(?:New\s+)?([\w.]+))?").captures(part)?;
     let name = s.locals.add(&c[1]);
-    let init = default_value(c.get(4).map_or("", |m| m.as_str()));
+    let kind = c.get(4).map_or("", |m| m.as_str());
+    let init = default_value(kind);
+    if let Some(f) = coercer(kind) {
+        s.types.insert(c[1].to_lowercase(), f);
+    }
     if c.get(2).is_none() {
         return Some((name, init.to_string(), false));
     }
@@ -450,17 +478,41 @@ fn declaration(s: &mut Scope, part: &str) -> Option<(String, String, bool)> {
     if size.is_empty() {
         return Some((name, "[]".to_string(), true));
     }
-    if size.contains(',') || size.to_ascii_lowercase().contains(" to ") {
+    if size.to_ascii_lowercase().contains(" to ") {
         return None;
     }
-    let n = expression(s, size)?;
-    Some((name, format!("[{init}] * ({n} + 1)"), true))
+    // 内側の次元から組み立てる(`a(2, 3)` は 3 行 × 4 列)
+    let dims: Option<Vec<String>> = split_top(size, ',').iter().map(|d| expression(s, d)).collect();
+    let mut dims = dims?;
+    let mut value = format!("[{init}] * ({} + 1)", dims.pop()?);
+    while let Some(d) = dims.pop() {
+        value = format!("[{value} for _ in range({d} + 1)]");
+    }
+    Some((name, value, true))
 }
 
 /// 1つの文(ブロックを開かないもの)を Python の行にする。
 fn simple(s: &mut Scope, line: &str) -> Option<Vec<String>> {
     if let Some(c) = re(r"(?:Dim|Static|Private|Public)\s+(.+)").captures(line) {
         return split_top(&c[1], ',').iter().map(|p| declaration(s, p).map(|(n, v, _)| format!("{n} = {v}"))).collect();
+    }
+    if let Some(c) = re(r"ReDim\s+(Preserve\s+)?(\w+)\s*\(([^,]+)\)(?:\s+As\s+(\w+))?").captures(line) {
+        let size = expression(s, &c[3])?;
+        if c[3].to_ascii_lowercase().contains(" to ") {
+            return None;
+        }
+        let name = s.name(&c[2]);
+        if let Some(f) = c.get(4).and_then(|k| coercer(k.as_str())) {
+            s.types.insert(c[2].to_lowercase(), f);
+        }
+        let init = match s.coercion(&c[2]) {
+            Some("vb.clng") => "0",
+            Some("vb.cdbl") => "0.0",
+            Some("vb.cstr") => "\"\"",
+            _ => "None",
+        };
+        let old = if c.get(1).is_some() { name.clone() } else { "[]".to_string() };
+        return Some(vec![format!("{name} = vb.redim({old}, {size}, {init})")]);
     }
     if let Some(c) = re(r"Const\s+(\w+)(?:\s+As\s+\w+)?\s*=\s*(.+)").captures(line) {
         let value = expression(s, &c[2])?;
@@ -495,9 +547,23 @@ fn simple(s: &mut Scope, line: &str) -> Option<Vec<String>> {
         let rest = line[eq..].trim_start().strip_prefix('=')?;
         let left_ok = re(r"[\w.!]+\s*(\(.*\))?(\.\w+(\(.*\))?)*|\.\w+.*").is_match(&parts[0]);
         if left_ok && !parts[0].contains(char::is_whitespace) || left_ok && parts[0].contains('(') {
-            let value = expression(s, rest)?;
+            let mut value = expression(s, rest)?;
             if s.function.as_deref() == Some(parts[0].to_lowercase().as_str()) {
+                if let Some(f) = s.result_type {
+                    value = format!("{f}({value})");
+                }
                 return Some(vec![format!("_result = {value}")]);
+            }
+            let base: String = parts[0].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            let tail = parts[0][base.len()..].trim_start();
+            // 参照渡しの引数の書き換えは呼び出し元に伝わらないので、黙って変換しない
+            if tail.is_empty() && s.byref.contains(&base.to_lowercase()) {
+                return None;
+            }
+            if (tail.is_empty() || (tail.starts_with('(') && tail.ends_with(')'))) && !base.is_empty() {
+                if let Some(f) = s.coercion(&base) {
+                    value = format!("{f}({value})");
+                }
             }
             let target = expression(s, &parts[0])?;
             if target.ends_with(')') {
@@ -612,11 +678,30 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
             }
         }
     }
+    let mut global_types = BTreeMap::new();
+    let mut inside = false;
+    for (_, l) in &lines {
+        if head.is_match(l) {
+            inside = true;
+        } else if re(r"End\s+(Sub|Function)").is_match(l) {
+            inside = false;
+        } else if !inside {
+            if let Some(c) = re(r"(?:Dim|Private|Public|Global)\s+(.+)").captures(l) {
+                for part in split_top(&c[1], ',') {
+                    if let Some(c) = re(r"(\w+)\s*(?:\([^)]*\))?\s+As\s+(\w+)").captures(&part) {
+                        if let Some(f) = coercer(&c[2]) {
+                            global_types.insert(c[1].to_lowercase(), f);
+                        }
+                    }
+                }
+            }
+        }
+    }
     let procedures: BTreeSet<String> = lines.iter().filter_map(|(_, l)| head.captures(l).map(|c| c[2].to_lowercase())).collect();
 
     let mut out = Out { lines: Vec::new(), depth: 0, filled: Vec::new() };
     let mut blocks: Vec<Block> = Vec::new();
-    let mut scope = Scope { globals: &globals, locals: Names::default(), arrays: &arrays, function: None, with: Vec::new() };
+    let mut scope = Scope { globals: &globals, locals: Names::default(), arrays: &arrays, function: None, with: Vec::new(), types: BTreeMap::new(), global_types: &global_types, local_arrays: BTreeSet::new(), byref: BTreeSet::new(), result_type: None };
     let mut body_start: Option<(usize, bool)> = None;
     let mut assigned: BTreeSet<String> = BTreeSet::new();
     let mut header_block = false;
@@ -640,12 +725,26 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
             let name = globals.get(&c[2]).unwrap_or_else(|| c[2].to_string());
             scope.locals = Names::default();
             scope.function = function.then(|| c[2].to_lowercase());
+            scope.types.clear();
+            scope.local_arrays.clear();
+            scope.byref.clear();
+            scope.result_type = re(r".*\)\s*As\s+(\w+)").captures(line).and_then(|c| coercer(&c[1]));
             let mut params = Vec::new();
             for p in split_top(c.get(3).map_or("", |m| m.as_str()), ',').iter().filter(|p| !p.is_empty()) {
+                let by_value = Regex::new(r"(?i)\bByVal\s").expect("fixed pattern").is_match(p);
                 let p = Regex::new(r"(?i)^(?:(?:Optional|ByVal|ByRef|ParamArray)\s+)+").expect("fixed pattern").replace(p, "").into_owned();
-                if let Some(c) = re(r"(\w+)[$%&#!]?(?:\(\))?(?:\s+As\s+[\w.]+)?(?:\s*=\s*(.+))?").captures(&p) {
-                    let default = c.get(2).and_then(|d| expression(&mut scope, d.as_str()));
+                if let Some(c) = re(r"(\w+)[$%&#!]?(\(\))?(?:\s+As\s+([\w.]+))?(?:\s*=\s*(.+))?").captures(&p) {
+                    let default = c.get(4).and_then(|d| expression(&mut scope, d.as_str()));
                     let pname = scope.locals.add(&c[1]);
+                    let key = c[1].to_lowercase();
+                    if let Some(f) = c.get(3).and_then(|k| coercer(k.as_str())) {
+                        scope.types.insert(key.clone(), f);
+                    }
+                    if c.get(2).is_some() {
+                        scope.local_arrays.insert(key);
+                    } else if !by_value {
+                        scope.byref.insert(key);
+                    }
                     params.push(match default {
                         Some(d) => format!("{pname}={d}"),
                         None => pname,
@@ -679,6 +778,10 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
             }
             scope.function = None;
             scope.locals = Names::default();
+            scope.types.clear();
+            scope.local_arrays.clear();
+            scope.byref.clear();
+            scope.result_type = None;
             continue;
         }
         let mut done = true;
@@ -879,7 +982,16 @@ mod tests {
     fn expressions_and_blocks() {
         let (p, r) = py("Sub Main()\n  Dim i As Long, s As String\n  For i = 1 To 3\n    If i Mod 2 = 0 Then s = s & i Else s = s & \"x\"\n  Next i\n  Debug.Print s\nEnd Sub\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
-        assert!(p.contains("for i in vb.span(1, 3, 1):") && p.contains("if (vb.mod(i, 2) == 0):") && p.contains("s = vb.cat(s, i)"), "{p}");
+        assert!(p.contains("for i in vb.span(1, 3, 1):") && p.contains("if (vb.mod(i, 2) == 0):") && p.contains("s = vb.cstr(vb.cat(s, i))"), "{p}");
+    }
+
+    #[test]
+    fn declared_types_arrays_and_byref() {
+        let (p, r) = py("Function Half(ByVal n As Long) As Long\n  Half = n / 2\nEnd Function\nSub Keep(x As Long)\n  x = 1\nEnd Sub\nSub Show(v() As Long)\n  Dim g(2, 3) As Double\n  g(1, 2) = v(0)\n  ReDim Preserve v(5)\nEnd Sub\n");
+        assert!(p.contains("_result = vb.clng((n / 2))") || p.contains("_result = vb.clng(n / 2)") || p.contains("vb.clng("), "{p}");
+        assert!(p.contains("g = [[0.0] * (3 + 1) for _ in range(2 + 1)]") && p.contains("g[1][2] = vb.cdbl(v[0])") && p.contains("v = vb.redim(v, 5, 0)"), "{p}");
+        assert_eq!(r.len(), 1, "{r:?}");
+        assert!(r[0].contains(":5:"));
     }
 
     #[test]
