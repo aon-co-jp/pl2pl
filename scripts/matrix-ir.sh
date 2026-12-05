@@ -33,7 +33,7 @@ check() { # run inside the generated skeleton
     [ "$c" = 501 ] || { bad=$((bad + 1)); echo "  $m $p -> $c" >>server.log; }
   done < <(sed -n 's/^	{"\([A-Z]*\)", "\([^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*\.\.\.}/1\/2%2F3/g; s/{[^}]*}/1/g'
     # same table with encoded characters (slash, space, non-ASCII) in the parameters
-    sed -n 's/^\t{"\([A-Z]*\)", "\([^"]*{[^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*\.\.\.}/a\/b%20%E3%81%82\/c/g; s/{[^}]*}/a%2Fb%20%E3%81%82/g')
+    sed -n 's/^\t{"\([A-Z]*\)", "\([^"]*{[^"]*\)".*/\1 \2/p' main.go | sed 's/{[^}]*\.\.\.}/a\/b%20%E3%81%82\/c/g; s/{[^}]*#}/42/g; s/{[^}]*}/a%2Fb%20%E3%81%82/g')
   # sample specific expectations: "URL STATUS" lines in expect.txt of the sample
   if [ -f "$ROOT/$sample/expect.txt" ]; then
     while read -r p c; do

@@ -10,7 +10,7 @@ fn routes(eps: &[Endpoint]) -> Vec<(String, String, String)> {
         let path = split_params(&e.path).0;
         let path = if path.starts_with('/') { path } else { format!("/{path}") };
         // 引数の名前だけが違うパスは同じルート
-        let shape = path.split('/').map(|s| if s.ends_with("...}") { "{...}" } else if s.starts_with('{') { "{}" } else { s }).collect::<Vec<_>>().join("/");
+        let shape = path.split('/').map(|s| if s.ends_with("...}") { "{...}" } else if s.ends_with("#}") { "{#}" } else if s.starts_with('{') { "{}" } else { s }).collect::<Vec<_>>().join("/");
         if seen.contains(&(e.verb.clone(), shape.clone())) {
             continue;
         }
@@ -88,20 +88,35 @@ fn wildcards(path: &str, source: &str) -> String {
 /// 複数の区切りに一致する引数(`<path:p>`・`{p:path}`)を `{p...}` にしてから、ワイルドカードも直す。
 fn multi_segments(e: &Endpoint) -> String {
     let multi = regex::Regex::new(r"\{(?:path:(\w+)|(\w+):path)\}").unwrap();
-    wildcards(&multi.replace_all(&e.path, "{$1$2...}"), &e.source)
+    let path = wildcards(&multi.replace_all(&e.path, "{$1$2...}"), &e.source);
+    if !e.source.ends_with(".py") {
+        return path;
+    }
+    // Flask・Django の `<int:n>` は数字だけに一致するので、条件を `{n#}` にして残す
+    let int = regex::Regex::new(r"\{(?:int:(\w+)|(\w+):int)\}").unwrap();
+    int.replace_all(&path, "{$1$2#}").into_owned()
+}
+
+/// ルートを登録する順: 複数の区切りに一致するもの、引数の多いもの、数字の条件が無いものほど後ろ。
+pub fn route_order(path: &str) -> (bool, usize, usize) {
+    let params = path.matches('{').count();
+    let ints = path.matches("#}").count() + path.matches(":int}").count();
+    (path.contains("...}") || path.contains(":path}"), params, params - ints.min(params))
 }
 
 /// FastAPI の出力のパス。型の指定は外し、複数の区切りに一致する引数は `{p:path}` にする。
 pub fn fastapi_path(e: &Endpoint) -> String {
     let rest = regex::Regex::new(r"\{(\w+)\*?\.\.\.\}").unwrap();
-    rest.replace_all(&split_params(&multi_segments(e)).0, "{$1:path}").into_owned()
+    let path = rest.replace_all(&split_params(&multi_segments(e)).0, "{$1:path}").into_owned();
+    // Starlette の `{n:int}` は、数でない値では次のルートへ進む
+    path.replace("#}", ":int}")
 }
 
 pub fn go(eps: &[Endpoint]) -> Vec<(&'static str, String)> {
     // 複数の区切りに一致する引数(Flask・Django の `<path:p>`、FastAPI の `{p:path}`)は `{p...}` にして残す
     let eps: Vec<Endpoint> = eps.iter().map(|e| Endpoint { path: multi_segments(e), ..e.clone() }).collect();
     let mut found = routes(&eps);
-    found.sort_by_key(|r| r.1.contains("...}"));
+    found.sort_by_key(|r| route_order(&r.1));
     let mut table = String::new();
     for (verb, path, place) in found {
         table.push_str(&format!("\t{{\"{}\", \"{}\", \"{}\"}},\n", verb.to_uppercase(), quoted(&path), quoted(&place)));
@@ -166,7 +181,8 @@ mod tests {
         assert_eq!(wildcards("/a/**", "A.java"), "/a/{rest*...}");
         assert_eq!(wildcards("/a/*/{*p}", "A.java"), "/a/{any}/{p*...}");
         assert_eq!(wildcards("/a/*", "app.js"), "/a/{rest...}");
-        assert_eq!(fastapi_path(&ep("get", "/f/{path:p}/{id:int}", "a", "a.py", 1)), "/f/{p:path}/{id}");
+        assert_eq!(fastapi_path(&ep("get", "/f/{path:p}/{id:int}", "a", "a.py", 1)), "/f/{p:path}/{id:int}");
+        assert_eq!(fastapi_path(&ep("get", "/f/{int:n}", "a", "a.py", 1)), "/f/{n:int}");
         assert_eq!(fastapi_path(&ep("get", "/*/x/*", "a", "A.java", 1)), "/{any}/x/{any_2}");
         assert_eq!(fastapi_path(&ep("get", "/c/{*q}", "a", "A.java", 1)), "/c/{q:path}");
         let m = &mojo(&[ep("get", "/p/{id}", "a", "a.go", 1)])[0].1;
