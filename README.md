@@ -4191,3 +4191,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、ほかの型(TIME など)への対応と aruaru-db の確認です。期限は 2026-12-05 19:00。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next candidates: other column types (TIME etc.) and checking aruaru-db. Deadline 2026-12-05 19:00. Verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
+
+
+## 2026-12-05 時刻の型(TIME)の対応と確認 / TIME columns supported and checked
+
+**日本語**
+- `EXEC SQL` の `TIME` 型に対応しました。Rust の PostgreSQL 系出力は読み取りを追加し、Python の MySQL 系出力は `9:05:00` の形にならないよう `09:05:00` にそろえます。
+- 追加した見本(`tests/samples/realdb/sqltime.cbl`)で、Rust の MySQL 系出力が時刻を `009:05:00` と表示する不具合を見つけて直しました(`62435d5`)。以前の出力には `TIME` 列の表示の誤りがありました。
+- CI で確認(`62435d5`): 本物のデータベース6種 × Python・Laravel・Java・rust-axum・Go の30通りで、見本9本がすべて一致。PostgreSQL・MySQL・MariaDB の暗号化接続の確認、`test`、`web-matrix` も成功。
+- 未確認: 小数秒つきの `TIME`、時間帯つきの型(`timestamptz`・`timetz`)、バイナリの型、aruaru-db。
+
+**English**
+- `TIME` columns in `EXEC SQL` are now supported: the Rust PostgreSQL output decodes them, and the Python output formats MySQL-family values as `09:05:00` rather than `9:05:00`.
+- The new sample (`tests/samples/realdb/sqltime.cbl`) exposed a bug where the Rust MySQL-family output printed `009:05:00`; fixed in `62435d5`. Earlier output displayed `TIME` columns wrongly.
+- Verified in CI at `62435d5`: all nine samples match on 30 combinations (six real databases × Python, Laravel, Java, rust-axum, Go). The TLS checks for PostgreSQL, MySQL and MariaDB, `test` and `web-matrix` also pass.
+- Unverified: `TIME` with fractional seconds, time-zone types (`timestamptz`, `timetz`), binary types and aruaru-db.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、小数秒や時間帯つきの型、aruaru-db の確認です。期限は 2026-12-05 19:00。実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、利用条件への同意は利用者の明示の許可が必要、日英で4文書を更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `COBOL_to` and `runo` and read the end of `runo/PORTING.md`. Next candidates: fractional seconds, time-zone types and checking aruaru-db. Deadline 2026-12-05 19:00. Verify before claiming done (check CI after pushing), no secrets, no new REST, accepting licence terms needs the user's explicit permission, update the four docs in Japanese and English, commit, push, update the VPS, reply in Japanese only.
