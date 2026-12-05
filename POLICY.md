@@ -3870,3 +3870,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust の SQLite の CI 確認と、表付きの日本語版・英語版(`docs/i18n/ja`・`en`)への今日の機能の反映です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the Rust SQLite CI step and bring today's features into the Japanese and English pages with tables (`docs/i18n/ja` and `en`). Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 Rust の SQLite の CI 確認と、表の追加 / Rust SQLite verified in CI; table added
+
+**日本語**
+- `72fbb72` の CI(test・web-matrix)が全手順成功。rust-axum・rust-poem・rpoem・rporea で SQL の見本7本と `hello` が Python 版と一致し、COMMIT した行だけが残った。
+- 表付きの日本語版・英語版(`docs/i18n/ja`・`en`)に、COBOL の変換先・画面・データベースの表を追加した。実際に確かめたデータベースは SQLite だけ。
+
+**English**
+- All CI steps (test and web-matrix) passed for `72fbb72`. On rust-axum, rust-poem, rpoem and rporea the 7 SQL samples and `hello` match the Python output and only the committed row survives.
+- Added a table of COBOL targets, pages and databases to the Japanese and English pages (`docs/i18n/ja` and `en`). SQLite is the only database actually run.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次の候補は、Go の出力の EXEC SQL の接続、COBOL_to 本体リポジトリへの PHP・Laravel の反映です。実 DB(SQLite 以外)の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Candidates next: connecting EXEC SQL in Go output, and porting the PHP and Laravel targets back to the upstream COBOL_to repository. Checks on real databases other than SQLite need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.

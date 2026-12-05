@@ -100,5 +100,23 @@ RFastAPI は **Mojo から使える仕様**を保ちます(Python の書き方�
 - `f2rust`: 2次元の `where` と配列全体への代入(f63)が動くようになりました。残り: 3次元の `where`。
 - `c2rust`: `va_copy` が動くようになりました(c_variadic5)。残り: `va_list` を `vprintf` などへ渡す形。
 
+## 2026-12-05 COBOL からの変換先を選ぶ
+`pl2pl web <dir> --backend <変換先> [--frontend <画面>] [--db <データベース>] --out <dir>` で選びます。どれも呼び出しの入口は Connect の1本(`POST /cobol_to.Program/Run`)で、REST は作りません。
+
+| 変換先(`--backend`) | 画面(`--frontend`) | EXEC SQL(データベース)の扱い |
+|---|---|---|
+| `rust-axum` / `rust-poem` | `bootstrap-ts`・`rust-wasm`・`react-ts`・`none` | `--db sqlite` で自動接続 |
+| `rpoem` / `rporea` | `rust-wasm`・`none` | `--db sqlite` で自動接続 |
+| `fastapi` / `rfastapi` | `bootstrap-ts`・`react-ts`・`none` | `--db` を指定し、`DATABASE_URL` で接続 |
+| `go` | `bootstrap-ts`・`none` | まだ接続しません |
+| `java` | `none` | 接続先の登録を自分で書きます |
+| `java-servlet` | `jsp`・`react-ts` | `--db` を指定し、`DB_URL` などで接続(JDBC) |
+| `php` | `none`・`react-ts` | SQLite(環境変数 `COBOL_SQL_DB`) |
+| `laravel` | `none`・`react-ts` | `--db` を指定し、`.env` の接続を使用 |
+
+`--db` に指定できる名前: `mysql`・`mariadb`・`tidb`・`postgres`・`cockroachdb`・`yugabytedb`・`aruaru-db`・`redshift`・`sqlite`・`oracle`・`sqlserver`・`db2`・`snowflake`(`laravel` は `oracle`・`db2`・`snowflake` を除きます)。
+
+**確認した範囲**: データベースへの接続を実際に動かして確かめたのは SQLite だけです。ほかのデータベースは、設定や部品を用意するところまでです。Go・PHP などほかの言語から Java や PHP への変換はまだできません。
+
 ## もっと知りたい方へ
 [LANGUAGES.md](../../LANGUAGES.md)(言語の一覧)/ [COMBINATIONS.md](../../COMBINATIONS.md)(組み合わせ)/ [DESIGN.md](../../DESIGN.md)(作者が書いた設計)/ [components/README.md](../../../components/README.md)(いっしょに入る部品)。
