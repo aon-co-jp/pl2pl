@@ -38,11 +38,11 @@ impl Stack {
         if backend == "java" && (frontend != "none" || db != "none") {
             return Err("java は JDK だけのアプリです(frontend=none、db=none)。画面や DB は java-servlet を選んでください。/ java is a JDK-only app (frontend=none, db=none); choose java-servlet for pages or a database.".into());
         }
-        if backend == "php" && (frontend != "none" || db != "none") {
-            return Err("php は PHP の標準機能だけのアプリです(frontend=none、db=none)。画面・DB を使う場合の DB 指定は laravel で選べます(画面はまだありません)。/ php is a plain PHP app (frontend=none, db=none); use laravel to choose a database (pages are not available yet).".into());
+        if backend == "php" && (!matches!(frontend, "none" | "react-ts") || db != "none") {
+            return Err("php は PHP の標準機能だけのアプリです(frontend は none か react-ts、db=none)。DB の指定は laravel で選べます。/ php is a plain PHP app (frontend none or react-ts, db=none); use laravel to choose a database.".into());
         }
-        if backend == "laravel" && (frontend != "none" || (db != "none" && crate::laravel::driver(db).is_none())) {
-            return Err("laravel は frontend=none で、db は mysql・mariadb・tidb・postgres・cockroachdb・yugabytedb・aruaru-db・redshift・sqlite・sqlserver から選べます。/ laravel takes frontend=none and one of mysql, mariadb, tidb, postgres, cockroachdb, yugabytedb, aruaru-db, redshift, sqlite or sqlserver.".into());
+        if backend == "laravel" && (!matches!(frontend, "none" | "react-ts") || (db != "none" && crate::laravel::driver(db).is_none())) {
+            return Err("laravel の frontend は none か react-ts、db は mysql・mariadb・tidb・postgres・cockroachdb・yugabytedb・aruaru-db・redshift・sqlite・sqlserver から選べます。/ laravel takes frontend none or react-ts and one of mysql, mariadb, tidb, postgres, cockroachdb, yugabytedb, aruaru-db, redshift, sqlite or sqlserver.".into());
         }
         if backend == "java-servlet" && !servlet_frontend {
             return Err("java-servlet の frontend は jsp か react-ts です。/ java-servlet takes jsp or react-ts.".into());
@@ -50,8 +50,8 @@ impl Stack {
         if frontend == "jsp" && backend != "java-servlet" {
             return Err("jsp は java-servlet 専用です。/ jsp is only for java-servlet.".into());
         }
-        if frontend == "react-ts" && !matches!(backend, "java-servlet" | "rust-axum" | "rust-poem" | "fastapi" | "rfastapi") {
-            return Err("react-ts は java-servlet・rust-axum・rust-poem・fastapi・rfastapi で選べます(RPoem・RPoRea は rust-wasm か none)。/ react-ts is available for java-servlet, rust-axum, rust-poem, fastapi and rfastapi (RPoem and RPoRea take rust-wasm or none).".into());
+        if frontend == "react-ts" && !matches!(backend, "java-servlet" | "rust-axum" | "rust-poem" | "fastapi" | "rfastapi" | "php" | "laravel") {
+            return Err("react-ts は java-servlet・rust-axum・rust-poem・fastapi・rfastapi・php・laravel で選べます(RPoem・RPoRea は rust-wasm か none)。/ react-ts is available for java-servlet, rust-axum, rust-poem, fastapi, rfastapi, php and laravel (RPoem and RPoRea take rust-wasm or none).".into());
         }
         if wasm_only && frontend == "bootstrap-ts" {
             return Err("rpoem / rporea は Bootstrap・TypeScript を使わない設計ですので、ご選択できません(rust-wasm か none を選んでください)。/ RPoem and RPoRea do not use Bootstrap or TypeScript by design, so they cannot be selected (choose rust-wasm or none).".into());

@@ -297,6 +297,12 @@ pub fn run_stack(dir: &Path, out: &Path, st: &crate::stack::Stack, dry: bool) ->
                 return 1;
             }
         }
+        if matches!(st.backend.as_str(), "php" | "laravel") && st.frontend == "react-ts" {
+            if let Err(e) = crate::laravel::react(&cobol_out) {
+                eprintln!("React の画面を書けませんでした / could not write the React page: {e}");
+                return 1;
+            }
+        }
         if st.backend == "java-servlet" {
             match crate::java_web::scaffold_servlet(&cobol_out, st) {
                 Ok(n) => println!("COBOL: Java Servlet アプリを {n} ファイル書きました → {}(使い方は README.md)", cobol_out.display()),

@@ -15,7 +15,32 @@ function reply(int $code, array $body): void
     echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 }
 
-if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== '/cobol_to.Program/Run') {
+/** 画面(web/ に組み立てたファイル)。それ以外のファイルは配らない。 */
+function page(string $path): bool
+{
+    $types = ['html' => 'text/html; charset=utf-8', 'js' => 'text/javascript; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'svg' => 'image/svg+xml'];
+    if ($path === '/') {
+        $name = 'index.html';
+    } elseif (preg_match('#^/(assets/[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:js|css|svg))$#D', $path, $m)) {
+        $name = $m[1];
+    } else {
+        return false;
+    }
+    $file = __DIR__ . '/web/' . $name;
+    if (!is_file($file)) {
+        return false;
+    }
+    header('content-type: ' . $types[pathinfo($name, PATHINFO_EXTENSION)]);
+    header('x-content-type-options: nosniff');
+    readfile($file);
+    return true;
+}
+
+$path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && page($path)) {
+    return;
+}
+if ($path !== '/cobol_to.Program/Run') {
     reply(404, ['code' => 'not_found']);
 } elseif ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     reply(405, ['code' => 'unimplemented']);

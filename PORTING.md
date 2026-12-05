@@ -4033,3 +4033,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は PHP・Laravel の React 画面と、Rust 出力の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: React pages for PHP and Laravel, and wiring EXEC SQL in Rust output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 PHP・Laravel に React の画面を追加 / React pages for PHP and Laravel
+
+**日本語**
+- `pl2pl web <dir> --backend php|laravel --frontend react-ts`。`frontend/` で組み立てると `web/` に出力され、同じサーバーが `/` と `/assets/` で配る。画面は Connect の入口を呼ぶ(REST なし)。画面以外のファイルは配らない。
+- 確認(手元、WSL の PHP): `server.php` が画面と assets を配り、ソースの取得の試み(`..%2f`、`/server.php`)は 404、`hello` の呼び出しは成功。単体試験134件が成功。React の組み立てと Laravel 側は CI の `scripts/matrix-react.sh` で確かめる(結果は push 後)。
+- 未実装: 画面を Reaxt にする指定(PHP・Laravel)。
+
+**English**
+- `pl2pl web <dir> --backend php|laravel --frontend react-ts`. Building in `frontend/` writes to `web/`, which the same server serves at `/` and `/assets/`. The page calls the Connect entry (no REST); no other files are served.
+- Verified locally (PHP on WSL): `server.php` serves the page and assets, attempts to fetch sources (`..%2f`, `/server.php`) return 404, and calling `hello` works. 134 unit tests pass. The React build and the Laravel side are checked by `scripts/matrix-react.sh` in CI (after pushing).
+- Not implemented: Reaxt as the page for PHP and Laravel.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は PHP・Laravel の React の CI 確認と、Rust 出力の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the React CI for PHP and Laravel, and wire EXEC SQL in Rust output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
