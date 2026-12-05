@@ -98,6 +98,12 @@ jobs:
           php --version | head -1; php -m | grep -i sqlite
           COBOL_TO="$HOME/bin/cobol_to" bash pl2pl/scripts/matrix-php.sh
           "$HOME/bin/pl2pl" web pl2pl/converters/cobol_to/tests/samples --backend php --out "$RUNNER_TEMP/web-php" >/dev/null && test -f "$RUNNER_TEMP/web-php/cobol/server.php"
+      - name: COBOL から Laravel(Python 版と応答を比較)
+        if: success() || failure()
+        run: |
+          export PATH="$HOME/bin:$PATH"
+          composer --version | head -1
+          PL2PL="$HOME/bin/pl2pl" COBOL_TO="$HOME/bin/cobol_to" bash pl2pl/scripts/matrix-laravel.sh
       - name: DB 指定と画面なしの組み合わせ
         if: success() || failure()
         run: |

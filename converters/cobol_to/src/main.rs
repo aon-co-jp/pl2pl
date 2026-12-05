@@ -12,9 +12,10 @@ enum Target {
     RPoem,
     Java,
     Php,
+    Laravel,
 }
 impl Target {
-    const ALL: [Target; 6] = [Target::FastApi, Target::MFastApi, Target::RustPoem, Target::RPoem, Target::Java, Target::Php];
+    const ALL: [Target; 7] = [Target::FastApi, Target::MFastApi, Target::RustPoem, Target::RPoem, Target::Java, Target::Php, Target::Laravel];
     fn label(self) -> &'static str {
         match self {
             Target::FastApi => "最新Python + 最新FastAPI + HTML5/CSS3(Bootstrap・TypeScript・Node.js は任意で、推薦はしません)",
@@ -22,6 +23,7 @@ impl Target {
             Target::RustPoem => "最新Rust + 最新Poem",
             Target::RPoem => "最新Rust + 最新RPoem (Rust→WASM。Bootstrap・TypeScript・Node.js は使わない設計。詳しくは pl2pl info nojs)",
             Target::Php => "PHP 8.2 以上(標準の機能のみ。EXEC SQL の既定の実行先は PDO の SQLite)",
+            Target::Laravel => "PHP 8.3 以上 + Laravel 13(composer で取得。EXEC SQL は Laravel の DB 接続)",
             Target::Java => "Java 17 以上(JDK 標準のみ。EXEC SQL はハンドラ登録が必要、CALL の呼び先も登録が必要)",
         }
     }
@@ -33,6 +35,7 @@ impl Target {
             Target::RPoem => "rpoem",
             Target::Java => "java",
             Target::Php => "php",
+            Target::Laravel => "laravel",
         }
     }
     fn is_python(self) -> bool {
@@ -149,6 +152,30 @@ fn scaffold(t: Target, out: &Path, mods: &[String]) {
         write(&out.join("README.md"), &format!("# COBOL_to 変換結果 (php)\n\n{}\n\n```\nphp -S 127.0.0.1:8080 server.php\n```\n\nPOST /cobol_to.Program/Run {{\"program\":\"名前\"}}(Connect 単純呼び出し、REST なし)。各クラスは `php src/cobolto/<クラス名>.php` でも動く。\n", t.label()));
         return;
     }
+    if t == Target::Laravel {
+        let requires: String = mods.iter().map(|m| format!("require_once __DIR__ . '/{}.php';\n", java_class(m))).collect();
+        let entries: String = mods.iter().map(|m| format!("    '{m}' => {}::class,\n", java_class(m))).collect();
+        write(&out.join("app/Cobol/programs.php"), &format!("<?php\ndeclare(strict_types=1);\n\nnamespace Cobolto;\n\n{requires}\nconst PROGRAMS = [\n{entries}];\n"));
+        write(&out.join("app/Cobol/runtime.php"), include_str!("runtime_php.txt"));
+        for (path, text) in [
+            ("composer.json", include_str!("laravel/composer.json")),
+            ("artisan", include_str!("laravel/artisan")),
+            ("public/index.php", include_str!("laravel/index.php")),
+            ("bootstrap/app.php", include_str!("laravel/app.php")),
+            ("bootstrap/providers.php", include_str!("laravel/providers.php")),
+            ("routes/connect.php", include_str!("laravel/connect.php")),
+            ("app/Http/Controllers/RunController.php", include_str!("laravel/RunController.php")),
+            ("app/Providers/AppServiceProvider.php", include_str!("laravel/AppServiceProvider.php")),
+        ] {
+            write(&out.join(path), text);
+        }
+        for dir in ["bootstrap/cache", "storage/logs", "storage/framework/cache/data", "storage/framework/sessions", "storage/framework/views"] {
+            write(&out.join(dir).join(".gitignore"), "*\n!.gitignore\n");
+        }
+        write(&out.join(".gitignore"), "/vendor\n.env\n");
+        write(&out.join("README.md"), &format!("# COBOL_to 変換結果 (laravel)\n\n{}\n\n```\ncomposer install\nphp -S 127.0.0.1:8080 -t public public/index.php\n```\n\nPOST /cobol_to.Program/Run {{\"program\":\"名前\"}}(Connect 単純呼び出し、REST なし)。DB は `.env`(DB_CONNECTION など)で指定する。\n", t.label()));
+        return;
+    }
     if t == Target::Java {
         let entries: String = mods.iter().map(|m| format!("        Map.entry({m:?}, {}::run)", java_class(m))).collect::<Vec<_>>().join(",\n");
         write(&out.join("src/cobolto/Server.java"), &SERVER_JAVA.replace("__ENTRIES__", &entries));
@@ -234,6 +261,8 @@ fn main() {
         let name: String = rel.with_extension("").to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
         let (code, ext, dir) = if target.is_python() {
             (convert::to_python(&prog), "py", "programs")
+        } else if target == Target::Laravel {
+            (convert::to_php(&prog, &java_class(&name)), "php", "app/Cobol")
         } else if target == Target::Php {
             (convert::to_php(&prog, &java_class(&name)), "php", "src/cobolto")
         } else if target == Target::Java {
@@ -241,7 +270,7 @@ fn main() {
         } else {
             (convert::to_rust(&prog), "rs", "src/programs")
         };
-        let file = if matches!(target, Target::Java | Target::Php) { java_class(&name) } else { name.clone() };
+        let file = if matches!(target, Target::Java | Target::Php | Target::Laravel) { java_class(&name) } else { name.clone() };
         write(&out.join(dir).join(format!("{file}.{ext}")), &code);
         mods.push(name);
     }
