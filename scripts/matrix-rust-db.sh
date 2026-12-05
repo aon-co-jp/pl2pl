@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rust の出力(`--db sqlite`)で EXEC SQL が SQLite に届くことを、Python 版の出力と比べて確かめる。
 # Check that EXEC SQL in Rust output (`--db sqlite`) reaches SQLite, comparing with the Python output.
-# env: PL2PL, COBOL_TO, WORK, BACKENDS / needs: cargo, python3, curl, a C compiler
+# env: PL2PL, COBOL_TO, WORK, BACKENDS / needs: cargo, python3, curl, a C compiler, go (for the go backend)
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PL2PL=${PL2PL:-pl2pl}
@@ -33,7 +33,7 @@ E
 if curl -s -o /dev/null "$URL/"; then echo "port 8080 is already in use" >&2; exit 2; fi
 
 start() { # $1 = server log
-  cargo run -q >"$1" 2>&1 &
+  if [ "$backend" = go ]; then ./srv >"$1" 2>&1 & else cargo run -q >"$1" 2>&1 & fi
   pid=$!
   for _ in $(seq 150); do curl -s -o /dev/null "$URL/" && return 0; sleep 0.2; done
   tail -5 "$1"; return 1
@@ -50,7 +50,11 @@ for backend in $BACKENDS; do
   out="$WORK/rustdb/$backend"; rm -rf "$out"
   "$PL2PL" web "$WORK/src" --backend "$backend" --db sqlite --out "$out" >"$WORK/gen.log" 2>&1 || { echo "FAIL $backend: $(tail -3 "$WORK/gen.log")"; fail=1; continue; }
   cd "$out/cobol" || exit 1
-  cargo build -q >build.log 2>&1 || { echo "FAIL $backend build"; grep -m3 -A8 '^error' build.log; fail=1; continue; }
+  if [ "$backend" = go ]; then
+    { CARGO_TARGET_DIR=target sh build.sh && go build -o srv .; } >build.log 2>&1 || { echo "FAIL $backend build"; tail -15 build.log; fail=1; continue; }
+  else
+    cargo build -q >build.log 2>&1 || { echo "FAIL $backend build"; grep -m3 -A8 '^error' build.log; fail=1; continue; }
+  fi
   same=0 differ=0
   unset COBOL_SQL_DB
   start server.log || { fail=1; continue; }

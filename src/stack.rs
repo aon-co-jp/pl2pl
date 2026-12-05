@@ -76,9 +76,9 @@ impl Stack {
     fn is_python(&self) -> bool {
         self.backend.ends_with("fastapi")
     }
-    /// Rust の出力で EXEC SQL を SQLite へつなぐ組み合わせ
+    /// Rust(と、Rust の実行ファイルを呼ぶ Go)の出力で EXEC SQL を SQLite へつなぐ組み合わせ
     pub fn wires_sqlite(&self) -> bool {
-        self.db == "sqlite" && matches!(self.backend.as_str(), "rust-axum" | "rust-poem" | "rpoem" | "rporea")
+        self.db == "sqlite" && matches!(self.backend.as_str(), "rust-axum" | "rust-poem" | "rpoem" | "rporea" | "go")
     }
 }
 
@@ -403,7 +403,7 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         let lib = std::fs::read_to_string(out.join("src/lib.rs")).unwrap_or_default();
         put("src/lib.rs", &wire_sqlite(&lib, &sql));
         put("src/sqldb.rs", include_str!("templates/rust_sqldb.rs"));
-        deps.push_str("rusqlite = { version = \"0.37\", features = [\"bundled\"] }\n");
+        deps.push_str(RUSQLITE);
     } else if let Some(d) = crate::db::get(&s.db) {
         // 使うまではコメントにして、不要な依存(ビルド時間・脆弱性対応)を増やさない
         match d.sqlx {
@@ -430,6 +430,8 @@ fn wire_sqlite(lib: &str, programs: &[String]) -> String {
     }
     format!("{out}\npub mod sqldb;\n")
 }
+
+const RUSQLITE: &str = "rusqlite = { version = \"0.37\", features = [\"bundled\"] }\n";
 
 fn rporea_deps() -> String {
     let r = std::env::var("RPOREA_DIR").unwrap_or_else(|_| "../RPoRea".into()).replace(char::from(92), "/");
@@ -1008,6 +1010,8 @@ pub fn scaffold_cobol_go(out: &Path, s: &Stack) -> usize {
     let converted = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
     let n = scaffold(out, &web);
     let _ = std::fs::remove_file(out.join("src/main.rs"));
+    // 上の雛形が src/lib.rs を SQLite へつないだ場合は、変換結果の Cargo.toml にも依存を足す
+    let converted = if out.join("src/sqldb.rs").is_file() { converted.replacen("[dependencies]\n", &format!("[dependencies]\n{RUSQLITE}"), 1) } else { converted };
     w(out, "Cargo.toml", &converted);
     n + 4
 }
@@ -1035,7 +1039,7 @@ mod tests {
         let out = wire_sqlite(lib, &["a".to_string()]);
         assert!(out.contains("(\"a\", || sqldb::unit(programs::a::set_sql_handler, programs::a::run)),"));
         assert!(out.contains("(\"ab\", programs::ab::run),") && out.contains("pub mod sqldb;"));
-        assert!(Stack::new("rust-axum", None, Some("sqlite")).unwrap().wires_sqlite());
+        assert!(Stack::new("rust-axum", None, Some("sqlite")).unwrap().wires_sqlite() && Stack::new("go", None, Some("sqlite")).unwrap().wires_sqlite());
         assert!(!Stack::new("rust-axum", None, Some("mysql")).unwrap().wires_sqlite());
     }
 

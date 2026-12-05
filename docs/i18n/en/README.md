@@ -117,7 +117,7 @@ Choose with `pl2pl web <dir> --backend <target> [--frontend <page>] [--db <datab
 | `rust-axum` / `rust-poem` | `bootstrap-ts`, `rust-wasm`, `react-ts`, `none` | Connected automatically with `--db sqlite` |
 | `rpoem` / `rporea` | `rust-wasm`, `none` | Connected automatically with `--db sqlite` |
 | `fastapi` / `rfastapi` | `bootstrap-ts`, `react-ts`, `none` | Give `--db`, then connect with `DATABASE_URL` |
-| `go` | `bootstrap-ts`, `none` | Not connected yet |
+| `go` | `bootstrap-ts`, `none` | Connected automatically with `--db sqlite` |
 | `java` | `none` | You write the connection yourself |
 | `java-servlet` | `jsp`, `react-ts` | Give `--db`, then connect with `DB_URL` and friends (JDBC) |
 | `php` | `none`, `react-ts` | SQLite (environment variable `COBOL_SQL_DB`) |
