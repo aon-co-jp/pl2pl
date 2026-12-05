@@ -4050,3 +4050,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は PHP・Laravel の React の CI 確認と、Rust 出力の EXEC SQL を `--db` の接続につなぐ作業です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: check the React CI for PHP and Laravel, and wire EXEC SQL in Rust output to the `--db` connection. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 PHP・Laravel の React の CI 確認 / React pages for PHP and Laravel verified in CI
+
+**日本語**
+- `f4ecf32` の CI(test・web-matrix)が全手順成功。PHP と Laravel で React を組み立てて起動し、画面 200、組み立てた JavaScript 200、`hello` の呼び出し 200、画面以外のファイルの取得の試みは 404。axum・Poem・FastAPI・RFastAPI も成功。
+- 未確認: ブラウザでの手操作。
+
+**English**
+- All CI steps (test and web-matrix) passed for `f4ecf32`. PHP and Laravel build the React page and serve it: page 200, built JavaScript 200, `hello` 200, and an attempt to fetch other files 404. axum, Poem, FastAPI and RFastAPI also pass.
+- Unverified: manual use in a browser.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。次は Rust 出力(axum・Poem など)の EXEC SQL を `--db` の接続につなぐ作業と、Reaxt の画面の対応範囲の確認です。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. Next: wire EXEC SQL in Rust output (axum, Poem and others) to the `--db` connection, and check how far Reaxt pages are supported. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
