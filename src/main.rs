@@ -39,7 +39,7 @@ mod info;
 mod maturity;
 mod stack;
 mod web;
-mod vba; mod ir_js; mod util;
+mod vba; mod kintone; mod ir_js; mod util;
 
 use std::path::{Path, PathBuf};
 
@@ -59,6 +59,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2go|rust2go <dir|file> --out <dir>  単純な C / Rust(変数・for・while・if・関数・出力)→ Go
   pl2pl c2py|rust2py <dir|file> --out <dir>  単純な C / Rust → Python 3(対応外は NotImplementedError)
   pl2pl vba2py <dir|file> --out <dir>        (最初の一歩)書き出した Excel / Access の VBA(.bas・.cls・.vba)→ Python。表はメモリ上、Access の DB は SQLite
+  pl2pl kintone <dir|file> --out <dir>       kintone のカスタマイズ JavaScript を解析(イベント・項目・API の一覧と RKintone のアプリ定義の下書き)
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
   pl2pl cpp2c <dir|file> --out <dir>         (最初の一歩)単純な C++(cout・nullptr・bool)→ C。class 等は TODO で残す
@@ -224,6 +225,24 @@ fn main() {
         }
         let t = arg(&a, "--target").unwrap_or_else(|| "fastapi".into());
         std::process::exit(web::run(&input, &out, &t, dry));
+    }
+    if cmd == "kintone" {
+        let mut found = kintone::Found::default();
+        let files = util::files(&input, &["js", "ts", "jsx", "tsx", "mjs"]);
+        for (p, rel) in &files {
+            let name = rel.to_string_lossy().replace('\\', "/");
+            if !name.ends_with(".min.js") && !name.contains("node_modules/") {
+                kintone::scan(&name, &util::read(p), &mut found);
+            }
+        }
+        for (name, text) in kintone::outputs(&found) {
+            if let Err(e) = util::write(&out, Path::new(&name), &text) {
+                eprintln!("pl2pl kintone: 書き出せません {name}: {e}");
+                std::process::exit(1);
+            }
+        }
+        println!("pl2pl kintone: イベント {}・項目 {}・API {} → {}/KINTONE.md", found.events.len(), found.fields.len(), found.apis.len(), out.display());
+        return;
     }
     if cmd == "ir" {
         // 共通の中間表現(試作): 入力のルートを IR にして、json か openapi で書き出す
