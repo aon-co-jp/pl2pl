@@ -5,7 +5,7 @@ name: realdb
 on:
   push:
     branches: [main]
-    paths: ['converters/cobol_to/**', 'src/templates/javaweb/**', 'src/java_web.rs', 'src/templates/python_db.py', 'src/templates/rust_mysqldb.rs', 'src/templates/rust_pgdb.rs', 'src/stack.rs', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', '.github/workflows/realdb.yml']
+    paths: ['converters/cobol_to/**', 'src/templates/javaweb/**', 'src/java_web.rs', 'src/templates/python_db.py', 'src/templates/rust_mysqldb.rs', 'src/templates/rust_pgdb.rs', 'src/stack.rs', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', 'tests/samples/realdb/**', '.github/workflows/realdb.yml']
   schedule:
     - cron: '41 20 * * 0'
   workflow_dispatch:

@@ -17,7 +17,7 @@ SAMPLES="$ROOT/converters/cobol_to/tests/samples"
 URL_HTTP=http://127.0.0.1:8080
 : "${DB:?}" "${DATABASE_URL:?}"
 mkdir -p "$WORK/src"
-cp "$SAMPLES"/sql*.cbl "$WORK/src/"
+cp "$SAMPLES"/sql*.cbl "$ROOT"/tests/samples/realdb/*.cbl "$WORK/src/"
 "$COBOL_TO" --src "$WORK/src" --target fastapi --out "$WORK/base" >"$WORK/gen.log" 2>&1 || { tail -5 "$WORK/gen.log"; exit 1; }
 "$PL2PL" web "$WORK/src" --backend fastapi --db "$DB" --out "$WORK/py" >"$WORK/gen-py.log" 2>&1 || { tail -5 "$WORK/gen-py.log"; exit 1; }
 # 生成された requirements.txt だけで接続できることも確かめる
