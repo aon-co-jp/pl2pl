@@ -8,7 +8,7 @@ use crate::ir::{ep, Endpoint};
 use regex::Regex;
 
 /// 対象の拡張子。
-pub const EXTENSIONS: &[&str] = &["rb", "pl", "pm", "js", "mjs", "cjs", "ts", "jsx", "tsx", "go", "rs", "cs", "fs", "cpp", "cc", "cxx", "hpp", "h", "mojo", "🔥", "proto"];
+pub const EXTENSIONS: &[&str] = &["rb", "pl", "pm", "js", "mjs", "cjs", "ts", "jsx", "tsx", "vue", "go", "rs", "cs", "fs", "cpp", "cc", "cxx", "hpp", "h", "mojo", "🔥", "proto"];
 
 pub fn from_files(files: &[(String, String)], warn: &mut Vec<String>) -> Vec<Endpoint> {
     let mut v = vec![];
@@ -20,8 +20,13 @@ pub fn from_files(files: &[(String, String)], warn: &mut Vec<String>) -> Vec<End
         match name.rsplit('.').next().unwrap_or("") {
             "rb" => ruby(name, text, &mut v, warn),
             "pl" | "pm" => perl(name, text, &mut v, warn),
+            "vue" => {
+                nuxt_file(name, &mut v);
+                jquery_calls(name, text, &mut v);
+            }
             "js" | "mjs" | "cjs" | "ts" | "jsx" | "tsx" => {
-                if !next_file(name, text, &mut v, warn) {
+                jquery_calls(name, text, &mut v);
+                if !nuxt_server(name, text, &mut v, warn) && !next_file(name, text, &mut v, warn) {
                     node(name, text, &mut v, warn);
                     react_router(name, text, &mut v, warn);
                 }
@@ -310,6 +315,51 @@ fn file_route(rest: &str) -> String {
     bracket_params(&join("", &parts.join("/")))
 }
 
+/// Nuxt のサーバー側のファイル規約(`server/api`・`server/routes` で `defineEventHandler` を使うもの)。
+fn nuxt_server(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) -> bool {
+    if !text.contains("defineEventHandler") && !text.contains("eventHandler(") {
+        return false;
+    }
+    let slashed = format!("/{file}");
+    let Some((stem, _)) = slashed.rsplit_once('.') else { return false };
+    let rest = if let Some(i) = stem.find("/server/api/") {
+        &stem[i + "/server/".len()..]
+    } else if let Some(i) = stem.find("/server/routes/") {
+        &stem[i + "/server/routes/".len()..]
+    } else {
+        return false;
+    };
+    let (rest, verb) = match rest.rsplit_once('.') {
+        Some((r, m)) if ["get", "post", "put", "patch", "delete"].contains(&m) => (r, m),
+        _ => {
+            warn.push(format!("{file}: メソッドがファイル名に無いので、GET として出します"));
+            (rest, "get")
+        }
+    };
+    push(v, verb, &file_route(rest), file, 1);
+    true
+}
+
+/// Nuxt の画面(`pages/**/*.vue`)。
+fn nuxt_file(file: &str, v: &mut Vec<Endpoint>) {
+    let slashed = format!("/{file}");
+    if let Some(i) = slashed.find("/pages/") {
+        let rest = slashed[i + 7..].trim_end_matches(".vue");
+        push(v, "get", &file_route(rest), file, 1);
+    }
+}
+
+/// jQuery の `$.get("/x")` などの呼び出し(固定の URL だけ)。サーバーに要るルートとして拾う。
+fn jquery_calls(file: &str, text: &str, v: &mut Vec<Endpoint>) {
+    let call = Regex::new(r#"(?:\$|jQuery)\.(get|post|getJSON)\(\s*["'](/[^"'?#]*)"#).unwrap();
+    for (i, l) in text.lines().enumerate() {
+        for c in call.captures_iter(l) {
+            let verb = if &c[1] == "post" { "post" } else { "get" };
+            push(v, verb, &join("", &c[2]), file, i + 1);
+        }
+    }
+}
+
 /// Next.js のファイル規約。当てはまるファイルなら `true`。
 fn next_file(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) -> bool {
     let slashed = format!("/{file}");
@@ -524,6 +574,17 @@ fn cxx(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nuxt_and_jquery_inputs() {
+        let files = vec![
+            ("server/api/users/[id].get.ts".to_string(), "export default defineEventHandler(() => 1)".to_string()),
+            ("pages/about/index.vue".to_string(), "<template/>".to_string()),
+            ("web/main.js".to_string(), "$.post(\"/orders\", d); jQuery.getJSON('/items?x=1');".to_string()),
+        ];
+        let found: Vec<String> = from_files(&files, &mut vec![]).iter().map(|e| format!("{} {}", e.verb, e.path)).collect();
+        assert_eq!(found, ["get /api/users/{id}", "get /about", "post /orders", "get /items"]);
+    }
 
     fn routes(name: &str, text: &str) -> Vec<String> {
         let mut w = vec![];

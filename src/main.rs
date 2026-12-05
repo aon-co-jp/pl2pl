@@ -39,7 +39,7 @@ mod info;
 mod maturity;
 mod stack;
 mod web;
-mod vba; mod util;
+mod vba; mod ir_js; mod util;
 
 use std::path::{Path, PathBuf};
 
@@ -84,7 +84,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl config [llm <auto|off|モデルID>]        LLM の自動導入を外す(off)/ 既定(auto)/ モデル固定。PL2PL_NO_LLM=1 でも外せる
   pl2pl watch [--registry F] [--repo DIR] [--vc version-control] [--dry-run]
                                               言語・FWの新版を検知→通し試験→自動追従→version-controlで修正→メール/LINE通知(毎晩・毎朝に実行)
-  pl2pl ir <dir> --out <dir> [--format json|openapi|fastapi|sinatra|aspnet|fsharp|mojolicious|mojo|go]   (試作)共通の中間表現: 多くの言語のルートを JSON / OpenAPI / 骨組みへ
+  pl2pl ir <dir> --out <dir> [--format json|openapi|fastapi|sinatra|aspnet|fsharp|mojolicious|mojo|go|nextjs|nuxt|nestjs|jquery]   (試作)共通の中間表現: 多くの言語のルートを JSON / OpenAPI / 骨組みへ
   pl2pl maturity [--repo DIR] [--llm URL] [--apply]
                                               含んでいるが互換が未完成の物(Tauri・Cosmo 互換など)を試験で判定。完成なら『選べない』側へ(--apply で台帳に反映)
   pl2pl info [ui|nojs|json|connect|shared] [--lang ja|en|zh-CN|zh-TW|ko|de|ru|fr|it|ar|fa] [--html]
@@ -255,6 +255,24 @@ fn main() {
             "fsharp" => Some(ir_skel::fsharp(&eps)),
             _ => None,
         };
+        let mut js_warn = vec![];
+        let js = match fmt.as_str() {
+            "nextjs" => Some(ir_js::nextjs(&eps, &mut js_warn)),
+            "nuxt" => Some(ir_js::nuxt(&eps, &mut js_warn)),
+            "nestjs" => Some(ir_js::nestjs(&eps, &mut js_warn)),
+            "jquery" => Some(ir_js::jquery(&eps, &mut js_warn)),
+            _ => None,
+        };
+        if let Some(js) = js {
+            for warning in &js_warn {
+                eprintln!("pl2pl ir: {warning}");
+            }
+            for (name, text) in &js {
+                let _ = util::write(&out, Path::new(name), text);
+            }
+            println!("pl2pl ir: {} 件のルート → {}({fmt}。サーバーの本体は未移植で 501 を返します)", eps.len(), out.display());
+            return;
+        }
         if let Some(skeleton) = skeleton {
             for (name, text) in &skeleton {
                 let _ = util::write(&out, Path::new(name), text);

@@ -1,0 +1,30 @@
+name: irjs
+
+# `pl2pl ir` の Next.js・Nuxt・NestJS・jQuery の出力を、実際にビルドして確かめる。
+# Build and run the generated Next.js, Nuxt, NestJS and jQuery output.
+on:
+  push:
+    branches: [main]
+    paths: ['src/ir_js.rs', 'src/ir.rs', 'src/ir_more.rs', 'scripts/matrix-ir-js.sh', 'tests/samples/irjs/**', '.github/workflows/irjs.yml']
+  schedule:
+    - cron: '17 21 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  js:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: pl2pl のビルド
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev
+          cargo build --release
+      - name: 生成物をビルドして起動する
+        run: PL2PL="$PWD/target/release/pl2pl" bash scripts/matrix-ir-js.sh
