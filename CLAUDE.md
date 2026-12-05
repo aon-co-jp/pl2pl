@@ -4735,3 +4735,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は RKintone の一覧の集計とグラフ、利用者の権限と承認、結合・条件付き書式・日付の表示形式、ゲートウェイのログの伏せ字、aruaru.pro の再接続、VBA の `On Error` です。本番の aruaru-db の入れ替えと DB パスワードの交換は利用者の確認が必要です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: totals and charts for RKintone lists, per-user permissions and approvals, merged cells, conditional formatting, date formats, masking the gateway log, aruaru.pro reconnection, VBA `On Error`. The production aruaru-db swap and password rotation need the user's confirmation. Run no tests that play sound. Verify before claiming done, no secrets, no new REST. Every time, update the four docs in Japanese and English, commit, push, update the VPS and write a resume message. Reply in Japanese.
+
+
+## 2026-12-06 kintone 相互変換・aruaru-db 本番入れ替え・パスワード交換 / kintone conversion, aruaru-db production swap, password rotation
+
+**日本語**
+- pl2pl `3a942df`: `pl2pl kintone` がフィールド定義 JSON から `rkintone-import.json` を出力します(全試験成功)。
+- RKintone: kintone のファイルと URL での取り込み・書き出しを追加しました。本物の kintone アカウントでは未確認です。
+- RPoem `d24e81d`: ログの接続先 URL を伏せ字にしました(本番の gateway は未入れ替え)。
+- 本番(承認済み): aruaru-db の 4 サービスを安全性の修正版に入れ替え、旧版とデータを `/root/adb-backup-20261206/` に退避しました。入れ替え後のエラーは 0、公開サイトは 200 でした。
+- 本番(承認済み): runo の DB パスワードを交換しました。新しい方は接続でき、古い方は拒否されます。旧パスワードを含む env の退避ファイルが VPS に残っています(無効な値です)。gateway にはログの URL 行を除く設定を足しました。
+
+**English**
+- pl2pl `3a942df`: `pl2pl kintone` writes `rkintone-import.json` from a field definition JSON (all tests pass).
+- RKintone: added file and URL conversion from and to kintone; not verified against a real kintone account.
+- RPoem `d24e81d`: connection URLs are masked in logs (production gateway not replaced).
+- Production (approved): swapped four aruaru-db services to the safety-fix build, keeping old binaries and data in `/root/adb-backup-20261206/`. No errors afterwards; public sites returned 200.
+- Production (approved): rotated the runo database password. The new one connects and the old one is rejected. Backup env files holding the old (dead) password remain on the VPS. The gateway now drops log lines containing URLs.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は RKintone の利用者ごとの権限・一覧の集計・セル結合です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp`, then read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: per-user permissions, list totals and merged cells in RKintone. No audio tests. Verify before reporting done, never write secrets, add no new REST. Update the four documents in Japanese and English each iteration, commit, push, update the VPS and write a resume message. Reply in Japanese only.
