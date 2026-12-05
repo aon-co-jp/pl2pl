@@ -105,7 +105,7 @@ for backend in ${RUST_BACKENDS:-}; do
     bin="cargo run -q"
   fi
   for _ in $(seq 50); do curl -s -o /dev/null "$URL_HTTP/" || break; sleep 0.2; done
-  (cd "$APP" && DATABASE_URL="mysql://${DATABASE_URL#*://}" exec $bin >"$WORK/rust-server.log" 2>&1) &
+  (cd "$APP" && DATABASE_URL="${RUST_SCHEME:-mysql}://${DATABASE_URL#*://}" exec $bin >"$WORK/rust-server.log" 2>&1) &
   pid=$!
   for _ in $(seq 150); do curl -s -o /dev/null "$URL_HTTP/" && break; sleep 0.2; done
   same=0 differ=0

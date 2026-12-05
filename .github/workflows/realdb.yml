@@ -5,7 +5,7 @@ name: realdb
 on:
   push:
     branches: [main]
-    paths: ['converters/cobol_to/**', 'src/templates/javaweb/**', 'src/java_web.rs', 'src/templates/python_db.py', 'src/templates/rust_mysqldb.rs', 'src/stack.rs', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', '.github/workflows/realdb.yml']
+    paths: ['converters/cobol_to/**', 'src/templates/javaweb/**', 'src/java_web.rs', 'src/templates/python_db.py', 'src/templates/rust_mysqldb.rs', 'src/templates/rust_pgdb.rs', 'src/stack.rs', 'src/db.rs', 'src/laravel.rs', 'scripts/matrix-realdb.sh', '.github/workflows/realdb.yml']
   schedule:
     - cron: '41 20 * * 0'
   workflow_dispatch:
@@ -82,5 +82,6 @@ jobs:
             yugabytedb) export DATABASE_URL=postgresql+psycopg://yugabyte:yugabyte@127.0.0.1:5433/app DB_CONNECTION=pgsql DB_PORT=5433 DB_USERNAME=yugabyte DB_PASSWORD=yugabyte
               export JDBC_URL=jdbc:postgresql://127.0.0.1:5433/app DB_USER=yugabyte ;;
           esac
-          case "$DB" in mysql | mariadb | tidb) export RUST_BACKENDS="rust-axum go" CARGO_TARGET_DIR="$RUNNER_TEMP/rust-db-target" ;; esac
+          export RUST_BACKENDS="rust-axum go" CARGO_TARGET_DIR="$RUNNER_TEMP/rust-db-target"
+          case "$DB" in postgres | cockroachdb | yugabytedb) export RUST_SCHEME=postgres ;; esac
           bash scripts/matrix-realdb.sh
