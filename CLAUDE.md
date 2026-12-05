@@ -3933,3 +3933,16 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。要望: COBOL(ほかの言語も)から PHP+Laravel / Python+FastAPI / Rust(Poem・RPoem・RPoRea+RHTML・RCSS・RTypeScript・RBootstrap+aruaru-db)/ Java+JSP+Servlet を選べ、画面は React か Reaxt、DB は幅広く。次は PHP の出力を Laravel の形にし、React と DB の指定を足す。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. The user wants COBOL (and other languages) convertible to PHP+Laravel, Python+FastAPI, Rust (Poem, RPoem, RPoRea with RHTML, RCSS, RTypeScript, RBootstrap and aruaru-db) or Java+JSP+Servlet, with React or Reaxt pages and many databases. Next: shape the PHP output as Laravel and add React and database options. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
+
+
+## 2026-12-05 COBOL → PHP の CI 確認 / CI result for COBOL to PHP
+
+**日本語**
+- `7e5c478` の CI(test・web-matrix)が成功。Ubuntu の PHP 8.3.6(pdo_sqlite あり)で、見本は PHP と Python の出力が19本一致・不一致0(SQL の7本を含む)。`misc` は Python 版も失敗するため対象外。入口は 200・404・405・413。直前の記録の「SQL は未確認」はこれで解消(SQLite のみ。ほかの DB は未確認)。
+
+**English**
+- CI (test and web-matrix) passed for `7e5c478`. With PHP 8.3.6 and pdo_sqlite on Ubuntu, 19 samples give identical PHP and Python output with no differences, including the 7 SQL samples. `misc` is excluded because the Python output itself fails. The entry point gave 200, 404, 405 and 413. This resolves "SQL unverified" in the previous note (SQLite only; other databases are unverified).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl` と `runo` を clone し、`runo/PORTING.md` の末尾を読んでください。要望: COBOL(ほかの言語も)から PHP+Laravel / Python+FastAPI / Rust(Poem・RPoem・RPoRea+RHTML・RCSS・RTypeScript・RBootstrap+aruaru-db)/ Java+JSP+Servlet を選べ、画面は React か Reaxt、DB は幅広く。次は PHP の出力を Laravel の形にし、React と DB の指定を足す。実 DB の確認は利用者の許可が必要。期限は 2026-12-05 12:55。pl2pl 関連最優先、実測してから完了(push 後は CI も確認)、秘密は書かない、新しい REST は作らない、日英で README・CLAUDE・PORTING・POLICY を読んで更新して commit・push・VPS 反映、返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl` and `runo` and read the end of `runo/PORTING.md`. The user wants COBOL (and other languages) convertible to PHP+Laravel, Python+FastAPI, Rust (Poem, RPoem, RPoRea with RHTML, RCSS, RTypeScript, RBootstrap and aruaru-db) or Java+JSP+Servlet, with React or Reaxt pages and many databases. Next: shape the PHP output as Laravel and add React and database options. Real database checks need the user's permission. Deadline 2026-12-05 12:55. pl2pl first, verify before claiming done (check CI after pushing), no secrets, no new REST, read and update the four docs in Japanese and English, commit, push and update the VPS, reply in Japanese.
