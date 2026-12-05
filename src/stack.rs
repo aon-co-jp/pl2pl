@@ -76,9 +76,16 @@ impl Stack {
     fn is_python(&self) -> bool {
         self.backend.ends_with("fastapi")
     }
-    /// Rust(と、Rust の実行ファイルを呼ぶ Go)の出力で EXEC SQL を SQLite へつなぐ組み合わせ
-    pub fn wires_sqlite(&self) -> bool {
-        self.db == "sqlite" && matches!(self.backend.as_str(), "rust-axum" | "rust-poem" | "rpoem" | "rporea" | "go")
+    /// Rust(と、Rust の実行ファイルを呼ぶ Go)の出力で EXEC SQL を自動でつなぐときの (部品, 依存の行)
+    pub fn sql_driver(&self) -> Option<(&'static str, &'static str)> {
+        if !matches!(self.backend.as_str(), "rust-axum" | "rust-poem" | "rpoem" | "rporea" | "go") {
+            return None;
+        }
+        match self.db.as_str() {
+            "sqlite" => Some((include_str!("templates/rust_sqldb.rs"), "rusqlite = { version = \"0.37\", features = [\"bundled\"] }\n")),
+            "mysql" | "mariadb" | "tidb" => Some((include_str!("templates/rust_mysqldb.rs"), "mysql = { version = \"28\", default-features = false, features = [\"minimal-rust\"] }\n")),
+            _ => None,
+        }
     }
 }
 
@@ -398,12 +405,13 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         deps.push_str("tokio = { version = \"1\", features = [\"macros\", \"rt-multi-thread\", \"net\", \"time\"] }\n");
     }
     deps.push_str(web_dep);
-    let sql = if s.wires_sqlite() { sql_programs(out) } else { vec![] };
-    if !sql.is_empty() {
+    let driver = s.sql_driver();
+    let sql = if driver.is_some() { sql_programs(out) } else { vec![] };
+    if let Some((source, dependency)) = driver.filter(|_| !sql.is_empty()) {
         let lib = std::fs::read_to_string(out.join("src/lib.rs")).unwrap_or_default();
         put("src/lib.rs", &wire_sqlite(&lib, &sql));
-        put("src/sqldb.rs", include_str!("templates/rust_sqldb.rs"));
-        deps.push_str(RUSQLITE);
+        put("src/sqldb.rs", source);
+        deps.push_str(dependency);
     } else if let Some(d) = crate::db::get(&s.db) {
         // 使うまではコメントにして、不要な依存(ビルド時間・脆弱性対応)を増やさない
         match d.sqlx {
@@ -430,8 +438,6 @@ fn wire_sqlite(lib: &str, programs: &[String]) -> String {
     }
     format!("{out}\npub mod sqldb;\n")
 }
-
-const RUSQLITE: &str = "rusqlite = { version = \"0.37\", features = [\"bundled\"] }\n";
 
 fn rporea_deps() -> String {
     let r = std::env::var("RPOREA_DIR").unwrap_or_else(|_| "../RPoRea".into()).replace(char::from(92), "/");
@@ -789,7 +795,9 @@ pub fn write_cobol_readme(out: &Path, s: &Stack) {
     let first = names.first().map_or("hello", String::as_str);
     let sql = if sql_programs(out).is_empty() {
         ""
-    } else if s.wires_sqlite() {
+    } else if s.sql_driver().is_some() && s.db != "sqlite" {
+        "\n- DB: EXEC SQL は環境変数 `DATABASE_URL`(mysql://…、秘密はコミットしない)の接続で実行します。未設定なら SQLCODE -1。1回の呼び出しが1つのまとまりです。/ EXEC SQL runs on the connection in `DATABASE_URL` (mysql://…; never commit secrets); without it SQLCODE is -1. One call is one transaction."
+    } else if s.sql_driver().is_some() {
         "\n- DB: EXEC SQL は SQLite で実行します。ファイルは環境変数 `COBOL_SQL_DB`(無ければ呼び出しごとのメモリ上)。1回の呼び出しが1つのまとまりです。/ EXEC SQL runs on SQLite; set `COBOL_SQL_DB` to a file (otherwise in memory per call). One call is one transaction. Building needs a C compiler."
     } else {
         "\n- EXEC SQL を使うプログラムは、`set_sql_handler` で DB の実行先を登録するまで SQLCODE -1 になります。/ Programs using EXEC SQL return SQLCODE -1 until you register a handler with `set_sql_handler`."
@@ -1011,7 +1019,7 @@ pub fn scaffold_cobol_go(out: &Path, s: &Stack) -> usize {
     let n = scaffold(out, &web);
     let _ = std::fs::remove_file(out.join("src/main.rs"));
     // 上の雛形が src/lib.rs を SQLite へつないだ場合は、変換結果の Cargo.toml にも依存を足す
-    let converted = if out.join("src/sqldb.rs").is_file() { converted.replacen("[dependencies]\n", &format!("[dependencies]\n{RUSQLITE}"), 1) } else { converted };
+    let converted = if out.join("src/sqldb.rs").is_file() { converted.replacen("[dependencies]\n", &format!("[dependencies]\n{}", s.sql_driver().map_or("", |d| d.1)), 1) } else { converted };
     w(out, "Cargo.toml", &converted);
     n + 4
 }
@@ -1039,8 +1047,9 @@ mod tests {
         let out = wire_sqlite(lib, &["a".to_string()]);
         assert!(out.contains("(\"a\", || sqldb::unit(programs::a::set_sql_handler, programs::a::run)),"));
         assert!(out.contains("(\"ab\", programs::ab::run),") && out.contains("pub mod sqldb;"));
-        assert!(Stack::new("rust-axum", None, Some("sqlite")).unwrap().wires_sqlite() && Stack::new("go", None, Some("sqlite")).unwrap().wires_sqlite());
-        assert!(!Stack::new("rust-axum", None, Some("mysql")).unwrap().wires_sqlite());
+        let dep = |backend: &str, db: &str| Stack::new(backend, None, Some(db)).unwrap().sql_driver().map(|d| d.1.split(' ').next().unwrap_or(""));
+        assert_eq!((dep("rust-axum", "sqlite"), dep("go", "tidb"), dep("rpoem", "mariadb")), (Some("rusqlite"), Some("mysql"), Some("mysql")));
+        assert!(dep("rust-axum", "postgres").is_none() && dep("fastapi", "mysql").is_none());
     }
 
     #[test]
