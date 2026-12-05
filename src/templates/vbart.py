@@ -138,6 +138,12 @@ def lbound(a) -> int:
     return 0
 
 
+def redim(old, upper, fill):
+    """`ReDim (Preserve)`。old が空なら全部 fill。"""
+    n = int(upper) + 1
+    return list(old[:n]) + [fill] * (n - len(old[:n]))
+
+
 def msgbox(message, *_):
     print(text(message))
     return 1
