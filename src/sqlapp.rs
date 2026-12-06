@@ -1,16 +1,21 @@
-//! SQL の CREATE TABLE を、RKintone の取り込み用パッケージ(アプリの定義)にする。データは移さない。
+//! SQL の CREATE TABLE と INSERT を、RKintone の取り込み用パッケージ(アプリの定義とレコード)にする。
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
-/// コメントを除く(文字列の中は残す)。
-fn without_comments(src: &str) -> String {
+/// コメントを除く(文字列の中は残す)。`backslash` は MySQL のように文字列の中の \ が次の文字を守る方言。
+fn without_comments(src: &str, backslash: bool) -> String {
     let c: Vec<char> = src.chars().collect();
     let (mut out, mut i, mut quote) = (String::new(), 0, None::<char>);
     while i < c.len() {
         let ch = c[i];
         if let Some(q) = quote {
             out.push(ch);
+            if backslash && ch == '\\' && q != '`' && i + 1 < c.len() {
+                out.push(c[i + 1]);
+                i += 2;
+                continue;
+            }
             if ch == q {
                 quote = None;
             }
@@ -85,6 +90,179 @@ fn code(name: &str, used: &mut BTreeSet<String>) -> String {
     out
 }
 
+/// INSERT の 1 つの値。`None` は読めない式。
+type Literal = Option<String>;
+
+/// `VALUES` の後ろの `(...),(...)` を読む。戻り値は (行, 読んだバイト数)。
+fn tuples(text: &str, backslash: bool) -> (Vec<Vec<Literal>>, usize) {
+    let mut rows = Vec::new();
+    let mut c = text.char_indices().peekable();
+    let mut end = 0;
+    macro_rules! skip_space {
+        () => {
+            while c.next_if(|(_, ch)| ch.is_whitespace()).is_some() {}
+        };
+    }
+    loop {
+        skip_space!();
+        if c.next_if(|&(_, ch)| ch == '(').is_none() {
+            break;
+        }
+        let mut row = Vec::new();
+        loop {
+            skip_space!();
+            c.next_if(|&(i, ch)| ch == 'N' && text[i + 1..].starts_with('\''));
+            let quote = c.next_if(|&(_, ch)| ch == '\'' || (backslash && ch == '"')).map(|(_, q)| q);
+            let value = if let Some(q) = quote {
+                let mut s = String::new();
+                loop {
+                    let Some((_, ch)) = c.next() else { return (rows, end) };
+                    if backslash && ch == '\\' {
+                        let Some((_, next)) = c.next() else { return (rows, end) };
+                        s.push(match next {
+                            'n' => '\n',
+                            't' => '\t',
+                            'r' => '\r',
+                            other => other,
+                        });
+                    } else if ch != q {
+                        s.push(ch);
+                    } else if c.next_if(|&(_, n)| n == q).is_some() {
+                        s.push(q);
+                    } else {
+                        break;
+                    }
+                }
+                skip_space!();
+                // 後ろに型の指定などが付く式は読まない
+                let mut extra = false;
+                while c.next_if(|&(_, ch)| ch != ',' && ch != ')').is_some() {
+                    extra = true;
+                }
+                (!extra).then_some(s)
+            } else {
+                let (mut raw, mut depth, mut inside) = (String::new(), 0, false);
+                while let Some(&(_, ch)) = c.peek() {
+                    if !inside && depth == 0 && (ch == ',' || ch == ')') {
+                        break;
+                    }
+                    match ch {
+                        '\'' => inside = !inside,
+                        '(' if !inside => depth += 1,
+                        ')' if !inside => depth -= 1,
+                        _ => {}
+                    }
+                    raw.push(ch);
+                    c.next();
+                }
+                let raw = raw.trim();
+                match raw.to_ascii_lowercase().as_str() {
+                    "null" | "default" => Some(String::new()),
+                    "true" => Some("1".into()),
+                    "false" => Some("0".into()),
+                    _ => raw.parse::<f64>().ok().filter(|n| n.is_finite()).map(|_| raw.to_string()),
+                }
+            };
+            row.push(value);
+            match c.next() {
+                Some((_, ',')) => continue,
+                Some((i, ')')) => {
+                    end = i + 1;
+                    break;
+                }
+                _ => return (rows, end),
+            }
+        }
+        rows.push(row);
+        skip_space!();
+        if c.next_if(|&(_, ch)| ch == ',').is_none() {
+            break;
+        }
+    }
+    (rows, end)
+}
+
+fn is_date(s: &str) -> bool {
+    let p: Vec<&str> = s.split('-').collect();
+    if p.len() != 3 || [p[0].len(), p[1].len(), p[2].len()] != [4, 2, 2] || !p.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit())) {
+        return false;
+    }
+    let n: Vec<u32> = p.iter().map(|x| x.parse().unwrap_or(0)).collect();
+    let leap = n[0] % 4 == 0 && (n[0] % 100 != 0 || n[0] % 400 == 0);
+    let days = match n[1] {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => 28 + u32::from(leap),
+        _ => 0,
+    };
+    (1..=days).contains(&n[2])
+}
+
+/// RKintone が受け付ける値か(受け付けない値が 1 つでもあると、取り込み全体が失敗するため)。
+fn fits(field: &Value, v: &str) -> bool {
+    match field["type"].as_str() {
+        Some("number") => v.parse::<f64>().is_ok_and(f64::is_finite),
+        Some("date") => is_date(v),
+        Some("choice") => field["options"].as_array().is_some_and(|o| o.iter().any(|x| x == v)),
+        _ => v.len() <= 16 * 1024,
+    }
+}
+
+/// INSERT の行を、表のアプリのレコードにする。
+fn records(file: &str, text: &str, backslash: bool, apps: &mut [Value], notes: &mut Vec<String>) {
+    let insert = Regex::new(r#"(?i)\b(?:insert|replace)\s+(?:ignore\s+)?into\s+((?:[`"\[]?[\p{L}\p{N}_$]+[`"\]]?\.)*[`"\[]?[\p{L}\p{N}_$ ]+?[`"\]]?)\s*(?:\(([^)]*)\))?\s*values\b"#).expect("fixed pattern");
+    let bare = |s: &str| s.rsplit('.').next().unwrap_or_default().trim_matches(['`', '"', '[', ']', ' ']).to_string();
+    let mut at = 0;
+    let mut counts: std::collections::BTreeMap<String, [usize; 3]> = Default::default();
+    while let Some(c) = insert.captures_at(text, at) {
+        let whole = c.get(0).expect("match");
+        let table = bare(&c[1]);
+        let (rows, used) = tuples(&text[whole.end()..], backslash);
+        at = whole.end() + used;
+        let Some(app) = apps.iter_mut().find(|a| a["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(&table))) else {
+            notes.push(format!("{file}: `{table}` の CREATE TABLE が無いので、データを飛ばします / data without a table definition skipped"));
+            continue;
+        };
+        let fields = app["fields"].as_array().cloned().unwrap_or_default();
+        let columns: Vec<Option<&Value>> = match c.get(2) {
+            Some(list) => list.as_str().split(',').map(|n| fields.iter().find(|f| f["label"].as_str().is_some_and(|l| l.eq_ignore_ascii_case(&bare(n.trim()))))).collect(),
+            None => fields.iter().map(Some).collect(),
+        };
+        let count = counts.entry(table.clone()).or_default();
+        'rows: for row in rows {
+            if row.len() != columns.len() || columns.iter().any(Option::is_none) {
+                count[1] += 1;
+                continue;
+            }
+            let mut values = serde_json::Map::new();
+            let mut blanked = 0;
+            for (value, field) in row.into_iter().zip(columns.iter().flatten()) {
+                match value {
+                    Some(v) if v.is_empty() => {}
+                    Some(v) if fits(field, &v) => {
+                        values.insert(field["code"].as_str().unwrap_or_default().to_string(), v.into());
+                    }
+                    _ => blanked += 1,
+                }
+            }
+            for f in fields.iter().filter(|f| f["required"] == true) {
+                if !values.contains_key(f["code"].as_str().unwrap_or_default()) {
+                    count[1] += 1;
+                    continue 'rows;
+                }
+            }
+            count[2] += blanked;
+            count[0] += 1;
+            if let Some(list) = app.as_object_mut().and_then(|a| a.entry("records").or_insert_with(|| json!([])).as_array_mut()) {
+                list.push(values.into());
+            }
+        }
+    }
+    for (table, [moved, skipped, blanked]) in counts {
+        notes.push(format!("{file}: `{table}` のレコード {moved} 件、飛ばした行 {skipped}、空にした値 {blanked} / records moved {moved}, rows skipped {skipped}, values blanked {blanked}"));
+    }
+}
+
 /// 戻り値は (パッケージの JSON, 説明の行)。表が無ければ None。
 pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
     let re = |p: &str| Regex::new(p).expect("fixed pattern");
@@ -94,7 +272,7 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
     let choice = re(r"'((?:[^']|'')*)'");
     let (mut apps, mut notes) = (Vec::new(), Vec::new());
     for (file, source) in files {
-        let text = without_comments(source);
+        let text = without_comments(source, source.contains('`'));
         for found in table.captures_iter(&text) {
             let whole = found.get(0).expect("match");
             let name = found[1].rsplit('.').next().unwrap_or_default().trim_matches(['`', '"', '[', ']', ' ']).to_string();
@@ -149,13 +327,31 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
     if apps.is_empty() {
         return None;
     }
+    for (file, source) in files {
+        let backslash = source.contains('`');
+        records(file, &without_comments(source, backslash), backslash, &mut apps, &mut notes);
+    }
     let body: Value = json!({ "package": { "format": "rkintone-package", "apps": apps } });
-    Some((format!("{body:#}\n"), notes))
+    let text = format!("{body}\n");
+    if text.len() > 4 * 1024 * 1024 {
+        notes.push("4 MiB を超えるので、RKintone に一度で取り込めません。SQL を分けてください / larger than RKintone's 4 MiB import limit; split the SQL".into());
+    }
+    Some((text, notes))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inserts_become_records() {
+        let sql = "CREATE TABLE `t` (id INT, name VARCHAR(20) NOT NULL, d DATE, s ENUM('a','b'));\nINSERT INTO `t` VALUES (1,'it\\'s; -- not a comment','2028-02-29','a'),(2,'x''y','2026-02-29','z'),(3,NULL,NULL,'b');\ninsert into t (name, id) values ('(1,2)', -4.5), (upper('q'), 5);\nINSERT INTO other VALUES (1);\n";
+        let (body, notes) = convert(&[("a.sql".into(), sql.into())]).unwrap();
+        let v: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["package"]["apps"][0]["records"], json!([{ "id": "1", "name": "it's; -- not a comment", "d": "2028-02-29", "s": "a" }, { "id": "2", "name": "x'y" }, { "id": "-4.5", "name": "(1,2)" }]));
+        assert!(notes.iter().any(|n| n.contains("records moved 3, rows skipped 2, values blanked 2")), "{notes:?}");
+        assert!(notes.iter().any(|n| n.contains("`other`")));
+    }
 
     #[test]
     fn tables_become_apps() {
