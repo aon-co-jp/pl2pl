@@ -147,7 +147,7 @@ pub fn outputs(found: &Found) -> Vec<(String, String)> {
     out
 }
 
-/// kintone のフィールド定義の JSON(`app/form/fields` の応答)と、レコードやプロセス管理の JSON があれば、
+/// kintone のフィールド定義の JSON(`app/form/fields` の応答)と、レコード・プロセス管理・一覧の JSON があれば、
 /// RKintone の `rkintone.Kintone/Import` にそのまま渡せる本文を作る。定義が 1 つでなければ None。
 pub fn import_body(jsons: &[(String, String)]) -> Option<(String, Vec<String>)> {
     let parsed: Vec<(&String, Value)> = jsons.iter().filter_map(|(n, t)| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok().map(|v| (n, v))).collect();
@@ -170,6 +170,12 @@ pub fn import_body(jsons: &[(String, String)]) -> Option<(String, Vec<String>)> 
     if let [(name, status)] = statuses.as_slice() {
         used.push((*name).clone());
         body["status"] = status.clone();
+    }
+    // 一覧の設定(`app/views` の応答)
+    let views: Vec<&(&String, Value)> = parsed.iter().filter(|(_, v)| v.get("views").and_then(Value::as_object).is_some_and(|l| !l.is_empty() && l.values().all(|x| x.get("filterCond").is_some() || x.get("type").is_some_and(Value::is_string)))).collect();
+    if let [(name, list)] = views.as_slice() {
+        used.push((*name).clone());
+        body["views"] = list.clone();
     }
     Some((format!("{body:#}\n"), used))
 }
@@ -203,10 +209,12 @@ mod tests {
             file("fields.json", r#"{"properties":{"件名":{"code":"件名","type":"SINGLE_LINE_TEXT"}}}"#),
             file("records.json", r#"{"records":[{"件名":{"value":"a"}}]}"#),
             file("status.json", r#"{"enable":true,"states":{"未処理":{"index":"0"}},"actions":[]}"#),
+            file("views.json", r#"{"views":{"全件":{"type":"LIST","filterCond":""}}}"#),
         ];
         let (body, used) = import_body(&jsons).unwrap();
         let v: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(used, ["fields.json", "records.json", "status.json"]);
+        assert_eq!(used, ["fields.json", "records.json", "status.json", "views.json"]);
+        assert!(v["views"]["views"]["全件"].is_object());
         assert!(v["status"]["states"]["未処理"].is_object());
         assert_eq!(v["records"][0]["件名"]["value"], "a");
         assert_eq!(v["definition"]["properties"]["件名"]["type"], "SINGLE_LINE_TEXT");
