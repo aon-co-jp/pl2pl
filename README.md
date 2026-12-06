@@ -5411,3 +5411,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。次は kintone の JS(`pl2pl kintone`)から RKintone への対応の拡張、VBA の残り、PHP の実行確認(許可が必要)です。実測してから完了、秘密は書かず、新しい REST は作らない。確認不要で進め、毎回日英で4文書を更新して commit・push・VPS 反映。返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone` and `runo`, read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Next: widen `pl2pl kintone` (customization JS) to RKintone mapping, remaining VBA, and PHP run check (needs permission). Verify before done, no secrets, no new REST, update the four docs in Japanese and English each time, commit, push and fast-forward the VPS. Reply in Japanese.
+
+
+## 2026-12-06 RKintone → kintone の直接書き出し / RKintone to kintone files
+
+**日本語**
+- 追加: `pl2pl rkintone2kintone <dir|file> --out <dir>`。RKintone の `rkintone.Data/Export` の JSON(または `package`、アプリ1つ)から、`<名前>.fields.json`(kintone のフォーム項目定義)と `<名前>.records.json`(`records`)を書く。写真・動画の項目は移さず、自動計算は値だけ文字で移す(どちらも `KINTONE.md` に出す)。
+- 確認: 単体159件が成功(試験を追加)。写真つきのアプリで実際に実行し、DROP_DOWN の index、必須、レコードの形を確認した。前回の `sql2kintone` の CI(test・web-matrix・docs-latest)は成功。
+- 制限: kintone へは送らない。実際の kintone への投入は未確認。サブテーブルやユーザー選択は RKintone に無いので対象外。
+
+**English**
+- Added `pl2pl rkintone2kintone <dir|file> --out <dir>`: from an RKintone `rkintone.Data/Export` JSON (or its `package`, or one app) it writes `<name>.fields.json` (kintone form properties) and `<name>.records.json` (`records`). Photo and video fields are skipped and calc fields move as value-only text (both listed in `KINTONE.md`).
+- Verified: 159 unit tests pass (one added). Ran it on a real app with a photo field and checked the DROP_DOWN indexes, required flags and record shape. The CI of the earlier `sql2kintone` commit (test, web-matrix, docs-latest) succeeded.
+- Limits: nothing is sent to kintone and a real import is unverified; sub-tables and user selects do not exist in RKintone and are out of scope.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。まず今回の CI を確認し、次は `pl2pl kintone`(カスタマイズ JS)の対応拡張、VBA の残り、PHP の実行確認(許可が必要)です。実測してから完了、秘密は書かず、新しい REST は作らない。確認不要で進め、毎回日英で4文書を更新して commit・push・VPS 反映。返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone` and `runo`, read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. First check this commit's CI, then widen `pl2pl kintone` (customization JS), remaining VBA, PHP run check (needs permission). Verify before done, no secrets, no new REST, update four docs in Japanese and English each time, commit, push, fast-forward the VPS. Reply in Japanese.
