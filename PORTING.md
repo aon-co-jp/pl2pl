@@ -5469,3 +5469,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。2026-12-06 19:00 の期限でループは止めました(続けるなら新しい期限をください)。最優先は pl2pl と RKintone/Kintone の相互変換で、RKintone のアプリや書き出しの JSON から SQL(CREATE TABLE と INSERT)を作る `pl2pl rkintone2sql` を足し、`sql2rkintone` と往復して一致を確かめ、そのあと pl2pl の各スタック(axum・Poem・FastAPI など)でアプリにすることです。次に、アプリの「コード出力」へ Rust・Go の選択を足すこと、PHP の雛形の実行確認です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to` and `runo` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. The loop stopped at its 2026-12-06 19:00 deadline (give a new one to continue). Top item: conversion between pl2pl and RKintone/Kintone: add `pl2pl rkintone2sql` that turns an RKintone app or its export JSON into SQL (CREATE TABLE and INSERT), verify a round trip with `sql2rkintone`, then build the app with pl2pl's stacks (axum, Poem, FastAPI and so on). Then add Rust and Go choices to the apps' code output, and run the PHP code. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-07 pl2pl rkintone2sql: RKintone のアプリを SQL へ / RKintone apps to SQL
+
+**日本語**
+- `pl2pl rkintone2sql <dir|file> --out <dir> [--dialect mysql|portable]` を追加しました。RKintone の `rkintone.Data/Export` の応答(`package` の中身やアプリ 1 つでも可)から、`schema.sql`(CREATE TABLE と INSERT)と説明 `SQL.md` を出します。`mysql` は選択肢を ENUM に、`portable` は TEXT にします。数は DOUBLE、日付は DATE、必須は NOT NULL。
+- 戻せます: 出した SQL を `pl2pl sql2rkintone` に渡すと、項目・型・選択肢・レコードが元と同じアプリに戻ります(試験で比較)。ここから、pl2pl の `web` で各スタック(axum・Poem・FastAPI など)のアプリにできます。
+- 確認: `cargo test` 全件成功(単体 156 件、往復の試験を追加)。見本を実行し、`portable` の SQL を SQLite で実行して 2 行が入ること、`'` と `\` を含む値、読めない数・日付が空になる件数の報告を確認。
+- 制限: 写真・動画・自動計算の項目は移しません。状態・履歴・コメント・一覧の設定は移しません。列名は項目のコードで、表示名は残りません。MySQL 以外の ENUM は TEXT です。実際の MySQL・PostgreSQL への投入は未確認です。
+
+**English**
+- Added `pl2pl rkintone2sql <dir|file> --out <dir> [--dialect mysql|portable]`. From a `rkintone.Data/Export` response (the inner `package` or a single app also work) it writes `schema.sql` (CREATE TABLE and INSERT) and a report `SQL.md`. `mysql` makes choices ENUM and `portable` makes them TEXT; numbers are DOUBLE, dates DATE, required fields NOT NULL.
+- It round-trips: feeding the SQL to `pl2pl sql2rkintone` gives back the same fields, types, options and records (compared in a test). From there pl2pl's `web` command builds an app in any of its stacks (axum, Poem, FastAPI and so on).
+- Verified: all `cargo test` pass (156 unit tests, with a new round-trip test). A sample run; the `portable` SQL executed in SQLite and inserted both rows; values with `'` and `\` and the count of unreadable numbers and dates blanked were reported.
+- Limits: photo, video and calc fields are not moved; neither are statuses, history, comments or saved views. Column names are field codes, so labels are not kept. Outside MySQL, ENUM becomes TEXT. Loading into real MySQL or PostgreSQL is unverified.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。次は、kintone のフィールド定義 JSON から直接 SQL を作る道(`pl2pl kintone` の出力を `rkintone2sql` へ)、RKintone のアプリの「コード出力」へ Rust・Go を足すこと、PHP の雛形の実行確認、pl2pl の VBA の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。確認不要で進め、毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to` and `runo` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Next: a direct path from kintone field-definition JSON to SQL (`pl2pl kintone` output into `rkintone2sql`), Rust and Go choices in RKintone's app code output, running the PHP code, and the remaining VBA items in pl2pl. No audio tests; verify before claiming done; no secrets; no new REST. Proceed without asking; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
