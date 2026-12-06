@@ -5524,3 +5524,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。次は PHP の雛形(サイトの書き出し)の実行確認、pl2pl の VBA の残り、RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。確認不要で進め、毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to` and `runo` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Next: running the PHP code from the site export, the remaining VBA items in pl2pl, and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST. Proceed without asking; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 SQL → kintone の書き出し / SQL to kintone files
+
+**日本語**
+- 追加: `pl2pl sql2kintone <dir|file> --out <dir>`。SQL の CREATE TABLE と INSERT から、表ごとに `<名前>.fields.json`(kintone のフォーム項目定義 `properties`)と `<名前>.records.json`(`records`)を書く。選択肢は DROP_DOWN(index つき)、数は NUMBER、日付は DATE、そのほかは SINGLE_LINE_TEXT。
+- 確認: 単体158件が成功(往復の試験を追加)。実際の SQL から出した2ファイルを `rkintone2sql` に入れて、元と同じ表・INSERT に戻ることを確認した。
+- 制限: kintone への送信はしない(利用者が自分で API に渡す。レコードは100件ずつ)。実際の kintone への投入は未確認。主キー・外部キー・索引は移さない。
+
+**English**
+- Added `pl2pl sql2kintone <dir|file> --out <dir>`: per table it writes `<name>.fields.json` (kintone form `properties`) and `<name>.records.json` (`records`) from CREATE TABLE and INSERT. Choices become DROP_DOWN with indexes, numbers NUMBER, dates DATE, everything else SINGLE_LINE_TEXT.
+- Verified: 158 unit tests pass (a round-trip test was added). The two files from a real SQL sample fed into `rkintone2sql` give back the same table and INSERT.
+- Limits: nothing is sent to kintone (the user passes the files to the API, 100 records at a time); a real kintone import is unverified; keys and indexes are not moved.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。次は kintone の JS(`pl2pl kintone`)から RKintone への対応の拡張、VBA の残り、PHP の実行確認(許可が必要)です。実測してから完了、秘密は書かず、新しい REST は作らない。確認不要で進め、毎回日英で4文書を更新して commit・push・VPS 反映。返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone` and `runo`, read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Next: widen `pl2pl kintone` (customization JS) to RKintone mapping, remaining VBA, and PHP run check (needs permission). Verify before done, no secrets, no new REST, update the four docs in Japanese and English each time, commit, push and fast-forward the VPS. Reply in Japanese.
