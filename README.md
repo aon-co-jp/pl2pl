@@ -5165,3 +5165,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は RKintone の改善と pl2pl の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: RKintone improvements and the remaining pl2pl items. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の組み込み関数を追加 / More VBA built-in functions
+
+**日本語**
+- `vba2py` に `Round`(偶数への丸め)・`Fix`・`Sgn`・`Sqr`・`String`・`Space`・`IsNumeric`・`IsEmpty`・`IIf`・`StrReverse`・`LTrim`・`RTrim`・`InStrRev`・`Format` を追加しました。以前は、レポートに出ないまま実行時に名前のエラーになるものがありました。
+- 確認: `cargo test` 全件成功(単体 149 件)。見本を Python で実行し、VBA の規則どおりの出力を確認。
+- 制限: `Format` は数の書式 `0`・`0.00`・`#,##0`・`#,##0.00` だけで、ほかは実行時に止まります。`Collection`、`Debug.Print a, b`(カンマ区切り)、`GoTo`、日付の関数は未対応です。まだ知らない関数はレポートに出ず、実行時に `NameError` になります。Office の実物との比較は未確認です。
+
+**English**
+- `vba2py` gained `Round` (banker's), `Fix`, `Sgn`, `Sqr`, `String`, `Space`, `IsNumeric`, `IsEmpty`, `IIf`, `StrReverse`, `LTrim`, `RTrim`, `InStrRev` and `Format`. Some of these used to pass unreported and fail at run time with a name error.
+- Verified: all `cargo test` pass (149 unit tests). A converted sample printed the output expected from VBA rules.
+- Limits: `Format` handles only the number patterns `0`, `0.00`, `#,##0` and `#,##0.00`; others stop at run time. `Collection`, comma-separated `Debug.Print`, `GoTo` and date functions are unsupported. Functions still unknown are not reported and raise `NameError` at run time. Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の未知の関数をレポートに出すこと、`Collection`、RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: report unknown VBA functions, `Collection`, and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
