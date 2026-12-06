@@ -339,7 +339,56 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
     Some((text, notes))
 }
 
-/// RKintone のアプリ(`rkintone.Data/Export` の応答、またはその `package`、アプリ 1 つ)→ SQL。
+/// kintone のフィールド定義(`app/form/fields` の応答)と、あればレコードの JSON から、RKintone のアプリ 1 つ分を作る。
+/// 移せない種類(添付ファイル・サブテーブル・システムの項目・ラベルなど)は飛ばして `notes` に書く。
+fn kintone_app(file: &str, definition: &Value, records: Option<&Value>, notes: &mut Vec<String>) -> Value {
+    let stem = std::path::Path::new(file).file_stem().and_then(|s| s.to_str()).unwrap_or("app");
+    let mut properties: Vec<&Value> = definition["properties"].as_object().into_iter().flat_map(|p| p.values()).collect();
+    properties.sort_by_key(|f| f["code"].as_str().unwrap_or_default().to_string());
+    let (mut fields, mut kept) = (Vec::new(), Vec::new());
+    for f in properties {
+        let (code, kind) = (f["code"].as_str().unwrap_or_default(), f["type"].as_str().unwrap_or_default());
+        let mapped = match kind {
+            "SINGLE_LINE_TEXT" | "MULTI_LINE_TEXT" | "RICH_TEXT" | "LINK" | "TIME" | "DATETIME" | "CHECK_BOX" | "MULTI_SELECT" | "USER_SELECT" | "ORGANIZATION_SELECT" | "GROUP_SELECT" => "text",
+            "NUMBER" => "number",
+            "CALC" if f["format"].as_str().is_some_and(|x| x.starts_with("NUMBER")) => "number",
+            "CALC" => "text",
+            "DATE" => "date",
+            "DROP_DOWN" | "RADIO_BUTTON" => "choice",
+            _ => {
+                notes.push(format!("{file}: `{code}`({kind})は SQL に移しません / skipped ({kind})"));
+                continue;
+            }
+        };
+        let mut options: Vec<(u64, String)> = f["options"].as_object().into_iter().flat_map(|o| o.iter()).map(|(k, v)| (v["index"].as_str().and_then(|i| i.parse().ok()).unwrap_or(0), k.clone())).collect();
+        options.sort();
+        let options: Vec<String> = options.into_iter().map(|o| o.1).collect();
+        fields.push(json!({ "code": code, "label": f["label"].as_str().unwrap_or(code), "type": if mapped == "choice" && options.is_empty() { "text" } else { mapped }, "required": f["required"].as_bool().unwrap_or(false), "options": options }));
+        kept.push(code.to_string());
+    }
+    let flat = |v: &Value| -> String {
+        match v {
+            Value::String(s) => s.clone(),
+            Value::Array(list) => list.iter().map(|x| x.get("code").and_then(Value::as_str).or_else(|| x.as_str()).unwrap_or_default().to_string()).collect::<Vec<_>>().join(","),
+            Value::Number(n) => n.to_string(),
+            _ => String::new(),
+        }
+    };
+    let rows: Vec<Value> = records
+        .and_then(|r| r["records"].as_array())
+        .into_iter()
+        .flatten()
+        .map(|r| Value::Object(kept.iter().filter_map(|code| r.get(code).map(|c| (code.clone(), Value::String(flat(&c["value"]))))).collect()))
+        .collect();
+    json!({ "name": stem, "fields": fields, "records": rows })
+}
+
+fn is_kintone_definition(v: &Value) -> bool {
+    v.get("properties").and_then(Value::as_object).is_some_and(|p| !p.is_empty() && p.values().all(|f| f["type"].is_string() && f["code"].is_string()))
+}
+
+/// RKintone のアプリ(`rkintone.Data/Export` の応答、またはその `package`、アプリ 1 つ)や、
+/// kintone のフィールド定義(あればレコードの JSON も)→ SQL。
 /// `mysql` は選択肢を ENUM にし、`portable` は TEXT にする。戻り値は (SQL, 説明の行)。アプリが無ければ None。
 pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String, Vec<String>)> {
     let mysql = dialect != "portable";
@@ -350,18 +399,32 @@ pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String
     };
     let (mut out, mut notes) = (String::new(), Vec::new());
     let mut names = BTreeSet::new();
+    let mut parsed: Vec<(&String, Value)> = Vec::new();
     for (file, source) in sources {
-        let Ok(root) = serde_json::from_str::<Value>(source) else {
-            notes.push(format!("{file}: JSON として読めません / not valid JSON"));
+        match serde_json::from_str::<Value>(source.trim_start_matches('\u{feff}')) {
+            Ok(v) => parsed.push((file, v)),
+            Err(_) => notes.push(format!("{file}: JSON として読めません / not valid JSON")),
+        }
+    }
+    // kintone のレコードは、定義が 1 つだけのときに、その定義に付ける
+    let definitions = parsed.iter().filter(|(_, v)| is_kintone_definition(v)).count();
+    let kintone_records = parsed.iter().find(|(_, v)| v["records"].as_array().is_some_and(|a| !a.is_empty() && a.iter().all(|r| r.is_object() && r.as_object().is_some_and(|o| o.values().all(|c| c.get("value").is_some())))));
+    let mut found: Vec<(&String, Value)> = Vec::new();
+    for (file, root) in &parsed {
+        if is_kintone_definition(root) {
+            let records = kintone_records.filter(|_| definitions == 1).map(|(_, v)| v);
+            found.push((file, kintone_app(file, root, records, &mut notes)));
             continue;
-        };
-        let package = root.get("package").unwrap_or(&root);
-        let apps: Vec<&Value> = match package.get("apps").and_then(Value::as_array) {
-            Some(list) => list.iter().collect(),
-            None if package.get("fields").is_some() => vec![package],
-            None => Vec::new(),
-        };
-        for app in apps {
+        }
+        let package = root.get("package").unwrap_or(root);
+        match package.get("apps").and_then(Value::as_array) {
+            Some(list) => found.extend(list.iter().map(|a| (*file, a.clone()))),
+            None if package.get("fields").is_some() => found.push((file, package.clone())),
+            None => {}
+        }
+    }
+    {
+        for (file, app) in found.iter().map(|(f, a)| (*f, a)) {
             let name = app["name"].as_str().unwrap_or("app");
             let table = code(name, &mut names);
             let mut columns: Vec<(&str, &str, bool, Vec<&str>)> = Vec::new();
@@ -458,6 +521,15 @@ mod tests {
         let (portable, _) = export_sql(&[("p.json".into(), first)], "portable").unwrap();
         assert!(portable.contains("\"state\" TEXT") && !portable.contains("ENUM"), "{portable}");
         assert!(export_sql(&[("x.json".into(), "{}".into())], "mysql").is_none());
+    }
+
+    #[test]
+    fn kintone_definitions_become_sql() {
+        let fields = r#"{"properties":{"件名":{"code":"件名","type":"SINGLE_LINE_TEXT","required":true},"ランク":{"code":"ランク","type":"DROP_DOWN","options":{"B":{"label":"B","index":"1"},"A":{"label":"A","index":"0"}}},"数":{"code":"数","type":"NUMBER"},"日":{"code":"日","type":"DATE"},"添付":{"code":"添付","type":"FILE"},"タグ":{"code":"タグ","type":"CHECK_BOX","options":{}}}}"#;
+        let records = r#"{"records":[{"件名":{"value":"a"},"ランク":{"value":"A"},"数":{"value":"3"},"日":{"value":"2026-01-02"},"タグ":{"value":["x","y"]}}]}"#;
+        let (sql, notes) = export_sql(&[("fields.json".into(), fields.into()), ("rec.json".into(), records.into())], "mysql").unwrap();
+        assert!(sql.contains("`ランク` ENUM('A', 'B')") && sql.contains("`件名` TEXT NOT NULL") && sql.contains("('x,y', 'A', 'a', 3, '2026-01-02')"), "{sql}");
+        assert!(!sql.contains("添付") && notes.iter().any(|n| n.contains("FILE")), "{notes:?}");
     }
 
     #[test]
