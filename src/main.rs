@@ -60,6 +60,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2py|rust2py <dir|file> --out <dir>  単純な C / Rust → Python 3(対応外は NotImplementedError)
   pl2pl vba2py <dir|file> --out <dir>        (最初の一歩)書き出した Excel / Access の VBA(.bas・.cls・.vba)→ Python。表はメモリ上、Access の DB は SQLite
   pl2pl sql2rkintone <dir|file> --out <dir>  SQL の CREATE TABLE と INSERT → RKintone のアプリとレコード(rkintone.Data/Import に渡す JSON)
+  pl2pl rkintone2sql <dir|file> --out <dir> [--dialect mysql|portable]  RKintone のアプリ(rkintone.Data/Export の JSON)→ SQL の CREATE TABLE と INSERT(schema.sql)
   pl2pl kintone <dir|file> --out <dir>       kintone のカスタマイズ JavaScript を解析(イベント・項目・API の一覧と RKintone のアプリ定義の下書き。定義・レコード・プロセス管理・一覧の JSON は取り込み用の本文にする)
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
@@ -226,6 +227,27 @@ fn main() {
         }
         let t = arg(&a, "--target").unwrap_or_else(|| "fastapi".into());
         std::process::exit(web::run(&input, &out, &t, dry));
+    }
+    if cmd == "rkintone2sql" {
+        let sources: Vec<(String, String)> = util::files(&input, &["json"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();
+        let dialect = arg(&a, "--dialect").unwrap_or_else(|| "mysql".into());
+        if dialect != "mysql" && dialect != "portable" {
+            eprintln!("pl2pl rkintone2sql: --dialect は mysql か portable です / --dialect must be mysql or portable");
+            std::process::exit(2);
+        }
+        let Some((sql, notes)) = sqlapp::export_sql(&sources, &dialect) else {
+            eprintln!("pl2pl rkintone2sql: RKintone のアプリが見つかりません / no RKintone app found");
+            std::process::exit(1);
+        };
+        let report = format!("# pl2pl rkintone2sql\n\n`schema.sql` は {dialect} 向けです。写真・動画・自動計算の項目は移しません。この SQL は `pl2pl sql2rkintone` で RKintone へ戻せます。\n`schema.sql` is for the {dialect} dialect. Photo, video and calc fields are not moved. `pl2pl sql2rkintone` can bring this SQL back into RKintone.\n\n{}\n", notes.iter().map(|n| format!("- {n}")).collect::<Vec<_>>().join("\n"));
+        for (name, text) in [("schema.sql", sql), ("SQL.md", report)] {
+            if let Err(e) = util::write(&out, Path::new(name), &text) {
+                eprintln!("pl2pl rkintone2sql: 書き出せません {name}: {e}");
+                std::process::exit(1);
+            }
+        }
+        println!("pl2pl rkintone2sql: {} → {}/schema.sql", sources.len(), out.display());
+        return;
     }
     if cmd == "sql2rkintone" {
         let sources: Vec<(String, String)> = util::files(&input, &["sql", "ddl"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();

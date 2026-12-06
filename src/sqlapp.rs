@@ -339,6 +339,100 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
     Some((text, notes))
 }
 
+/// RKintone のアプリ(`rkintone.Data/Export` の応答、またはその `package`、アプリ 1 つ)→ SQL。
+/// `mysql` は選択肢を ENUM にし、`portable` は TEXT にする。戻り値は (SQL, 説明の行)。アプリが無ければ None。
+pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String, Vec<String>)> {
+    let mysql = dialect != "portable";
+    let quote = |name: &str| if mysql { format!("`{}`", name.replace('`', "``")) } else { format!("\"{}\"", name.replace('"', "\"\"")) };
+    let text = |v: &str| {
+        let v = v.replace('\'', "''");
+        format!("'{}'", if mysql { v.replace('\\', "\\\\") } else { v })
+    };
+    let (mut out, mut notes) = (String::new(), Vec::new());
+    let mut names = BTreeSet::new();
+    for (file, source) in sources {
+        let Ok(root) = serde_json::from_str::<Value>(source) else {
+            notes.push(format!("{file}: JSON として読めません / not valid JSON"));
+            continue;
+        };
+        let package = root.get("package").unwrap_or(&root);
+        let apps: Vec<&Value> = match package.get("apps").and_then(Value::as_array) {
+            Some(list) => list.iter().collect(),
+            None if package.get("fields").is_some() => vec![package],
+            None => Vec::new(),
+        };
+        for app in apps {
+            let name = app["name"].as_str().unwrap_or("app");
+            let table = code(name, &mut names);
+            let mut columns: Vec<(&str, &str, bool, Vec<&str>)> = Vec::new();
+            for f in app["fields"].as_array().into_iter().flatten() {
+                let (code, kind) = (f["code"].as_str().unwrap_or_default(), f["type"].as_str().unwrap_or("text"));
+                if code.is_empty() {
+                    continue;
+                }
+                if matches!(kind, "photo" | "video" | "calc") {
+                    notes.push(format!("{file}: `{name}`.`{code}`({kind})は SQL に移しません / skipped ({kind} fields are not moved)"));
+                    continue;
+                }
+                let options = f["options"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                columns.push((code, kind, f["required"].as_bool().unwrap_or(false), options));
+            }
+            if columns.is_empty() {
+                notes.push(format!("{file}: `{name}` は移せる項目が無いので飛ばします / skipped (no movable fields)"));
+                continue;
+            }
+            let defs: Vec<String> = columns
+                .iter()
+                .map(|(code, kind, required, options)| {
+                    let ty = match *kind {
+                        "number" => "DOUBLE".to_string(),
+                        "date" => "DATE".to_string(),
+                        "choice" if mysql && !options.is_empty() => format!("ENUM({})", options.iter().map(|o| text(o)).collect::<Vec<_>>().join(", ")),
+                        _ => "TEXT".to_string(),
+                    };
+                    format!("  {} {}{}", quote(code), ty, if *required { " NOT NULL" } else { "" })
+                })
+                .collect();
+            out.push_str(&format!("CREATE TABLE {} (\n{}\n);\n", quote(&table), defs.join(",\n")));
+            let (mut rows, mut blanked) = (Vec::new(), 0usize);
+            for r in app["records"].as_array().into_iter().flatten() {
+                let values: Vec<String> = columns
+                    .iter()
+                    .map(|(code, kind, _, _)| {
+                        let v = r[*code].as_str().unwrap_or_default();
+                        if v.is_empty() {
+                            return "NULL".to_string();
+                        }
+                        match *kind {
+                            "number" => match v.parse::<f64>() {
+                                Ok(n) if n.is_finite() => n.to_string(),
+                                _ => {
+                                    blanked += 1;
+                                    "NULL".to_string()
+                                }
+                            },
+                            "date" if is_date(v) => text(v),
+                            "date" => {
+                                blanked += 1;
+                                "NULL".to_string()
+                            }
+                            _ => text(v),
+                        }
+                    })
+                    .collect();
+                rows.push(format!("({})", values.join(", ")));
+            }
+            let header = format!("INSERT INTO {} ({}) VALUES\n", quote(&table), columns.iter().map(|c| quote(c.0)).collect::<Vec<_>>().join(", "));
+            for chunk in rows.chunks(50) {
+                out.push_str(&format!("{header}{};\n", chunk.join(",\n")));
+            }
+            out.push('\n');
+            notes.push(format!("{file}: `{name}` → テーブル `{table}`({} 列・{} 行、空にした値 {blanked})/ table with {} columns and {} rows, values blanked {blanked}", columns.len(), rows.len(), columns.len(), rows.len()));
+        }
+    }
+    (!out.is_empty()).then_some((out, notes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,6 +445,19 @@ mod tests {
         assert_eq!(v["package"]["apps"][0]["records"], json!([{ "id": "1", "name": "it's; -- not a comment", "d": "2028-02-29", "s": "a" }, { "id": "2", "name": "x'y" }, { "id": "-4.5", "name": "(1,2)" }]));
         assert!(notes.iter().any(|n| n.contains("records moved 3, rows skipped 2, values blanked 2")), "{notes:?}");
         assert!(notes.iter().any(|n| n.contains("`other`")));
+    }
+
+    #[test]
+    fn rkintone_apps_become_sql_and_round_trip() {
+        let sql = "CREATE TABLE items (\n  name VARCHAR(80) NOT NULL,\n  price DECIMAL(10,2),\n  state ENUM('on','it''s'),\n  bought DATE\n);\nINSERT INTO items VALUES ('a\\\\b', 1.5, 'on', '2026-12-01'),('it''s; x', NULL, 'it''s', NULL);\n";
+        let (first, _) = convert(&[("a.sql".into(), sql.into())]).unwrap();
+        let (back, notes) = export_sql(&[("p.json".into(), first.clone())], "mysql").unwrap();
+        assert!(back.contains("CREATE TABLE `items`") && back.contains("ENUM('on', 'it''s')"), "{back}");
+        let (second, _) = convert(&[("b.sql".into(), back)]).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&first).unwrap(), serde_json::from_str::<Value>(&second).unwrap(), "{notes:?}");
+        let (portable, _) = export_sql(&[("p.json".into(), first)], "portable").unwrap();
+        assert!(portable.contains("\"state\" TEXT") && !portable.contains("ENUM"), "{portable}");
+        assert!(export_sql(&[("x.json".into(), "{}".into())], "mysql").is_none());
     }
 
     #[test]
