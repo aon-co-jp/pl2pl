@@ -60,7 +60,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2py|rust2py <dir|file> --out <dir>  単純な C / Rust → Python 3(対応外は NotImplementedError)
   pl2pl vba2py <dir|file> --out <dir>        (最初の一歩)書き出した Excel / Access の VBA(.bas・.cls・.vba)→ Python。表はメモリ上、Access の DB は SQLite
   pl2pl sql2rkintone <dir|file> --out <dir>  SQL の CREATE TABLE と INSERT → RKintone のアプリとレコード(rkintone.Data/Import に渡す JSON)
-  pl2pl kintone <dir|file> --out <dir>       kintone のカスタマイズ JavaScript を解析(イベント・項目・API の一覧と RKintone のアプリ定義の下書き。定義・レコード・プロセス管理の JSON は取り込み用の本文にする)
+  pl2pl kintone <dir|file> --out <dir>       kintone のカスタマイズ JavaScript を解析(イベント・項目・API の一覧と RKintone のアプリ定義の下書き。定義・レコード・プロセス管理・一覧の JSON は取り込み用の本文にする)
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
   pl2pl cpp2c <dir|file> --out <dir>         (最初の一歩)単純な C++(cout・nullptr・bool)→ C。class 等は TODO で残す
