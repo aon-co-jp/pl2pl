@@ -3,10 +3,12 @@
 Excel の表はメモリ上の仮の表(`xl`)、Access のデータベースは SQLite(`db`)に置き換える。
 Excel sheets become an in-memory sheet (`xl`) and the Access database becomes SQLite (`db`).
 """
+import calendar
 import math
 import os
 import re
 import sqlite3
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 
@@ -14,6 +16,10 @@ def text(v) -> str:
     """VBA の文字列化(整数になる小数は整数の形)/ VBA-like string conversion."""
     if v is None:
         return ""
+    if isinstance(v, VBDate):
+        # 日本語の Windows の既定の形 / The default form on Japanese Windows
+        day = f"{v:%Y/%m/%d}"
+        return day if (v.hour, v.minute, v.second) == (0, 0, 0) else f"{day} {v.hour}:{v:%M:%S}"
     if isinstance(v, bool):
         return "True" if v else "False"
     if isinstance(v, float) and v.is_integer():
@@ -160,6 +166,8 @@ def format_(value, pattern=None):
     """`Format` のうち数の書式 0 / 0.00 / #,##0 / #,##0.00 だけ。ほかは止まる / Only plain number patterns."""
     if pattern is None:
         return text(value)
+    if isinstance(value, VBDate):
+        return _format_date(value, pattern)
     m = re.fullmatch(r"(#,##)?0(\.0+)?", pattern)
     if not m:
         raise NotImplementedError(f"Format pattern: {pattern}")
@@ -251,6 +259,90 @@ class Dictionary:
 
     def __iter__(self):
         return iter(list(self._data))
+
+
+class VBDate(datetime):
+    """VBA の日付。数を足すと日数ぶん進み、日付どうしの差は日数 / Numbers are days."""
+
+    def __add__(self, other):
+        if isinstance(other, (int, float)):
+            other = timedelta(days=other)
+        return _vbdate(datetime.__add__(self, other))
+
+    __radd__ = __add__
+
+    def __sub__(self, other):
+        if isinstance(other, (int, float)):
+            return self + (-other)
+        if isinstance(other, datetime):
+            return datetime.__sub__(self, other).total_seconds() / 86400
+        return _vbdate(datetime.__sub__(self, other))
+
+
+def _vbdate(d):
+    return VBDate(d.year, d.month, d.day, d.hour, d.minute, d.second)
+
+
+def now():
+    return _vbdate(datetime.now())
+
+
+def today():
+    d = datetime.now()
+    return VBDate(d.year, d.month, d.day)
+
+
+def year(d):
+    return d.year
+
+
+def month(d):
+    return d.month
+
+
+def day(d):
+    return d.day
+
+
+def hour(d):
+    return d.hour
+
+
+def minute(d):
+    return d.minute
+
+
+def second(d):
+    return d.second
+
+
+def dateserial(y, m, d):
+    """はみ出た月や日は繰り上げ・繰り下げる(VBA と同じ)/ Out-of-range months and days roll over."""
+    y, m = int(y) + (int(m) - 1) // 12, (int(m) - 1) % 12 + 1
+    return VBDate(y, m, 1) + (int(d) - 1)
+
+
+def dateadd(interval, number, date):
+    n, unit = int(number), interval.lower()
+    if unit in ("yyyy", "m", "q"):
+        months = date.month - 1 + n * {"yyyy": 12, "m": 1, "q": 3}[unit]
+        y, m = date.year + months // 12, months % 12 + 1
+        last = calendar.monthrange(y, m)[1]
+        return _vbdate(date.replace(year=y, month=m, day=min(date.day, last)))
+    steps = {"d": "days", "y": "days", "w": "days", "ww": "weeks", "h": "hours", "n": "minutes", "s": "seconds"}
+    if unit not in steps:
+        raise VBError(5, None, "Invalid procedure call or argument")
+    return date + timedelta(**{steps[unit]: n})
+
+
+def _format_date(value, pattern):
+    """yyyy mm dd hh nn ss と区切り / - : 空白だけ。`hh:` の直後の mm は分 / Only these tokens."""
+    if not re.fullmatch(r"(?:yyyy|mm|dd|hh|nn|ss|[/\-: ])+", pattern, re.IGNORECASE):
+        raise NotImplementedError(f"Format pattern: {pattern}")
+    pattern = re.sub(r"(?i)(hh:)mm", lambda m: m.group(1) + "nn", pattern)
+    parts = {"yyyy": f"{value.year:04}", "mm": f"{value.month:02}", "dd": f"{value.day:02}",
+             "hh": f"{value.hour:02}", "nn": f"{value.minute:02}", "ss": f"{value.second:02}"}
+    return re.sub(r"(?i)yyyy|mm|dd|hh|nn|ss", lambda m: parts[m.group(0).lower()], pattern)
 
 
 def span(start, stop, step=1):

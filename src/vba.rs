@@ -122,6 +122,8 @@ const BUILTINS: &[(&str, &str)] = &[
     ("round", "vb.round_"), ("fix", "vb.fix"), ("sgn", "vb.sgn"), ("sqr", "vb.sqr"), ("string", "vb.string_"), ("space", "vb.space"),
     ("isnumeric", "vb.isnumeric"), ("isempty", "vb.isempty"), ("iif", "vb.iif"), ("strreverse", "vb.strreverse"), ("ltrim", "vb.ltrim"),
     ("rtrim", "vb.rtrim"), ("instrrev", "vb.instrrev"), ("format", "vb.format_"),
+    ("year", "vb.year"), ("month", "vb.month"), ("day", "vb.day"), ("hour", "vb.hour"), ("minute", "vb.minute"), ("second", "vb.second"),
+    ("dateserial", "vb.dateserial"), ("dateadd", "vb.dateadd"),
 ];
 
 /// 名前の表。VBA は大文字と小文字を区別しないので、最初に出た書き方にそろえる。
@@ -358,6 +360,13 @@ impl Parser<'_, '_> {
                         return None;
                     }
                     return self.eat_word("dictionary").then(|| "vb.Dictionary()".to_string());
+                }
+                // `Now` と `Date` はかっこが無くても関数
+                if matches!(low.as_str(), "now" | "date") && self.s.locals.get(&n).is_none() && self.s.globals.get(&n).is_none() {
+                    if self.eat("(") && !self.eat(")") {
+                        return None;
+                    }
+                    return Some(format!("vb.{}()", if low == "now" { "now" } else { "today" }));
                 }
                 if low == "createobject" {
                     let made = self.eat("(") && matches!(self.t.get(self.i), Some(Tok::Text(t)) if t.eq_ignore_ascii_case("Scripting.Dictionary"));
@@ -1212,7 +1221,7 @@ End Sub
 
     #[test]
     fn unknown_function_calls_are_reported() {
-        let (_, r) = py("Sub Main()\n  Debug.Print DateAdd(\"d\", 1, x)\nEnd Sub\n");
+        let (_, r) = py("Sub Main()\n  Debug.Print NoSuchThing(\"d\", 1, x)\nEnd Sub\n");
         assert_eq!(r.len(), 1, "{r:?}");
         let (p, r) = py("Sub Main()\n  Debug.Print Twice(2)\nEnd Sub\nFunction Twice(n)\n  Twice = n * 2\nEnd Function\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
@@ -1230,6 +1239,13 @@ End Sub
         let (p, r) = py("Sub Main()\n  Dim d As Object\n  Set d = CreateObject(\"Scripting.Dictionary\")\n  d.Add \"a\", 1\n  d(\"b\") = 2\n  Debug.Print d.Count & d.Exists(\"a\") & d.Item(\"a\") & d(\"b\")\n  d.Remove \"a\"\n  d.RemoveAll\nEnd Sub\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
         assert!(p.contains("d = vb.Dictionary()") && p.contains("d.add(\"a\", 1)") && p.contains("d[\"b\"] = 2") && p.contains("d.exists(\"a\")") && p.contains("d.removeall()"), "{p}");
+    }
+
+    #[test]
+    fn date_functions_are_translated() {
+        let (p, r) = py("Sub Main()\n  d = DateSerial(2026, 12, 6)\n  Debug.Print Year(d) & Format(DateAdd(\"m\", 1, d), \"yyyy-mm-dd\")\n  t = Now\n  u = Date()\nEnd Sub\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
+        assert!(p.contains("vb.dateserial(2026, 12, 6)") && p.contains("t = vb.now()") && p.contains("u = vb.today()"), "{p}");
     }
 
     #[test]
