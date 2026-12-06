@@ -652,6 +652,35 @@ fn case_condition(s: &mut Scope, selector: &str, list: &str) -> Option<String> {
     Some(parts?.join(" or "))
 }
 
+/// `On Error GoTo label` を Python の try に直せる形かを調べ、ラベルの位置を返す。
+/// 条件: 手続きに `On Error` はこれ 1 つ、ラベルは同じ入れ子の深さ、直前の行は `Exit Sub/Function`。
+fn error_handler(lines: &[(usize, String)], at: usize, label: &str) -> Option<usize> {
+    let end = re(r"End\s+(Sub|Function)");
+    let rest: Vec<&str> = lines[at + 1..].iter().map(|(_, l)| l.as_str()).take_while(|l| !end.is_match(l)).collect();
+    let found = rest.iter().position(|l| l.strip_suffix(':').is_some_and(|n| n.eq_ignore_ascii_case(label)))?;
+    if found == 0 || !re(r"Exit\s+(Sub|Function)").is_match(rest[found - 1]) {
+        return None;
+    }
+    let before = lines[..at].iter().rev().map(|(_, l)| l.as_str()).take_while(|l| !end.is_match(l));
+    if before.chain(rest.iter().copied()).any(|l| re(r"On\s+Error\b.*").is_match(l)) {
+        return None;
+    }
+    let mut depth = 0i32;
+    for l in &rest[..found] {
+        if re(r"(?:If\s+.+\s+Then|For\s+.+|Do\b.*|While\s+.+|Select\s+Case\s+.+)").is_match(l) {
+            depth += 1;
+        } else if re(r"(?:End\s+If|End\s+Select|Loop\b.*|Wend)").is_match(l) {
+            depth -= 1;
+        } else if re(r"Next\b.*").is_match(l) {
+            depth -= 1 + l.matches(',').count() as i32;
+        }
+        if depth < 0 {
+            return None;
+        }
+    }
+    (depth == 0).then_some(at + 1 + found)
+}
+
 pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, String)> {
     let lines = logical_lines(src);
     let head = re(r"(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?(Sub|Function)\s+(\w+)\s*(?:\((.*)\))?\s*(?:As\s+[\w.()]+)?");
@@ -706,7 +735,8 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
     let mut assigned: BTreeSet<String> = BTreeSet::new();
     let mut header_block = false;
     let mut failures = 0;
-    for (n, line) in &lines {
+    let mut handler: Option<usize> = None;
+    for (index, (n, line)) in lines.iter().enumerate() {
         let line = line.as_str();
         let low = line.to_ascii_lowercase();
         // クラスの書き出しにある見出し
@@ -757,7 +787,13 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
             body_start = Some((out.lines.len(), function));
             assigned.clear();
             if function {
-                out.push("_result = None");
+                // 戻り値の型が分かるときは、VBA と同じ初期値から始める
+                out.push(match scope.result_type {
+                    Some("vb.clng") => "_result = 0",
+                    Some("vb.cdbl") => "_result = 0.0",
+                    Some("vb.cstr") => "_result = \"\"",
+                    _ => "_result = None",
+                });
             }
             continue;
         }
@@ -782,6 +818,25 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
             scope.local_arrays.clear();
             scope.byref.clear();
             scope.result_type = None;
+            continue;
+        }
+        if let Some(c) = re(r"On\s+Error\s+GoTo\s+([A-Za-z_]\w*)").captures(line) {
+            if blocks.is_empty() && body_start.is_some() {
+                if let Some(at) = error_handler(&lines, index, &c[1]) {
+                    handler = Some(at);
+                    out.open("try:");
+                    continue;
+                }
+            }
+        }
+        if handler == Some(index) {
+            handler = None;
+            out.close();
+            // 未対応の行と変換漏れの名前は、エラー処理に飲み込ませない
+            out.open("except (NotImplementedError, NameError):");
+            out.push("raise");
+            out.close();
+            out.open("except Exception:");
             continue;
         }
         let mut done = true;
@@ -992,6 +1047,19 @@ mod tests {
         assert!(p.contains("g = [[0.0] * (3 + 1) for _ in range(2 + 1)]") && p.contains("g[1][2] = vb.cdbl(v[0])") && p.contains("v = vb.redim(v, 5, 0)"), "{p}");
         assert_eq!(r.len(), 1, "{r:?}");
         assert!(r[0].contains(":5:"));
+    }
+
+    #[test]
+    fn on_error_goto_becomes_try() {
+        let mut report = Vec::new();
+        let out = convert("Sub Main()\n  On Error GoTo fail\n  x = 1 / 0\n  Exit Sub\nfail:\n  Debug.Print \"ng\"\nEnd Sub\n", "m.bas", &mut report);
+        let py = &out[0].1;
+        assert!(report.is_empty(), "{report:?}\n{py}");
+        assert!(py.contains("    try:\n") && py.contains("    except Exception:\n"), "{py}");
+        // ラベルの前に Exit が無い形(通常の流れが落ちてくる)は変換しない
+        let mut report = Vec::new();
+        convert("Sub Main()\n  On Error GoTo fail\n  x = 1\nfail:\n  x = 2\nEnd Sub\n", "m.bas", &mut report);
+        assert_eq!(report.len(), 2, "{report:?}");
     }
 
     #[test]
