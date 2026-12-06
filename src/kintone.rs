@@ -89,7 +89,7 @@ pub fn scan(file: &str, src: &str, found: &mut Found) {
         let m = c.get(1).expect("group");
         add(&mut found.apis, m.as_str(), m.start());
     }
-    for (name, why) in [("kintone.proxy", "外部サービスの呼び出し / calls an outside service"), ("kintone.plugin", "プラグインの機能 / plug-in feature"), ("record[", "")] {
+    for (name, why) in [("kintone.proxy", "外部サービスの呼び出し / calls an outside service"), ("kintone.plugin", "プラグインの機能 / plug-in feature"), ("setFieldShown", "項目の表示切替(RKintone のフォームでは手で設定) / show or hide a field (set by hand in RKintone)"), ("setFieldDisabled", "項目の入力禁止(RKintone では読み取り専用の項目) / disable a field (a read-only field in RKintone)"), ("event.error", "入力検査のエラー(RKintone の必須・型の検査に当たるか確認) / validation error (compare with RKintone required and type checks)"), ("record[", "")] {
         if why.is_empty() {
             if re(r"\brecord\s*\[\s*[A-Za-z_$]").is_match(&text) {
                 found.notes.push(format!("{file}: 項目コードを変数で指定している箇所は拾えません / field codes given by variables are not detected"));
@@ -199,6 +199,15 @@ mod tests {
         assert!(f.fields["件名"].contains("a.js:5"));
         let out = outputs(&f);
         assert!(out[0].1.contains("\"code\": \"件名\"") && out[1].1.contains("kintone.proxy"));
+    }
+
+    #[test]
+    fn ui_calls_are_reported() {
+        let mut found = Found::default();
+        scan("a.js", "kintone.events.on('app.record.edit.show', e => { kintone.app.record.setFieldShown('x', false); e.error = 'x'; return event; });", &mut found);
+        let all = found.notes.join("
+");
+        assert!(all.contains("setFieldShown"), "{all}");
     }
 
     #[test]
