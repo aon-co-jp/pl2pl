@@ -144,6 +144,8 @@ struct Scope<'a> {
     arrays: &'a BTreeSet<String>,
     /// `As Collection` で宣言した名前(小文字)
     collections: &'a BTreeSet<String>,
+    /// `Scripting.Dictionary` が入る名前(小文字)
+    dictionaries: &'a BTreeSet<String>,
     /// 今の Function の名前(小文字)
     function: Option<String>,
     with: Vec<String>,
@@ -349,7 +351,18 @@ impl Parser<'_, '_> {
                     return Some(v.to_string());
                 }
                 if low == "new" {
-                    return self.eat_word("collection").then(|| "vb.Collection()".to_string());
+                    if self.eat_word("collection") {
+                        return Some("vb.Collection()".to_string());
+                    }
+                    if self.eat_word("scripting") && !self.eat(".") {
+                        return None;
+                    }
+                    return self.eat_word("dictionary").then(|| "vb.Dictionary()".to_string());
+                }
+                if low == "createobject" {
+                    let made = self.eat("(") && matches!(self.t.get(self.i), Some(Tok::Text(t)) if t.eq_ignore_ascii_case("Scripting.Dictionary"));
+                    self.i += 1;
+                    return (made && self.eat(")")).then(|| "vb.Dictionary()".to_string());
                 }
                 // Excel と Access の持ち物
                 let base = match low.as_str() {
@@ -378,7 +391,7 @@ impl Parser<'_, '_> {
                         };
                         if self.eat("(") {
                             let a = self.args()?;
-                            if self.s.arrays.contains(&low) || self.s.local_arrays.contains(&low) {
+                            if self.s.arrays.contains(&low) || self.s.local_arrays.contains(&low) || self.s.dictionaries.contains(&low) {
                                 a.iter().fold(name, |acc, x| format!("{acc}[{x}]"))
                             } else {
                                 format!("{name}({})", a.join(", "))
@@ -410,7 +423,17 @@ impl Parser<'_, '_> {
             let Some(Tok::Name(m)) = self.t.get(self.i).cloned() else { return None };
             self.i += 1;
             let collection = self.s.collections.contains(&base.to_lowercase());
+            let dictionary = self.s.dictionaries.contains(&base.to_lowercase());
             base = match m.to_ascii_lowercase().as_str() {
+                "count" if dictionary => format!("{base}.count"),
+                "exists" if dictionary && self.eat("(") => format!("{base}.exists({})", self.args()?.join(", ")),
+                "item" if dictionary && self.eat("(") => format!("{base}[{}]", self.args()?.join(", ")),
+                f @ ("keys" | "items") if dictionary => {
+                    if self.eat("(") && !self.eat(")") {
+                        return None;
+                    }
+                    format!("{base}.{f}()")
+                }
                 "count" if collection => format!("{base}.count"),
                 "item" if collection && self.eat("(") => format!("{base}.item({})", self.args()?.join(", ")),
                 f @ ("number" | "description" | "source") if base == "vb.err" => format!("{base}.{f}"),
@@ -485,7 +508,8 @@ fn declaration(s: &mut Scope, part: &str) -> Option<(String, String, bool)> {
     let name = s.locals.add(&c[1]);
     let kind = c.get(4).map_or("", |m| m.as_str());
     let created = kind.eq_ignore_ascii_case("collection") && Regex::new(r"(?i)\bAs\s+New\s").expect("fixed pattern").is_match(part);
-    let init = if created { "vb.Collection()" } else { default_value(kind) };
+    let dictionary = kind.to_ascii_lowercase().ends_with("dictionary") && Regex::new(r"(?i)\bAs\s+New\s").expect("fixed pattern").is_match(part);
+    let init = if created { "vb.Collection()" } else if dictionary { "vb.Dictionary()" } else { default_value(kind) };
     if let Some(f) = coercer(kind) {
         s.types.insert(c[1].to_lowercase(), f);
     }
@@ -511,6 +535,23 @@ fn declaration(s: &mut Scope, part: &str) -> Option<(String, String, bool)> {
 
 /// 1つの文(ブロックを開かないもの)を Python の行にする。
 fn simple(s: &mut Scope, line: &str) -> Option<Vec<String>> {
+    if let Some(c) = re(r"(\w+)\.RemoveAll").captures(line) {
+        if s.dictionaries.contains(&c[1].to_lowercase()) {
+            return Some(vec![format!("{}.removeall()", s.name(&c[1]))]);
+        }
+    }
+    if let Some(c) = re(r"(\w+)\.(Add|Remove)\s+(.+)").captures(line) {
+        if s.dictionaries.contains(&c[1].to_lowercase()) {
+            let add = c[2].eq_ignore_ascii_case("add");
+            let parts = split_top(&c[3], ',');
+            if parts.len() != if add { 2 } else { 1 } {
+                return None;
+            }
+            let args: Option<Vec<String>> = parts.iter().map(|p| expression(s, p)).collect();
+            let name = s.name(&c[1]);
+            return Some(vec![format!("{name}.{}({})", if add { "add" } else { "remove" }, args?.join(", "))]);
+        }
+    }
     if let Some(c) = re(r"(\w+)\.(Add|Remove)\s+(.+)").captures(line) {
         if s.collections.contains(&c[1].to_lowercase()) {
             let add = c[2].eq_ignore_ascii_case("add");
@@ -775,7 +816,9 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
     let mut blocks: Vec<Block> = Vec::new();
     let declared_collection = Regex::new(r"(?i)\b(\w+)\s+As\s+(?:New\s+)?Collection\b").expect("fixed pattern");
     let collections: BTreeSet<String> = lines.iter().flat_map(|(_, l)| declared_collection.captures_iter(l).map(|c| c[1].to_lowercase())).collect();
-    let mut scope = Scope { globals: &globals, locals: Names::default(), arrays: &arrays, collections: &collections, function: None, with: Vec::new(), types: BTreeMap::new(), global_types: &global_types, local_arrays: BTreeSet::new(), byref: BTreeSet::new(), result_type: None };
+    let declared_dictionary = Regex::new(r#"(?i)\b(\w+)\s+(?:As\s+(?:New\s+)?(?:Scripting\.)?Dictionary\b|=\s*CreateObject\(\s*"Scripting\.Dictionary"\s*\))"#).expect("fixed pattern");
+    let dictionaries: BTreeSet<String> = lines.iter().flat_map(|(_, l)| declared_dictionary.captures_iter(l).map(|c| c[1].to_lowercase())).collect();
+    let mut scope = Scope { globals: &globals, locals: Names::default(), arrays: &arrays, collections: &collections, dictionaries: &dictionaries, function: None, with: Vec::new(), types: BTreeMap::new(), global_types: &global_types, local_arrays: BTreeSet::new(), byref: BTreeSet::new(), result_type: None };
     let mut body_start: Option<(usize, bool)> = None;
     let mut assigned: BTreeSet<String> = BTreeSet::new();
     let mut header_block = false;
@@ -1180,6 +1223,13 @@ End Sub
         let (p, r) = py("Sub Main()\n  Dim c As New Collection\n  Dim d As Collection\n  Set d = New Collection\n  c.Add \"x\", \"k\"\n  Debug.Print c.Count & c(1) & c.Item(\"k\")\n  c.Remove 1\nEnd Sub\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
         assert!(p.contains("c = vb.Collection()") && p.contains("d = vb.Collection()") && p.contains("c.add(\"x\", \"k\")") && p.contains("c.count") && p.contains("c.remove(1)"), "{p}");
+    }
+
+    #[test]
+    fn dictionaries_are_translated() {
+        let (p, r) = py("Sub Main()\n  Dim d As Object\n  Set d = CreateObject(\"Scripting.Dictionary\")\n  d.Add \"a\", 1\n  d(\"b\") = 2\n  Debug.Print d.Count & d.Exists(\"a\") & d.Item(\"a\") & d(\"b\")\n  d.Remove \"a\"\n  d.RemoveAll\nEnd Sub\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
+        assert!(p.contains("d = vb.Dictionary()") && p.contains("d.add(\"a\", 1)") && p.contains("d[\"b\"] = 2") && p.contains("d.exists(\"a\")") && p.contains("d.removeall()"), "{p}");
     }
 
     #[test]
