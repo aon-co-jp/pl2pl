@@ -5106,3 +5106,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の日付の関数や `Collection`、モジュール間の呼び出し、RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: VBA date functions, `Collection`, cross-module calls, and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の Collection を変換 / Converting VBA Collection
+
+**日本語**
+- `vba2py` が `As Collection` で宣言した変数の `New Collection`・`Add 値, キー`・`Remove`・`Count`・`Item`・`c(番号またはキー)`・`For Each` を変換します。番号は 1 から、キーは大文字小文字を区別しません。
+- 確認: `cargo test` 全件成功(単体 151 件)。見本を Python で実行し、件数・取り出し・削除と、同じキーの追加で `Err.Number` が 457 になることを確認。
+- 制限: `Add` の Before / After と名前つき引数、かっこ付きの `c.Add(x)`、`Variant` や引数で受け渡して型が分からない変数の `Add` は未対応です。`Dictionary` は未対応。Office の実物との比較は未確認です。
+
+**English**
+- For variables declared `As Collection`, `vba2py` now converts `New Collection`, `Add value, key`, `Remove`, `Count`, `Item`, `c(index or key)` and `For Each`. Indexes start at 1 and keys ignore case.
+- Verified: all `cargo test` pass (151 unit tests). A converted sample run in Python showed counts, lookups and removal, and `Err.Number` 457 when adding a duplicate key.
+- Limits: `Add` with Before / After or named arguments, the parenthesised `c.Add(x)` form, and `Add` on variables whose type is not declared as Collection are unsupported. `Dictionary` is unsupported. Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の `Dictionary` や日付の関数、RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: VBA `Dictionary`, date functions, and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
