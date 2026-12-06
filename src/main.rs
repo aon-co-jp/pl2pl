@@ -60,6 +60,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2py|rust2py <dir|file> --out <dir>  単純な C / Rust → Python 3(対応外は NotImplementedError)
   pl2pl vba2py <dir|file> --out <dir>        (最初の一歩)書き出した Excel / Access の VBA(.bas・.cls・.vba)→ Python。表はメモリ上、Access の DB は SQLite
   pl2pl sql2rkintone <dir|file> --out <dir>  SQL の CREATE TABLE と INSERT → RKintone のアプリとレコード(rkintone.Data/Import に渡す JSON)
+  pl2pl sql2kintone <dir|file> --out <dir>  SQL の CREATE TABLE と INSERT → kintone のフィールド定義(*.fields.json)とレコード(*.records.json)
   pl2pl rkintone2sql <dir|file> --out <dir> [--dialect mysql|portable]  RKintone のアプリ(rkintone.Data/Export の JSON)→ SQL の CREATE TABLE と INSERT(schema.sql)
   pl2pl kintone <dir|file> --out <dir>       kintone のカスタマイズ JavaScript を解析(イベント・項目・API の一覧と RKintone のアプリ定義の下書き。定義・レコード・プロセス管理・一覧の JSON は取り込み用の本文にする)
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
@@ -263,6 +264,31 @@ fn main() {
             }
         }
         println!("pl2pl sql2rkintone: {} → {}/rkintone-package.json", sources.len(), out.display());
+        return;
+    }
+    if cmd == "sql2kintone" {
+        let sources: Vec<(String, String)> = util::files(&input, &["sql", "ddl"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();
+        let Some((body, notes)) = sqlapp::convert(&sources) else {
+            eprintln!("pl2pl sql2kintone: CREATE TABLE が見つかりません / no CREATE TABLE found");
+            std::process::exit(1);
+        };
+        let mut files = sqlapp::kintone_files(&body);
+        let report = format!("# pl2pl sql2kintone
+
+`<名前>.fields.json` は kintone のフィールド定義(`POST /k/v1/preview/app/form/fields.json` の `properties`)、`<名前>.records.json` は `POST /k/v1/records.json` の `records` です(100 件ずつに分けて送ります)。kintone へ送るのはこのコマンドではなく、利用者自身です。
+`<name>.fields.json` holds the form `properties` for kintone's form-fields API and `<name>.records.json` the `records` for its records API (send 100 at a time). This command only writes files; it never contacts kintone.
+
+{}
+", notes.iter().map(|n| format!("- {n}")).collect::<Vec<_>>().join("
+"));
+        files.push(("KINTONE.md".into(), report));
+        for (name, text) in files {
+            if let Err(e) = util::write(&out, Path::new(&name), &text) {
+                eprintln!("pl2pl sql2kintone: 書き出せません {name}: {e}");
+                std::process::exit(1);
+            }
+        }
+        println!("pl2pl sql2kintone: {} → {}", sources.len(), out.display());
         return;
     }
     if cmd == "kintone" {
