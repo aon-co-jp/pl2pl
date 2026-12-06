@@ -5246,3 +5246,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の `Err` オブジェクトと RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: the VBA `Err` object and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の Err オブジェクトを変換 / Converting the VBA Err object
+
+**日本語**
+- `vba2py` が `Err.Number`・`Err.Description`・`Err.Source`・`Err.Clear`・`Err.Raise 番号, ソース, 説明` を変換します。`On Error` のエラー処理に入ると `Err` に内容が入ります。
+- 確認: `cargo test` 全件成功(単体 148 件)。見本を Python で実行し、`25`・`1001:zero`・`11`(0 除算)・`0`(`Clear` の後)を確認。
+- 制限: 番号を合わせるのは 0 除算(11)・桁あふれ(6)・添字の範囲外(9)・型の不一致(13)と `Err.Raise` だけで、ほかは -1 です。説明文は英語です。`Err.Raise` の名前つき引数は未対応(レポートに出ます)。`Exit Sub` で `Err` が消える動きは再現していません。Office の実物との比較は未確認です。
+
+**English**
+- `vba2py` now converts `Err.Number`, `Err.Description`, `Err.Source`, `Err.Clear` and `Err.Raise number, source, description`. Entering an `On Error` handler fills `Err`.
+- Verified: all `cargo test` pass (148 unit tests). A converted sample run in Python printed `25`, `1001:zero`, `11` (division by zero) and `0` (after `Clear`).
+- Limits: only division by zero (11), overflow (6), subscript out of range (9), type mismatch (13) and `Err.Raise` keep their VBA numbers; others are -1. Descriptions are in English. Named arguments to `Err.Raise` are unsupported (reported). Clearing `Err` on `Exit Sub` is not reproduced. Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は RKintone の改善と pl2pl の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: RKintone improvements and the remaining pl2pl items. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
