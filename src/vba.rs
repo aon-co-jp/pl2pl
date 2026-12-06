@@ -119,6 +119,9 @@ const BUILTINS: &[(&str, &str)] = &[
     ("trim", "vb.trim"), ("instr", "vb.instr"), ("replace", "vb.replace"), ("cstr", "vb.cstr"), ("clng", "vb.clng"), ("cint", "vb.clng"),
     ("cdbl", "vb.cdbl"), ("val", "vb.val"), ("int", "vb.int_"), ("abs", "vb.abs_"), ("split", "vb.split"), ("join", "vb.join"),
     ("ubound", "vb.ubound"), ("lbound", "vb.lbound"), ("msgbox", "vb.msgbox"),
+    ("round", "vb.round_"), ("fix", "vb.fix"), ("sgn", "vb.sgn"), ("sqr", "vb.sqr"), ("string", "vb.string_"), ("space", "vb.space"),
+    ("isnumeric", "vb.isnumeric"), ("isempty", "vb.isempty"), ("iif", "vb.iif"), ("strreverse", "vb.strreverse"), ("ltrim", "vb.ltrim"),
+    ("rtrim", "vb.rtrim"), ("instrrev", "vb.instrrev"), ("format", "vb.format_"),
 ];
 
 /// 名前の表。VBA は大文字と小文字を区別しないので、最初に出た書き方にそろえる。
@@ -1127,6 +1130,13 @@ End Sub
         let (p, r) = py("Sub Main()\n  Err.Raise 5, , \"bad\"\n  Debug.Print Err.Number & Err.Description\n  Err.Clear\nEnd Sub\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
         assert!(p.contains("vb.err.raise_(5, None, \"bad\")") && p.contains("vb.cat(vb.err.number, vb.err.description)") && p.contains("vb.err.clear()"), "{p}");
+    }
+
+    #[test]
+    fn more_builtin_functions() {
+        let (p, r) = py("Sub Main()\n  x = Format(Round(2.5) + Sgn(-3), \"0.00\") & IIf(IsNumeric(\"1\"), Space(1), String(2, \"-\"))\nEnd Sub\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
+        assert!(p.contains("vb.format_((vb.round_(2.5) + vb.sgn((-3))), \"0.00\")") && p.contains("vb.iif(vb.isnumeric(\"1\"), vb.space(1), vb.string_(2, \"-\"))"), "{p}");
     }
 
     #[test]
