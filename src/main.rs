@@ -39,7 +39,7 @@ mod info;
 mod maturity;
 mod stack;
 mod web;
-mod vba; mod kintone; mod ir_js; mod util;
+mod sqlapp; mod vba; mod kintone; mod ir_js; mod util;
 
 use std::path::{Path, PathBuf};
 
@@ -59,6 +59,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2go|rust2go <dir|file> --out <dir>  単純な C / Rust(変数・for・while・if・関数・出力)→ Go
   pl2pl c2py|rust2py <dir|file> --out <dir>  単純な C / Rust → Python 3(対応外は NotImplementedError)
   pl2pl vba2py <dir|file> --out <dir>        (最初の一歩)書き出した Excel / Access の VBA(.bas・.cls・.vba)→ Python。表はメモリ上、Access の DB は SQLite
+  pl2pl sql2rkintone <dir|file> --out <dir>  SQL の CREATE TABLE → RKintone のアプリ定義(rkintone.Data/Import に渡す JSON。データは移さない)
   pl2pl kintone <dir|file> --out <dir>       kintone のカスタマイズ JavaScript を解析(イベント・項目・API の一覧と RKintone のアプリ定義の下書き)
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
@@ -225,6 +226,22 @@ fn main() {
         }
         let t = arg(&a, "--target").unwrap_or_else(|| "fastapi".into());
         std::process::exit(web::run(&input, &out, &t, dry));
+    }
+    if cmd == "sql2rkintone" {
+        let sources: Vec<(String, String)> = util::files(&input, &["sql", "ddl"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();
+        let Some((body, notes)) = sqlapp::convert(&sources) else {
+            eprintln!("pl2pl sql2rkintone: CREATE TABLE が見つかりません / no CREATE TABLE found");
+            std::process::exit(1);
+        };
+        let report = format!("# pl2pl sql2rkintone\n\n`rkintone-package.json` は RKintone の `rkintone.Data/Import` にそのまま渡せます。データ、主キー、外部キー、索引は移しません。\nPost `rkintone-package.json` to RKintone's `rkintone.Data/Import`. Data, keys and indexes are not moved.\n\n{}\n", notes.iter().map(|n| format!("- {n}")).collect::<Vec<_>>().join("\n"));
+        for (name, text) in [("rkintone-package.json", body), ("RKINTONE.md", report)] {
+            if let Err(e) = util::write(&out, Path::new(name), &text) {
+                eprintln!("pl2pl sql2rkintone: 書き出せません {name}: {e}");
+                std::process::exit(1);
+            }
+        }
+        println!("pl2pl sql2rkintone: {} → {}/rkintone-package.json", sources.len(), out.display());
+        return;
     }
     if cmd == "kintone" {
         let mut found = kintone::Found::default();
