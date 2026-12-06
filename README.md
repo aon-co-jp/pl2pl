@@ -5097,3 +5097,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は pl2pl の VBA 変換(`On Error Resume Next` など)と RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: more VBA conversion in pl2pl (such as `On Error Resume Next`) and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の On Error Resume Next を変換 / Converting VBA On Error Resume Next
+
+**日本語**
+- `vba2py` が `On Error Resume Next` から `On Error GoTo 0`(または手続きの終わり)までの単純な文を、1 文ずつ `try / except` で包みます。未対応の行と名前の変換漏れは飲み込まず外へ出します。
+- 確認: `cargo test` 全件成功(単体 147 件)。見本を Python で実行し、0 除算のあとも続いて `next`・`0`・`1` が出て、`GoTo 0` の後の 0 除算では止まることを確認。
+- 制限: `If` などの条件式や 1 行 `If` でのエラーは飛ばさずに止まります。`If` の中に書いた `On Error` 文と `Err` オブジェクトは未対応です(レポートに出ます)。Office の実物との比較は未確認です。
+
+**English**
+- `vba2py` now wraps each simple statement between `On Error Resume Next` and `On Error GoTo 0` (or the end of the procedure) in `try / except`. Unsupported lines and missed names are re-raised.
+- Verified: all `cargo test` pass (147 unit tests). A converted sample continued past a division by zero (`next`, `0`, `1`) and stopped at the one after `GoTo 0`.
+- Limits: errors in block conditions or one-line `If` still stop the program. `On Error` inside a block and the `Err` object are unsupported (reported). Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の `Err` オブジェクトと RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: the VBA `Err` object and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
