@@ -211,6 +211,48 @@ class Collection:
         return iter([v for _, v in self._items])
 
 
+class Dictionary:
+    """`Scripting.Dictionary`。無いキーを読むと空の値で追加される(VBA と同じ)/ Reading a missing key adds it."""
+
+    def __init__(self):
+        self._data = {}
+
+    def add(self, key, value):
+        if key in self._data:
+            raise VBError(457, None, "This key is already associated with an element of this collection")
+        self._data[key] = value
+
+    def __getitem__(self, key):
+        return self._data.setdefault(key, None)
+
+    def __setitem__(self, key, value):
+        self._data[key] = value
+
+    def exists(self, key):
+        return key in self._data
+
+    def remove(self, key):
+        if key not in self._data:
+            raise VBError(32811, None, "Element not found")
+        del self._data[key]
+
+    def removeall(self):
+        self._data.clear()
+
+    def keys(self):
+        return list(self._data)
+
+    def items(self):
+        return list(self._data.values())
+
+    @property
+    def count(self):
+        return len(self._data)
+
+    def __iter__(self):
+        return iter(list(self._data))
+
+
 def span(start, stop, step=1):
     """`For i = start To stop Step step`(終わりを含む)。"""
     if step == 0:
