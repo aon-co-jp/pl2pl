@@ -5184,3 +5184,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の未知の関数をレポートに出すこと、`Collection`、RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: report unknown VBA functions, `Collection`, and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の知らない関数をレポートに出す / Reporting unknown VBA functions
+
+**日本語**
+- `vba2py` が、知らない名前の呼び出し(`CreateObject(...)`、`Now()`、`DateAdd(...)` など)をレポートに出し、その行は `NotImplementedError` にします。以前は、レポートに出ないまま実行時に `NameError` になりました。
+- 確認: `cargo test` 全件成功(単体 150 件)。見本の変換で `CreateObject` と `Now()` の 2 行がレポートに出ること、同じモジュールの関数は通ることを確認。
+- 制限: かっこを付けない参照(`x = Now`)は変数とみなすため、この確認にかかりません。別のモジュールの関数の呼び出しもレポートに出ます(今の出力はモジュール間の読み込みをしないため)。
+
+**English**
+- `vba2py` now reports calls to unknown names (`CreateObject(...)`, `Now()`, `DateAdd(...)` and so on) and emits `NotImplementedError` for that line. They used to pass unreported and fail at run time with `NameError`.
+- Verified: all `cargo test` pass (150 unit tests). A sample conversion reported the `CreateObject` and `Now()` lines, and functions of the same module still convert.
+- Limits: a reference without parentheses (`x = Now`) is treated as a variable and is not caught. Calls into other modules are reported too, since the output does not import across modules.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の日付の関数や `Collection`、モジュール間の呼び出し、RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: VBA date functions, `Collection`, cross-module calls, and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
