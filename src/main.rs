@@ -61,6 +61,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl vba2py <dir|file> --out <dir>        (最初の一歩)書き出した Excel / Access の VBA(.bas・.cls・.vba)→ Python。表はメモリ上、Access の DB は SQLite
   pl2pl sql2rkintone <dir|file> --out <dir>  SQL の CREATE TABLE と INSERT → RKintone のアプリとレコード(rkintone.Data/Import に渡す JSON)
   pl2pl sql2kintone <dir|file> --out <dir>  SQL の CREATE TABLE と INSERT → kintone のフィールド定義(*.fields.json)とレコード(*.records.json)
+  pl2pl rkintone2kintone <dir|file> --out <dir>  RKintone のアプリ(rkintone.Data/Export の JSON)→ kintone のフィールド定義(*.fields.json)とレコード(*.records.json)
   pl2pl rkintone2sql <dir|file> --out <dir> [--dialect mysql|portable]  RKintone のアプリ(rkintone.Data/Export の JSON)→ SQL の CREATE TABLE と INSERT(schema.sql)
   pl2pl kintone <dir|file> --out <dir>       kintone のカスタマイズ JavaScript を解析(イベント・項目・API の一覧と RKintone のアプリ定義の下書き。定義・レコード・プロセス管理・一覧の JSON は取り込み用の本文にする)
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
@@ -289,6 +290,23 @@ fn main() {
             }
         }
         println!("pl2pl sql2kintone: {} → {}", sources.len(), out.display());
+        return;
+    }
+    if cmd == "rkintone2kintone" {
+        let sources: Vec<(String, String)> = util::files(&input, &["json"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();
+        let Some((mut files, notes)) = sqlapp::rkintone_to_kintone(&sources) else {
+            eprintln!("pl2pl rkintone2kintone: RKintone のアプリが見つかりません / no RKintone app found");
+            std::process::exit(1);
+        };
+        let report = format!("# pl2pl rkintone2kintone\n\n`<名前>.fields.json` は kintone のフォーム項目定義、`<名前>.records.json` は `records` です。kintone へは送りません。\n`<name>.fields.json` is the kintone form `properties` and `<name>.records.json` the `records`. Nothing is sent to kintone.\n\n{}\n", notes.iter().map(|n| format!("- {n}")).collect::<Vec<_>>().join("\n"));
+        files.push(("KINTONE.md".into(), report));
+        for (name, text) in files {
+            if let Err(e) = util::write(&out, Path::new(&name), &text) {
+                eprintln!("pl2pl rkintone2kintone: 書き出せません {name}: {e}");
+                std::process::exit(1);
+            }
+        }
+        println!("pl2pl rkintone2kintone: {} → {}", sources.len(), out.display());
         return;
     }
     if cmd == "kintone" {
