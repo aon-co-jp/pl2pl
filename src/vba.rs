@@ -123,7 +123,7 @@ const BUILTINS: &[(&str, &str)] = &[
     ("isnumeric", "vb.isnumeric"), ("isempty", "vb.isempty"), ("iif", "vb.iif"), ("strreverse", "vb.strreverse"), ("ltrim", "vb.ltrim"),
     ("rtrim", "vb.rtrim"), ("instrrev", "vb.instrrev"), ("format", "vb.format_"),
     ("year", "vb.year"), ("month", "vb.month"), ("day", "vb.day"), ("hour", "vb.hour"), ("minute", "vb.minute"), ("second", "vb.second"),
-    ("dateserial", "vb.dateserial"), ("dateadd", "vb.dateadd"),
+    ("dateserial", "vb.dateserial"), ("dateadd", "vb.dateadd"), ("datediff", "vb.datediff"),
 ];
 
 /// 名前の表。VBA は大文字と小文字を区別しないので、最初に出た書き方にそろえる。
@@ -462,8 +462,23 @@ fn py_string(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\r', "\\r").replace('\n', "\\n"))
 }
 
+/// `#1/31/2026#`(月/日/年)を `DateSerial` の呼び出しに直す。文字列の中はそのまま。
+fn date_literals(text: &str) -> String {
+    let pattern = Regex::new(r#""(?:[^"]|"")*"|#\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*#"#).expect("fixed pattern");
+    pattern
+        .replace_all(text, |c: &regex::Captures| match (c.get(1), c.get(2), c.get(3)) {
+            (Some(m), Some(d), Some(y)) => {
+                let (m, d) = (m.as_str().trim_start_matches('0'), d.as_str().trim_start_matches('0'));
+                format!("DateSerial({}, {m}, {d})", y.as_str())
+            }
+            _ => c[0].to_string(),
+        })
+        .into_owned()
+}
+
 fn expression(s: &mut Scope, text: &str) -> Option<String> {
-    let mut p = Parser { t: lex(text)?, i: 0, s };
+    let text = date_literals(text);
+    let mut p = Parser { t: lex(&text)?, i: 0, s };
     let e = p.expr()?;
     (p.i == p.t.len()).then_some(e)
 }
@@ -1246,6 +1261,13 @@ End Sub
         let (p, r) = py("Sub Main()\n  d = DateSerial(2026, 12, 6)\n  Debug.Print Year(d) & Format(DateAdd(\"m\", 1, d), \"yyyy-mm-dd\")\n  t = Now\n  u = Date()\nEnd Sub\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
         assert!(p.contains("vb.dateserial(2026, 12, 6)") && p.contains("t = vb.now()") && p.contains("u = vb.today()"), "{p}");
+    }
+
+    #[test]
+    fn date_literals_and_datediff() {
+        let (p, r) = py("Sub Main()\n  d = #01/05/2026#\n  Debug.Print DateDiff(\"d\", d, #3/1/2026#) & \"#1/1/2026#\"\nEnd Sub\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
+        assert!(p.contains("vb.dateserial(2026, 1, 5)") && p.contains("vb.datediff(\"d\", d, vb.dateserial(2026, 3, 1))") && p.contains("\"#1/1/2026#\""), "{p}");
     }
 
     #[test]
