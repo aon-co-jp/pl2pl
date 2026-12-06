@@ -5208,3 +5208,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は RKintone の改善と pl2pl の VBA の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: RKintone improvements and the remaining VBA items in pl2pl. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の Debug.Print のカンマ区切り / Comma-separated Debug.Print
+
+**日本語**
+- `vba2py` が `Debug.Print a, b` を、VBA と同じく 14 桁ごとの区切り位置へ進む出力に変換します。
+- 確認: `cargo test` 全件成功(単体 155 件)。見本を Python で実行し、2 つ目の区切りが 15 桁目から始まること、14 文字ちょうどの後は次の区切りへ進むこと、先頭のカンマを確認。
+- 制限: 全角文字も 1 桁として数えます。数値の前後に付く空白(正の数の先頭の空白など)は再現していません。`Spc` と `Tab` は未対応です。Office の実物との比較は未確認です。
+
+**English**
+- `vba2py` now converts `Debug.Print a, b` so each comma advances to the next 14-column print zone, as in VBA.
+- Verified: all `cargo test` pass (155 unit tests). A converted sample run in Python showed the second zone starting at column 15, moving on after exactly 14 characters, and a leading comma.
+- Limits: full-width characters count as one column. The spaces VBA adds around numbers are not reproduced; `Spc` and `Tab` are unsupported. Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は RKintone の改善と pl2pl の VBA の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: RKintone improvements and the remaining VBA items in pl2pl. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
