@@ -5552,3 +5552,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。まず今回の CI を確認し、次は `pl2pl kintone`(カスタマイズ JS)の対応拡張、VBA の残り、PHP の実行確認(許可が必要)です。実測してから完了、秘密は書かず、新しい REST は作らない。確認不要で進め、毎回日英で4文書を更新して commit・push・VPS 反映。返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone` and `runo`, read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. First check this commit's CI, then widen `pl2pl kintone` (customization JS), remaining VBA, PHP run check (needs permission). Verify before done, no secrets, no new REST, update four docs in Japanese and English each time, commit, push, fast-forward the VPS. Reply in Japanese.
+
+
+## 2026-12-06 kintone カスタマイズ JS の解析に UI 操作を追加 / More UI calls in the kintone JS scan
+
+**日本語**
+- `pl2pl kintone` が、`setFieldShown`(項目の表示切替)・`setFieldDisabled`(入力禁止)・`event.error`(入力検査のエラー)を見つけて、`KINTONE.md` の注意に RKintone での扱い(手で設定する・読み取り専用の項目・必須や型の検査との照合)とともに出す。
+- 確認: 単体160件が成功(試験を追加)。前回の `rkintone2kintone` の CI(test・web-matrix・docs-latest)は成功。
+- 制限: 見つけて知らせるだけで、RKintone の設定への自動変換はしない。実際のカスタマイズ JS での通しは未確認。
+
+**English**
+- `pl2pl kintone` now detects `setFieldShown` (show or hide a field), `setFieldDisabled` and `event.error` (validation errors) and lists them in the `KINTONE.md` notes with how to handle them in RKintone (set by hand, read-only field, compare with required and type checks).
+- Verified: 160 unit tests pass (one added). The CI of the earlier `rkintone2kintone` commit (test, web-matrix, docs-latest) succeeded.
+- Limits: it only reports; nothing is converted into RKintone settings. A run on real customization JS is unverified.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。まず今回の CI を確認し、次は VBA の残り、`pl2pl kintone` で見つけた UI 操作の RKintone 側の対応、PHP の実行確認(許可が必要)です。実測してから完了、秘密は書かず、新しい REST は作らない。確認不要で進め、毎回日英で4文書を更新して commit・push・VPS 反映。返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone` and `runo`, read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Check this commit's CI first, then remaining VBA, RKintone-side support for the UI calls found by `pl2pl kintone`, PHP run check (needs permission). Verify before done, no secrets, no new REST, update four docs in Japanese and English each time, commit, push, fast-forward the VPS. Reply in Japanese.
