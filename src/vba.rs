@@ -736,6 +736,8 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
     let mut header_block = false;
     let mut failures = 0;
     let mut handler: Option<usize> = None;
+    // `On Error Resume Next` が効いている間は true
+    let mut resume = false;
     for (index, (n, line)) in lines.iter().enumerate() {
         let line = line.as_str();
         let low = line.to_ascii_lowercase();
@@ -749,6 +751,9 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
         if header_block {
             header_block = low != "end";
             continue;
+        }
+        if head.is_match(line) || re(r"End\s+(Sub|Function)").is_match(line) {
+            resume = false;
         }
         if let Some(c) = head.captures(line) {
             let function = c[1].eq_ignore_ascii_case("function");
@@ -827,6 +832,16 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
                     out.open("try:");
                     continue;
                 }
+            }
+        }
+        if blocks.is_empty() && body_start.is_some() {
+            if re(r"On\s+Error\s+Resume\s+Next").is_match(line) {
+                resume = true;
+                continue;
+            }
+            if resume && re(r"On\s+Error\s+GoTo\s+0").is_match(line) {
+                resume = false;
+                continue;
             }
         }
         if handler == Some(index) {
@@ -988,6 +1003,10 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
                 Some(v) => {
                     // 宣言でない代入がモジュールの変数なら global が要る
                     let declares = re(r"(Dim|Static|Const)\s+.+").is_match(line);
+                    let guard = resume && !declares && !v.is_empty();
+                    if guard {
+                        out.open("try:");
+                    }
                     for l in &v {
                         if let Some((target, _)) = l.split_once(" = ") {
                             let key = target.to_lowercase();
@@ -996,6 +1015,14 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
                             }
                         }
                         out.push(l);
+                    }
+                    if guard {
+                        out.close();
+                        out.open("except (NotImplementedError, NameError):");
+                        out.push("raise");
+                        out.close();
+                        out.open("except Exception:");
+                        out.close();
                     }
                 }
                 None => done = false,
@@ -1060,6 +1087,20 @@ mod tests {
         let mut report = Vec::new();
         convert("Sub Main()\n  On Error GoTo fail\n  x = 1\nfail:\n  x = 2\nEnd Sub\n", "m.bas", &mut report);
         assert_eq!(report.len(), 2, "{report:?}");
+    }
+
+    #[test]
+    fn on_error_resume_next_guards_each_statement() {
+        let (p, r) = py("Sub Main()
+  On Error Resume Next
+  x = 1 / 0
+  On Error GoTo 0
+  y = 2
+End Sub
+");
+        assert!(r.is_empty(), "{r:?}
+{p}");
+        assert_eq!(p.matches("except Exception:").count(), 1, "{p}");
     }
 
     #[test]
