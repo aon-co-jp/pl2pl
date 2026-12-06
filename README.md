@@ -5216,3 +5216,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の `Dictionary` や日付の関数、RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: VBA `Dictionary`, date functions, and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の Dictionary を変換 / Converting Scripting.Dictionary
+
+**日本語**
+- `vba2py` が `Scripting.Dictionary`(`CreateObject` と `New` の両方)の `Add`・`d(キー)` の読み書き・`Exists`・`Item`・`Keys`・`Items`・`Count`・`Remove`・`RemoveAll`・`For Each` を変換します。
+- 確認: `cargo test` 全件成功(単体 152 件)。見本を Python で実行し、値の更新・キーの一覧・削除と、同じキーの追加で `Err.Number` が 457 になることを確認。
+- 制限: `CompareMode`(大文字小文字を区別しない設定)は未対応です。辞書だと分からない書き方(引数で受け取るだけの変数など)は変換できません。Office の実物との比較は未確認です。
+
+**English**
+- `vba2py` now converts `Scripting.Dictionary` (via `CreateObject` or `New`): `Add`, reading and writing `d(key)`, `Exists`, `Item`, `Keys`, `Items`, `Count`, `Remove`, `RemoveAll` and `For Each`.
+- Verified: all `cargo test` pass (152 unit tests). A converted sample run in Python showed updates, key listing, removal and `Err.Number` 457 on a duplicate key.
+- Limits: `CompareMode` is unsupported. Variables that cannot be recognised as dictionaries (such as ones only received as parameters) are not converted. Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の日付の関数と RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: VBA date functions and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
