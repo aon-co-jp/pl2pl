@@ -363,6 +363,10 @@ impl Parser<'_, '_> {
                         let known = self.s.locals.get(&n).is_some() || self.s.globals.get(&n).is_some();
                         let builtin = BUILTINS.iter().find(|b| b.0 == low).map(|b| b.1);
                         let is_function = self.s.function.as_deref() == Some(low.as_str());
+                        // 知らない名前の呼び出しは、実行時の NameError にせず未対応として知らせる
+                        if !known && builtin.is_none() && !self.s.arrays.contains(&low) && !self.s.local_arrays.contains(&low) && self.peek_op() == Some("(") {
+                            return None;
+                        }
                         let name = match builtin {
                             Some(f) if !known => f.to_string(),
                             _ => self.s.name(&n),
@@ -1137,6 +1141,14 @@ End Sub
         let (p, r) = py("Sub Main()\n  x = Format(Round(2.5) + Sgn(-3), \"0.00\") & IIf(IsNumeric(\"1\"), Space(1), String(2, \"-\"))\nEnd Sub\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
         assert!(p.contains("vb.format_((vb.round_(2.5) + vb.sgn((-3))), \"0.00\")") && p.contains("vb.iif(vb.isnumeric(\"1\"), vb.space(1), vb.string_(2, \"-\"))"), "{p}");
+    }
+
+    #[test]
+    fn unknown_function_calls_are_reported() {
+        let (_, r) = py("Sub Main()\n  Debug.Print DateAdd(\"d\", 1, x)\nEnd Sub\n");
+        assert_eq!(r.len(), 1, "{r:?}");
+        let (p, r) = py("Sub Main()\n  Debug.Print Twice(2)\nEnd Sub\nFunction Twice(n)\n  Twice = n * 2\nEnd Function\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
     }
 
     #[test]
