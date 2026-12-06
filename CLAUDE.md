@@ -5202,3 +5202,24 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次はグラフの Excel 書き出しと pl2pl です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `github.com/aon-co-jp/pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem`, and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: charts in Excel export, and pl2pl. No sound tests. Report done only after measuring, write no secrets, add no new REST. Each time update README, CLAUDE, PORTING and POLICY in JA/EN, commit, push, update the VPS and write a resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の On Error GoTo を変換 / Converting VBA On Error GoTo
+
+**日本語**
+- `vba2py` が、よくある形の `On Error GoTo ラベル` … `Exit Sub/Function` … `ラベル:` を Python の `try / except` に直します。未対応の行(`NotImplementedError`)と名前の変換漏れ(`NameError`)は、エラー処理に飲み込ませず外へ出します。
+- 型つきの `Function` の戻り値を、VBA と同じ初期値(数値は 0、文字列は空)から始めるように直しました。以前は `None` から始まり、戻り値への足し込みが実行時に失敗しました。
+- 確認: `cargo test` 全件成功(単体 146 件)。見本を変換して Python で実行し、`10`・`-1`(0 で割った場合)・`6` を確認。
+- 未対応(レポートに出ます): `On Error Resume Next`、`Resume`、`Err` オブジェクト、ラベルへ普通の流れが落ちる形、1 手続きに複数の `On Error`。
+- 注意: Python 側で起きるその他の例外もエラー処理へ入ります。VBA でエラーになる条件と完全には一致しません。Office の実物との比較は未確認です。
+
+**English**
+- `vba2py` now turns the common `On Error GoTo label` ... `Exit Sub/Function` ... `label:` form into Python `try / except`. Unsupported lines (`NotImplementedError`) and missed names (`NameError`) are re-raised, not swallowed.
+- Typed `Function` results now start at the VBA default (0 for numbers, empty string). They used to start as `None`, so accumulating into the result failed at run time.
+- Verified: all `cargo test` pass (146 unit tests). A converted sample run in Python printed `10`, `-1` (division by zero) and `6`.
+- Not supported (reported): `On Error Resume Next`, `Resume`, the `Err` object, fall-through into the label, several `On Error` statements in one procedure.
+- Note: other Python exceptions also reach the handler, so error conditions do not match VBA exactly. Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は pl2pl の VBA 変換(`On Error Resume Next` など)と RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: more VBA conversion in pl2pl (such as `On Error Resume Next`) and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
