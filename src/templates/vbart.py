@@ -335,6 +335,27 @@ def dateadd(interval, number, date):
     return date + timedelta(**{steps[unit]: n})
 
 
+def datediff(interval, first, second):
+    """VBA と同じく、またいだ区切りの数を数える / Counts the boundaries crossed, as VBA does."""
+    unit = interval.lower()
+    if unit == "yyyy":
+        return second.year - first.year
+    if unit == "m":
+        return (second.year - first.year) * 12 + second.month - first.month
+    if unit == "q":
+        return (second.year - first.year) * 4 + (second.month - 1) // 3 - (first.month - 1) // 3
+    if unit in ("d", "y"):
+        return second.toordinal() - first.toordinal()
+    size = {"h": 3600, "n": 60, "s": 1}.get(unit)
+    if size is None:
+        raise VBError(5, None, "Invalid procedure call or argument")
+
+    def ticks(d):
+        return (d.toordinal() * 86400 + d.hour * 3600 + d.minute * 60 + d.second) // size
+
+    return ticks(second) - ticks(first)
+
+
 def _format_date(value, pattern):
     """yyyy mm dd hh nn ss と区切り / - : 空白だけ。`hh:` の直後の mm は分 / Only these tokens."""
     if not re.fullmatch(r"(?:yyyy|mm|dd|hh|nn|ss|[/\-: ])+", pattern, re.IGNORECASE):
