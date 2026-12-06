@@ -5488,3 +5488,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。次は、kintone のフィールド定義 JSON から直接 SQL を作る道(`pl2pl kintone` の出力を `rkintone2sql` へ)、RKintone のアプリの「コード出力」へ Rust・Go を足すこと、PHP の雛形の実行確認、pl2pl の VBA の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。確認不要で進め、毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to` and `runo` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Next: a direct path from kintone field-definition JSON to SQL (`pl2pl kintone` output into `rkintone2sql`), Rust and Go choices in RKintone's app code output, running the PHP code, and the remaining VBA items in pl2pl. No audio tests; verify before claiming done; no secrets; no new REST. Proceed without asking; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-07 rkintone2sql が kintone の定義から直接 SQL を作る / rkintone2sql reads kintone definitions
+
+**日本語**
+- `pl2pl rkintone2sql` が、kintone のフィールド定義の JSON(`app/form/fields` の応答)を直接読み、あればレコードの JSON(`app/records` の応答)も合わせて、`schema.sql` にします。RKintone を通さずに kintone → SQL → pl2pl の各スタック(axum・Poem・FastAPI など)の道ができました。
+- 対応する型: 文字(1行・複数行・リッチ・リンク・時刻・日時・ユーザー等の選択)は TEXT、数と数値の計算は DOUBLE、日付は DATE、ドロップダウンとラジオボタンは ENUM(`portable` では TEXT)。チェックボックスと複数選択はコンマ区切りの TEXT。添付ファイル・サブテーブル・システムの項目・ラベルなどは移さず、説明に書きます。
+- 確認: `cargo test` 全件成功(単体 157 件、kintone の定義の試験を追加)。見本で、選択肢が並び順どおりの ENUM になること、レコードが INSERT になること、移さない項目が説明に出ることを確認。
+- 制限: 列の順は項目コードの並びです(kintone の画面の並びは定義の JSON に無いため)。定義が 2 つ以上あるときは、レコードを付けません。実際の kintone からの取得と、MySQL への投入は未確認です。
+
+**English**
+- `pl2pl rkintone2sql` now reads a kintone field-definition JSON (the `app/form/fields` response) directly, plus a records JSON (the `app/records` response) when present, and writes `schema.sql`. This gives a path kintone to SQL to pl2pl's stacks (axum, Poem, FastAPI and so on) without going through RKintone.
+- Type mapping: text kinds (single line, multi line, rich, link, time, date-time, user pickers) become TEXT; numbers and numeric calculations DOUBLE; dates DATE; drop-downs and radio buttons ENUM (TEXT under `portable`); check boxes and multi-selects comma-separated TEXT. File attachments, subtables, system fields and labels are not moved and are listed in the report.
+- Verified: all `cargo test` pass (157 unit tests, with a new kintone-definition test). A sample showed ENUM options in their index order, records as INSERT, and skipped fields in the report.
+- Limits: columns are ordered by field code, because the definition JSON has no screen order. Records are attached only when there is exactly one definition. Fetching from a real kintone and loading into MySQL are unverified.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。次は、RKintone のアプリの「コード出力」へ Rust・Go を足すこと、PHP の雛形の実行確認、pl2pl の VBA の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。確認不要で進め、毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to` and `runo` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Next: Rust and Go choices in RKintone's app code output, running the PHP code, and the remaining VBA items in pl2pl. No audio tests; verify before claiming done; no secrets; no new REST. Proceed without asking; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
