@@ -370,6 +370,44 @@ pub fn kintone_files(package: &str) -> Vec<(String, String)> {
     out
 }
 
+/// RKintone のアプリ(`rkintone.Data/Export` の JSON、またはその `package`、アプリ 1 つ)→ kintone に渡す形のファイル。
+/// 写真・動画の項目は移さず、自動計算の項目は文字として移す(値だけ)。戻り値は (ファイル, 説明の行)。アプリが無ければ None。
+pub fn rkintone_to_kintone(sources: &[(String, String)]) -> Option<(Vec<(String, String)>, Vec<String>)> {
+    let (mut apps, mut notes) = (Vec::new(), Vec::new());
+    for (file, source) in sources {
+        let Ok(root) = serde_json::from_str::<Value>(source.trim_start_matches('\u{feff}')) else {
+            notes.push(format!("{file}: JSON として読めません / not valid JSON"));
+            continue;
+        };
+        let package = root.get("package").unwrap_or(&root);
+        let list: Vec<Value> = match package.get("apps").and_then(Value::as_array) {
+            Some(l) => l.clone(),
+            None if package.get("fields").is_some() => vec![package.clone()],
+            None => continue,
+        };
+        for mut app in list {
+            let name = app["name"].as_str().unwrap_or("app").to_string();
+            if let Some(fields) = app["fields"].as_array_mut() {
+                fields.retain(|f| {
+                    let skip = matches!(f["type"].as_str(), Some("photo" | "video"));
+                    if skip {
+                        notes.push(format!("{file}: `{name}`.`{}` は kintone に移しません / skipped (photo and video)", f["code"].as_str().unwrap_or_default()));
+                    }
+                    !skip
+                });
+                for f in fields.iter().filter(|f| f["type"] == "calc") {
+                    notes.push(format!("{file}: `{name}`.`{}`(calc)は値だけ文字で移します / moved as text (value only)", f["code"].as_str().unwrap_or_default()));
+                }
+            }
+            apps.push(app);
+        }
+    }
+    if apps.is_empty() {
+        return None;
+    }
+    Some((kintone_files(&json!({ "package": { "apps": apps } }).to_string()), notes))
+}
+
 /// kintone のフィールド定義(`app/form/fields` の応答)と、あればレコードの JSON から、RKintone のアプリ 1 つ分を作る。
 /// 移せない種類(添付ファイル・サブテーブル・システムの項目・ラベルなど)は飛ばして `notes` に書く。
 fn kintone_app(file: &str, definition: &Value, records: Option<&Value>, notes: &mut Vec<String>) -> Value {
@@ -569,6 +607,16 @@ INSERT INTO c (id,rank,since) VALUES (1,'a','2026-01-02');";
         assert_eq!(records["records"][0]["rank"]["value"], "a");
         let back = export_sql(&[("c.fields.json".into(), files[0].1.clone()), ("c.records.json".into(), files[1].1.clone())], "portable").expect("sql");
         assert!(back.0.contains("'2026-01-02'"));
+    }
+
+    #[test]
+    fn rkintone_apps_become_kintone_files() {
+        let app = r#"{"package":{"apps":[{"name":"t","fields":[{"code":"a","label":"A","type":"text","required":true,"options":[]},{"code":"p","label":"P","type":"photo","required":false,"options":[]}],"records":[{"a":"x"}]}]}}"#;
+        let (files, notes) = rkintone_to_kintone(&[("e.json".into(), app.into())]).expect("files");
+        let fields: Value = serde_json::from_str(&files[0].1).unwrap();
+        assert!(fields["properties"]["p"].is_null());
+        assert_eq!(fields["properties"]["a"]["required"], true);
+        assert!(notes.iter().any(|n| n.contains("photo")));
     }
 
     #[test]
