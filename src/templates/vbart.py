@@ -171,6 +171,46 @@ def format_(value, pattern=None):
     return f"{rounded:{',' if m.group(1) else ''}.{places}f}"
 
 
+class Collection:
+    """VBA の `Collection`。番号は 1 から、キーは大文字小文字を区別しない / 1-based, case-insensitive keys."""
+
+    def __init__(self):
+        self._items = []  # (キー, 値)
+
+    def _at(self, which):
+        if isinstance(which, str):
+            for i, (key, _) in enumerate(self._items):
+                if key == which.lower():
+                    return i
+            raise VBError(5, None, "Invalid procedure call or argument")
+        i = int(which)
+        if not 1 <= i <= len(self._items):
+            raise VBError(9, None, "Subscript out of range")
+        return i - 1
+
+    def add(self, value, key=None):
+        if key is not None:
+            key = key.lower()
+            if any(k == key for k, _ in self._items):
+                raise VBError(457, None, "This key is already associated with an element of this collection")
+        self._items.append((key, value))
+
+    def item(self, which):
+        return self._items[self._at(which)][1]
+
+    __call__ = item
+
+    def remove(self, which):
+        del self._items[self._at(which)]
+
+    @property
+    def count(self):
+        return len(self._items)
+
+    def __iter__(self):
+        return iter([v for _, v in self._items])
+
+
 def span(start, stop, step=1):
     """`For i = start To stop Step step`(終わりを含む)。"""
     if step == 0:
