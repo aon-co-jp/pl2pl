@@ -628,6 +628,18 @@ fn simple(s: &mut Scope, line: &str) -> Option<Vec<String>> {
         return Some(vec![format!("{name} = {value}")]);
     }
     if let Some(c) = re(r"Debug\.Print\b\s*(.*)").captures(line) {
+        // カンマは 14 桁ごとの区切り位置へ進む
+        let zones = split_top(&c[1], ',');
+        if zones.len() > 1 {
+            let zones: Option<Vec<String>> = zones
+                .iter()
+                .map(|z| {
+                    let parts: Option<Vec<String>> = split_top(z, ';').iter().filter(|p| !p.is_empty()).map(|p| expression(s, p).map(|e| format!("vb.text({e})"))).collect();
+                    parts.map(|p| if p.is_empty() { "\"\"".to_string() } else { p.join(" + ") })
+                })
+                .collect();
+            return Some(vec![format!("print(vb.zones({}))", zones?.join(", "))]);
+        }
         let items: Option<Vec<String>> = split_top(&c[1], ';').iter().filter(|p| !p.is_empty()).map(|p| expression(s, p).map(|e| format!("vb.text({e})"))).collect();
         let items = items?;
         return Some(vec![if items.is_empty() { "print()".into() } else { format!("print({}, sep=\"\")", items.join(", ")) }]);
@@ -1268,6 +1280,13 @@ End Sub
         let (p, r) = py("Sub Main()\n  d = #01/05/2026#\n  Debug.Print DateDiff(\"d\", d, #3/1/2026#) & \"#1/1/2026#\"\nEnd Sub\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
         assert!(p.contains("vb.dateserial(2026, 1, 5)") && p.contains("vb.datediff(\"d\", d, vb.dateserial(2026, 3, 1))") && p.contains("\"#1/1/2026#\""), "{p}");
+    }
+
+    #[test]
+    fn debug_print_with_commas() {
+        let (p, r) = py("Sub Main()\n  Debug.Print \"a\", Left(\"bc\", 1); \"d\"\nEnd Sub\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
+        assert!(p.contains("print(vb.zones(vb.text(\"a\"), vb.text(vb.left(\"bc\", 1)) + vb.text(\"d\")))"), "{p}");
     }
 
     #[test]

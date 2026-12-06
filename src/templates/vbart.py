@@ -366,6 +366,16 @@ def _format_date(value, pattern):
     return re.sub(r"(?i)yyyy|mm|dd|hh|nn|ss", lambda m: parts[m.group(0).lower()], pattern)
 
 
+def zones(*parts):
+    """`Debug.Print a, b`: 14 桁ごとの区切り位置へ進む / Commas advance to the next 14-column zone."""
+    line = ""
+    for i, part in enumerate(parts):
+        if i:
+            line += " " * (14 - len(line) % 14)
+        line += part
+    return line
+
+
 def span(start, stop, step=1):
     """`For i = start To stop Step step`(終わりを含む)。"""
     if step == 0:
