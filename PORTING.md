@@ -5399,3 +5399,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は RKintone の改善と pl2pl の VBA の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: RKintone improvements and the remaining VBA items in pl2pl. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の日付リテラルと DateDiff / VBA date literals and DateDiff
+
+**日本語**
+- `vba2py` が日付リテラル `#月/日/年#` と `DateDiff`(`yyyy`・`q`・`m`・`d`・`y`・`h`・`n`・`s`)を変換します。`DateDiff` は VBA と同じく、またいだ区切りの数を数えます。
+- 確認: `cargo test` 全件成功(単体 154 件)。見本を Python で実行し、年またぎの年・月・四半期が 1、分の区切り、負の日数、文字列の中の `#...#` がそのまま残ることを確認。
+- 未対応: 時刻を含むリテラル、`2026-01-31` などほかの書き方、`DateDiff` の週(`w`・`ww`)。Office の実物との比較は未確認です。
+
+**English**
+- `vba2py` now converts date literals `#month/day/year#` and `DateDiff` (`yyyy`, `q`, `m`, `d`, `y`, `h`, `n`, `s`). As in VBA, `DateDiff` counts boundaries crossed.
+- Verified: all `cargo test` pass (154 unit tests). A converted sample run in Python gave 1 year, month and quarter across New Year, the minute boundary, negative day differences, and `#...#` inside strings left as is.
+- Unsupported: literals with a time, other forms such as `2026-01-31`, and weekly `DateDiff` (`w`, `ww`). Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は RKintone の改善と pl2pl の VBA の残りです。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: RKintone improvements and the remaining VBA items in pl2pl. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
