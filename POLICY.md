@@ -5140,3 +5140,20 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の日付の関数と RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
 - English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: VBA date functions and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
+
+
+## 2026-12-06 VBA の日付の関数を変換 / Converting VBA date functions
+
+**日本語**
+- `vba2py` が `Now`・`Date`・`DateSerial`・`DateAdd`・`Year`・`Month`・`Day`・`Hour`・`Minute`・`Second`、日付への日数の加減と日付どうしの差、`Format` の `yyyy mm dd hh nn ss` を変換します。
+- 確認: `cargo test` 全件成功(単体 153 件)。見本を Python で実行し、月末の繰り下げ(1/31 の 1 か月後が 2/28)、`DateSerial` の月や日のはみ出し、日数の差、26 時間後の時刻を確認。
+- 制限: 日付の文字列化は日本語 Windows の既定の形に固定です。`#1/31/2026#` の日付リテラル、`DateDiff`、`DateValue`、曜日の書式は未対応です。Office の実物との比較は未確認です。
+
+**English**
+- `vba2py` now converts `Now`, `Date`, `DateSerial`, `DateAdd`, `Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`, adding days to dates, differences between dates, and `Format` with `yyyy mm dd hh nn ss`.
+- Verified: all `cargo test` pass (153 unit tests). A converted sample run in Python showed month-end clamping (one month after Jan 31 is Feb 28), `DateSerial` roll-over, day differences and the time 26 hours later.
+- Limits: dates print in the default Japanese Windows form. Date literals (`#1/31/2026#`), `DateDiff`, `DateValue` and weekday formats are unsupported. Not compared with real Office.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`COBOL_to`・`runo`・`aruaru-db`・`RPoem` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-06 19:00。次は VBA の日付リテラルや `DateDiff`、RKintone の改善です。音を鳴らす試験はしないでください。実測してから完了とし、秘密は書かず、新しい REST は作りません。毎回、日英で README・CLAUDE・PORTING・POLICY を更新し、commit・push・VPS 反映と再開メッセージを書いてください。返答は日本語のみです。
+- English: Continuing. Clone `pl2pl`, `RKintone`, `COBOL_to`, `runo`, `aruaru-db` and `RPoem` from `github.com/aon-co-jp` and read the end of `runo/PORTING.md`. Deadline 2026-12-06 19:00. Next: VBA date literals and `DateDiff`, and RKintone improvements. No audio tests; verify before claiming done; no secrets; no new REST; update README, CLAUDE, PORTING and POLICY in Japanese and English each time, commit, push, update the VPS and write the resume message. Reply in Japanese only.
