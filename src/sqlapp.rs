@@ -339,6 +339,37 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
     Some((text, notes))
 }
 
+/// `convert` の出力(RKintone のパッケージ)から、kintone に渡す形のファイルを作る。
+/// アプリごとに `<名前>.fields.json`(フィールド定義、`app/form/fields` に追加する本文)と
+/// `<名前>.records.json`(`records` の配列、`{"コード":{"value":..}}`)を返す。
+pub fn kintone_files(package: &str) -> Vec<(String, String)> {
+    let Ok(body) = serde_json::from_str::<Value>(package) else { return Vec::new() };
+    let mut out = Vec::new();
+    for app in body["package"]["apps"].as_array().into_iter().flatten() {
+        let name = app["name"].as_str().unwrap_or("app");
+        let mut properties = serde_json::Map::new();
+        for f in app["fields"].as_array().into_iter().flatten() {
+            let code = f["code"].as_str().unwrap_or_default();
+            let label = f["label"].as_str().unwrap_or(code);
+            let required = f["required"].as_bool().unwrap_or(false);
+            let options: Vec<&str> = f["options"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            let field = match f["type"].as_str().unwrap_or("text") {
+                "number" => json!({ "type": "NUMBER", "code": code, "label": label, "required": required }),
+                "date" => json!({ "type": "DATE", "code": code, "label": label, "required": required }),
+                "choice" => json!({ "type": "DROP_DOWN", "code": code, "label": label, "required": required, "options": options.iter().enumerate().map(|(i, o)| (o.to_string(), json!({ "label": o, "index": i.to_string() }))).collect::<serde_json::Map<_, _>>() }),
+                _ => json!({ "type": "SINGLE_LINE_TEXT", "code": code, "label": label, "required": required }),
+            };
+            properties.insert(code.to_string(), field);
+        }
+        let rows: Vec<Value> = app["records"].as_array().into_iter().flatten().map(|r| Value::Object(r.as_object().into_iter().flatten().map(|(k, v)| (k.clone(), json!({ "value": v }))).collect())).collect();
+        out.push((format!("{name}.fields.json"), format!("{}
+", json!({ "properties": properties }))));
+        out.push((format!("{name}.records.json"), format!("{}
+", json!({ "records": rows }))));
+    }
+    out
+}
+
 /// kintone のフィールド定義(`app/form/fields` の応答)と、あればレコードの JSON から、RKintone のアプリ 1 つ分を作る。
 /// 移せない種類(添付ファイル・サブテーブル・システムの項目・ラベルなど)は飛ばして `notes` に書く。
 fn kintone_app(file: &str, definition: &Value, records: Option<&Value>, notes: &mut Vec<String>) -> Value {
@@ -521,6 +552,23 @@ mod tests {
         let (portable, _) = export_sql(&[("p.json".into(), first)], "portable").unwrap();
         assert!(portable.contains("\"state\" TEXT") && !portable.contains("ENUM"), "{portable}");
         assert!(export_sql(&[("x.json".into(), "{}".into())], "mysql").is_none());
+    }
+
+    #[test]
+    fn sql_becomes_kintone_files_and_back() {
+        let sql = "CREATE TABLE c (id INT NOT NULL, rank ENUM('a','b'), since DATE);
+INSERT INTO c (id,rank,since) VALUES (1,'a','2026-01-02');";
+        let (package, _) = convert(&[("a.sql".into(), sql.into())]).expect("package");
+        let files = kintone_files(&package);
+        assert_eq!(files.len(), 2);
+        let fields: Value = serde_json::from_str(&files[0].1).unwrap();
+        assert_eq!(fields["properties"]["rank"]["type"], "DROP_DOWN");
+        assert_eq!(fields["properties"]["rank"]["options"]["b"]["index"], "1");
+        assert_eq!(fields["properties"]["id"]["type"], "NUMBER");
+        let records: Value = serde_json::from_str(&files[1].1).unwrap();
+        assert_eq!(records["records"][0]["rank"]["value"], "a");
+        let back = export_sql(&[("c.fields.json".into(), files[0].1.clone()), ("c.records.json".into(), files[1].1.clone())], "portable").expect("sql");
+        assert!(back.0.contains("'2026-01-02'"));
     }
 
     #[test]
