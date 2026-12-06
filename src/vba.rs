@@ -119,7 +119,7 @@ const BUILTINS: &[(&str, &str)] = &[
     ("trim", "vb.trim"), ("instr", "vb.instr"), ("replace", "vb.replace"), ("cstr", "vb.cstr"), ("clng", "vb.clng"), ("cint", "vb.clng"),
     ("cdbl", "vb.cdbl"), ("val", "vb.val"), ("int", "vb.int_"), ("abs", "vb.abs_"), ("split", "vb.split"), ("join", "vb.join"),
     ("ubound", "vb.ubound"), ("lbound", "vb.lbound"), ("msgbox", "vb.msgbox"),
-    ("round", "vb.round_"), ("fix", "vb.fix"), ("sgn", "vb.sgn"), ("sqr", "vb.sqr"), ("string", "vb.string_"), ("space", "vb.space"),
+    ("round", "vb.round_"), ("fix", "vb.fix"), ("sgn", "vb.sgn"), ("sqr", "vb.sqr"), ("string", "vb.string_"), ("space", "vb.space"), ("spc", "vb.space"),
     ("isnumeric", "vb.isnumeric"), ("isempty", "vb.isempty"), ("iif", "vb.iif"), ("strreverse", "vb.strreverse"), ("ltrim", "vb.ltrim"),
     ("rtrim", "vb.rtrim"), ("instrrev", "vb.instrrev"), ("format", "vb.format_"),
     ("year", "vb.year"), ("month", "vb.month"), ("day", "vb.day"), ("hour", "vb.hour"), ("minute", "vb.minute"), ("second", "vb.second"),
@@ -1203,6 +1203,17 @@ mod tests {
         assert!(p.contains("g = [[0.0] * (3 + 1) for _ in range(2 + 1)]") && p.contains("g[1][2] = vb.cdbl(v[0])") && p.contains("v = vb.redim(v, 5, 0)"), "{p}");
         assert_eq!(r.len(), 1, "{r:?}");
         assert!(r[0].contains(":5:"));
+    }
+
+    #[test]
+    fn spc_is_space() {
+        let mut report = Vec::new();
+        let out = convert("Sub Main()
+  Debug.Print \"a\" & Spc(3) & \"b\"
+End Sub
+", "m.bas", &mut report);
+        assert!(out[0].1.contains("vb.space(3)"), "{}", out[0].1);
+        assert!(report.is_empty(), "{report:?}");
     }
 
     #[test]
