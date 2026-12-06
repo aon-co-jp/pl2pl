@@ -47,6 +47,51 @@ def not_(a):
     return (not a) if isinstance(a, bool) else ~int(a)
 
 
+class VBError(Exception):
+    """`Err.Raise` で起こすエラー / Raised by `Err.Raise`."""
+
+    def __init__(self, number, source=None, description=None):
+        super().__init__(description or f"error {number}")
+        self.number = number
+        self.source = source or ""
+        self.description = description or "Application-defined or object-defined error"
+
+
+class _Err:
+    """VBA の `Err`。番号は主なものだけ合わせる(ほかは -1)/ Only common numbers match VBA; others are -1."""
+
+    KNOWN = (
+        (ZeroDivisionError, 11, "Division by zero"),
+        (OverflowError, 6, "Overflow"),
+        (IndexError, 9, "Subscript out of range"),
+        (TypeError, 13, "Type mismatch"),
+        (ValueError, 13, "Type mismatch"),
+    )
+
+    def __init__(self):
+        self.clear()
+
+    def clear(self):
+        self.number, self.source, self.description = 0, "", ""
+
+    def set(self, error):
+        if isinstance(error, VBError):
+            self.number, self.source, self.description = error.number, error.source, error.description
+            return
+        self.source = ""
+        for kind, number, description in self.KNOWN:
+            if isinstance(error, kind):
+                self.number, self.description = number, description
+                return
+        self.number, self.description = -1, str(error)
+
+    def raise_(self, number, source=None, description=None):
+        raise VBError(number, source, description)
+
+
+err = _Err()
+
+
 def span(start, stop, step=1):
     """`For i = start To stop Step step`(終わりを含む)。"""
     if step == 0:

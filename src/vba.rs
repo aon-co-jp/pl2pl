@@ -349,6 +349,7 @@ impl Parser<'_, '_> {
                     "range" if self.eat("(") => format!("xl.range({})", self.args()?.join(", ")),
                     "worksheets" | "sheets" if self.eat("(") => format!("xl.sheet({})", self.args()?.join(", ")),
                     "activesheet" | "thisworkbook" | "activeworkbook" => "xl".to_string(),
+                    "err" if self.peek_op() == Some(".") => "vb.err".to_string(),
                     "currentdb" => {
                         if self.eat("(") && !self.eat(")") {
                             return None;
@@ -397,6 +398,7 @@ impl Parser<'_, '_> {
             let Some(Tok::Name(m)) = self.t.get(self.i).cloned() else { return None };
             self.i += 1;
             base = match m.to_ascii_lowercase().as_str() {
+                f @ ("number" | "description" | "source") if base == "vb.err" => format!("{base}.{f}"),
                 "value" => format!("{base}.value"),
                 "eof" => format!("{base}.eof"),
                 "cells" if self.eat("(") => format!("{base}.cells({})", self.args()?.join(", ")),
@@ -493,6 +495,18 @@ fn declaration(s: &mut Scope, part: &str) -> Option<(String, String, bool)> {
 
 /// 1つの文(ブロックを開かないもの)を Python の行にする。
 fn simple(s: &mut Scope, line: &str) -> Option<Vec<String>> {
+    if re(r"Err\.Clear").is_match(line) {
+        return Some(vec!["vb.err.clear()".to_string()]);
+    }
+    if let Some(c) = re(r"Err\.Raise\s+(.+)").captures(line) {
+        // 名前つき引数(Number:=)は式として読めないので未対応になる
+        let parts = split_top(&c[1], ',');
+        if parts.len() > 3 {
+            return None;
+        }
+        let args: Option<Vec<String>> = parts.iter().map(|p| if p.is_empty() { Some("None".to_string()) } else { expression(s, p) }).collect();
+        return Some(vec![format!("vb.err.raise_({})", args?.join(", "))]);
+    }
     if let Some(c) = re(r"(?:Dim|Static|Private|Public)\s+(.+)").captures(line) {
         return split_top(&c[1], ',').iter().map(|p| declaration(s, p).map(|(n, v, _)| format!("{n} = {v}"))).collect();
     }
@@ -829,6 +843,7 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
             if blocks.is_empty() && body_start.is_some() {
                 if let Some(at) = error_handler(&lines, index, &c[1]) {
                     handler = Some(at);
+                    out.push("vb.err.clear()");
                     out.open("try:");
                     continue;
                 }
@@ -837,10 +852,12 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
         if blocks.is_empty() && body_start.is_some() {
             if re(r"On\s+Error\s+Resume\s+Next").is_match(line) {
                 resume = true;
+                out.push("vb.err.clear()");
                 continue;
             }
             if resume && re(r"On\s+Error\s+GoTo\s+0").is_match(line) {
                 resume = false;
+                out.push("vb.err.clear()");
                 continue;
             }
         }
@@ -851,7 +868,8 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
             out.open("except (NotImplementedError, NameError):");
             out.push("raise");
             out.close();
-            out.open("except Exception:");
+            out.open("except Exception as _error:");
+            out.push("vb.err.set(_error)");
             continue;
         }
         let mut done = true;
@@ -1021,7 +1039,8 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
                         out.open("except (NotImplementedError, NameError):");
                         out.push("raise");
                         out.close();
-                        out.open("except Exception:");
+                        out.open("except Exception as _error:");
+                        out.push("vb.err.set(_error)");
                         out.close();
                     }
                 }
@@ -1082,7 +1101,7 @@ mod tests {
         let out = convert("Sub Main()\n  On Error GoTo fail\n  x = 1 / 0\n  Exit Sub\nfail:\n  Debug.Print \"ng\"\nEnd Sub\n", "m.bas", &mut report);
         let py = &out[0].1;
         assert!(report.is_empty(), "{report:?}\n{py}");
-        assert!(py.contains("    try:\n") && py.contains("    except Exception:\n"), "{py}");
+        assert!(py.contains("    try:\n") && py.contains("    except Exception as _error:\n"), "{py}");
         // ラベルの前に Exit が無い形(通常の流れが落ちてくる)は変換しない
         let mut report = Vec::new();
         convert("Sub Main()\n  On Error GoTo fail\n  x = 1\nfail:\n  x = 2\nEnd Sub\n", "m.bas", &mut report);
@@ -1100,7 +1119,14 @@ End Sub
 ");
         assert!(r.is_empty(), "{r:?}
 {p}");
-        assert_eq!(p.matches("except Exception:").count(), 1, "{p}");
+        assert_eq!(p.matches("except Exception as _error:").count(), 1, "{p}");
+    }
+
+    #[test]
+    fn err_object_is_translated() {
+        let (p, r) = py("Sub Main()\n  Err.Raise 5, , \"bad\"\n  Debug.Print Err.Number & Err.Description\n  Err.Clear\nEnd Sub\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
+        assert!(p.contains("vb.err.raise_(5, None, \"bad\")") && p.contains("vb.cat(vb.err.number, vb.err.description)") && p.contains("vb.err.clear()"), "{p}");
     }
 
     #[test]
