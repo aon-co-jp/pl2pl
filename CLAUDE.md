@@ -5569,3 +5569,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。まず今回の CI を確認し、次は VBA の残り、`pl2pl kintone` で見つけた UI 操作の RKintone 側の対応、PHP の実行確認(許可が必要)です。実測してから完了、秘密は書かず、新しい REST は作らない。確認不要で進め、毎回日英で4文書を更新して commit・push・VPS 反映。返答は日本語のみ。
 - English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone` and `runo`, read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Check this commit's CI first, then remaining VBA, RKintone-side support for the UI calls found by `pl2pl kintone`, PHP run check (needs permission). Verify before done, no secrets, no new REST, update four docs in Japanese and English each time, commit, push, fast-forward the VPS. Reply in Japanese.
+
+
+## 2026-12-06 VBA の Spc 関数 / VBA Spc
+
+**日本語**
+- `pl2pl vba2py` が `Spc(n)` を `Space(n)` と同じに変換する(`Debug.Print "a" & Spc(3) & "b"` が `a   b` になる)。実際に変換して Python で実行して確認し、単体161件が成功。前回の kintone UI 検出の CI(test・web-matrix・docs-latest)は成功。
+- 制限: `Spc` は `&` でつないだ式の中だけ。`Print` の `;` 区切りの中の `Spc`、`Tab(n)` の桁位置合わせは未対応。
+
+**English**
+- `pl2pl vba2py` converts `Spc(n)` like `Space(n)` (`Debug.Print "a" & Spc(3) & "b"` prints `a   b`). Verified by converting and running the Python; 161 unit tests pass. The CI of the earlier kintone UI scan commit (test, web-matrix, docs-latest) succeeded.
+- Limits: `Spc` works only inside `&` expressions; `Spc` inside `;`-separated `Print` lists and `Tab(n)` column alignment are unsupported.
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`github.com/aon-co-jp/pl2pl`・`RKintone`・`runo` を clone し、`runo/PORTING.md` の末尾を読んでください。期限は 2026-12-07 13:00。まず今回の CI を確認し、次は `Tab(n)`、`Print` の `;` 区切り、RKintone 側の UI 操作対応、PHP の実行確認(許可が必要)です。実測してから完了、秘密は書かず、新しい REST は作らない。確認不要で進め、毎回日英で4文書を更新して commit・push・VPS 反映。返答は日本語のみ。
+- English: Continuing. Clone `aon-co-jp/pl2pl`, `RKintone` and `runo`, read the end of `runo/PORTING.md`. Deadline 2026-12-07 13:00. Check this CI first, then `Tab(n)`, `;`-separated `Print`, RKintone-side UI call support, PHP run check (needs permission). Verify before done, no secrets, no new REST, update four docs in Japanese and English each time, commit, push, fast-forward the VPS. Reply in Japanese.
