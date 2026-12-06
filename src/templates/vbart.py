@@ -5,7 +5,9 @@ Excel sheets become an in-memory sheet (`xl`) and the Access database becomes SQ
 """
 import math
 import os
+import re
 import sqlite3
+from decimal import ROUND_HALF_UP, Decimal
 
 
 def text(v) -> str:
@@ -90,6 +92,83 @@ class _Err:
 
 
 err = _Err()
+
+
+def round_(x, digits=0):
+    """VBA の `Round` は偶数への丸め。Python の round と同じ / Banker's rounding."""
+    return round(x, int(digits))
+
+
+def fix(x):
+    return int(x)
+
+
+def sgn(x):
+    return (x > 0) - (x < 0)
+
+
+def sqr(x):
+    return math.sqrt(x)
+
+
+def string_(count, char):
+    return text(char)[:1] * int(count)
+
+
+def space(count):
+    return " " * int(count)
+
+
+def isempty(v):
+    return v is None
+
+
+def isnumeric(v):
+    if v is None or isinstance(v, (bool, int, float)):
+        return True
+    try:
+        return math.isfinite(float(str(v).replace(",", "")))
+    except ValueError:
+        return False
+
+
+def iif(condition, yes, no):
+    return yes if condition else no
+
+
+def strreverse(s):
+    return text(s)[::-1]
+
+
+def ltrim(s):
+    return text(s).lstrip(" ")
+
+
+def rtrim(s):
+    return text(s).rstrip(" ")
+
+
+def instrrev(s, find, start=-1):
+    s, find = text(s), text(find)
+    end = len(s) if start == -1 else int(start)
+    if end > len(s):
+        return 0
+    return s.rfind(find, 0, end) + 1 if find else end
+
+
+def format_(value, pattern=None):
+    """`Format` のうち数の書式 0 / 0.00 / #,##0 / #,##0.00 だけ。ほかは止まる / Only plain number patterns."""
+    if pattern is None:
+        return text(value)
+    m = re.fullmatch(r"(#,##)?0(\.0+)?", pattern)
+    if not m:
+        raise NotImplementedError(f"Format pattern: {pattern}")
+    places = len(m.group(2) or ".") - 1
+    # VBA は 5 を 0 から遠いほうへ丸める
+    rounded = Decimal(repr(float(value))).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    if rounded == 0:
+        rounded = abs(rounded)
+    return f"{rounded:{',' if m.group(1) else ''}.{places}f}"
 
 
 def span(start, stop, step=1):
