@@ -142,6 +142,8 @@ struct Scope<'a> {
     globals: &'a Names,
     locals: Names,
     arrays: &'a BTreeSet<String>,
+    /// `As Collection` で宣言した名前(小文字)
+    collections: &'a BTreeSet<String>,
     /// 今の Function の名前(小文字)
     function: Option<String>,
     with: Vec<String>,
@@ -346,6 +348,9 @@ impl Parser<'_, '_> {
                 if let Some(v) = simple {
                     return Some(v.to_string());
                 }
+                if low == "new" {
+                    return self.eat_word("collection").then(|| "vb.Collection()".to_string());
+                }
                 // Excel と Access の持ち物
                 let base = match low.as_str() {
                     "cells" if self.eat("(") => format!("xl.cells({})", self.args()?.join(", ")),
@@ -404,7 +409,10 @@ impl Parser<'_, '_> {
             }
             let Some(Tok::Name(m)) = self.t.get(self.i).cloned() else { return None };
             self.i += 1;
+            let collection = self.s.collections.contains(&base.to_lowercase());
             base = match m.to_ascii_lowercase().as_str() {
+                "count" if collection => format!("{base}.count"),
+                "item" if collection && self.eat("(") => format!("{base}.item({})", self.args()?.join(", ")),
                 f @ ("number" | "description" | "source") if base == "vb.err" => format!("{base}.{f}"),
                 "value" => format!("{base}.value"),
                 "eof" => format!("{base}.eof"),
@@ -476,7 +484,8 @@ fn declaration(s: &mut Scope, part: &str) -> Option<(String, String, bool)> {
     let c = re(r"(\w+)[$%&#!]?\s*(\(([^)]*)\))?\s*(?:As\s+(?:New\s+)?([\w.]+))?").captures(part)?;
     let name = s.locals.add(&c[1]);
     let kind = c.get(4).map_or("", |m| m.as_str());
-    let init = default_value(kind);
+    let created = kind.eq_ignore_ascii_case("collection") && Regex::new(r"(?i)\bAs\s+New\s").expect("fixed pattern").is_match(part);
+    let init = if created { "vb.Collection()" } else { default_value(kind) };
     if let Some(f) = coercer(kind) {
         s.types.insert(c[1].to_lowercase(), f);
     }
@@ -502,6 +511,19 @@ fn declaration(s: &mut Scope, part: &str) -> Option<(String, String, bool)> {
 
 /// 1つの文(ブロックを開かないもの)を Python の行にする。
 fn simple(s: &mut Scope, line: &str) -> Option<Vec<String>> {
+    if let Some(c) = re(r"(\w+)\.(Add|Remove)\s+(.+)").captures(line) {
+        if s.collections.contains(&c[1].to_lowercase()) {
+            let add = c[2].eq_ignore_ascii_case("add");
+            let parts = split_top(&c[3], ',');
+            // 値、キーまで。Before / After と名前つき引数は未対応
+            if parts.len() > if add { 2 } else { 1 } {
+                return None;
+            }
+            let args: Option<Vec<String>> = parts.iter().map(|p| expression(s, p)).collect();
+            let name = s.name(&c[1]);
+            return Some(vec![format!("{name}.{}({})", if add { "add" } else { "remove" }, args?.join(", "))]);
+        }
+    }
     if re(r"Err\.Clear").is_match(line) {
         return Some(vec!["vb.err.clear()".to_string()]);
     }
@@ -751,7 +773,9 @@ pub fn convert(src: &str, file: &str, report: &mut Vec<String>) -> Vec<(String, 
 
     let mut out = Out { lines: Vec::new(), depth: 0, filled: Vec::new() };
     let mut blocks: Vec<Block> = Vec::new();
-    let mut scope = Scope { globals: &globals, locals: Names::default(), arrays: &arrays, function: None, with: Vec::new(), types: BTreeMap::new(), global_types: &global_types, local_arrays: BTreeSet::new(), byref: BTreeSet::new(), result_type: None };
+    let declared_collection = Regex::new(r"(?i)\b(\w+)\s+As\s+(?:New\s+)?Collection\b").expect("fixed pattern");
+    let collections: BTreeSet<String> = lines.iter().flat_map(|(_, l)| declared_collection.captures_iter(l).map(|c| c[1].to_lowercase())).collect();
+    let mut scope = Scope { globals: &globals, locals: Names::default(), arrays: &arrays, collections: &collections, function: None, with: Vec::new(), types: BTreeMap::new(), global_types: &global_types, local_arrays: BTreeSet::new(), byref: BTreeSet::new(), result_type: None };
     let mut body_start: Option<(usize, bool)> = None;
     let mut assigned: BTreeSet<String> = BTreeSet::new();
     let mut header_block = false;
@@ -1149,6 +1173,13 @@ End Sub
         assert_eq!(r.len(), 1, "{r:?}");
         let (p, r) = py("Sub Main()\n  Debug.Print Twice(2)\nEnd Sub\nFunction Twice(n)\n  Twice = n * 2\nEnd Function\n");
         assert!(r.is_empty(), "{r:?}\n{p}");
+    }
+
+    #[test]
+    fn collections_are_translated() {
+        let (p, r) = py("Sub Main()\n  Dim c As New Collection\n  Dim d As Collection\n  Set d = New Collection\n  c.Add \"x\", \"k\"\n  Debug.Print c.Count & c(1) & c.Item(\"k\")\n  c.Remove 1\nEnd Sub\n");
+        assert!(r.is_empty(), "{r:?}\n{p}");
+        assert!(p.contains("c = vb.Collection()") && p.contains("d = vb.Collection()") && p.contains("c.add(\"x\", \"k\")") && p.contains("c.count") && p.contains("c.remove(1)"), "{p}");
     }
 
     #[test]
