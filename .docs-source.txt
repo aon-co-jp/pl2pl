@@ -1,3 +1,3 @@
 source: aon-co-jp/pl2pl
-commit: 42ebb484cf2dd926a45a91ae04bc7301d285ab1c
-updated: 2026-12-07T03:40:38Z
+commit: 8f73a917a4cc59187eb932a0702bf26d2fff9eab
+updated: 2026-12-07T03:43:50Z
