@@ -6056,3 +6056,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts the multi-line form of `sort.Slice(xs, func(i, j int) bool { .. })` (bodies with `if` and `return`). It builds a `less(i, j)` closure, sorts an index permutation with `sort_by` and rebuilds `xs` (`xs[i]`/`xs[j]` inside the comparison read the original slice). Verified against `go run` (`bob 30|cy 30|ann 25`); 211 tests pass. Limits: ties may order differently from Go (unstable) because Rust's sort is stable, and writing to `xs` inside the comparison is unsupported.
 
+
+## 2026-12-09 js2rust: クラスの配列フィールド
+
+**日本語**: JavaScript のクラスで `this.items = [];` を `Vec<f64>` フィールド(初期値 `Vec::new()`)にし、メソッドの中の `this.items.push(x)`・`.pop()`・`.length`・添字参照を使えるようにした。実測: RNode.js の出力と一致(`2 2`)、試験212件成功(回帰試験1件追加)。原因の修正: 関数ごとに配列の表をリセットする処理が、クラスの配列フィールドの登録を消していた。制限: 初期値が `[]` のフィールドだけ(`[1, 2]` で初期化した配列、文字列の配列、オブジェクトの配列は未対応)。
+
+**English**: In js2rust classes, `this.items = [];` becomes a `Vec<f64>` field (initialised with `Vec::new()`) and `this.items.push(x)`, `.pop()`, `.length` and indexing work inside methods. Verified against RNode.js (`2 2`); 212 tests pass (one regression test added). Root cause fixed: the per-function reset of the array table was erasing the registered class array fields. Limits: only fields initialised with `[]` (arrays initialised with `[1, 2]`, string arrays and object arrays are unsupported).
+
