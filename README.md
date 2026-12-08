@@ -6126,3 +6126,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust writes integers in `[]float64{1, 2.5, 3}` as `1.0` and adds `.to_string()` to strings in `[]string{"a"}` (also for struct field initialisers). Before, `vec![1, 2.5, 3]` failed to type-check. Verified against `go run` (`15.5 2|{[4 5]}`); 215 tests pass. Limits: variable or expression elements are not adjusted (putting an integer variable into a `[]float64` is unsupported).
 
+
+## 2026-12-09 js2rust: クラスの static フィールド(とパニックの修正)
+
+**日本語**: `static total = 0;` を `static mut Counter_total: f64 = 0.0;` にし、`Counter.total += n;` は `unsafe { Counter_total += n; }`、読み取りは `(unsafe { Counter_total })` に変換する。以前は波括弧のないクラスメンバー(フィールド宣言)でパニックして変換が止まっていたため、波括弧のないメンバーは行として扱い、対応外は報告に出す。実測: RNode.js の出力と一致(`7 7`)、試験216件成功(回帰試験1件追加)。制限: 数値の static フィールドだけ(文字列・オブジェクトは報告)、単独スレッド前提(`static mut`)、`Counter.total++` は未対応。インスタンスの `name = 0;` 形式のフィールドも未対応(報告に出る)。
+
+**English**: js2rust turns `static total = 0;` into `static mut Counter_total: f64 = 0.0;`, `Counter.total += n;` into `unsafe { Counter_total += n; }` and reads into `(unsafe { Counter_total })`. Previously a class member without braces (a field declaration) made the converter panic; such members are now handled line by line and unsupported ones are reported. Verified against RNode.js (`7 7`); 216 tests pass (one regression test added). Limits: numeric static fields only (strings and objects are reported), single-thread assumption (`static mut`), `Counter.total++` is unsupported, and instance fields written as `name = 0;` are reported.
+
