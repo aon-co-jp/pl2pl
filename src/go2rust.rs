@@ -177,7 +177,7 @@ fn go_ptrs(e: &str) -> String {
 
 /// `strings.ToUpper(s)` などの標準ライブラリの呼び出しを、Rust の文字列メソッドにする(引数に入れ子の括弧が1段まで)。
 fn go_strings(e: &str) -> String {
-    let re = Regex::new(r"\bstrings\.(ToUpper|ToLower|Contains|HasPrefix|HasSuffix|Repeat|TrimSpace|ReplaceAll|Index|Count|TrimPrefix|TrimSuffix)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
+    let re = Regex::new(r"\bstrings\.(ToUpper|ToLower|Contains|HasPrefix|HasSuffix|Repeat|TrimSpace|ReplaceAll|Fields|Split|Join|Index|Count|TrimPrefix|TrimSuffix)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
     let mut s = e.to_string();
     for _ in 0..3 {
         let n = re
@@ -192,6 +192,9 @@ fn go_strings(e: &str) -> String {
                     ("HasPrefix", 2) => format!("{}.starts_with({})", at(0), at(1)),
                     ("HasSuffix", 2) => format!("{}.ends_with({})", at(0), at(1)),
                     ("Repeat", 2) => format!("{}.repeat(({}) as usize)", at(0), at(1)),
+                    ("Fields", 1) => format!("{}.split_whitespace().collect::<Vec<&str>>()", at(0)),
+                    ("Split", 2) => format!("{}.split({}).collect::<Vec<&str>>()", at(0), at(1)),
+                    ("Join", 2) => format!("{}.join({})", at(0), at(1)),
                     ("Index", 2) => format!("({}.find({}).map(|i| i as i32).unwrap_or(-1))", at(0), at(1)),
                     ("Count", 2) => format!("({}.matches({}).count() as i32)", at(0), at(1)),
                     ("TrimPrefix", 2) => format!("{}.strip_prefix({}).unwrap_or({})", at(0), at(1), at(0)),
@@ -596,10 +599,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             stack.push(String::new());
             continue;
         }
-        let rng = Regex::new(r#"^for\s+(\w+)\s*,\s*(\w+)\s*:=\s*range\s+(\w+|"[^"]*")\s*\{$"#).unwrap();
+        let rng = Regex::new(r#"^for\s+(\w+)\s*,\s*(\w+)\s*:=\s*range\s+(\w+|"[^"]*"|strings\.\w+\([^{}]*\))\s*\{$"#).unwrap();
         if let Some(c) = rng.captures(l) {
-            let (i, v, sl) = (&c[1], &c[2], &c[3]);
-            if sl.starts_with('"') || GSTRS.with(|g| g.borrow().iter().any(|x| x == sl)) {
+            let (i, v) = (&c[1], &c[2]);
+            let sl_owned = if c[3].starts_with("strings.") { go_strings(&c[3]) } else { c[3].to_string() };
+            let sl = sl_owned.as_str();
+            if (sl.starts_with('"') && sl.ends_with('"') && !sl.contains(".")) || GSTRS.with(|g| g.borrow().iter().any(|x| x == sl)) {
                 match (i == "_", v == "_") {
                     (true, false) => out.push_str(&format!("for {v} in {sl}.chars().map(|b| b as i64) {{\n")),
                     (false, true) => out.push_str(&format!("for ({i}, _) in {sl}.char_indices().map(|(a, b)| (a as i64, b)) {{\n")),
