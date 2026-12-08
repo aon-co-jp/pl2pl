@@ -26,6 +26,11 @@ fn pty(t: &str) -> Option<String> {
 }
 
 thread_local! {
+    /// 文字列で初期化された変数の名前(`for range` を文字単位にする)。
+    static GSTRS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
     /// インターフェース名(trait にし、引数の型は `&dyn` にする)。
     static IFACES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     /// インターフェース型の引数を持つ関数: (関数名, 引数の位置)。呼び出しで `&` を付ける。
@@ -170,8 +175,38 @@ fn go_ptrs(e: &str) -> String {
     Regex::new(r"([(,]\s*)&([A-Za-z_]\w*)\b").unwrap().replace_all(&s, "${1}&mut $2").into_owned()
 }
 
+/// `strings.ToUpper(s)` などの標準ライブラリの呼び出しを、Rust の文字列メソッドにする(引数に入れ子の括弧が1段まで)。
+fn go_strings(e: &str) -> String {
+    let re = Regex::new(r"\bstrings\.(ToUpper|ToLower|Contains|HasPrefix|HasSuffix|Repeat|TrimSpace|ReplaceAll)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
+    let mut s = e.to_string();
+    for _ in 0..3 {
+        let n = re
+            .replace_all(&s, |m: &regex::Captures| {
+                let a = split_args(&m[2]);
+                let at = |k: usize| a.get(k).cloned().unwrap_or_default();
+                match (&m[1], a.len()) {
+                    ("ToUpper", 1) => format!("{}.to_uppercase()", at(0)),
+                    ("ToLower", 1) => format!("{}.to_lowercase()", at(0)),
+                    ("TrimSpace", 1) => format!("{}.trim()", at(0)),
+                    ("Contains", 2) => format!("{}.contains({})", at(0), at(1)),
+                    ("HasPrefix", 2) => format!("{}.starts_with({})", at(0), at(1)),
+                    ("HasSuffix", 2) => format!("{}.ends_with({})", at(0), at(1)),
+                    ("Repeat", 2) => format!("{}.repeat(({}) as usize)", at(0), at(1)),
+                    ("ReplaceAll", 3) => format!("{}.replace({}, {})", at(0), at(1), at(2)),
+                    _ => m[0].to_string(),
+                }
+            })
+            .into_owned();
+        if n == s {
+            break;
+        }
+        s = n;
+    }
+    s
+}
+
 fn expr(e: &str) -> String {
-    let e = &go_errors(&go_literals(&go_ptrs(e)));
+    let e = &go_strings(&go_errors(&go_literals(&go_ptrs(e))));
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
     let e = lit.replace_all(e, |m: &regex::Captures| {
         format!("vec![{}]", &m[2])
@@ -330,6 +365,7 @@ fn expand_go_switch(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    GSTRS.with(|g| g.borrow_mut().clear());
     let expanded = expand_go_switch(src);
     let src = expanded.as_str();
     let func = Regex::new(r"^func\s+(\w+)\((.*?)\)\s*(\([^)]*\)|[\w\.]*)\s*\{$").unwrap();
@@ -556,9 +592,19 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             stack.push(String::new());
             continue;
         }
-        let rng = Regex::new(r"^for\s+(\w+)\s*,\s*(\w+)\s*:=\s*range\s+(\w+)\s*\{$").unwrap();
+        let rng = Regex::new(r#"^for\s+(\w+)\s*,\s*(\w+)\s*:=\s*range\s+(\w+|"[^"]*")\s*\{$"#).unwrap();
         if let Some(c) = rng.captures(l) {
             let (i, v, sl) = (&c[1], &c[2], &c[3]);
+            if sl.starts_with('"') || GSTRS.with(|g| g.borrow().iter().any(|x| x == sl)) {
+                match (i == "_", v == "_") {
+                    (true, false) => out.push_str(&format!("for {v} in {sl}.chars().map(|b| b as i64) {{\n")),
+                    (false, true) => out.push_str(&format!("for ({i}, _) in {sl}.char_indices().map(|(a, b)| (a as i64, b)) {{\n")),
+                    (false, false) => out.push_str(&format!("for ({i}, {v}) in {sl}.char_indices().map(|(a, b)| (a as i64, b as i64)) {{\n")),
+                    _ => out.push_str(&format!("for _ in {sl}.chars() {{\n")),
+                }
+                stack.push(String::new());
+                continue;
+            }
             if map_zero(sl).is_some() {
                 todo(rep, &mut out, "マップの range(順序が Go では不定)");
                 out.push_str("{\n");
@@ -754,6 +800,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = define.captures(l) {
             if c[2].starts_with("[]") {
                 note_slice(&c[1]);
+            }
+            if c[2].trim().starts_with('"') && c[2].trim().ends_with('"') {
+                GSTRS.with(|g| g.borrow_mut().push(c[1].to_string()));
             }
             out.push_str(&format!("let mut {} = {};\n", &c[1], expr(&c[2])));
             continue;
@@ -1010,5 +1059,19 @@ mod switch_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn grade(n: i64) -> &'static str {") && s.contains("if n >= 90 {") && s.contains("} else if 3 == 3 {"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod strings_tests {
+    use super::*;
+    #[test]
+    fn strings_package_and_range_over_string() {
+        let src = "package main\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n)\n\nfunc main() {\n\ts := \"Hello\"\n\tfmt.Println(strings.ToUpper(s), strings.Contains(s, \"el\"), strings.Repeat(\"ab\", 2))\n\tfor i, r := range s {\n\t\tfmt.Println(i, r)\n\t}\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "c.go", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("s.to_uppercase()") && s.contains("s.contains(\"el\")") && s.contains("\"ab\".repeat((2) as usize)") && s.contains("s.char_indices()"), "{s}");
     }
 }

@@ -5953,3 +5953,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-09, js2rust 14)**: 古い `push` の専用処理を削り、`vecstmt` の枝に一本化した(複数引数に対応するため)。配列を変更する文は `VECS` に入っている変数だけが対象。*The old dedicated `push` handler was removed in favour of the single `vecstmt` branch (to support several arguments). Only variables registered in `VECS` are rewritten.*
 
 **追記 / Update (2026-12-09, go2rust 14)**: `expand_go_switch` は `convert` の先頭で `src` を書き換える(前処理)。`default` は先頭にあっても最後の `else` に回す。Go の `switch` の本体は `break` なしで終わるので、`break` を含む本体は未確認。*`expand_go_switch` rewrites `src` at the start of `convert` (preprocessing). A `default` written first is moved to the final `else`. Go switch bodies end without `break`, so bodies containing `break` are untested.*
+
+**追記 / Update (2026-12-09, go2rust 15)**: `go_strings` は `expr` の先頭で呼ぶ(引数の括弧は1段まで)。文字列変数の判定は `GSTRS`(`x := "..."` で登録)だけなので、関数の引数や戻り値の文字列に対する `range` は未確認。*`go_strings` runs at the start of `expr` (one level of nested parentheses). String variables are recognised only through `GSTRS` (registered by `x := "..."`), so `range` over string parameters or return values is untested.*
