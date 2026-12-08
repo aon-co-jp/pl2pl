@@ -783,7 +783,7 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                 }
             }
             rust.push_str("self_\n}\n");
-        } else if !fields.is_empty() {
+        } else {
             let inits: Vec<String> = fields.iter().map(|(n, t, d)| {
                 let z = match *t { "f64" | "f32" => "0.0", "bool" => "false", "&str" => "String::new()", _ => "0" };
                 format!("{n}: {}", d.as_ref().map(|x| expr(x)).unwrap_or_else(|| z.to_string()))
@@ -937,6 +937,12 @@ fn flatten_inheritance(src: &str) -> String {
             }
             if let Some(c) = meth.captures(first) {
                 if own_methods.contains(&c[1].to_string()) {
+                    let n = c[1].to_string();
+                    if own.iter().any(|om| om.iter().any(|l| l.contains(&format!("base.{n}(")))) {
+                        for (k, l) in m.iter().enumerate() {
+                            out.push(if k == 0 { l.replacen(&format!("{n}("), &format!("base_{n}("), 1) } else { l.clone() });
+                        }
+                    }
                     continue;
                 }
             }
@@ -977,7 +983,7 @@ fn flatten_inheritance(src: &str) -> String {
                 }
                 out.extend(inner);
                 out.push("}".to_string());            } else {
-                out.extend(m.iter().cloned());
+                out.extend(m.iter().map(|l| Regex::new(r"\bbase\.(\w+)\(").unwrap().replace_all(l, "base_${1}(").into_owned()));
             }
         }
         let out = out.into_iter().map(|l| l.replace("virtual ", "").replace("override ", "")).collect();
