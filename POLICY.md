@@ -6058,3 +6058,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: `#bump(k) {}` and `this.#bump(4)` convert to a method named `priv_bump` (confirmed to work through last round's `#` rewrite). Methods that merely call a field-mutating method now also take `&mut self` (decided transitively). Before, `run` calling `self.priv_bump(..)` stayed `&self` and failed with a borrow error. Verified against RNode.js (`7`); 219 tests pass (one regression test added). Limits: cycles are iterated to a fixed point, and `&mut` may be added where it is not strictly needed.
 
+
+## 2026-12-09 cs2rust: double メソッドの整数 return と基底型の変数
+
+**日本語**: C# の `Shape a = new Sq(3);` のように基底型で宣言した変数は、`new` の型(`Sq`)で `let mut a = Sq::new(3.0);` になり、継承の「平坦化」により `a.Area()` は実際の型のメソッドが呼ばれる(静的に決まる多態)ことを確認。実バグだった `double Area() { return 0; }` の `return 0;` を `return 0.0;` に直した(以前は型エラー)。実測: `dotnet run`(net10.0)と出力一致(`9|10`)、試験220件成功(回帰試験1件追加)。制限: 変数の型が実行時に変わる場合(`Shape a = cond ? new Sq(1) : new Rect(1, 2);`)や、基底型のリスト・引数に入れた多態は未対応(トレイトオブジェクト化が必要)。
+
+**English**: In C#, a variable declared with a base type, as in `Shape a = new Sq(3);`, becomes `let mut a = Sq::new(3.0);` using the type of the `new` expression; with inheritance flattening, `a.Area()` calls the real type's method (statically resolved polymorphism). Fixed a real bug: `return 0;` in a `double` method is now `return 0.0;` (it was a type error). Verified against `dotnet run` (net10.0), `9|10`; 220 tests pass (one regression test added). Limits: variables whose type changes at run time (`Shape a = cond ? new Sq(1) : new Rect(1, 2);`) and polymorphism through lists or parameters of the base type are unsupported (would need trait objects).
+
