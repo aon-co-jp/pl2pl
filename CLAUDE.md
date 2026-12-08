@@ -6165,3 +6165,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust turns class `get area() { .. }` into a method and rewrites `obj.area` (no parentheses) to `obj.area()`, including `this.area` inside the class. Verified against RNode.js (`6|24 4`); 211 tests pass. Unsupported: setters (`set x(v)`), `static` and array fields. A field with the same name as a getter is rewritten by mistake.
 
+
+## 2026-12-09 js2rust: static メソッド
+
+**日本語**: JavaScript のクラスの `static square(x) { .. }` を `self` なしの関数にし、`MathUtil.square(5)` を `MathUtil::square(5.0)` に書き換える。実測: RNode.js の出力と一致(`25 8`)、試験211件成功。制限: setter、配列フィールド、`static` のフィールドは未対応。
+
+**English**: js2rust turns class `static square(x) { .. }` into a function without `self` and rewrites `MathUtil.square(5)` to `MathUtil::square(5.0)`. Verified against RNode.js (`25 8`); 211 tests pass. Unsupported: setters, array fields and static fields.
+
