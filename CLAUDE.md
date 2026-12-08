@@ -6011,3 +6011,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts `for k, v := range m` (including `_` forms) to a HashMap iteration (it used to be a TODO). Go's map iteration order is unspecified, so only order-independent code (sums, lookups) matches. Verified against `go run` (`has b|12 3`); 208 tests pass (the old test now expects conversion). Order-dependent code must sort the keys first.
 
+
+## 2026-12-09 go2rust: append の複数引数・sort・スライスの表示
+
+**日本語**: 3件の不具合を直した。(1) `xs = append(xs, 1, 7)` の複数引数が不正な `push(1, 7)` になっていた → 1つずつ `push`。(2) `sort.Ints`・`sort.Strings`・`sort.Float64s` が変換されず残っていた → `sort()` / `sort_by`。(3) `fmt.Println` にスライスを渡すと Rust でビルドできなかった → Go と同じ `[1 2 5]` 形式で表示。実測: `go run` と出力一致(`[1 2 5 7 9] 5 [a b c]|a|b|c`)、試験208件成功。未対応: 構造体のスライスの表示、`sort.Slice`、`append(a, b...)`。
+
+**English**: Fixed three bugs in go2rust: (1) multi-argument `append(xs, 1, 7)` produced an invalid `push(1, 7)`; it now pushes one by one. (2) `sort.Ints`, `sort.Strings` and `sort.Float64s` were left unconverted; they become `sort()` / `sort_by`. (3) passing a slice to `fmt.Println` did not build; it now prints in Go's `[1 2 5]` form. Verified against `go run` (`[1 2 5 7 9] 5 [a b c]|a|b|c`); 208 tests pass. Unsupported: printing slices of structs, `sort.Slice` and `append(a, b...)`.
+
