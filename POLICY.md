@@ -127,8 +127,8 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 **English**: This repository's APIs are **Versionless**: no `v1` in URLs or package names; evolve by adding only, without breaking compatibility. Only add fields, new fields are optional, ignore unknown fields, rename by adding the new name and deprecating the old (default deadline 6 months or more, remove only after confirming zero use), tolerate unknown enum values, emergency security fixes are the exception. Existing `.v1` names stay for now so callers do not break; a versionless alias is added and `.v1` is retired in stages. Details and sources: the end of [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md). Rollout is step by step.
 
 ## API 方針: REST 全廃・gRPC / Connect へ
-**日本語**: このリポジトリでは **REST API を新規に作らない**。ブラウザ・`curl` から呼ぶ API は **Connect の単純呼び出し**(`POST /<パッケージ>.<Service>/<Method>`、`content-type: application/json`)、サービス間は **gRPC / gRPC-web**。GraphQL は読み取り専用。既存の REST は触るときに移し、移したら旧経路は消す。JSON は RS-JSON(`from_str_secure` / `parse_secure`)で読む。例外は相手の規格が形を決めるもの(ACME、OAuth/OIDC のコールバック、第三者の Webhook、ヘルスチェック、静的ファイル、OTLP)のみ。迷ったら Connect。正本は [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)。
-**English**: This repository **does not add new REST APIs**. APIs called from browsers or `curl` use **Connect unary calls** (`POST /<package>.<Service>/<Method>`, `content-type: application/json`); service-to-service calls use **gRPC / gRPC-web**. GraphQL is read-only. Existing REST is migrated when touched and the old route is removed. Read JSON with RS-JSON (`from_str_secure` / `parse_secure`). Exceptions are only shapes dictated by someone else's standard (ACME, OAuth/OIDC callbacks, third-party webhooks, health checks, static files, OTLP). When in doubt, use Connect. Source of truth: the link above.
+**日本語**: このリポジトリでは **REST API を新規に作らない**。ブラウザ・`curl` から呼ぶ API は **Connect の単純呼び出し**(`POST /<パッケージ>.<Service>/<Method>`、`content-type: application/json`)、サービス間は **gRPC / gRPC-web**。GraphQL は読み取り専用。既存の REST は触るときに移し、移したら旧経路は消す。JSON は RJSON(`from_str_secure` / `parse_secure`)で読む。例外は相手の規格が形を決めるもの(ACME、OAuth/OIDC のコールバック、第三者の Webhook、ヘルスチェック、静的ファイル、OTLP)のみ。迷ったら Connect。正本は [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)。
+**English**: This repository **does not add new REST APIs**. APIs called from browsers or `curl` use **Connect unary calls** (`POST /<package>.<Service>/<Method>`, `content-type: application/json`); service-to-service calls use **gRPC / gRPC-web**. GraphQL is read-only. Existing REST is migrated when touched and the old route is removed. Read JSON with RJSON (`from_str_secure` / `parse_secure`). Exceptions are only shapes dictated by someone else's standard (ACME, OAuth/OIDC callbacks, third-party webhooks, health checks, static files, OTLP). When in doubt, use Connect. Source of truth: the link above.
 
 ## 完成まで作り切る方針 / Finish everything policy (2026-11-27)
 **日本語**: 全リポジトリで、**未確認は自動で確認し、未実施は実施し、未了は完成させる**(確認を求めず進める)。使用頻度が低いと判断される機能や、**1から作り直す大規模開発になる内容でも、やめずに最後まで開発・TEST・DEBUGする**(別の方式で済ませない、後回しにしない)。進め方: 調査(英語・日本語の検索とGitHub) → 設計 → 実装 → 実機/実データで確認 → 失敗は原因を直して再試験 → README・CLAUDE・PORTING・POLICY を日英で更新 → push。「できた」と書くのは実測した範囲だけ、確認できなかった所は「未確認」と正直に書く。例外(確認を取る): 元に戻せない削除、秘密の公開、所有者の認証・決済・実機操作が要るもの、利用者のシステム設定の変更。
@@ -171,7 +171,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 
 **日本語(ユーザー指示)**: pl2pl が出力するコードは、**ハイセキュリティ・ハイスピードで、頻繁な脆弱性問題が起きにくい**ことを仕様とする。
 - **メモリ安全**: 変換先は既定で安全な Rust(`unsafe` を出さない・生ポインターより参照や `Vec`/`Option`)。どうしても `unsafe` が要る所は TODO と理由を出して人が確認する。範囲外アクセスは境界検査、整数は `checked_*`/`wrapping_*` を意図して選ぶ。
-- **入口の防御**: 外から入る JSON は RS-JSON の `parse_secure`(サイズ・深さ・重複キーの上限つき)で読む。SQL はプレースホルダー(文字列連結で作らない)。ファイルパスは `..` を拒否。
+- **入口の防御**: 外から入る JSON は RJSON の `parse_secure`(サイズ・深さ・重複キーの上限つき)で読む。SQL はプレースホルダー(文字列連結で作らない)。ファイルパスは `..` を拒否。
 - **API**: 新しい REST は作らない(Versionless の Connect のみ)。生成サーバーは待ち受け既定を `127.0.0.1`、タイムアウト・本文サイズ上限・同時接続上限を持つ。秘密は出力に書かず環境変数やファイルから読む。
 - **依存を最小に**: 依存クレートは必要最小限で版を固定(`Cargo.lock` を同梱)。出力に `cargo audit`/`cargo deny` の CI 設定を付ける。メジャー更新の頻度が低い成熟したクレートを選ぶ。
 - **速度**: 生成物の `Cargo.toml` はリリースで `opt-level=3`・`lto`・`codegen-units=1`・`panic=abort`(適する場合)。不要なコピーや動的確保を避ける。速度は実測(元のコードと出力の一致を保ったまま)で確認する。
@@ -179,7 +179,7 @@ Code that uses pointers becomes `unsafe`; turning it into safe Rust is left to a
 
 **English (user instruction)**: Code emitted by pl2pl is specified to be **high-security, high-speed and resistant to frequent vulnerability problems**.
 - **Memory safety**: target safe Rust by default (emit no `unsafe`; prefer references, `Vec` and `Option` over raw pointers). Where `unsafe` is unavoidable, emit a TODO with the reason for human review. Bounds-check out-of-range access and choose `checked_*`/`wrapping_*` integer ops deliberately.
-- **Input defence**: read external JSON with RS-JSON `parse_secure` (size, depth and duplicate-key limits). Use placeholders for SQL (never string concatenation). Reject `..` in file paths.
+- **Input defence**: read external JSON with RJSON `parse_secure` (size, depth and duplicate-key limits). Use placeholders for SQL (never string concatenation). Reject `..` in file paths.
 - **API**: no new REST (Versionless Connect only). Generated servers bind `127.0.0.1` by default and have timeouts, body-size limits and a concurrency cap. Secrets are never written into output; read them from environment variables or files.
 - **Minimal dependencies**: keep crates to the minimum with pinned versions (ship `Cargo.lock`). Add `cargo audit`/`cargo deny` CI to the output. Prefer mature crates that rarely make major releases.
 - **Speed**: generated `Cargo.toml` uses `opt-level=3`, `lto`, `codegen-units=1` and `panic=abort` where suitable; avoid needless copies and heap allocation. Verify speed by measurement, keeping output identical to the original.
@@ -5677,18 +5677,18 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **日本語**(調査のみ・コード変更なし・停止時点)
 - 通知: RUSTSEC-2026-0649(RawValue が検証を飛ばす)・RUSTSEC-2026-0650(信頼できない Value の解析でスタック溢れ)。serde_json 1.0.157 以上で修正。ほかに url 2.5.9・cookie 0.18.3・curve25519-dalek 5.1.0・libsqlite3-sys 0.39、メジャー更新(base64 0.23.1・wgpu 31・russh 0.66.1・wasapi 0.28・eframe/egui 0.38・npm 各種)。
-- ユーザー指示: serde_json をやめ、RS-JSON・Rust・Rust+RPoem など高セキュリティ・高速な方式へ全面的に置き換える。
-- 調査結果: 手元の `F:\` の約50クローンの Cargo.lock が 1.0.150/151/154(RS-JSON 自身も 1.0.150、`full` 機能が serde_json に依存)。未コミット変更のあるクローン(RPoem・RPoRea・Reaxt・open-bar など)は触らない。aruaru-llm・aruaru.tokyo・open-gitea は遅れていて pull しない。
-- 段階案: (1) 直ちに `cargo update -p serde_json` 等で 1.0.157 以上へ(各 `cargo test` 後に push)、(2) RS-JSON の `full` から serde_json 依存を外し sonic-rs(`parse_secure_sonic`)と `light` を主にする、(3) 各リポジトリを順に `parse_secure` / sonic-rs へ移行(信頼できない入力は必ず上限つき)。(4) 上げられないものは version-control の `holds.toml` に理由と期限を記録。
+- ユーザー指示: serde_json をやめ、RJSON・Rust・Rust+RPoem など高セキュリティ・高速な方式へ全面的に置き換える。
+- 調査結果: 手元の `F:\` の約50クローンの Cargo.lock が 1.0.150/151/154(RJSON 自身も 1.0.150、`full` 機能が serde_json に依存)。未コミット変更のあるクローン(RPoem・RPoRea・Reaxt・open-bar など)は触らない。aruaru-llm・aruaru.tokyo・open-gitea は遅れていて pull しない。
+- 段階案: (1) 直ちに `cargo update -p serde_json` 等で 1.0.157 以上へ(各 `cargo test` 後に push)、(2) RJSON の `full` から serde_json 依存を外し sonic-rs(`parse_secure_sonic`)と `light` を主にする、(3) 各リポジトリを順に `parse_secure` / sonic-rs へ移行(信頼できない入力は必ず上限つき)。(4) 上げられないものは version-control の `holds.toml` に理由と期限を記録。
 - 未了: 上の (1)〜(4) すべて(着手前に停止)。
 
 **English** (survey only, no code changed, stopped here)
 - Notice: RUSTSEC-2026-0649 and -0650 (serde_json; fixed in 1.0.157+), plus url, cookie, curve25519-dalek, libsqlite3-sys and several major bumps.
-- User direction: move away from serde_json to RS-JSON / Rust / Rust+RPoem-style, higher-security and faster handling.
-- Findings: about 50 local clones under `F:\` lock serde_json 1.0.150/151/154 (RS-JSON itself too; its `full` feature depends on serde_json). Clones with uncommitted changes are left alone; lagging clones (aruaru-llm, aruaru.tokyo, open-gitea) are not pulled.
-- Plan: (1) bump to 1.0.157+ now, testing each; (2) drop serde_json from RS-JSON's `full`, favouring sonic-rs and `light`; (3) migrate repositories in stages with size/depth/duplicate-key limits; (4) record unraisable items in `holds.toml`.
+- User direction: move away from serde_json to RJSON / Rust / Rust+RPoem-style, higher-security and faster handling.
+- Findings: about 50 local clones under `F:\` lock serde_json 1.0.150/151/154 (RJSON itself too; its `full` feature depends on serde_json). Clones with uncommitted changes are left alone; lagging clones (aruaru-llm, aruaru.tokyo, open-gitea) are not pulled.
+- Plan: (1) bump to 1.0.157+ now, testing each; (2) drop serde_json from RJSON's `full`, favouring sonic-rs and `light`; (3) migrate repositories in stages with size/depth/duplicate-key limits; (4) record unraisable items in `holds.toml`.
 - Open: all of the above (stopped before starting).
 
 **引っ越し可能な再開メッセージ / Portable resume message**
-- 日本語: 前の続きです。`F:\runo\PORTING.md` 末尾「serde_json の脆弱性通知」を読み、手元クローン(未コミット変更なし)から順に serde_json を 1.0.157 以上へ更新して `cargo test`・push し、その後 RS-JSON の serde_json 依存除去と各リポジトリの移行を進めてください。未コミット変更・遅れたクローンは触らない。実測してから完了、秘密は書かない、新RESTなし、返答は日本語のみ。
-- English: Continuing. Read "serde_json の脆弱性通知" at the end of `F:\runo\PORTING.md`; bump serde_json to 1.0.157+ in clean local clones first (test, push), then remove RS-JSON's serde_json dependency and migrate repositories. Leave dirty or lagging clones alone. Verify before done, no secrets, no new REST, reply in Japanese.
+- 日本語: 前の続きです。`F:\runo\PORTING.md` 末尾「serde_json の脆弱性通知」を読み、手元クローン(未コミット変更なし)から順に serde_json を 1.0.157 以上へ更新して `cargo test`・push し、その後 RJSON の serde_json 依存除去と各リポジトリの移行を進めてください。未コミット変更・遅れたクローンは触らない。実測してから完了、秘密は書かない、新RESTなし、返答は日本語のみ。
+- English: Continuing. Read "serde_json の脆弱性通知" at the end of `F:\runo\PORTING.md`; bump serde_json to 1.0.157+ in clean local clones first (test, push), then remove RJSON's serde_json dependency and migrate repositories. Leave dirty or lagging clones alone. Verify before done, no secrets, no new REST, reply in Japanese.

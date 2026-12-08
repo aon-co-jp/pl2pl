@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { repository: aon-co-jp/open-directx, path: open-directx }
       - uses: actions/checkout@v7
-        with: { repository: aon-co-jp/RS-JSON, path: RS-JSON }
+        with: { repository: aon-co-jp/RJSON, path: RJSON }
       - name: Maven の部品を保存して使い回す(取得の失敗を減らす)
         uses: actions/cache@v4
         with:

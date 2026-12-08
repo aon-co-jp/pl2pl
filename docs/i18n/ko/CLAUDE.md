@@ -54,7 +54,7 @@ RFastAPI는 **Mojo에서 사용할 수 있는 사양**을 유지합니다(Python
 이 저장소의 API는 **Versionless**입니다(URL이나 패키지 이름에 `v1` 등을 붙이지 않고, 호환성을 깨지 않으면서 더하기만 해서 발전시킵니다). 필드는 더하기만 하고, 더하는 필드는 생략할 수 있게 하며, 모르는 필드는 무시합니다. 이름을 바꿀 때는 새 이름을 더하고 옛 이름을 폐기 예정으로 둡니다(기한은 기본 6개월 이상, 사용이 0인 것을 확인한 뒤 삭제). enum은 모르는 값도 허용하고, 보안상 긴급 수정은 예외입니다. 기존 `.v1`은 호출하는 쪽이 깨지지 않도록 당분간 남겨 두고, 버전 없는 별칭을 더해 단계적으로 정리합니다. 자세한 내용과 출처는 [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md) 끝부분을 보세요. 적용은 앞으로 차례로 합니다.
 
 ## API 방침: REST 전면 폐지, gRPC / Connect로
-이 저장소에서는 **REST API를 새로 만들지 않습니다**. 브라우저나 `curl`에서 부르는 API는 **Connect의 단순 호출**(`POST /<패키지>.<Service>/<Method>`, `content-type: application/json`)로 하고, 서비스 사이는 **gRPC / gRPC-web**으로 합니다. GraphQL은 읽기 전용입니다. 기존 REST는 손댈 때 옮기고, 옮기고 나면 옛 경로는 지웁니다. JSON은 RS-JSON(`from_str_secure` / `parse_secure`)으로 읽습니다. 예외는 상대방의 규격이 형태를 정하는 것(ACME, OAuth/OIDC 콜백, 제3자 Webhook, 헬스 체크, 정적 파일, OTLP)뿐입니다. 고민될 때는 Connect를 쓰세요. 원본은 [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)입니다.
+이 저장소에서는 **REST API를 새로 만들지 않습니다**. 브라우저나 `curl`에서 부르는 API는 **Connect의 단순 호출**(`POST /<패키지>.<Service>/<Method>`, `content-type: application/json`)로 하고, 서비스 사이는 **gRPC / gRPC-web**으로 합니다. GraphQL은 읽기 전용입니다. 기존 REST는 손댈 때 옮기고, 옮기고 나면 옛 경로는 지웁니다. JSON은 RJSON(`from_str_secure` / `parse_secure`)으로 읽습니다. 예외는 상대방의 규격이 형태를 정하는 것(ACME, OAuth/OIDC 콜백, 제3자 Webhook, 헬스 체크, 정적 파일, OTLP)뿐입니다. 고민될 때는 Connect를 쓰세요. 원본은 [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)입니다.
 
 ## 2026-12-02 업데이트: BASIC, 워드프로세서 파일, s390x, Fortran
 

@@ -65,7 +65,7 @@ RFastAPI 要維持**可從 Mojo 使用的規格**（Python 語法、Rust 實作�
 
 ## API 方針：全面廢除 REST，改用 gRPC / Connect
 
-本儲存庫**不再新增 REST API**。從瀏覽器或 `curl` 呼叫的 API 使用 **Connect 的簡單呼叫**（`POST /<套件>.<Service>/<Method>`，`content-type: application/json`），服務之間則使用 **gRPC / gRPC-web**。GraphQL 僅供讀取。既有的 REST 在動到時就遷移，遷移後刪除舊路徑。JSON 用 RS-JSON（`from_str_secure` / `parse_secure`）讀取。例外只限於格式由對方標準決定的情況（ACME、OAuth/OIDC 的回呼、第三方 Webhook、健康檢查、靜態檔案、OTLP）。拿不定主意時就用 Connect。以上方連結為準。
+本儲存庫**不再新增 REST API**。從瀏覽器或 `curl` 呼叫的 API 使用 **Connect 的簡單呼叫**（`POST /<套件>.<Service>/<Method>`，`content-type: application/json`），服務之間則使用 **gRPC / gRPC-web**。GraphQL 僅供讀取。既有的 REST 在動到時就遷移，遷移後刪除舊路徑。JSON 用 RJSON（`from_str_secure` / `parse_secure`）讀取。例外只限於格式由對方標準決定的情況（ACME、OAuth/OIDC 的回呼、第三方 Webhook、健康檢查、靜態檔案、OTLP）。拿不定主意時就用 Connect。以上方連結為準。
 
 ## 2026-12-02 更新：BASIC、文書處理機檔案、s390x、Fortran
 

@@ -139,6 +139,6 @@ mod tests {
     fn html_has_all_and_no_script() {
         let h = html();
         assert!(h.contains("id=\"nojs\"") && h.contains("lang=\"fa\" dir=\"rtl\"") && !h.contains("<script"));
-        assert!(render("ko", "json").unwrap().contains("RS-JSON"));
+        assert!(render("ko", "json").unwrap().contains("RJSON"));
     }
 }

@@ -57,7 +57,7 @@ RFastAPI 要一直保持**可在 Mojo 中使用的规格**（Python 语法、Rus
 本仓库的 API 采用 **Versionless**（URL 和包名里不加 `v1` 等版本号，不破坏兼容性，只做添加来演进）。字段只增不减，新增的字段可以省略，不认识的字段直接忽略；改名时先添加新名字，再把旧名字标为不推荐（期限默认 6 个月以上，确认使用量为 0 之后才删除）；enum 要容许未知的值；出于安全的紧急修复是例外。现有的 `.v1` 为了不破坏调用方暂时保留，同时添加不带版本的别名，分阶段收掉。详情和出处见 [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md) 的末尾。将从现在开始逐步应用。
 
 ## API 方针：全面废除 REST，改用 gRPC / Connect
-本仓库**不再新建 REST API**。从浏览器和 `curl` 调用的 API 使用 **Connect 的简单调用**（`POST /<包名>.<Service>/<Method>`，`content-type: application/json`），服务之间使用 **gRPC / gRPC-web**。GraphQL 只用于读取。现有的 REST 在改动时迁移，迁移后删除旧路径。JSON 用 RS-JSON（`from_str_secure` / `parse_secure`）读取。例外只限于由对方标准决定形式的接口（ACME、OAuth/OIDC 的回调、第三方 Webhook、健康检查、静态文件、OTLP）。拿不准时就用 Connect。正本见 [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)。
+本仓库**不再新建 REST API**。从浏览器和 `curl` 调用的 API 使用 **Connect 的简单调用**（`POST /<包名>.<Service>/<Method>`，`content-type: application/json`），服务之间使用 **gRPC / gRPC-web**。GraphQL 只用于读取。现有的 REST 在改动时迁移，迁移后删除旧路径。JSON 用 RJSON（`from_str_secure` / `parse_secure`）读取。例外只限于由对方标准决定形式的接口（ACME、OAuth/OIDC 的回调、第三方 Webhook、健康检查、静态文件、OTLP）。拿不准时就用 Connect。正本见 [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)。
 
 ## 2026-12-02 更新：BASIC、文字处理机文件、s390x、Fortran
 
