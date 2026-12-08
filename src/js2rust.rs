@@ -630,6 +630,8 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
     let setter_re = Regex::new(r"^set\s+(\w+)\s*\((\w+)\)\s*\{$").unwrap();
     let mut setters: Vec<String> = Vec::new();
     let mut statics: Vec<(String, String)> = Vec::new();
+    let mut static_fields: Vec<(String, String, String)> = Vec::new();
+    let sfield_re = Regex::new(r"^static\s+(\w+)\s*=\s*(-?[\d\.]+)\s*;?$").unwrap();
     let this_assign = Regex::new(r"^this\.(\w+)\s*=\s*(.+?);?$").unwrap();
     if !src.lines().any(|l| head.is_match(l.trim())) {
         return (String::new(), src.to_string());
@@ -669,6 +671,15 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         let mut k = i + 1;
         while k < end {
             let l = lines[k].trim();
+            if !l.contains('{') {
+                if let Some(s) = sfield_re.captures(l) {
+                    static_fields.push((cname.clone(), s[1].to_string(), s[2].to_string()));
+                } else if !l.is_empty() {
+                    rep.push(format!("{name}: TODO(js2rust) クラス {cname} の対応外のメンバー: {l}"));
+                }
+                k += 1;
+                continue;
+            }
             let mend = block(k);
             let body: Vec<String> = lines[k + 1..mend].iter().map(|x| x.trim().to_string()).collect();
             if let Some(m) = ctor_re.captures(l) {
@@ -864,6 +875,19 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         }
         rust.push_str("}\n");
         i = end + 1;
+    }
+    for (cn, fnm, init) in &static_fields {
+        let init = if init.contains('.') { init.clone() } else { format!("{init}.0") };
+        let g = format!("{cn}_{fnm}");
+        let stmt = Regex::new(&format!(r"(?m)^(\s*){}\.{}\s*([+\-*/]?=)\s*(.+?);\s*$", regex::escape(cn), regex::escape(fnm))).unwrap();
+        let rd = Regex::new(&format!(r"\b{}\.{}\b", regex::escape(cn), regex::escape(fnm))).unwrap();
+        let fix = |text: &str| -> String {
+            let a = stmt.replace_all(text, |c: &regex::Captures| format!("{}unsafe {{ {g} {} {}; }}", &c[1], &c[2], &c[3])).into_owned();
+            rd.replace_all(&a, format!("(unsafe {{ {g} }})").as_str()).into_owned()
+        };
+        rust = fix(&rust);
+        rest = fix(&rest);
+        rust = format!("#[allow(non_upper_case_globals)]\nstatic mut {g}: f64 = {init};\n{rust}");
     }
     for (cn, mn) in &statics {
         let r = Regex::new(&format!(r"\b{}\.{}\(", regex::escape(cn), regex::escape(mn))).unwrap();
@@ -1291,7 +1315,7 @@ fn wrap_main(rust: &str) -> String {
             continue;
         }
         if depth == 0 {
-            in_fn = l.starts_with("fn ") || l.starts_with("#[derive") || l.starts_with("struct ") || l.starts_with("impl ");
+            in_fn = l.starts_with("fn ") || l.starts_with("#[derive") || l.starts_with("#[allow") || l.starts_with("static mut ") || l.starts_with("struct ") || l.starts_with("impl ");
         }
         let target = if in_fn { &mut funcs } else { &mut top };
         target.push_str(l);
@@ -1598,5 +1622,19 @@ mod setter_tests {
         let src2 = format!("{src}a.value += 3;\n");
         let out2 = convert(&src2, "s.js", &mut Vec::new());
         assert!(out2[0].1.contains("a.set_value(a.value() + (3.0));"), "{}", out2[0].1);
+    }
+}
+
+#[cfg(test)]
+mod static_field_tests {
+    use super::*;
+    #[test]
+    fn static_numeric_fields() {
+        let src = "class Counter {\n  static total = 0;\n  constructor(n) {\n    this.n = n;\n    Counter.total += n;\n  }\n  static getTotal() {\n    return Counter.total;\n  }\n}\nconst a = new Counter(3);\nconsole.log(Counter.getTotal(), Counter.total);\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "s.js", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("static mut Counter_total: f64 = 0.0;") && s.contains("unsafe { Counter_total += n; }"), "{s}");
     }
 }
