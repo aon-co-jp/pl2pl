@@ -253,7 +253,85 @@ fn fmt_verbs(f: &str) -> (String, bool) {
     (out.into_owned(), ok)
 }
 
+/// Go の `switch`(式あり・式なし)を `if / else if / else` に直す。Go は落ち込まないので、そのまま連鎖にできる。
+/// `fallthrough` を含むもの、`case` の外で `{` を開く複雑なものは元のまま残す。
+fn expand_go_switch(src: &str) -> String {
+    let lines: Vec<&str> = src.lines().collect();
+    let head = Regex::new(r"^(\s*)switch\s*(.*?)\s*\{$").unwrap();
+    let case = Regex::new(r"^\s*case\s+(.+?)\s*:$").unwrap();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let Some(h) = head.captures(lines[i]) else {
+            out.push_str(lines[i]);
+            out.push('\n');
+            i += 1;
+            continue;
+        };
+        let (mut depth, mut end) = (0i32, None);
+        for (k, l) in lines.iter().enumerate().skip(i) {
+            depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            if depth == 0 {
+                end = Some(k);
+                break;
+            }
+        }
+        let Some(end) = end else {
+            out.push_str(lines[i]);
+            out.push('\n');
+            i += 1;
+            continue;
+        };
+        let inner = &lines[i + 1..end];
+        if inner.iter().any(|l| l.trim() == "fallthrough") || h[2].contains(":=") || h[2].contains(';') {
+            for l in &lines[i..=end] {
+                out.push_str(l);
+                out.push('\n');
+            }
+            i = end + 1;
+            continue;
+        }
+        let subject = h[2].trim().to_string();
+        let ind = h[1].to_string();
+        let mut arms: Vec<(Option<String>, Vec<String>)> = Vec::new();
+        let mut d = 0i32;
+        for l in inner {
+            let t = l.trim();
+            if d == 0 && (case.is_match(l) || t == "default:") {
+                let cond = case.captures(l).map(|c| {
+                    let parts: Vec<String> = c[1].split(',').map(|x| x.trim().to_string()).collect();
+                    if subject.is_empty() { parts.join(" || ") } else { parts.iter().map(|v| format!("{subject} == {v}")).collect::<Vec<_>>().join(" || ") }
+                });
+                arms.push((cond, Vec::new()));
+                continue;
+            }
+            d += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            if let Some(a) = arms.last_mut() {
+                a.1.push(t.to_string());
+            }
+        }
+        // default は最後に回す
+        arms.sort_by_key(|a| a.0.is_none());
+        for (k, (cond, body)) in arms.iter().enumerate() {
+            match (k, cond) {
+                (0, Some(c)) => out.push_str(&format!("{ind}if {c} {{\n")),
+                (_, Some(c)) => out.push_str(&format!("{ind}}} else if {c} {{\n")),
+                (0, None) => out.push_str(&format!("{ind}{{\n")),
+                (_, None) => out.push_str(&format!("{ind}}} else {{\n")),
+            }
+            for b in body {
+                out.push_str(&format!("{b}\n"));
+            }
+        }
+        out.push_str(&format!("{ind}}}\n"));
+        i = end + 1;
+    }
+    out
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let expanded = expand_go_switch(src);
+    let src = expanded.as_str();
     let func = Regex::new(r"^func\s+(\w+)\((.*?)\)\s*(\([^)]*\)|[\w\.]*)\s*\{$").unwrap();
     let method = Regex::new(r"^func\s+\((\w+)\s+(\*?)(\w+)\)\s+(\w+)\((.*?)\)\s*([\w\.]*)\s*\{$").unwrap();
     let define = Regex::new(r"^(\w+)\s*:=\s*(.+)$").unwrap();
@@ -461,7 +539,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 out.push_str("fn __todo() {\n");
                 continue;
             }
-            let rt = rt.unwrap();
+            let rt = rt.unwrap().replace("&str", "&'static str");
             let r = if rt.is_empty() { String::new() } else { format!(" -> {rt}") };
             out.push_str(&format!("fn {}({}){r} {{\n", &c[1], params.join(", ")));
             stack.push(String::new());
@@ -918,5 +996,19 @@ mod pointer_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn bump(c: &mut Counter, k: i64) {") && s.contains("bump(&mut c, 3)") && s.contains("let mut p = Counter{N: 10};"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::*;
+    #[test]
+    fn switch_becomes_if_chain() {
+        let src = "package main\n\nimport \"fmt\"\n\nfunc grade(n int) string {\n\tswitch {\n\tcase n >= 90:\n\t\treturn \"A\"\n\tdefault:\n\t\treturn \"C\"\n\t}\n}\n\nfunc main() {\n\tswitch 3 {\n\tcase 1, 2:\n\t\tfmt.Println(\"low\")\n\tcase 3:\n\t\tfmt.Println(\"three\")\n\t}\n\tfmt.Println(grade(95))\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "s.go", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("fn grade(n: i64) -> &'static str {") && s.contains("if n >= 90 {") && s.contains("} else if 3 == 3 {"), "{s}");
     }
 }
