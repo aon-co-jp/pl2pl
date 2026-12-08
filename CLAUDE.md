@@ -5951,3 +5951,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-09, js2rust 13)**: `join` の結果は文字列変数として `STRS` に登録する(`.length` はバイト数)。`slice` は範囲外を JS が切り詰めるのに Rust はパニックするので、範囲が配列の長さに収まる前提。*A `join` result is registered in `STRS` as a string variable (`.length` is bytes). `slice` assumes the range fits the array, since JS clamps out-of-range indexes while Rust panics.*
 
 **追記 / Update (2026-12-09, js2rust 14)**: 古い `push` の専用処理を削り、`vecstmt` の枝に一本化した(複数引数に対応するため)。配列を変更する文は `VECS` に入っている変数だけが対象。*The old dedicated `push` handler was removed in favour of the single `vecstmt` branch (to support several arguments). Only variables registered in `VECS` are rewritten.*
+
+**追記 / Update (2026-12-09, go2rust 14)**: `expand_go_switch` は `convert` の先頭で `src` を書き換える(前処理)。`default` は先頭にあっても最後の `else` に回す。Go の `switch` の本体は `break` なしで終わるので、`break` を含む本体は未確認。*`expand_go_switch` rewrites `src` at the start of `convert` (preprocessing). A `default` written first is moved to the final `else`. Go switch bodies end without `break`, so bodies containing `break` are untested.*
