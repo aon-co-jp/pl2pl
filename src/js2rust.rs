@@ -621,7 +621,68 @@ thread_local! {
 
 /// `class C { constructor(..) {..} m(..) {..} }` を Rust の struct + impl にし、クラス以外の行を返す。
 /// 型は推論しない: フィールドと引数は f64、文字列リテラルで初期化したフィールドは String。
+/// クラス本体の `count = 0;`(インスタンスフィールドの宣言)を、コンストラクターの先頭の `this.count = 0;` へ移す。
+/// コンストラクターが無ければ作る。static は触らない。
+fn hoist_class_fields(src: &str) -> String {
+    let head = Regex::new(r"^class\s+\w+(?:\s+extends\s+\w+)?\s*\{$").unwrap();
+    let field = Regex::new(r"^(\w+)\s*=\s*([^{}]+?);?$").unwrap();
+    let ctor = Regex::new(r"^constructor\s*\(.*\)\s*\{$").unwrap();
+    let lines: Vec<&str> = src.lines().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if !head.is_match(lines[i].trim()) {
+            out.push(lines[i].to_string());
+            i += 1;
+            continue;
+        }
+        let (mut depth, mut end) = (0i32, lines.len() - 1);
+        for (k, l) in lines.iter().enumerate().skip(i) {
+            depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            if depth == 0 {
+                end = k;
+                break;
+            }
+        }
+        let mut inits: Vec<String> = Vec::new();
+        let mut body: Vec<String> = Vec::new();
+        let mut d = 1i32;
+        for l in &lines[i + 1..end] {
+            let tl = l.trim();
+            if d == 1 && !tl.starts_with("static") {
+                if let Some(f) = field.captures(tl) {
+                    inits.push(format!("this.{} = {};", &f[1], f[2].trim()));
+                    continue;
+                }
+            }
+            d += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            body.push(l.to_string());
+        }
+        out.push(lines[i].to_string());
+        if inits.is_empty() {
+            out.extend(body);
+        } else if let Some(ci) = body.iter().position(|l| ctor.is_match(l.trim())) {
+            for (k, l) in body.into_iter().enumerate() {
+                out.push(l);
+                if k == ci {
+                    out.extend(inits.iter().cloned());
+                }
+            }
+        } else {
+            out.push("constructor() {".to_string());
+            out.extend(inits.iter().cloned());
+            out.push("}".to_string());
+            out.extend(body);
+        }
+        out.push(lines[end].to_string());
+        i = end + 1;
+    }
+    out.join("\n") + "\n"
+}
+
 fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String) {
+    let hoisted = hoist_class_fields(src);
+    let src = hoisted.as_str();
     let head = Regex::new(r"^class\s+(\w+)(?:\s+extends\s+(\w+))?\s*\{$").unwrap();
     let ctor_re = Regex::new(r"^constructor\s*\((.*)\)\s*\{$").unwrap();
     let meth_re = Regex::new(r"^(?:static\s+|get\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
@@ -1636,5 +1697,19 @@ mod static_field_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("static mut Counter_total: f64 = 0.0;") && s.contains("unsafe { Counter_total += n; }"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod instance_field_tests {
+    use super::*;
+    #[test]
+    fn class_field_declarations_move_into_constructor() {
+        let src = "class C {\n  count = 0;\n  tag = \"a\";\n  inc() {\n    this.count += 1;\n  }\n}\nconst c = new C();\nc.inc();\nconsole.log(c.count);\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "s.js", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("count: f64,") && s.contains("self_.count = 0.0;"), "{s}");
     }
 }
