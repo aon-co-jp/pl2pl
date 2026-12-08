@@ -5951,3 +5951,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts `array.splice(start, count, items...)` (insertion and replacement) to Rust's `splice`; count 0 inserts. Verified against RNode.js (`6 9 8 2|5 7 8`); 209 tests pass. Unsupported: negative start and using the removed elements returned.
 
+
+## 2026-12-09 js2rust: 文字列の slice(-N)
+
+**日本語**: JavaScript の文字列 `s.slice(-5)`(末尾から数える形)を `get(len.saturating_sub(5)..)` に変換。実測: RNode.js の出力と一致(`World llo World ell`)、試験209件成功。制限: 負の数が変数の場合、`slice(a, -b)`、配列の `splice` の負の位置は未対応。
+
+**English**: js2rust converts string `s.slice(-5)` (counting from the end) to `get(len.saturating_sub(5)..)`. Verified against RNode.js (`World llo World ell`); 209 tests pass. Unsupported: negative values held in variables, `slice(a, -b)` and negative positions in array `splice`.
+
