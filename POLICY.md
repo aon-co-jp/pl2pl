@@ -5827,3 +5827,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts `array.splice(start, count)` (removal) to `drain`, clamping to the array length as JS does. Verified against RNode.js (`3 1 4 5|2 4`); 208 tests pass. Unsupported: negative start, the insertion form with 3 or more arguments, and using the returned removed elements.
 
+
+## 2026-12-09 cs2rust: クラスの継承(基底のメンバーを写して平らにする)と文字列を返すメソッド
+
+**日本語**: C# の `class D : B` を、基底クラスのフィールド・メソッド・コンストラクターを派生クラスへ写して変換(`virtual`/`override` は外し、オーバーライドされたメソッドは派生側を採用、`: base(..)` の引数は基底コンストラクターの本体へ代入)。あわせて既存の不具合を修正: 文字列を返すメソッドが `&'static str` を返し `\"a\" + x` を不正な Rust にしていた → `String` を返し `format!` で連結。実測: `dotnet run` と出力一致(`I am Rex Woof`)、試験209件成功(回帰試験1件追加)。制限: 基底型の変数に派生を入れる多態(`Animal a = new Dog()`)・`base.Method()` 呼び出し・複数段より先の抽象クラスの細部は未対応。インターフェースの実装は従来どおり trait。
+
+**English**: cs2rust converts C# `class D : B` by copying the base class's fields, methods and constructor into the derived class (`virtual`/`override` are dropped, overridden methods use the derived version, `: base(..)` arguments are substituted into the base constructor body). Also fixed an existing bug: string-returning methods returned `&'static str` and turned `\"a\" + x` into invalid Rust; they now return `String` and concatenate with `format!`. Verified against `dotnet run` (`I am Rex Woof`); 209 tests pass (one regression test added). Limits: polymorphism through a base-typed variable (`Animal a = new Dog()`), `base.Method()` calls and abstract-class details are unsupported. Interface implementation still becomes a trait.
+
