@@ -6137,3 +6137,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts functions and class methods that return a string concatenation or literal (`return "Hello, " + name + "!";`) to return type `String` with `format!`; before, the `return` was a TODO and the `f64` return type did not match, so it did not build. Verified against RNode.js (`Hello, Ann!|Ann!!`); 210 tests pass. Unsupported: `return` of template literals (backticks) and branches mixing strings and numbers.
 
+
+## 2026-12-09 js2rust: テンプレート文字列を返す return と文字列引数の推定
+
+**日本語**: JavaScript の `return 名前: ${name} ` のようなテンプレート文字列を返す関数・メソッドを `format!` と戻り値 `String` に変換。あわせて、最初の呼び出しで文字列リテラルを渡す引数を `&str` にする(以前は `f64` でビルド不可)。実測: RNode.js の出力と一致(`cart has 8 items|box of width 3`)、試験210件成功。制限: 型の推定は最初の呼び出しだけ(別の呼び出しで型が違うと合わない)、文字列を返さない分岐との混在は未対応。
+
+**English**: js2rust converts functions and methods that return a template literal to `format!` with return type `String`. Parameters that receive a string literal in the first call are now `&str` (they were `f64` and did not build). Verified against RNode.js (`cart has 8 items|box of width 3`); 210 tests pass. Limits: types are inferred from the first call only, and branches mixing string and non-string returns are unsupported.
+
