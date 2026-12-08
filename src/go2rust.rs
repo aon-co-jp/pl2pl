@@ -177,7 +177,7 @@ fn go_ptrs(e: &str) -> String {
 
 /// `strings.ToUpper(s)` などの標準ライブラリの呼び出しを、Rust の文字列メソッドにする(引数に入れ子の括弧が1段まで)。
 fn go_strings(e: &str) -> String {
-    let re = Regex::new(r"\bstrings\.(ToUpper|ToLower|Contains|HasPrefix|HasSuffix|Repeat|TrimSpace|ReplaceAll)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
+    let re = Regex::new(r"\bstrings\.(ToUpper|ToLower|Contains|HasPrefix|HasSuffix|Repeat|TrimSpace|ReplaceAll|Index|Count|TrimPrefix|TrimSuffix)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
     let mut s = e.to_string();
     for _ in 0..3 {
         let n = re
@@ -192,6 +192,10 @@ fn go_strings(e: &str) -> String {
                     ("HasPrefix", 2) => format!("{}.starts_with({})", at(0), at(1)),
                     ("HasSuffix", 2) => format!("{}.ends_with({})", at(0), at(1)),
                     ("Repeat", 2) => format!("{}.repeat(({}) as usize)", at(0), at(1)),
+                    ("Index", 2) => format!("({}.find({}).map(|i| i as i32).unwrap_or(-1))", at(0), at(1)),
+                    ("Count", 2) => format!("({}.matches({}).count() as i32)", at(0), at(1)),
+                    ("TrimPrefix", 2) => format!("{}.strip_prefix({}).unwrap_or({})", at(0), at(1), at(0)),
+                    ("TrimSuffix", 2) => format!("{}.strip_suffix({}).unwrap_or({})", at(0), at(1), at(0)),
                     ("ReplaceAll", 3) => format!("{}.replace({}, {})", at(0), at(1), at(2)),
                     _ => m[0].to_string(),
                 }
