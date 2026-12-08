@@ -6002,3 +6002,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts compound assignments to setters (`a.value += 3;`, also `-=`, `*=`, `/=`) to `a.set_value(a.value() + (3.0));`: read through the getter, then write through the setter, as in JS. Verified against RNode.js (`10|26|50`); 213 tests pass (regression test extended). Limits: whole-line statements only; `a.value++` and mid-expression forms are unsupported.
 
+
+## 2026-12-09 go2rust: 入れ子の構造体
+
+**日本語**: Go の構造体のフィールドに別の構造体を持てるようにした(`A Pt` → `A: Pt`)。位置指定の入れ子リテラル `Seg{Pt{1, 2}, "ab"}` も `Seg{A: Pt{X: 1, Y: 2}, Name: "ab".to_string()}` になり、`Println`・`%v`・`%+v`(入れ子も `{A:{X:1 Y:2} ..}`)が Go と同じ表示になる。内側が Copy でなければ外側も Copy にしない。実測: `go run` と出力一致(`{{1 2} {3 4} ab}|{A:{X:1 Y:2} B:{X:3 Y:4} Name:ab}|5`)、試験214件成功(回帰試験1件追加)。制限: 入れ子は1段のリテラルまで、ポインターのフィールド(`*Pt`)・スライスのフィールドは未対応。
+
+**English**: go2rust now supports struct fields whose type is another struct (`A Pt` becomes `A: Pt`). Positional nested literals `Seg{Pt{1, 2}, "ab"}` become `Seg{A: Pt{X: 1, Y: 2}, Name: "ab".to_string()}`, and `Println`, `%v` and `%+v` (including nested `{A:{X:1 Y:2} ..}`) match Go. An outer struct is not `Copy` if an inner one is not. Verified against `go run` (`{{1 2} {3 4} ab}|{A:{X:1 Y:2} B:{X:3 Y:4} Name:ab}|5`); 214 tests pass (one regression test added). Limits: literals nested one level deep only; pointer (`*Pt`) and slice fields are unsupported.
+
