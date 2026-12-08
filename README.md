@@ -5895,3 +5895,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: Fixed three bugs in go2rust: (1) multi-argument `append(xs, 1, 7)` produced an invalid `push(1, 7)`; it now pushes one by one. (2) `sort.Ints`, `sort.Strings` and `sort.Float64s` were left unconverted; they become `sort()` / `sort_by`. (3) passing a slice to `fmt.Println` did not build; it now prints in Go's `[1 2 5]` form. Verified against `go run` (`[1 2 5 7 9] 5 [a b c]|a|b|c`); 208 tests pass. Unsupported: printing slices of structs, `sort.Slice` and `append(a, b...)`.
 
+
+## 2026-12-09 go2rust: append(a, b...)
+
+**日本語**: Go の `a = append(a, b...)`(スライスを展開して追加)を `extend` に変換。以前は不正な `push(b...)` になっていた。実測: `go run` と出力一致(`[1 2 3 4 5] 5`)、試験208件成功。未対応: `append(x, y...)` で代入先が違う変数、`sort.Slice`。
+
+**English**: go2rust converts `a = append(a, b...)` (spread) to `extend`; it used to emit an invalid `push(b...)`. Verified against `go run` (`[1 2 3 4 5] 5`); 208 tests pass. Unsupported: appends assigned to a different variable, and `sort.Slice`.
+
