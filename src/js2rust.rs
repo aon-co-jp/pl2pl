@@ -517,7 +517,12 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
         };
         return Some(("vec", line));
     }
-    let idx = Regex::new(r"^(\w+)\.indexOf\((.+)\)$").unwrap();
+    let split = Regex::new(r#"^(\w+|"[^"]*")\.split\(\s*("[^"]*")\s*\)$"#).unwrap();
+    if let Some(c) = split.captures(v) {
+        if c[2] != *"\"\"" {
+            return Some(("vec", format!("let mut {name}: Vec<&str> = {}.split({}).collect();\n", &c[1], &c[2])));
+        }
+    }    let idx = Regex::new(r"^(\w+)\.indexOf\((.+)\)$").unwrap();
     if let Some(c) = idx.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
