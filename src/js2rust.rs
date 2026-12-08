@@ -307,7 +307,21 @@ fn desugar_arrows(src: &str) -> String {
 fn expand_one_line_if(src: &str) -> String {
     let re = Regex::new(r"^(\s*)(if\s*\(.*\)|\}?\s*else\s+if\s*\(.*\)|\}?\s*else)\s*\{\s*(.+?)\s*\}\s*$").unwrap();
     let mut out = String::new();
+    let dow = Regex::new(r"^\s*\}\s*while\s*\((.*)\)\s*;?\s*$").unwrap();
     for line in src.lines() {
+        if line.trim() == "do {" {
+            out.push_str("while (true) {
+");
+            continue;
+        }
+        if let Some(c) = dow.captures(line) {
+            out.push_str(&format!("if (!({})) {{
+break;
+}}
+}}
+", &c[1]));
+            continue;
+        }
         if let Some(c) = re.captures(line) {
             let body = &c[3];
             if !body.contains('{') && !body.contains('}') {
@@ -368,7 +382,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let incr = Regex::new(r"^(\w+)(\+\+|--);?$").unwrap();
     let log = Regex::new(r"^console\.log\((.*)\);?$").unwrap();
     let call = Regex::new(r"^\w+\(.*\);?$").unwrap();
-    let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_camel_case_types)]\n");
+    let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_camel_case_types, while_true)]\n");
     // 関数が値を返すか(`return expr` を含むか)を先に調べる
     let mut returns: Vec<String> = Vec::new();
     {
@@ -779,5 +793,23 @@ console.log(u.name, u.age);
 ", "h", &mut rep);
         let code = &out[0].1;
         assert!(code.contains("name: &'static str, age: f64") && code.contains("name: \"ann\""));
+    }
+}
+
+#[cfg(test)]
+mod dowhile_tests {
+    use super::*;
+    #[test]
+    fn do_while_runs_body_first() {
+        let mut rep = Vec::new();
+        let out = convert("let i = 0;
+do {
+  i++;
+} while (i < 3);
+console.log(i);
+", "i", &mut rep);
+        let code = &out[0].1;
+        assert!(code.contains("while true {") && code.contains("break;"));
+        assert!(rep.is_empty());
     }
 }
