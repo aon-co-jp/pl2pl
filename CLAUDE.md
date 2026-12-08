@@ -6123,3 +6123,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts JavaScript `class` (`constructor` and methods) to a Rust `struct` and `impl`, `new C(..)` to `C::new(..)` and `obj.method(..);` to a method-call statement; before, every line was a TODO. Types are inferred: fields and parameters are `f64`; string-literal arguments in the first call site, and fields assigned from them, are `String` (parameters `&str`); methods returning a comparison return `bool`; methods that assign `this.f` take `&mut self`. Verified against RNode.js (`7` and `120|true|125`); 210 tests pass (one regression test added). Limits: only those inference rules (no array, object or boolean fields; calls with differing types are unsupported), and `static`, getters/setters and `extends` are unsupported.
 
+
+## 2026-12-09 js2rust: クラスの真偽値フィールドとフィールドを返すメソッド
+
+**日本語**: JavaScript のクラスで、`this.done = false` のように `true`/`false` で初期化したフィールドを `bool` にし、`return this.フィールド;` だけを返すメソッドの戻り値の型をそのフィールドの型(`bool`/`String`)にした。実測: RNode.js の出力と一致(`false|true 1`)、試験210件成功。制限: 文字列の連結を返すメソッド(`this.title + "!"`)、配列・オブジェクトのフィールド、`extends` は未対応。
+
+**English**: In js2rust classes, fields initialised with `true`/`false` (`this.done = false`) are now `bool`, and a method that only returns `this.field;` takes that field's type (`bool`/`String`). Verified against RNode.js (`false|true 1`); 210 tests pass. Unsupported: methods returning string concatenation (`this.title + "!"`), array and object fields, and `extends`.
+
