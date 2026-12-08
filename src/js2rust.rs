@@ -870,6 +870,8 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         rest = r.replace_all(&rest, format!("{cn}::{mn}(").as_str()).into_owned();
     }
     for s in &setters {
+        let rc = Regex::new(&format!(r"(?m)^(\s*)(\w+)\.{}\s*([+\-*/])=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
+        rest = rc.replace_all(&rest, format!("${{1}}${{2}}.set_{s}(${{2}}.{s}() ${{3}} (${{4}}));").as_str()).into_owned();
         let r = Regex::new(&format!(r"(?m)^(\s*)(\w+)\.{}\s*=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
         rest = r.replace_all(&rest, format!("${{1}}${{2}}.set_{s}(${{3}});").as_str()).into_owned();
     }
@@ -1582,5 +1584,8 @@ mod setter_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn set_value(&mut self, v: f64)") && s.contains("a.set_value(5.0);"), "{s}");
+        let src2 = format!("{src}a.value += 3;\n");
+        let out2 = convert(&src2, "s.js", &mut Vec::new());
+        assert!(out2[0].1.contains("a.set_value(a.value() + (3.0));"), "{}", out2[0].1);
     }
 }
