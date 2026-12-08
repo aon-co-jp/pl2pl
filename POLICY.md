@@ -5712,3 +5712,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, cs2rust 12)**: 機能は「引数」「戻り値」のように対で確認する。片方だけ対応すると、もう片方が黙って TODO の関数になる。*Check features in pairs (parameter and return value); supporting one alone leaves the other as a silent TODO function.*
 
 **追記 / Update (2026-12-08, cs2rust 13)**: 比較用の `dotnet run` の出力は、コンパイラの警告行を除いてから突き合わせる。*When comparing with `dotnet run`, strip compiler warning lines from its output first.*
+
+**追記 / Update (2026-12-08, go2rust 10)**: 型を持つ値(構造体リテラルなど)の変換は、欄の型まで見て確認する。見た目が通っても rustc が弾くことがある。*Check typed values (such as struct literals) down to field types; code that looks fine can still be rejected by rustc.*

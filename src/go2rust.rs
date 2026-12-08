@@ -10,9 +10,21 @@ fn pty(t: &str) -> Option<String> {
         Some(inner) => ty(inner).map(|x| format!("&[{x}]")),
         None => ty(t).map(String::from).or_else(|| {
             let n = t.trim();
+            if IFACES.with(|s| s.borrow().iter().any(|x| x == n)) {
+                return Some(format!("&dyn {n}"));
+            }
             STRUCTS.with(|s| s.borrow().iter().any(|x| x == n)).then(|| n.to_string())
         }),
     }
+}
+
+thread_local! {
+    /// インターフェース名(trait にし、引数の型は `&dyn` にする)。
+    static IFACES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// インターフェース型の引数を持つ関数: (関数名, 引数の位置)。呼び出しで `&` を付ける。
+    static IFACE_PARAMS: std::cell::RefCell<Vec<(String, Vec<usize>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// 構造体の欄の型: (構造体名, 欄名, Go の型)。
+    static SFIELDS: std::cell::RefCell<Vec<(String, String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 thread_local! {
@@ -64,7 +76,46 @@ fn note_slice(n: &str) {
     SLICES.with(|s| s.borrow_mut().push(n.to_string()));
 }
 
+/// 構造体リテラルの整数を float64 の欄では小数にし、インターフェース型の引数へは `&` を付ける。
+fn go_literals(e: &str) -> String {
+    let mut s = e.to_string();
+    for st in STRUCTS.with(|x| x.borrow().clone()) {
+        let r = Regex::new(&format!(r"\b{}\{{([^{{}}]*)\}}", regex::escape(&st))).unwrap();
+        s = r
+            .replace_all(&s, |m: &regex::Captures| {
+                let fields: Vec<String> = split_args(&m[1])
+                    .into_iter()
+                    .map(|f| match f.split_once(':') {
+                        Some((k, v)) => {
+                            let (k, v) = (k.trim(), v.trim());
+                            let is_f64 = SFIELDS.with(|x| x.borrow().iter().any(|(sn, fk, ft)| sn == &st && fk == k && ft == "float64"));
+                            if is_f64 && !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()) { format!("{k}: {v}.0") } else { format!("{k}: {v}") }
+                        }
+                        None => f,
+                    })
+                    .collect();
+                format!("{st}{{{}}}", fields.join(", "))
+            })
+            .into_owned();
+    }
+    for (f, idxs) in IFACE_PARAMS.with(|x| x.borrow().clone()) {
+        let r = Regex::new(&format!(r"\b{}\(([^()]*)\)", regex::escape(&f))).unwrap();
+        s = r
+            .replace_all(&s, |m: &regex::Captures| {
+                let args: Vec<String> = split_args(&m[1])
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, a)| if idxs.contains(&i) && a.chars().all(|c| c.is_alphanumeric() || c == '_') { format!("&{a}") } else { a })
+                    .collect();
+                format!("{f}({})", args.join(", "))
+            })
+            .into_owned();
+    }
+    s
+}
+
 fn expr(e: &str) -> String {
+    let e = &go_literals(e);
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
     let e = lit.replace_all(e, |m: &regex::Captures| {
         format!("vec![{}]", &m[2])
@@ -165,6 +216,39 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         STRUCTS.with(|s| s.borrow_mut().push(b[1].to_string()));
         copy_ok.push((b[1].to_string(), !b[2].contains("string")));
     }
+    IFACES.with(|s| s.borrow_mut().clear());
+    IFACE_PARAMS.with(|s| s.borrow_mut().clear());
+    SFIELDS.with(|s| s.borrow_mut().clear());
+    let iblocks = Regex::new(r"(?s)type\s+(\w+)\s+interface\s*\{(.*?)\n\}").unwrap();
+    let imeth = Regex::new(r"^(\w+)\((.*?)\)\s*([\w\.]*)$").unwrap();
+    let mut ifaces: Vec<(String, Vec<(String, String, String)>)> = Vec::new();
+    for b in iblocks.captures_iter(src) {
+        IFACES.with(|s| s.borrow_mut().push(b[1].to_string()));
+        let ms = b[2].lines().filter_map(|l| imeth.captures(l.trim()).map(|c| (c[1].to_string(), c[2].to_string(), c[3].to_string()))).collect();
+        ifaces.push((b[1].to_string(), ms));
+    }
+    for b in blocks.captures_iter(src) {
+        for l in b[2].lines() {
+            let parts: Vec<&str> = l.split_whitespace().collect();
+            if parts.len() == 2 {
+                SFIELDS.with(|s| s.borrow_mut().push((b[1].to_string(), parts[0].to_string(), parts[1].to_string())));
+            }
+        }
+    }
+    let fsig = Regex::new(r"(?m)^func\s+(\w+)\((.*?)\)").unwrap();
+    for c in fsig.captures_iter(src) {
+        let idxs: Vec<usize> = split_args(&c[2])
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.split_whitespace().nth(1).is_some_and(|t| IFACES.with(|s| s.borrow().iter().any(|x| x == t))))
+            .map(|(i, _)| i)
+            .collect();
+        if !idxs.is_empty() {
+            IFACE_PARAMS.with(|s| s.borrow_mut().push((c[1].to_string(), idxs)));
+        }
+    }
+    let mut in_iface = false;
+    let tiface = Regex::new(r"^type\s+(\w+)\s+interface\s*\{$").unwrap();
     let mut in_struct = false;
     let tstruct = Regex::new(r"^type\s+(\w+)\s+struct\s*\{$").unwrap();
     let sfield = Regex::new(r"^(\w+)\s+(\w+)$").unwrap();
@@ -176,6 +260,39 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         };
         if l.is_empty() {
             out.push('\n');
+            continue;
+        }
+        if in_iface {
+            if l == "}" {
+                in_iface = false;
+                out.push_str("}\n");
+            } else if let Some(c) = imeth.captures(l) {
+                let mut ps = Vec::new();
+                let mut ok = true;
+                for p in split_args(&c[2]) {
+                    let parts: Vec<&str> = p.split_whitespace().collect();
+                    match (parts.len() == 2, parts.get(1).and_then(|t| pty(t))) {
+                        (true, Some(t)) => ps.push(format!("{}: {t}", parts[0])),
+                        _ => ok = false,
+                    }
+                }
+                let rt = if c[3].trim().is_empty() { Some(String::new()) } else { pty(c[3].trim()) };
+                match (ok, rt) {
+                    (true, Some(rt)) => {
+                        let r = if rt.is_empty() { String::new() } else { format!(" -> {rt}") };
+                        let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
+                        out.push_str(&format!("fn {}(&self{sep}){r};\n", &c[1]));
+                    }
+                    _ => todo(rep, &mut out, "対応外のインターフェースのメソッド"),
+                }
+            } else {
+                todo(rep, &mut out, "対応外のインターフェースの行");
+            }
+            continue;
+        }
+        if let Some(c) = tiface.captures(l) {
+            out.push_str(&format!("trait {} {{\n", &c[1]));
+            in_iface = true;
             continue;
         }
         if in_struct {
@@ -565,6 +682,33 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         todo(rep, &mut out, "対応外の文");
     }
+    // Go のインターフェースは構造的に満たされる。必要な名前のメソッドを(値レシーバーで)すべて持つ構造体に `impl Trait for 構造体` を出す
+    for (iname, methods) in &ifaces {
+        for st in STRUCTS.with(|x| x.borrow().clone()) {
+            let mre = Regex::new(&format!(r"(?m)^func\s+\(\w+\s+(\*?){}\)\s+(\w+)\(", regex::escape(&st))).unwrap();
+            let have: Vec<(String, bool)> = mre.captures_iter(src).map(|c| (c[2].to_string(), c[1].is_empty())).collect();
+            if methods.is_empty() || !methods.iter().all(|(m, _, _)| have.iter().any(|(h, byval)| h == m && *byval)) {
+                continue;
+            }
+            out.push_str(&format!("impl {iname} for {st} {{\n"));
+            for (m, params, ret) in methods {
+                let mut ps = Vec::new();
+                let mut names = Vec::new();
+                for (k, p) in split_args(params).iter().enumerate() {
+                    let parts: Vec<&str> = p.split_whitespace().collect();
+                    if let Some(t) = parts.get(1).and_then(|t| pty(t)) {
+                        ps.push(format!("p{k}: {t}"));
+                        names.push(format!("p{k}"));
+                    }
+                }
+                let r = if ret.trim().is_empty() { String::new() } else { format!(" -> {}", pty(ret.trim()).unwrap_or_default()) };
+                let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
+                let args = if names.is_empty() { String::new() } else { format!(", {}", names.join(", ")) };
+                out.push_str(&format!("fn {m}(&self{sep}){r} {{ {st}::{m}(self{args}) }}\n"));
+            }
+            out.push_str("}\n");
+        }
+    }
     let rname = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".go").to_string() + ".rs";
     vec![(rname, out)]
 }
@@ -658,5 +802,22 @@ mod map_tests {
         let mut rep = Vec::new();
         convert("package main\nfunc main() {\n\tm := map[string]int{\"a\": 1}\n\tfor k, v := range m {\n\t}\n}\n", "f.go", &mut rep);
         assert_eq!(rep.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod iface_tests {
+    use super::*;
+    #[test]
+    fn interface_becomes_trait() {
+        let src = "package main\n\nimport \"fmt\"\n\ntype Shape interface {\n\tArea() float64\n}\n\ntype Rect struct {\n\tW float64\n\tH float64\n}\n\nfunc (r Rect) Area() float64 {\n\treturn r.W * r.H\n}\n\nfunc total(a Shape, b Shape) float64 {\n\treturn a.Area() + b.Area()\n}\n\nfunc main() {\n\tr := Rect{W: 2, H: 3}\n\tfmt.Println(total(r, r))\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "x.go", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("trait Shape {\nfn Area(&self) -> f64;\n}"));
+        assert!(s.contains("fn total(a: &dyn Shape, b: &dyn Shape) -> f64 {"));
+        assert!(s.contains("total(&r, &r)") && s.contains("Rect{W: 2.0, H: 3.0}"));
+        assert!(s.contains("impl Shape for Rect {"));
     }
 }
