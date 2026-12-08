@@ -423,7 +423,10 @@ fn expr(e: &str) -> String {
         .replace(".Contains(", ".contains(")
         .replace(".StartsWith(", ".starts_with(")
         .replace(".EndsWith(", ".ends_with(");
-    let ix = Regex::new(r"\b(\w+)\[([^\[\]]+)\]").unwrap();
+    let e = Regex::new(r"\b(\w+)\.IndexOf\(([^()]*)\)").unwrap().replace_all(&e, "($1.find($2).map(|i| i as i32).unwrap_or(-1))").into_owned();
+    let e = Regex::new(r"\b(\w+)\.Substring\(([^(),]+),\s*([^(),]+)\)").unwrap().replace_all(&e, "$1.get(($2) as usize..(($2) + ($3)) as usize).unwrap_or_default()").into_owned();
+    let e = Regex::new(r"\b(\w+)\.Substring\(([^(),]+)\)").unwrap().replace_all(&e, "$1.get(($2) as usize..).unwrap_or_default()").into_owned();
+    let e = e.replace(".Replace(", ".replace(");    let ix = Regex::new(r"\b(\w+)\[([^\[\]]+)\]").unwrap();
     let e = ix.replace_all(&e, "$1[($2) as usize]").into_owned();
     let mut e = e;
     for n in VECS.with(|v| v.borrow().clone()) {
