@@ -483,6 +483,13 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
         };
         return Some(("vec", line));
     }
+    let inc = Regex::new(r"^(\w+)\.includes\((.+)\)$").unwrap();
+    if let Some(c) = inc.captures(v) {
+        if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
+            return None;
+        }
+        return Some(("bool", format!("let mut {name}: bool = {}.contains(&({}));\n", &c[1], expr(&c[2]))));
+    }
     let sev = Regex::new(r"^(\w+)\.(some|every)\(\s*(\w+)\s*=>\s*(.+)\)$").unwrap();
     if let Some(c) = sev.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
@@ -793,6 +800,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
+        let sort = Regex::new(r"^(\w+)\.sort\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>\s*(\w+)\s*-\s*(\w+)\s*\)\s*;?$").unwrap();
+        if let Some(c) = sort.captures(l).filter(|c| VECS.with(|x| x.borrow().iter().any(|n| n == &c[1]))) {
+            let (p, q) = (&c[2], &c[3]);
+            if &c[4] == p && &c[5] == q {
+                out.push_str(&format!("{}.sort_by(|{p}, {q}| {p}.partial_cmp({q}).unwrap());\n", &c[1]));
+                continue;
+            }
+            if &c[4] == q && &c[5] == p {
+                out.push_str(&format!("{}.sort_by(|{p}, {q}| {q}.partial_cmp({p}).unwrap());\n", &c[1]));
+                continue;
+            }
+        }
         if call.is_match(l) {
             out.push_str(&format!("{};\n", expr(l.trim_end_matches(';'))));
             continue;
@@ -1028,5 +1047,18 @@ mod foreach_tests {
         let code = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(code.contains(".any(|x| x > 2.0)") && code.contains(".all(|x| x > 2.0)") && code.matches("for x in a.iter().copied()").count() == 2, "{code}");
+    }
+}
+
+#[cfg(test)]
+mod sort_tests {
+    use super::*;
+    #[test]
+    fn sort_and_includes() {
+        let mut rep = Vec::new();
+        let out = convert("const a = [3, 1, 2];\na.sort((p, q) => p - q);\nconst h = a.includes(2);\na.sort((p, q) => q - p);\nconsole.log(a[0], h);\n", "s", &mut rep);
+        let code = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(code.contains("a.sort_by(|p, q| p.partial_cmp(q).unwrap());") && code.contains("a.sort_by(|p, q| q.partial_cmp(p).unwrap());") && code.contains("a.contains(&(2.0))"), "{code}");
     }
 }
