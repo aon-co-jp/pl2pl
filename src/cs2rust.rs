@@ -241,6 +241,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if matches!(&c[1], "double" | "float") {
                 note_float(&c[2]);
             }
+            if c.get(3).is_some_and(|m| m.as_str().contains("new ") || m.as_str().contains('[')) {
+                todo(rep, &mut out, "対応外の初期化(new・配列)");
+                continue;
+            }
             let init = c.get(3).map(|m| expr(m.as_str()));
             match (t, init) {
                 (Some(t), Some(i)) => out.push_str(&format!("let mut {}: {t} = {i};\n", &c[2])),
@@ -310,7 +314,7 @@ mod tests {
     #[test]
     fn unsupported_is_reported() {
         let mut rep = Vec::new();
-        convert("class P { static void Main() { var l = new List<int>(); } }\n", "b.cs", &mut rep);
+        convert("class P\n{\n    static void Main()\n    {\n        var l = new List<int>();\n    }\n}\n", "b.cs", &mut rep);
         assert!(!rep.is_empty());
     }
 }
