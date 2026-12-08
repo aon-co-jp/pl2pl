@@ -675,7 +675,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                     if let Some(a) = this_assign.captures(b) {
                         if !fields.iter().any(|f| f.0 == a[1]) {
                             let from_str_param = pnames.iter().position(|p| *p == a[2]).is_some_and(|k| str_params.get(k).copied().unwrap_or(false));
-                            let ty = if a[2].trim() == "[]" { "Vec<f64>" } else if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else if &a[2] == "true" || &a[2] == "false" { "bool" } else { "f64" };
+                            let ty = if a[2].trim() == "[]" || Regex::new(r"^\[[\d\s,\.\-]+\]$").unwrap().is_match(a[2].trim()) { "Vec<f64>" } else if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else if &a[2] == "true" || &a[2] == "false" { "bool" } else { "f64" };
                             fields.push((a[1].to_string(), ty));
                         }
                     }
@@ -781,7 +781,17 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         let init: Vec<String> = fields.iter().map(|(f, t)| format!("{f}: {}", match *t { "String" => "String::new()", "bool" => "false", "Vec<f64>" => "Vec::new()", _ => "0.0" })).collect();
         JS_VEC_FIELDS.with(|v| *v.borrow_mut() = fields.iter().filter(|f| f.1 == "Vec<f64>").map(|f| format!("self.{}", f.0)).collect());
         if let Some((params, body)) = &ctor {
-            let body_no_init: Vec<String> = body.iter().filter(|b| !Regex::new(r"^this\.\w+\s*=\s*\[\];?$").unwrap().is_match(b)).cloned().collect();
+            let arr_init = Regex::new(r"^this\.(\w+)\s*=\s*\[([\d\s,\.\-]*)\];?$").unwrap();
+            let mut array_lines: Vec<String> = Vec::new();
+            for b in body.iter() {
+                if let Some(a) = arr_init.captures(b) {
+                    if !a[2].trim().is_empty() {
+                        let elems: Vec<String> = split_args(&a[2], ',').iter().map(|e| expr(e)).collect();
+                        array_lines.push(format!("self_.{} = vec![{}];", &a[1], elems.join(", ")));
+                    }
+                }
+            }
+            let body_no_init: Vec<String> = body.iter().filter(|b| !arr_init.is_match(b)).cloned().collect();
             let js = format!("function new_({params}) {{\n{}\n}}\n", body_no_init.join("\n").replace("this.", "self_."));
             let mut sub = Vec::new();
             let g = convert(&js, name, &mut sub).into_iter().next().map(|x| x.1).unwrap_or_default();
@@ -802,7 +812,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             }
             let f = f.replacen(") {", &format!(") -> {cname} {{\nlet mut self_ = {cname} {{ {} }};", init.join(", ")), 1);
             let cut = f.rfind('}').unwrap_or(f.len());
-            rust.push_str(&format!("{}\nself_\n}}\n", &f[..cut]));
+            rust.push_str(&format!("{}\n{}\nself_\n}}\n", &f[..cut], array_lines.join("\n")));
         } else {
             rust.push_str(&format!("fn new() -> {cname} {{\n{cname} {{ {} }}\n}}\n", init.join(", ")));
         }
