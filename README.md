@@ -6110,3 +6110,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts `a.value++`, `a.value--`, `--a.value` and `++a.value` on setters to `a.set_value(a.value() + 1.0);` (`- 1.0`). They used to stay as TODOs with three report items. Verified against RNode.js (`22|82`), zero report items, 214 tests pass (regression test extended). Limits: whole-line statements only; `a.value++` inside an expression (which yields the old value in JS) is unsupported.
 
+
+## 2026-12-09 go2rust: 構造体のスライスのフィールド
+
+**日本語**: Go の構造体の `Items []int`(`int`・`int64`・`float64`・`bool`)を `Items: Vec<i64>` にし、`b.Items = append(b.Items, 3)`・`len(b.Items)`・`for _, v := range b.Items`・`b.Items[0]`・表示(`{x [1 2 3]}`、`%+v` も)を変換する。スライスを持つ構造体は `Copy` にしない。実測: `go run` と出力一致(`3 6 1|{x [1 2 3]}`)、試験215件成功(回帰試験1件追加)。制限: 文字列のスライスのフィールド、スライスの初期リテラルでの整数→小数の補正(`[]float64{1}`)、ポインターのフィールドは未対応。
+
+**English**: go2rust turns struct fields like `Items []int` (`int`, `int64`, `float64`, `bool`) into `Items: Vec<i64>` and converts `b.Items = append(b.Items, 3)`, `len(b.Items)`, `for _, v := range b.Items`, `b.Items[0]` and printing (`{x [1 2 3]}`, also `%+v`). Structs holding slices are not `Copy`. Verified against `go run` (`3 6 1|{x [1 2 3]}`); 215 tests pass (one regression test added). Limits: string slice fields, int-to-float fixes inside slice literals (`[]float64{1}`) and pointer fields are unsupported.
+
