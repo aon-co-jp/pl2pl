@@ -729,6 +729,18 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             if f.contains("-> f64") && Regex::new(r"return [^;]*(==|!=|<=|>=|[^-]>|<|&&|\|\|)[^;]*;").unwrap().is_match(&f) {
                 f = f.replacen("-> f64", "-> bool", 1);
             }
+            {
+                let cat = Regex::new(r#"(?m)^return (.*"[^"]*".*\+.*|.*\+.*"[^"]*".*);$"#).unwrap();
+                if f.contains("-> f64") && cat.is_match(&f) {
+                    f = cat
+                        .replace_all(&f, |c: &regex::Captures| {
+                            let parts = split_args(&c[1], '+');
+                            format!("return format!(\"{}\", {});", "{}".repeat(parts.len()), parts.join(", "))
+                        })
+                        .into_owned()
+                        .replacen("-> f64", "-> String", 1);
+                }
+            }
             if let Some(rf) = Regex::new(r"return self\.(\w+);").unwrap().captures(&f).map(|c| c[1].to_string()) {
                 match fields.iter().find(|x| x.0 == rf).map(|x| x.1) {
                     Some("bool") => f = f.replacen("-> f64", "-> bool", 1),
@@ -767,6 +779,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     out.push_str(&class_rust);
     // 関数が値を返すか(`return expr` を含むか)を先に調べる
     let mut returns: Vec<String> = Vec::new();
+    let mut str_returns: Vec<String> = Vec::new();
     {
         let mut cur: Option<String> = None;
         for raw in src.lines() {
@@ -777,6 +790,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if let Some(f) = &cur {
                 if l.starts_with("return ") {
                     returns.push(f.clone());
+                    if l.contains('"') && !l.contains('`') {
+                        str_returns.push(f.clone());
+                    }
                 }
             }
         }
@@ -857,7 +873,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     }
                 })
                 .collect();
-            let r = if returns.contains(&c[1].to_string()) { " -> f64" } else { "" };
+            let r = if str_returns.contains(&c[1].to_string()) { " -> String" } else if returns.contains(&c[1].to_string()) { " -> f64" } else { "" };
             let fname = if &c[1] == "main" { "main_js" } else { &c[1] };
             out.push_str(&format!("fn {fname}({}){r} {{\n", ps.join(", ")));
             stack.push(String::new());
@@ -977,6 +993,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let r = r.trim().trim_end_matches(';').trim();
             if r.is_empty() {
                 out.push_str("return;\n");
+            } else if r.contains('"') && !r.contains('`') && !r.contains('\'') {
+                let parts = split_args(r, '+');
+                if parts.len() == 1 {
+                    out.push_str(&format!("return {}.to_string();\n", expr(r)));
+                } else {
+                    let vals: Vec<String> = parts.iter().map(|p| expr(p)).collect();
+                    out.push_str(&format!("return format!(\"{}\", {});\n", "{}".repeat(parts.len()), vals.join(", ")));
+                }
             } else if r.contains('"') || r.contains('\'') || r.contains('`') {
                 todo(rep, &mut out, "文字列を返す return");
             } else {
