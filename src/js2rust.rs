@@ -718,8 +718,25 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                     ctor = bc.clone();
                 }
                 let own_names: Vec<String> = methods.iter().map(|m| m.0.clone()).collect();
-                let mut nm: Vec<(String, String, Vec<String>)> = bm.into_iter().filter(|m| !own_names.contains(&m.0)).collect();
-                nm.extend(methods.clone());
+                let mut nm: Vec<(String, String, Vec<String>)> = Vec::new();
+                for m in &bm {
+                    if !own_names.contains(&m.0) {
+                        nm.push(m.clone());
+                    } else if methods.iter().any(|om| om.2.iter().any(|l| l.contains(&format!("super.{}(", m.0)))) {
+                        nm.push((format!("base_{}", m.0), m.1.clone(), m.2.clone()));
+                    }
+                }
+                for m in &methods {
+                    let body: Vec<String> = m.2.iter().map(|l| Regex::new(r"\bsuper\.(\w+)\(").unwrap().replace_all(l, "this.base_${1}(").into_owned()).collect();
+                    nm.push((m.0.clone(), m.1.clone(), body));
+                }
+                for m in &nm {
+                    JS_METHODS.with(|x| {
+                        if !x.borrow().contains(&m.0) {
+                            x.borrow_mut().push(m.0.clone());
+                        }
+                    });
+                }
                 methods = nm;
             }
         }

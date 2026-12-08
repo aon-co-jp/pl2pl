@@ -6151,3 +6151,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts `class B extends A` with `super(..)` by copying the base class's fields and methods into the derived class (overrides use the derived version, `super(a)` expands to the base constructor body, and fields coming from string arguments become `String`). Verified against RNode.js (`2 2 2`); 211 tests pass (one regression test added). Unsupported: `super.method()`, polymorphism through base-typed variables, `static` and getters/setters.
 
+
+## 2026-12-09 js2rust: super.method()
+
+**日本語**: JavaScript の `super.area()`(オーバーライドの中から基底の実装を呼ぶ)に対応。基底のメソッドを `base_area` の名前で派生側に残し、`super.area(` を `self.base_area(` に置き換える。実測: RNode.js の出力と一致(`18`)、試験211件成功。制限: 基底型の変数を通した多態、`static`・getter/setter、配列フィールドは未対応。
+
+**English**: js2rust supports `super.area()` (calling the base implementation from an override): the base method is kept in the derived class as `base_area` and `super.area(` becomes `self.base_area(`. Verified against RNode.js (`18`); 211 tests pass. Unsupported: polymorphism through base-typed variables, `static`, getters/setters and array fields.
+
