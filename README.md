@@ -5979,3 +5979,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust converts C# `foreach (var kv in dict)` with `kv.Key`/`kv.Value` (it used to leave `dict.iter().copied()` and not build): entries are cloned into tuples and `.Key`/`.Value` become `.0`/`.1`. Verified against `dotnet run` (`8 2 True 6`); 209 tests pass. Limits: iteration order differs from C#'s insertion order (HashMap; order-independent code like sums matches), and explicit `KeyValuePair` types and `.Keys`/`.Values` enumeration are unsupported.
 
+
+## 2026-12-09 cs2rust: Dictionary の .Keys/.Values と文字列の .Length
+
+**日本語**: C# の `foreach (var k in dict.Keys)`・`dict.Values` を `keys().cloned()`・`values().cloned()` に変換。あわせて、型が分からない変数の `.Length`(ループ変数など)が Rust のフィールド参照のまま残りビルド不可だった不具合を、`(x.len() as i32)` にして修正。実測: `dotnet run` と出力一致(`10 2`)、試験209件成功。制限: 反復順は C# と異なる、`.Length` はバイト数(非 ASCII は C# の UTF-16 と異なる)。
+
+**English**: cs2rust converts `foreach (var k in dict.Keys)` / `dict.Values` to `keys().cloned()` / `values().cloned()`. Also fixed `.Length` on variables of unknown type (such as loop variables), which stayed as a field access and did not build; it is now `(x.len() as i32)`. Verified against `dotnet run` (`10 2`); 209 tests pass. Limits: iteration order differs from C#, and `.Length` counts bytes (differs from C# UTF-16 for non-ASCII text).
+
