@@ -5702,3 +5702,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, js2rust 7)**: 機能を広げて古い「未対応」の試験が失敗したら、試験の例をまだ未対応の別の入力に差し替える(試験を消さない)。*When widening a feature makes an old "unsupported" test fail, swap its input for something still unsupported; do not delete the test.*
 
 **追記 / Update (2026-12-08, js2rust 8)**: 前処理で構文を書き換える場合は、書き換え後に意味が変わる入力(`continue` など)を制限として文書に書く。*When a syntax is rewritten in preprocessing, document inputs whose meaning would change (such as `continue`) as limits.*
+
+**追記 / Update (2026-12-08, js2rust 9)**: 変換できない形は、書き換えずに元の行を残して TODO とレポートにする(部分的に直して意味が変わるより安全)。*Forms that cannot be converted keep their original lines as TODO with a report, rather than being half-rewritten and changing meaning.*

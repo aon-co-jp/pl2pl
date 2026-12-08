@@ -5921,3 +5921,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, js2rust 7)**: オブジェクトの文字列欄は `&'static str`。文字列を後から別の動的な値へ再代入する形は未対応。Python 経由で Rust のソースを書き換えるとエスケープ(`\'` など)が欠けるので、必ず `cargo build` で確認する。*String object fields are `&'static str`; reassigning them to dynamic values is unsupported. Edits through Python can drop escapes such as `\'`; always confirm with `cargo build`.*
 
 **追記 / Update (2026-12-08, js2rust 8)**: do-while は `expand_one_line_if` の前処理で書き換える(本体に `continue` があるものは未対応)。次の候補は `switch`。*do-while is rewritten in the `expand_one_line_if` preprocessing (bodies with `continue` unsupported). `switch` is next.*
+
+**追記 / Update (2026-12-08, js2rust 9)**: switch は `expand_switch`(前処理、`convert` の先頭)で if 連鎖に直す。比較は `===` の文字列で作り、後段の `expr` が `==` にする。*switch is rewritten by `expand_switch` (preprocessing at the start of `convert`) into an if chain; comparisons are built with `===` and turned into `==` by `expr`.*
