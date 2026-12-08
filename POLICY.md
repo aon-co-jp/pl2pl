@@ -5692,3 +5692,7 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **引っ越し可能な再開メッセージ / Portable resume message**
 - 日本語: 前の続きです。`F:\runo\PORTING.md` 末尾「serde_json の脆弱性通知」を読み、手元クローン(未コミット変更なし)から順に serde_json を 1.0.157 以上へ更新して `cargo test`・push し、その後 RJSON の serde_json 依存除去と各リポジトリの移行を進めてください。未コミット変更・遅れたクローンは触らない。実測してから完了、秘密は書かない、新RESTなし、返答は日本語のみ。
 - English: Continuing. Read "serde_json の脆弱性通知" at the end of `F:\runo\PORTING.md`; bump serde_json to 1.0.157+ in clean local clones first (test, push), then remove RJSON's serde_json dependency and migrate repositories. Leave dirty or lagging clones alone. Verify before done, no secrets, no new REST, reply in Japanese.
+
+## 2026-12-08 変換結果の確認ルール / Rule for checking converted output
+**日本語**: 変換器の新機能は、必ず元の言語の本物の処理系(`go run` など)と出力を比べて確認してから「対応」と書く。未対応の文は黙って捨てず TODO とレポートに残す。ただし TODO があっても結果が違うまま通る場合があるので、レポートの確認を利用者に求める。
+**English**: A new converter feature is declared supported only after its output is compared with the real toolchain of the source language (such as `go run`). Unsupported statements are never dropped silently: they stay as TODO and in the report, but because the result can still differ, users must read the report.
