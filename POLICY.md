@@ -5708,3 +5708,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, cs2rust 10)**: 見たことのない構文の見本を作ったら、まず変換して、行が黙って消えていないか(TODO もなく出力から無くなっていないか)を確認する。*When trying a new syntax sample, first check that no line vanished from the output without a TODO.*
 
 **追記 / Update (2026-12-08, cs2rust 11)**: 名前だけで変換する規則(`.Add(` を `push` にするなど)は、受け手の型を確かめてから適用する。*Name-only rewrite rules (such as `.Add(` to `push`) must check the receiver's type first.*
+
+**追記 / Update (2026-12-08, cs2rust 12)**: 機能は「引数」「戻り値」のように対で確認する。片方だけ対応すると、もう片方が黙って TODO の関数になる。*Check features in pairs (parameter and return value); supporting one alone leaves the other as a silent TODO function.*
