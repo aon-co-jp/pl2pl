@@ -465,6 +465,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut in_iface = false;
     let tiface = Regex::new(r"^type\s+(\w+)\s+interface\s*\{$").unwrap();
     let mut in_struct = false;
+    let mut cur_struct: (String, Vec<String>) = (String::new(), Vec::new());
     let tstruct = Regex::new(r"^type\s+(\w+)\s+struct\s*\{$").unwrap();
     let sfield = Regex::new(r"^(\w+)\s+(\w+)$").unwrap();
     for (i, raw) in src.lines().enumerate() {
@@ -514,7 +515,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if l == "}" {
                 in_struct = false;
                 out.push_str("}\n");
+                // `fmt.Println(p)` / `%v` と同じ `{a b c}` の形で表示できるようにする
+                let (sn, sf) = std::mem::take(&mut cur_struct);
+                if !sn.is_empty() {
+                    let fmt_str = format!("{{{{{}}}}}", vec!["{}"; sf.len()].join(" "));
+                    let args: Vec<String> = sf.iter().map(|f| format!("self.{f}")).collect();
+                    let body = if sf.is_empty() { "write!(f, \"{{}}\")".to_string() } else { format!("write!(f, \"{fmt_str}\", {})", args.join(", ")) };
+                    out.push_str(&format!("impl std::fmt::Display for {sn} {{\nfn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {{\n{body}\n}}\n}}\n"));
+                }
             } else if let Some(c) = sfield.captures(l) {
+                cur_struct.1.push(c[1].to_string());
                 match ty(&c[2]) {
                     Some("&str") => out.push_str(&format!("    {}: String,\n", &c[1])),
                     Some(t) => out.push_str(&format!("    {}: {t},\n", &c[1])),
@@ -529,6 +539,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let copy = copy_ok.iter().any(|(n, ok)| n == &c[1] && *ok);
             let d = if copy { "Clone, Copy, Debug" } else { "Clone, Debug" };
             out.push_str(&format!("#[derive({d})]\nstruct {} {{\n", &c[1]));
+            cur_struct = (c[1].to_string(), Vec::new());
             in_struct = true;
             continue;
         }
