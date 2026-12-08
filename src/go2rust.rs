@@ -676,6 +676,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             stack.push(String::new());
             continue;
         }
+        if let Some(c) = Regex::new(r"^for\s+(\w+)\s*:=\s*range\s+(\w+)\s*\{$").unwrap().captures(l) {
+            let (k, s) = (&c[1], &c[2]);
+            if map_zero(s).is_some() {
+                out.push_str(&format!("for {k} in {s}.keys().cloned() {{\n"));
+            } else if s.chars().all(|ch| ch.is_ascii_digit()) {
+                out.push_str(&format!("for {k} in 0..{s} {{\n"));
+            } else {
+                out.push_str(&format!("for {k} in 0..({s}.len() as i64) {{\n"));
+            }
+            stack.push(String::new());
+            continue;
+        }
         if let Some(rest) = l.strip_prefix("for ") {
             if let Some(cond) = rest.strip_suffix('{') {
                 if !cond.contains(":=") && !cond.contains("range") {
