@@ -6140,3 +6140,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust moves field declarations in a class body (`count = 0;` outside the constructor) to the start of the constructor as `this.count = 0;` before converting (creating a constructor when none exists; `static` is left alone). Before, they were only reported and the fields were lost. Verified against RNode.js (`4 4`); 217 tests pass (one regression test added). Limits: initialisers containing braces (objects, functions) and `#private` fields are unsupported.
 
+
+## 2026-12-09 js2rust: #private フィールド
+
+**日本語**: クラスの `#n = 1;`・`this.#n` を `priv_n` という名前のフィールドとして変換する(`#label = "k";` のような文字列の private も同様)。以前は `#` を解釈できず変換に失敗していた。実測: RNode.js の出力と一致(`5`)、試験218件成功(回帰試験1件追加)。制限: `#private` のメソッド(`#helper() {}`)と `#x in obj` は未対応。クラス外の `#` を含む文字列は、行頭が `#名前` または `this.#名前` の形のときだけ書き換える。
+
+**English**: js2rust converts class `#n = 1;` and `this.#n` into a field named `priv_n` (string privates such as `#label = "k";` too). Before, `#` was not understood and conversion failed. Verified against RNode.js (`5`); 218 tests pass (one regression test added). Limits: `#private` methods (`#helper() {}`) and `#x in obj` are unsupported. Only line-leading `#name` and `this.#name` are rewritten, so `#` inside strings is left alone.
+
