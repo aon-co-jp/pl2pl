@@ -5722,3 +5722,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, go2rust 13)**: 元の言語の「参照の共有」は、Rust の所有権では再現できない。再現できない書き方は、黙って値に変えず、制限として文書に書く。*Shared references in the source language cannot be reproduced under Rust ownership; document such cases as limits instead of silently turning them into values.*
 
 **追記 / Update (2026-12-08, cs2rust 14)**: 再帰的に自分を呼ぶ変換器では、グローバルな状態(thread_local)を、再帰の呼び出しが消していないか確認する。*In converters that call themselves recursively, check that recursive calls do not wipe shared thread-local state.*
+
+**追記 / Update (2026-12-09, js2rust 10)**: 時刻は日本時間(JST)で見る。この PC の `date` は JST を表示する(`TZ=Asia/Tokyo` を付けると UTC に見えるので付けない)。定期実行の期限(2026-12-09 18:00 JST)は、`date` の表示そのままで判断する。*Judge time in JST. This PC's `date` already prints JST (adding `TZ=Asia/Tokyo` makes it look like UTC, so do not). Compare the 2026-12-09 18:00 JST deadline directly with `date` output.*

@@ -5941,3 +5941,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, go2rust 13)**: `go_ptrs` が `&Name{` を値に、`(` や `,` の後の `&x` を `&mut x` にする。ポインターのエイリアス(同じ実体を2つの変数が指す)は再現できない。*`go_ptrs` turns `&Name{` into a value and `&x` after `(` or `,` into `&mut x`. Pointer aliasing (two variables sharing one object) is not reproduced.*
 
 **追記 / Update (2026-12-08, cs2rust 14)**: メソッド変換は一時クラス `__W` で `convert` を再帰呼び出しするので、`IFACES` はインターフェースを含む入力のときだけ作り直す(再帰の呼び出しで消さない)。`CTORS` はコンストラクターの引数の型を覚える。*Method conversion recurses through the temporary class `__W`, so `IFACES` is rebuilt only for input that has interfaces (never cleared by the recursive call). `CTORS` remembers constructor parameter types.*
+
+**追記 / Update (2026-12-09, js2rust 10)**: `array_call` が `decl` の枝で配列のメソッドを扱う。受け手が `VECS` にある変数のときだけ。結果の配列も `note_vec` で配列変数として覚える。*`array_call` handles array methods in the `decl` branch, only when the receiver is in `VECS`; the resulting array is registered with `note_vec` as an array variable.*
