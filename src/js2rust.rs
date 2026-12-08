@@ -86,30 +86,53 @@ fn note_vec(n: &str) {
     VECS.with(|v| v.borrow_mut().push(n.to_string()));
 }
 
+/// `Math.fn(args)` を、括弧の対応を見ながら Rust のメソッド呼び出しに直す(引数の中の呼び出しも可)。
+fn rewrite_math(s: &str) -> String {
+    let names = ["sqrt", "abs", "floor", "ceil", "pow", "max", "min"];
+    let mut cur = s.to_string();
+    for _ in 0..8 {
+        let Some(pos) = cur.find("Math.") else { break };
+        let rest = &cur[pos + 5..];
+        let Some(fname) = names.iter().find(|n| rest.starts_with(&format!("{n}("))) else { break };
+        let open = pos + 5 + fname.len();
+        let bytes: Vec<char> = cur[open..].chars().collect();
+        let mut depth = 0i32;
+        let mut end = None;
+        for (k, ch) in bytes.iter().enumerate() {
+            if *ch == '(' {
+                depth += 1;
+            } else if *ch == ')' {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(k);
+                    break;
+                }
+            }
+        }
+        let Some(end) = end else { break };
+        let inner: String = bytes[1..end].iter().collect();
+        let after: String = bytes[end + 1..].iter().collect();
+        let a = split_args(&rewrite_math(&inner), ',');
+        let repl = match (*fname, a.len()) {
+            ("sqrt", 1) => format!("(({}) as f64).sqrt()", a[0]),
+            ("abs", 1) => format!("(({}) as f64).abs()", a[0]),
+            ("floor", 1) => format!("(({}) as f64).floor()", a[0]),
+            ("ceil", 1) => format!("(({}) as f64).ceil()", a[0]),
+            ("pow", 2) => format!("(({}) as f64).powf({})", a[0], a[1]),
+            ("max", 2) => format!("(({}) as f64).max({})", a[0], a[1]),
+            ("min", 2) => format!("(({}) as f64).min({})", a[0], a[1]),
+            _ => break,
+        };
+        cur = format!("{}{}{}", &cur[..pos], repl, after);
+    }
+    cur
+}
+
 fn expr(e: &str) -> String {
     let e = &array_syntax(e);
-    let math = Regex::new(r"Math\.(sqrt|abs|floor|ceil|pow|max|min)\(([^()]*)\)").unwrap();
     let mut s = e.trim().replace("Math.PI", "std::f64::consts::PI");
     s = outside(&s, |t| t.replace("===", "==").replace("!==", "!="));
-    for _ in 0..4 {
-        let n = math.replace_all(&s, |m: &regex::Captures| {
-            let a = split_args(&m[2], ',');
-            match (&m[1], a.len()) {
-                ("sqrt", 1) => format!("(({}) as f64).sqrt()", a[0]),
-                ("abs", 1) => format!("(({}) as f64).abs()", a[0]),
-                ("floor", 1) => format!("(({}) as f64).floor()", a[0]),
-                ("ceil", 1) => format!("(({}) as f64).ceil()", a[0]),
-                ("pow", 2) => format!("(({}) as f64).powf({})", a[0], a[1]),
-                ("max", 2) => format!("(({}) as f64).max({})", a[0], a[1]),
-                ("min", 2) => format!("(({}) as f64).min({})", a[0], a[1]),
-                _ => m[0].to_string(),
-            }
-        });
-        if n == s {
-            break;
-        }
-        s = n.into_owned();
-    }
+    s = rewrite_math(&s);
     let lit = Regex::new(r"(^|[^\w\.])(\d+)([^\w\.]|$)").unwrap();
     outside(&s, |t| {
         let mut cur = t.to_string();
@@ -197,7 +220,28 @@ fn log_format(args: &[String]) -> Option<(String, Vec<String>)> {
     Some((fmt.join(" "), vals))
 }
 
+/// アロー関数 `const f = (a, b) => expr;` / `=> {` を普通の `function` に書き直す(文字列の中は触らない)。
+fn desugar_arrows(src: &str) -> String {
+    let block = Regex::new(r"^(?:const|let|var)\s+(\w+)\s*=\s*\(?([\w\s,]*)\)?\s*=>\s*\{$").unwrap();
+    let short = Regex::new(r"^(?:const|let|var)\s+(\w+)\s*=\s*\(?([\w\s,]*)\)?\s*=>\s*([^{].*?);?$").unwrap();
+    let mut out = String::new();
+    for raw in src.lines() {
+        let l = raw.trim();
+        if let Some(c) = block.captures(l) {
+            out.push_str(&format!("function {}({}) {{\n", &c[1], c[2].trim()));
+        } else if let Some(c) = short.captures(l) {
+            out.push_str(&format!("function {}({}) {{\nreturn {};\n}}\n", &c[1], c[2].trim(), &c[3]));
+        } else {
+            out.push_str(raw);
+            out.push('\n');
+        }
+    }
+    out
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let desugared = desugar_arrows(src);
+    let src = desugared.as_str();
     let func = Regex::new(r"^function\s+(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(.+?);?$").unwrap();
     let for3 = Regex::new(r"^for\s*\(\s*(?:let|var)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*\{$").unwrap();
@@ -504,5 +548,26 @@ mod array_tests {
         assert!(s.contains("a.push(3.0);"));
         assert!(s.contains("a[(0.0) as usize] += 5.0;"));
         assert!(s.contains("sum(&a)"));
+    }
+}
+
+#[cfg(test)]
+mod arrow_tests {
+    use super::*;
+    #[test]
+    fn arrows_become_functions() {
+        let src = "const sq = x => x * x;\nconst add = (a, b) => {\n  return a + b;\n};\nconsole.log(add(1, sq(2)));\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "d.js", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("fn sq(x: f64) -> f64 {"));
+        assert!(s.contains("fn add(a: f64, b: f64) -> f64 {"));
+    }
+
+    #[test]
+    fn nested_math_calls() {
+        assert_eq!(rewrite_math("Math.sqrt(f(a) + g(b))"), "((f(a) + g(b)) as f64).sqrt()");
+        assert_eq!(rewrite_math("Math.max(Math.abs(x), 2)"), "((((x) as f64).abs()) as f64).max(2)");
     }
 }
