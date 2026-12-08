@@ -6084,3 +6084,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust turns a class `set value(v) { .. }` into `fn set_value(&mut self, v: f64)` and rewrites `a.value = 5;` to `a.set_value(5.0);` (getters stay `a.value()`). Setters used to be dropped as unsupported members, which broke the assignment. Verified against RNode.js (`10`); 213 tests pass (one regression test added). Limits: only whole-line assignments are rewritten (not `a.value += 1` or assignments inside expressions), and the setter takes one numeric argument.
 
+
+## 2026-12-09 go2rust: %+v(フィールド名つきの構造体表示)
+
+**日本語**: Go の `%+v` を `{:#}` に変換し、構造体の `Display` が代替表示のときだけ `{Name:bob Age:30 W:1.5}` の形で出す(通常は `{bob 30 1.5}`)。実測: `go run` と出力一致(`{Name:bob Age:30 W:1.5}|{bob 30 1.5}|7|{bob 30 1.5}`)、試験213件成功。制限: 構造体のスライスの `%+v`、ネストした構造体、`%#v` は未対応。
+
+**English**: go2rust maps Go's `%+v` to `{:#}`; the struct `Display` prints `{Name:bob Age:30 W:1.5}` only in alternate mode (plain mode stays `{bob 30 1.5}`). Verified against `go run` (`{Name:bob Age:30 W:1.5}|{bob 30 1.5}|7|{bob 30 1.5}`); 213 tests pass. Limits: `%+v` of slices of structs, nested structs and `%#v` are unsupported.
+
