@@ -6051,3 +6051,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts class `#n = 1;` and `this.#n` into a field named `priv_n` (string privates such as `#label = "k";` too). Before, `#` was not understood and conversion failed. Verified against RNode.js (`5`); 218 tests pass (one regression test added). Limits: `#private` methods (`#helper() {}`) and `#x in obj` are unsupported. Only line-leading `#name` and `this.#name` are rewritten, so `#` inside strings is left alone.
 
+
+## 2026-12-09 js2rust: #private メソッドと推移的な &mut self
+
+**日本語**: `#bump(k) {}` と `this.#bump(4)` は `priv_bump` というメソッドとして変換される(前回の `#` の書き換えで対応済みであることを確認)。あわせて、フィールドを書き換えるメソッドを呼ぶだけのメソッドも `&mut self` にする(推移的に決める)。以前は `self.priv_bump(..)` を呼ぶ `run` が `&self` のままで借用エラーになっていた。実測: RNode.js の出力と一致(`7`)、試験219件成功(回帰試験1件追加)。制限: 再帰や相互呼び出しの循環は収束まで回すだけで、`&mut` が不要でも付く場合がある。
+
+**English**: `#bump(k) {}` and `this.#bump(4)` convert to a method named `priv_bump` (confirmed to work through last round's `#` rewrite). Methods that merely call a field-mutating method now also take `&mut self` (decided transitively). Before, `run` calling `self.priv_bump(..)` stayed `&self` and failed with a borrow error. Verified against RNode.js (`7`); 219 tests pass (one regression test added). Limits: cycles are iterated to a fixed point, and `&mut` may be added where it is not strictly needed.
+
