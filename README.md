@@ -5958,3 +5958,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts string `s.slice(-5)` (counting from the end) to `get(len.saturating_sub(5)..)`. Verified against RNode.js (`World llo World ell`); 209 tests pass. Unsupported: negative values held in variables, `slice(a, -b)` and negative positions in array `splice`.
 
+
+## 2026-12-09 go2rust: Sprintf・構造体のスライス・位置指定の構造体リテラル
+
+**日本語**: 3件を直した。(1) `x := fmt.Sprintf(..)` を `format!` に変換(以前は `fmt.Sprintf` のまま残りビルド不可)。(2) 要素の型を省いた構造体スライス `[]Item{{..}, {..}}` を `vec![Item{..}, ..]` に変換。(3) 位置指定の構造体リテラル `Item{"pen", 1.5, 4}` をフィールド名つきにし、文字列フィールドへ `.to_string()`、小数フィールドの整数リテラルへ `.0` を付ける。`for _, it := range items` は構造体でも動くよう `cloned` にした。実測: `go run` と出力一致(`PEN: 6.00|INK: 6.50|total=12.50`)、試験209件成功。未対応: ネストした構造体のリテラル、`%v` の構造体表示。
+
+**English**: Fixed three things in go2rust. (1) `x := fmt.Sprintf(..)` becomes `format!` (it used to stay as `fmt.Sprintf` and not build). (2) Struct slices with elided element types `[]Item{{..}, {..}}` become `vec![Item{..}, ..]`. (3) Positional struct literals `Item{"pen", 1.5, 4}` get field names, `.to_string()` for string fields and `.0` for integer literals in float fields. `for _, it := range items` now clones so it works for structs. Verified against `go run` (`PEN: 6.00|INK: 6.50|total=12.50`); 209 tests pass. Unsupported: nested struct literals and `%v` of structs.
+
