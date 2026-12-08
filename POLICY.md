@@ -5778,3 +5778,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts `array.findIndex(x => cond)` to `iter().position` (-1 when absent), also inside expressions and `console.log` arguments. Verified against RNode.js (`1 -1 3`); 208 tests pass. Unsupported: `find` (returns undefined), arrays of strings made by `split`, `for (const p of ..)` and `splice`.
 
+
+## 2026-12-09 js2rust: split(文字列の配列)
+
+**日本語**: JavaScript の `const parts = s.split(",")` を `Vec<&str>` にし、`parts.length`・`parts.join(..)`・`for (const p of parts)` を使えるようにした。実測: RNode.js の出力と一致(`3 a-b-c|a|b|c`)、試験208件成功。制限: 区切りは文字列リテラル1つだけ(空文字や正規表現は未対応)、`split` の結果に `push` などで数値を足す使い方は未確認。
+
+**English**: js2rust turns `const parts = s.split(",")` into a `Vec<&str>` and supports `parts.length`, `parts.join(..)` and `for (const p of parts)`. Verified against RNode.js (`3 a-b-c|a|b|c`); 208 tests pass. Limits: only a single string-literal separator (no empty string or regex); mixing numbers into the result with `push` is unverified.
+
