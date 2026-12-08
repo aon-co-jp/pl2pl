@@ -334,7 +334,7 @@ fn object_fields(v: &str) -> Option<Vec<(String, String)>> {
         return None;
     }
     let inner = &v[1..v.len() - 1];
-    if inner.contains('"') || inner.contains('\'') || inner.contains('`') || inner.contains('{') || inner.contains('[') || inner.contains("=>") {
+    if inner.contains('`') || inner.contains('{') || inner.contains('[') || inner.contains("=>") {
         return None;
     }
     let mut fields = Vec::new();
@@ -348,7 +348,11 @@ fn object_fields(v: &str) -> Option<Vec<(String, String)>> {
         if k.is_empty() || !k.chars().all(|c| c.is_alphanumeric() || c == '_') {
             return None;
         }
-        fields.push((k.to_string(), x.trim().to_string()));
+        let x = x.trim();
+        if !is_str_lit(x) && (x.contains('"') || x.contains('\'')) {
+            return None;
+        }
+        fields.push((k.to_string(), x.to_string()));
     }
     if fields.is_empty() { None } else { Some(fields) }
 }
@@ -546,8 +550,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 out.push_str(&format!("let mut {}: String = \"{}\".to_string();\n", &c[1], &v[1..v.len() - 1]));
             } else if let Some(fields) = object_fields(v) {
                 let name = format!("Obj_{}", &c[1]);
-                let defs: Vec<String> = fields.iter().map(|(k, _)| format!("{k}: f64")).collect();
-                let vals: Vec<String> = fields.iter().map(|(k, x)| format!("{k}: {}", expr(x))).collect();
+                let defs: Vec<String> = fields.iter().map(|(k, x)| format!("{k}: {}", if is_str_lit(x) { "&'static str" } else { "f64" })).collect();
+                let vals: Vec<String> = fields.iter().map(|(k, x)| format!("{k}: {}", if is_str_lit(x) { format!("\"{}\"", &x[1..x.len() - 1]) } else { expr(x) })).collect();
                 out.push_str(&format!("#[derive(Clone, Copy)] struct {name} {{ {} }}
 ", defs.join(", ")));
                 out.push_str(&format!("let mut {} = {name} {{ {} }};
@@ -593,7 +597,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     None
                 }
             };
-            if is_str_var(&lhs) && op == "=" && is_str_lit(&rhs) {
+            if lhs.contains('.') && op == "=" && is_str_lit(&rhs) {
+                out.push_str(&format!("{lhs} = \"{}\";
+", &rhs[1..rhs.len() - 1]));
+            } else if is_str_var(&lhs) && op == "=" && is_str_lit(&rhs) {
                 out.push_str(&format!("{lhs} = \"{}\".to_string();\n", &rhs[1..rhs.len() - 1]));
             } else if is_str_var(&lhs) && op == "+=" && part(&rhs).is_some() {
                 out.push_str(&format!("{lhs}.push_str({});\n", part(&rhs).unwrap()));
@@ -669,7 +676,7 @@ mod tests {
     #[test]
     fn unsupported_is_reported() {
         let mut rep = Vec::new();
-        convert("const o = { x: \"a\" };\n", "b.js", &mut rep);
+        convert("const o = { x: [1] };\n", "b.js", &mut rep);
         assert_eq!(rep.len(), 1);
     }
 }
@@ -757,5 +764,20 @@ console.log(p.x, p.y);
         let code = &out[0].1;
         assert!(code.contains("struct Obj_p { x: f64, y: f64 }") && code.contains("p.x = p.x + 1.0;") && code.contains("p.y += 2.0;"));
         assert!(rep.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod object_str_tests {
+    use super::*;
+    #[test]
+    fn object_with_string_field() {
+        let mut rep = Vec::new();
+        let out = convert("let u = { name: \"ann\", age: 30 };
+u.age += 1;
+console.log(u.name, u.age);
+", "h", &mut rep);
+        let code = &out[0].1;
+        assert!(code.contains("name: &'static str, age: f64") && code.contains("name: \"ann\""));
     }
 }
