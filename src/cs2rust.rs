@@ -17,6 +17,24 @@ fn ty(t: &str) -> Option<&'static str> {
 }
 
 thread_local! {
+    /// 配列・List の変数名(関数へ渡すとき `&` を付ける)。
+    static VECS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn note_vec(n: &str) {
+    VECS.with(|v| v.borrow_mut().push(n.to_string()));
+}
+
+/// `int[]` / `List<int>` の要素型(対応する型だけ)。
+fn elem_ty(t: &str) -> Option<&'static str> {
+    let t = t.trim();
+    if let Some(i) = t.strip_suffix("[]") {
+        return ty(i);
+    }
+    t.strip_prefix("List<").and_then(|x| x.strip_suffix('>')).and_then(ty)
+}
+
+thread_local! {
     /// メソッド内の double / float 変数名(整数リテラルを `2.0` に直す判断に使う)。
     static FLOATS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -43,6 +61,18 @@ fn floatify(s: &str) -> String {
 }
 
 fn expr(e: &str) -> String {
+    let lc = Regex::new(r"\b(\w+)\.(Length|Count)\b").unwrap();
+    let e = lc.replace_all(e, "($1.len() as i32)").into_owned();
+    let ix = Regex::new(r"\b(\w+)\[([^\[\]]+)\]").unwrap();
+    let e = ix.replace_all(&e, "$1[($2) as usize]").into_owned();
+    let mut e = e;
+    for n in VECS.with(|v| v.borrow().clone()) {
+        let r = Regex::new(&format!(r"([(,]\s*){}\s*([,)])", regex::escape(&n))).unwrap();
+        for _ in 0..2 {
+            e = r.replace_all(&e, format!("${{1}}&{n}${{2}}").as_str()).into_owned();
+        }
+    }
+    let e = e.as_str();
     let cast = Regex::new(r"\((int|long|double|float)\)\s*(\w+|\([^()]*\))").unwrap();
     let mut s = e.trim().to_string();
     for _ in 0..4 {
@@ -211,9 +241,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let mut params = Vec::new();
             let mut ok = true;
             FLOATS.with(|f| f.borrow_mut().clear());
+            VECS.with(|v| v.borrow_mut().clear());
             for p in split_args(&c[3]) {
                 let parts: Vec<&str> = p.split_whitespace().collect();
-                if parts.len() == 2 && ty(parts[0]).is_some() {
+                if parts.len() == 2 && elem_ty(parts[0]).is_some() && !parts[0].eq_ignore_ascii_case("string[]") {
+                    note_vec(parts[1]);
+                    params.push(format!("{}: &[{}]", parts[1], elem_ty(parts[0]).unwrap()));
+                } else if parts.len() == 2 && ty(parts[0]).is_some() {
                     if matches!(parts[0], "double" | "float") {
                         note_float(parts[1]);
                     }
@@ -237,6 +271,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 format!("{{ let mut {} = {}; while {} {{\n", &c[1], expr(&c[2]), expr(&c[3])),
                 format!("{} {op} 1;\n}} ", &c[4]),
             ));
+        } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head) {
+            header = Some((format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]), String::new()));
         } else if let Some(r) = head.strip_prefix("while") {
             let cond = r.trim().trim_start_matches('(').trim_end_matches(')');
             header = Some((format!("while {} {{\n", expr(cond)), String::new()));
@@ -271,6 +307,56 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             match write_call(&c[2], &c[1] == "WriteLine") {
                 Some(s) => out.push_str(&format!("{s}\n")),
                 None => todo(rep, &mut out, "対応外の出力"),
+            }
+            continue;
+        }
+        let arrdecl = Regex::new(r"^(int|long|double|float|bool|string)\[\]\s+(\w+)\s*=\s*(?:new\s+\w+\[\]\s*)?\{(.*)\};$").unwrap();
+        if let Some(c) = arrdecl.captures(l) {
+            let t = ty(&c[1]).unwrap_or("i32");
+            note_vec(&c[2]);
+            let items: Vec<String> = split_args(&c[3]).iter().map(|x| expr(x)).collect();
+            out.push_str(&format!("let mut {}: Vec<{t}> = vec![{}];\n", &c[2], items.join(", ")));
+            continue;
+        }
+        let arrnew = Regex::new(r"^(int|long|double|float|bool)\[\]\s+(\w+)\s*=\s*new\s+\w+\[(.+)\];$").unwrap();
+        if let Some(c) = arrnew.captures(l) {
+            let t = ty(&c[1]).unwrap_or("i32");
+            let z = match t {
+                "f64" | "f32" => "0.0",
+                "bool" => "false",
+                _ => "0",
+            };
+            note_vec(&c[2]);
+            out.push_str(&format!("let mut {}: Vec<{t}> = vec![{z}; ({}) as usize];\n", &c[2], expr(&c[3])));
+            continue;
+        }
+        let listdecl = Regex::new(r"^(?:List<(\w+)>|var)\s+(\w+)\s*=\s*new\s+List<(\w+)>\s*(?:\(\)\s*)?(?:\{(.*)\})?;$").unwrap();
+        if let Some(c) = listdecl.captures(l) {
+            let t = ty(&c[3]).unwrap_or("i32");
+            note_vec(&c[2]);
+            match c.get(4) {
+                Some(items) => {
+                    let v: Vec<String> = split_args(items.as_str()).iter().map(|x| expr(x)).collect();
+                    out.push_str(&format!("let mut {}: Vec<{t}> = vec![{}];\n", &c[2], v.join(", ")));
+                }
+                None => out.push_str(&format!("let mut {}: Vec<{t}> = Vec::new();\n", &c[2])),
+            }
+            continue;
+        }
+        let add = Regex::new(r"^(\w+)\.Add\((.+)\);$").unwrap();
+        if let Some(c) = add.captures(l) {
+            out.push_str(&format!("{}.push({});\n", &c[1], expr(&c[2])));
+            continue;
+        }
+        let idx = Regex::new(r"^(\w+)\[(.+?)\]\s*(\+\+|--|[+\-*/%]?=)\s*(.*?);?$").unwrap();
+        if let Some(c) = idx.captures(l) {
+            let (n, k, op, rhs) = (&c[1], expr(&c[2]), &c[3], c[4].trim());
+            match op {
+                "++" | "--" => {
+                    let o = if op == "++" { "+=" } else { "-=" };
+                    out.push_str(&format!("{n}[({k}) as usize] {o} 1;\n"));
+                }
+                _ => out.push_str(&format!("{n}[({k}) as usize] {op} {};\n", expr(rhs))),
             }
             continue;
         }
@@ -352,7 +438,7 @@ mod tests {
     #[test]
     fn unsupported_is_reported() {
         let mut rep = Vec::new();
-        convert("class P\n{\n    static void Main()\n    {\n        var l = new List<int>();\n    }\n}\n", "b.cs", &mut rep);
+        convert("class P\n{\n    static void Main()\n    {\n        var d = new Dictionary<string, int>();\n    }\n}\n", "b.cs", &mut rep);
         assert!(!rep.is_empty());
     }
 }
@@ -364,5 +450,24 @@ mod concat_tests {
     fn string_concatenation() {
         assert_eq!(write_call("\"n=\" + n + \" r\"", true).unwrap(), "println!(\"n={} r\", n);");
         assert_eq!(write_call("\"{}\" + n", false).unwrap(), "print!(\"{{}}{}\", n);");
+    }
+}
+
+#[cfg(test)]
+mod array_tests {
+    use super::*;
+    #[test]
+    fn arrays_lists_and_foreach() {
+        let src = "class P\n{\n    static int S(int[] xs)\n    {\n        int t = 0;\n        foreach (int v in xs)\n        {\n            t += v;\n        }\n        return t;\n    }\n    static void Main()\n    {\n        int[] a = { 1, 2 };\n        List<int> l = new List<int>();\n        l.Add(a[0]);\n        a[1] += 3;\n        int n = S(a) + l.Count;\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "g.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("fn S(xs: &[i32]) -> i32 {"));
+        assert!(s.contains("for v in xs.iter().copied() {"));
+        assert!(s.contains("let mut a: Vec<i32> = vec![1, 2];"));
+        assert!(s.contains("l.push(a[(0) as usize]);"));
+        assert!(s.contains("S(&a)"));
+        assert!(s.contains("(l.len() as i32)"));
     }
 }
