@@ -505,6 +505,14 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
         }
         return Some(("vec", format!("let mut {name}: Vec<f64> = {}[{}..{}].to_vec();\n", &c[1], &c[2], &c[3])));
     }
+    let popshift = Regex::new(r"^(\w+)\.(pop|shift)\(\s*\)$").unwrap();
+    if let Some(c) = popshift.captures(v) {
+        if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
+            return None;
+        }
+        let take = if &c[2] == "pop" { format!("{}.pop().unwrap_or(f64::NAN)", &c[1]) } else { format!("if {0}.is_empty() {{ f64::NAN }} else {{ {0}.remove(0) }}", &c[1]) };
+        return Some(("num", format!("let mut {name}: f64 = {take};\n")));
+    }
     let inc = Regex::new(r"^(\w+)\.includes\((.+)\)$").unwrap();
     if let Some(c) = inc.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
@@ -718,13 +726,6 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        let push = Regex::new(r"^(\w+)\.push\((.*)\);?$").unwrap();
-        if let Some(c) = push.captures(l) {
-            if VECS.with(|v| v.borrow().iter().any(|x| *x == c[1])) {
-                out.push_str(&format!("{}.push({});\n", &c[1], expr(&c[2])));
-                continue;
-            }
-        }
         let forof = Regex::new(r"^for\s*\(\s*(?:let|const|var)\s+(\w+)\s+of\s+(\w+)\s*\)\s*\{$").unwrap();
         if let Some(c) = forof.captures(l) {
             if VECS.with(|v| v.borrow().iter().any(|x| *x == c[2])) {
@@ -821,6 +822,35 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
             }
             continue;
+        }
+        let vecstmt = Regex::new(r"^(\w+)\.(push|unshift|pop|shift|reverse)\((.*)\)\s*;?$").unwrap();
+        if let Some(c) = vecstmt.captures(l).filter(|c| VECS.with(|x| x.borrow().iter().any(|n| n == &c[1]))) {
+            let (n, args) = (&c[1], split_args(&c[3], ','));
+            match (&c[2], args.iter().all(|a| !a.trim().is_empty())) {
+                ("push", true) if !args.is_empty() => {
+                    for a in &args {
+                        out.push_str(&format!("{n}.push({});\n", expr(a)));
+                    }
+                    continue;
+                }
+                ("unshift", true) if args.len() == 1 => {
+                    out.push_str(&format!("{n}.insert(0, {});\n", expr(&args[0])));
+                    continue;
+                }
+                ("pop", _) if c[3].trim().is_empty() => {
+                    out.push_str(&format!("{n}.pop();\n"));
+                    continue;
+                }
+                ("shift", _) if c[3].trim().is_empty() => {
+                    out.push_str(&format!("if !{n}.is_empty() {{ {n}.remove(0); }}\n"));
+                    continue;
+                }
+                ("reverse", _) if c[3].trim().is_empty() => {
+                    out.push_str(&format!("{n}.reverse();\n"));
+                    continue;
+                }
+                _ => {}
+            }
         }
         let sort = Regex::new(r"^(\w+)\.sort\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>\s*(\w+)\s*-\s*(\w+)\s*\)\s*;?$").unwrap();
         if let Some(c) = sort.captures(l).filter(|c| VECS.with(|x| x.borrow().iter().any(|n| n == &c[1]))) {
@@ -1095,5 +1125,18 @@ mod indexof_tests {
         let code = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(code.contains(".position(|&e| e == (7.0))") && code.contains(".join(\"-\")") && code.contains("a[1..3].to_vec()"), "{code}");
+    }
+}
+
+#[cfg(test)]
+mod push_pop_tests {
+    use super::*;
+    #[test]
+    fn push_pop_shift_reverse() {
+        let mut rep = Vec::new();
+        let out = convert("const a = [1, 2];\na.push(3, 4);\na.pop();\na.unshift(0);\nconst f = a.shift();\na.reverse();\nconsole.log(a.length, f, a[0]);\n", "q", &mut rep);
+        let code = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(code.contains("a.push(3.0);\na.push(4.0);") && code.contains("a.insert(0, 0.0);") && code.contains("a.reverse();") && code.contains("a.remove(0)"), "{code}");
     }
 }

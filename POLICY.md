@@ -5730,3 +5730,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-09, js2rust 12)**: 元の言語の既定の挙動が直感と違うもの(`sort()` の文字列順など)は、似た形に黙って直さず、変換しないで報告する。*When the source language's default behaviour is counter-intuitive (such as string-order `sort()`), do not silently map it to a similar form; leave it and report it.*
 
 **追記 / Update (2026-12-09, js2rust 13)**: 元の言語が黙って丸める操作(範囲外の `slice` など)は、変換先で停止(パニック)になりうる。その差は CLAUDE.md の制限に書く。*Operations the source language silently clamps (such as out-of-range `slice`) can panic in the target; record that difference as a limit in CLAUDE.md.*
+
+**追記 / Update (2026-12-09, js2rust 14)**: 同じ構文を扱う経路が2つあると、片方の修正が効かない。新しい経路を足すときは、古い経路を探して一本化する(`grep` で同じ名前の処理を確認する)。*When two paths handle the same syntax, fixing one has no effect. Before adding a path, grep for existing handlers and merge them into one.*
