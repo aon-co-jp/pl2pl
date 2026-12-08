@@ -5734,3 +5734,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-09, js2rust 14)**: 同じ構文を扱う経路が2つあると、片方の修正が効かない。新しい経路を足すときは、古い経路を探して一本化する(`grep` で同じ名前の処理を確認する)。*When two paths handle the same syntax, fixing one has no effect. Before adding a path, grep for existing handlers and merge them into one.*
 
 **追記 / Update (2026-12-09, go2rust 14)**: TODO にした行の「あと」の行が普通に実行されるとき(`switch` の本体など)、結果は黙って変わる。報告があっても出力が実行できる形のときは、出力の比較で必ず確かめる。*When lines after a TODO still run normally (such as a switch body), results change silently. Even with a report, always verify by comparing real output.*
+
+**追記 / Update (2026-12-09, go2rust 15)**: 変数の型を名前で追う仕組み(`GSTRS` など)は、入口(定義)で登録できないものを黙って別の扱いにしない。登録できない型の変数は、使う所で TODO にする。*Name-based type tracking (such as `GSTRS`) must not silently treat unregistered variables differently; where a type cannot be registered, report a TODO at the use site.*
