@@ -725,6 +725,29 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
+        if let Some(c) = Regex::new(r"^(\})?\s*finally\s*(\{)?$").unwrap().captures(l) {
+            let had_close = c.get(1).is_some();
+            let after_catch = if had_close { stack.last().is_some_and(|x| x == "\u{1}catch") } else { !TRY_OPEN.with(|t| *t.borrow()) };
+            if after_catch {
+                if had_close {
+                    stack.pop();
+                    out.push_str("}\n");
+                }
+                if c.get(2).is_some() {
+                    out.push_str("{\n");
+                    stack.push(String::new());
+                } else {
+                    pending = Some(("{\n".to_string(), String::new()));
+                }
+            } else {
+                todo(rep, &mut out, "catch の無い try-finally");
+                if had_close {
+                    stack.pop();
+                    out.push_str("}));\n");
+                }
+            }
+            continue;
+        }
         if let Some(c) = Regex::new(r"^(\})?\s*catch\s*(?:\(\s*\w+(?:\s+(\w+))?\s*\))?\s*(\{)?$").unwrap().captures(l) {
             let had_close = c.get(1).is_some();
             if had_close {
@@ -1311,5 +1334,27 @@ mod class_return_tests {
         let o = convert(src, "l.cs", &mut rep);
         assert!(rep.is_empty(), "{rep:?}");
         assert!(o[0].1.contains("fn Make(n: i32) -> Counter {"));
+    }
+}
+
+#[cfg(test)]
+mod finally_tests {
+    use super::*;
+    #[test]
+    fn try_catch_finally() {
+        let src = "class P\n{\n    static void Main()\n    {\n        try {\n            Console.WriteLine(1);\n        } catch (Exception e) {\n            Console.WriteLine(2);\n        } finally {\n            Console.WriteLine(3);\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "f.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        let a = s.find("if let Err(__p)").unwrap();
+        assert!(s[a..].contains("}\n{\nprintln!(\"{}\", 3);\n}\n"), "{s}");
+    }
+    #[test]
+    fn try_finally_without_catch_is_reported() {
+        let src = "class P\n{\n    static void Main()\n    {\n        try {\n            Console.WriteLine(1);\n        } finally {\n            Console.WriteLine(3);\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        convert(src, "f.cs", &mut rep);
+        assert_eq!(rep.len(), 1);
     }
 }
