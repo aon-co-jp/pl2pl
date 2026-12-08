@@ -78,6 +78,8 @@ fn wrap_ints(s: &str) -> String {
 thread_local! {
     /// 変換対象のクラス名(`new C(..)` を `C::new(..)` にする)。
     static CLASSES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// クラス・インターフェース型の引数を取る関数の名前と、その引数の位置(`new` を直接渡すとき `&mut` を付ける)。
+    static REFFNS: std::cell::RefCell<Vec<(String, Vec<usize>)>> = const { std::cell::RefCell::new(Vec::new()) };
     /// double / float のフィールド名(メソッド内の整数リテラルを `2.0` にする判断に使う)。
     static FFLOATS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -367,6 +369,19 @@ fn expr(e: &str) -> String {
     for c in CLASSES.with(|c| c.borrow().clone()) {
         e = e.replace(&format!("new {c}("), &format!("{c}::new("));
     }
+    for (fnm, idxs) in REFFNS.with(|r| r.borrow().clone()) {
+        let r = Regex::new(&format!(r"\b{}\(((?:[^()]|\([^()]*\))*)\)", regex::escape(&fnm))).unwrap();
+        e = r
+            .replace_all(&e, |m: &regex::Captures| {
+                let args: Vec<String> = split_args(&m[1])
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, a)| if idxs.contains(&i) && Regex::new(r"^\w+::new\(.*\)$").unwrap().is_match(&a) { format!("&mut {a}") } else { a })
+                    .collect();
+                format!("{fnm}({})", args.join(", "))
+            })
+            .into_owned();
+    }
     for n in DICTS.with(|d| d.borrow().clone()) {
         let r = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]", regex::escape(&n))).unwrap();
         e = r.replace_all(&e, format!("{n}.get(&($1)).copied().expect(\"KeyNotFoundException\")").as_str()).into_owned();
@@ -604,6 +619,22 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                 .map(|(b, _)| b.iter().filter_map(|x| isig_re.captures(x.trim()).map(|m| (m[2].to_string(), m[3].to_string(), m[1].to_string()))).collect())
                 .unwrap_or_default();
             iface_sigs.push((c[1].to_string(), sigs));
+        }
+    }
+    {
+        let mut ref_types: Vec<String> = IFACES.with(|v| v.borrow().clone());
+        ref_types.extend(lines.iter().filter_map(|l| class_re.captures(l.trim()).map(|c| c[1].to_string())));
+        let sig = Regex::new(r"static\s+\w+\s+(\w+)\(([^()]*)\)").unwrap();
+        let mut fns: Vec<(String, Vec<usize>)> = Vec::new();
+        for c in sig.captures_iter(src) {
+            let idxs: Vec<usize> = split_args(&c[2]).iter().enumerate().filter(|(_, p)| p.split_whitespace().next().is_some_and(|t| ref_types.iter().any(|r| r == t))).map(|(i, _)| i).collect();
+            if !idxs.is_empty() && &c[1] != "Main" {
+                fns.push((c[1].to_string(), idxs));
+            }
+        }
+        // メソッド本体の変換でも extract_classes が呼ばれるので、空で上書きしない
+        if !fns.is_empty() {
+            REFFNS.with(|r| *r.borrow_mut() = fns);
         }
     }
     let field_re = Regex::new(r"^(?:public\s+|private\s+|internal\s+|protected\s+)?(int|long|double|float|bool|string)\s+(\w+)\s*(?:=\s*(.+))?;$").unwrap();
@@ -1058,7 +1089,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     }
     let (class_rust, src, class_names) = extract_classes(&expanded, name, rep);
     let src = src.as_str();
-    let class_alt = if class_names.is_empty() { String::new() } else { format!("|{}", class_names.join("|")) };
+    let mut decl_names = class_names.clone();
+    decl_names.extend(IFACES.with(|v| v.borrow().clone()));
+    let class_alt = if decl_names.is_empty() { String::new() } else { format!("|{}", decl_names.join("|")) };
     let decl = Regex::new(&format!(r"^(int|long|double|float|bool|string|var{class_alt})\s+(\w+)\s*(?:=\s*(.+))?;$")).unwrap();
     let for3 = Regex::new(r"^for\s*\(\s*(?:int|long)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*(\{)?$").unwrap();
     let wr = Regex::new(r"^Console\.(WriteLine|Write)\((.*)\);$").unwrap();
@@ -1462,7 +1495,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         if let Some(c) = decl.captures(l) {
-            let t = if &c[1] == "var" { None } else { ty(&c[1]) };
+            let is_iface_var = IFACES.with(|k| k.borrow().iter().any(|n| n == &c[1]));
+            let t = if &c[1] == "var" || is_iface_var { None } else { ty(&c[1]) };
             if matches!(&c[1], "double" | "float") {
                 note_float(&c[2]);
             }
@@ -1475,7 +1509,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if &c[1] == "string" {
                 STRS.with(|v| v.borrow_mut().push(c[2].to_string()));
             }
-            if CLASSES.with(|k| k.borrow().iter().any(|n| n == &c[1])) {
+            if is_iface_var || CLASSES.with(|k| k.borrow().iter().any(|n| n == &c[1])) {
                 OWNED.with(|v| v.borrow_mut().push(c[2].to_string()));
             }
             let is_class_new = c.get(3).is_some_and(|m| {
@@ -1829,5 +1863,19 @@ mod poly_tests {
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
         assert!(s.contains("return 0.0;") && s.contains("let mut a = Sq::new(3.0);"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod iface_poly_tests {
+    use super::*;
+    #[test]
+    fn interface_typed_variables_and_direct_new_arguments() {
+        let src = "using System;\ninterface IShape {\n    double Area();\n}\nclass Sq : IShape {\n    double s;\n    public Sq(double s) { this.s = s; }\n    public double Area() { return s * s; }\n}\nclass Program {\n    static void Show(IShape x) {\n        Console.WriteLine(x.Area());\n    }\n    static void Main() {\n        IShape a = new Sq(3);\n        Show(a);\n        Show(new Sq(2));\n    }\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "p.cs", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("let mut a = Sq::new(3.0);") && s.contains("Show(&mut a);") && s.contains("Show(&mut Sq::new(2.0));"), "{s}");
     }
 }
