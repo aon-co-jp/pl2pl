@@ -38,6 +38,28 @@ thread_local! {
     static SLICES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+thread_local! {
+    /// マップ変数名 → 値の型のゼロ値(キーがないときの Go の挙動を合わせるため)。
+    static MAPS: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn zero_of(t: &str) -> &'static str {
+    match t {
+        "f64" => "0.0",
+        "bool" => "false",
+        "&str" => "\"\"",
+        _ => "0",
+    }
+}
+
+fn map_zero(n: &str) -> Option<String> {
+    MAPS.with(|m| m.borrow().iter().find(|(k, _)| k == n).map(|(_, z)| z.clone()))
+}
+
+fn note_map(n: &str, vt: &str) {
+    MAPS.with(|m| m.borrow_mut().push((n.to_string(), zero_of(vt).to_string())));
+}
+
 fn note_slice(n: &str) {
     SLICES.with(|s| s.borrow_mut().push(n.to_string()));
 }
@@ -49,6 +71,12 @@ fn expr(e: &str) -> String {
     });
     let ln = Regex::new(r"\blen\((\w+)\)").unwrap();
     let e = ln.replace_all(&e, "($1.len() as i64)");
+    let mut e = e.to_string();
+    let maps: Vec<(String, String)> = MAPS.with(|m| m.borrow().clone());
+    for (n, z) in maps {
+        let r = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]", regex::escape(&n))).unwrap();
+        e = r.replace_all(&e, format!("{n}.get(&($1)).copied().unwrap_or({z})").as_str()).into_owned();
+    }
     let ix = Regex::new(r"(\w+)\[([^\[\]]+)\]").unwrap();
     let e = ix.replace_all(&e, "$1[($2) as usize]");
     let c = Regex::new(r"\b(float64|int64|int)\(([^()]*)\)").unwrap();
@@ -130,6 +158,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut stack: Vec<String> = Vec::new(); // 閉じる `}` のときに足す後処理
     let mut in_import = false;
     STRUCTS.with(|s| s.borrow_mut().clear());
+    MAPS.with(|m| m.borrow_mut().clear());
     let blocks = Regex::new(r"(?s)type\s+(\w+)\s+struct\s*\{(.*?)\n\}").unwrap();
     let mut copy_ok: Vec<(String, bool)> = Vec::new();
     for b in blocks.captures_iter(src) {
@@ -279,6 +308,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         let rng = Regex::new(r"^for\s+(\w+)\s*,\s*(\w+)\s*:=\s*range\s+(\w+)\s*\{$").unwrap();
         if let Some(c) = rng.captures(l) {
             let (i, v, sl) = (&c[1], &c[2], &c[3]);
+            if map_zero(sl).is_some() {
+                todo(rep, &mut out, "マップの range(順序が Go では不定)");
+                out.push_str("{\n");
+                stack.push(String::new());
+                continue;
+            }
             match (i == "_", v == "_") {
                 (true, false) => out.push_str(&format!("for {v} in {sl}.iter().copied() {{
 ")),
@@ -391,6 +426,71 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     out.push_str(&format!("let mut {}: {t} = {init};\n", &c[1]));
                 }
                 None => todo(rep, &mut out, "対応外の型"),
+            }
+            continue;
+        }
+        let mapdef = Regex::new(r"^(\w+)\s*:=\s*map\[(\w+)\](\w+)\{(.*)\}$").unwrap();
+        if let Some(c) = mapdef.captures(l) {
+            match (ty(&c[2]), ty(&c[3])) {
+                (Some(kt), Some(vt)) => {
+                    note_map(&c[1], vt);
+                    let mut items = Vec::new();
+                    for it in split_args(&c[4]) {
+                        match it.split_once(':') {
+                            Some((k, v)) => items.push(format!("({}, {})", expr(k.trim()), expr(v.trim()))),
+                            None => items.push("__bad".into()),
+                        }
+                    }
+                    out.push_str(&format!(
+                        "let mut {}: std::collections::HashMap<{kt}, {vt}> = std::collections::HashMap::from([{}]);\n",
+                        &c[1],
+                        items.join(", ")
+                    ));
+                }
+                _ => todo(rep, &mut out, "対応外のマップ型"),
+            }
+            continue;
+        }
+        let mapok = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*:=\s*(\w+)\[(.+)\]$").unwrap();
+        if let Some(c) = mapok.captures(l) {
+            if let Some(z) = map_zero(&c[3]) {
+                out.push_str(&format!(
+                    "let __o = {m}.get(&({k})).copied();\nlet mut {ok} = __o.is_some();\nlet mut {v} = __o.unwrap_or({z});\n",
+                    m = &c[3],
+                    k = expr(&c[4]),
+                    ok = &c[2],
+                    v = &c[1]
+                ));
+                continue;
+            }
+        }
+        let del = Regex::new(r"^delete\((\w+),\s*(.+)\)$").unwrap();
+        if let Some(c) = del.captures(l) {
+            if map_zero(&c[1]).is_some() {
+                out.push_str(&format!("{}.remove(&({}));\n", &c[1], expr(&c[2])));
+                continue;
+            }
+        }
+        let idx = Regex::new(r"^(\w+)\[(.+?)\]\s*(\+\+|--|[+\-*/%]?=)\s*(.*)$").unwrap();
+        if let Some(c) = idx.captures(l) {
+            let (n, k, op, rhs) = (&c[1], expr(&c[2]), &c[3], c[4].trim());
+            if let Some(z) = map_zero(n) {
+                match op {
+                    "=" => out.push_str(&format!("{n}.insert({k}, {});\n", expr(rhs))),
+                    "++" | "--" => {
+                        let o = if op == "++" { "+=" } else { "-=" };
+                        out.push_str(&format!("*{n}.entry({k}).or_insert({z}) {o} 1;\n"));
+                    }
+                    _ => out.push_str(&format!("*{n}.entry({k}).or_insert({z}) {op} {};\n", expr(rhs))),
+                }
+            } else {
+                match op {
+                    "++" | "--" => {
+                        let o = if op == "++" { "+=" } else { "-=" };
+                        out.push_str(&format!("{n}[({k}) as usize] {o} 1;\n"));
+                    }
+                    _ => out.push_str(&format!("{n}[({k}) as usize] {op} {};\n", expr(rhs))),
+                }
             }
             continue;
         }
@@ -533,5 +633,30 @@ mod method_tests {
         assert!(s.contains("impl R {\nfn Area(&self) -> i64 {\nlet r = self;"));
         assert!(s.contains("fn Grow(&mut self, k: i64) {"));
         assert!(s.contains("x.Grow(2);"));
+    }
+}
+
+#[cfg(test)]
+mod map_tests {
+    use super::*;
+    #[test]
+    fn maps_and_indexed_assignment() {
+        let src = "package main\nfunc main() {\n\tm := map[string]int{\"a\": 1}\n\tm[\"b\"] = 2\n\tm[\"a\"]++\n\tv, ok := m[\"b\"]\n\ta := []int{1, 2}\n\ta[0] += 3\n\tdelete(m, \"a\")\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "e.go", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("m.insert(\"b\", 2);"));
+        assert!(s.contains("*m.entry(\"a\").or_insert(0) += 1;"));
+        assert!(s.contains("let mut ok = __o.is_some();"));
+        assert!(s.contains("a[(0) as usize] += 3;"));
+        assert!(s.contains("m.remove(&(\"a\"));"));
+    }
+
+    #[test]
+    fn range_over_map_is_reported() {
+        let mut rep = Vec::new();
+        convert("package main\nfunc main() {\n\tm := map[string]int{\"a\": 1}\n\tfor k, v := range m {\n\t}\n}\n", "f.go", &mut rep);
+        assert_eq!(rep.len(), 1);
     }
 }
