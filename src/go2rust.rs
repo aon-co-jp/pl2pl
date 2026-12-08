@@ -95,18 +95,29 @@ fn go_literals(e: &str) -> String {
         let r = Regex::new(&format!(r"\b{}\{{([^{{}}]*)\}}", regex::escape(&st))).unwrap();
         s = r
             .replace_all(&s, |m: &regex::Captures| {
+                let decl: Vec<(String, String)> = SFIELDS.with(|x| x.borrow().iter().filter(|(sn, _, _)| sn == &st).map(|(_, fk, ft)| (fk.clone(), ft.clone())).collect());
                 let fields: Vec<String> = split_args(&m[1])
                     .into_iter()
-                    .map(|f| match f.split_once(':') {
-                        Some((k, v)) => {
-                            let (k, v) = (k.trim(), v.trim());
-                            let is_f64 = SFIELDS.with(|x| x.borrow().iter().any(|(sn, fk, ft)| sn == &st && fk == k && ft == "float64"));
-                            if is_f64 && !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()) { format!("{k}: {v}.0") } else { format!("{k}: {v}") }
-                        }
-                        None => f,
+                    .enumerate()
+                    .map(|(idx, f)| {
+                        let (k, v) = match f.split_once(':') {
+                            Some((k, v)) if !k.contains('"') => (k.trim().to_string(), v.trim().to_string()),
+                            _ => match decl.get(idx) {
+                                Some((fk, _)) => (fk.clone(), f.trim().to_string()),
+                                None => return f,
+                            },
+                        };
+                        let ft = decl.iter().find(|(fk, _)| fk == &k).map(|(_, ft)| ft.as_str()).unwrap_or("");
+                        let v = if ft == "float64" && !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()) {
+                            format!("{v}.0")
+                        } else if ft == "string" && v.starts_with('"') {
+                            format!("{v}.to_string()")
+                        } else {
+                            v
+                        };
+                        format!("{k}: {v}")
                     })
-                    .collect();
-                format!("{st}{{{}}}", fields.join(", "))
+                    .collect();                format!("{st}{{{}}}", fields.join(", "))
             })
             .into_owned();
     }
@@ -214,7 +225,32 @@ fn go_strings(e: &str) -> String {
     s
 }
 
+/// `fmt.Sprintf("..", a)` を `format!` に、`[]T{{..}, {..}}`(要素の型を省いた構造体スライス)を `vec![T{..}, T{..}]` にする。
+fn go_sprintf_and_struct_slices(e: &str) -> String {
+    let e = e.trim();
+    if let Some(c) = Regex::new(r"^fmt\.Sprintf\((.*)\)$").unwrap().captures(e) {
+        let args = split_args(&c[1]);
+        if !args.is_empty() && args[0].starts_with('"') {
+            let (f, ok) = fmt_verbs(&args[0]);
+            if ok {
+                let rest: Vec<String> = args[1..].iter().map(|a| show_arg(a)).collect();
+                let tail = if rest.is_empty() { String::new() } else { format!(", {}", rest.join(", ")) };
+                return format!("format!({f}{tail})");
+            }
+        }
+    }
+    if let Some(c) = Regex::new(r"^\[\]([A-Z]\w*)\{(.*)\}$").unwrap().captures(e) {
+        let elems = split_args(&c[2]);
+        if !elems.is_empty() && elems.iter().all(|x| x.starts_with('{') && x.ends_with('}')) {
+            let items: Vec<String> = elems.iter().map(|x| format!("{}{}", &c[1], x)).collect();
+            return format!("vec![{}]", items.join(", "));
+        }
+    }
+    e.to_string()
+}
+
 fn expr(e: &str) -> String {
+    let e = &go_sprintf_and_struct_slices(e);
     let e = &go_strings(&go_errors(&go_literals(&go_ptrs(e))));
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
     let e = lit.replace_all(e, |m: &regex::Captures| {
@@ -628,11 +664,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
             match (i == "_", v == "_") {
-                (true, false) => out.push_str(&format!("for {v} in {sl}.iter().copied() {{
+                (true, false) => out.push_str(&format!("for {v} in {sl}.iter().cloned() {{
 ")),
                 (false, true) => out.push_str(&format!("for {i} in 0..({sl}.len() as i64) {{
 ")),
-                (false, false) => out.push_str(&format!("for ({i}, {v}) in {sl}.iter().copied().enumerate().map(|(a, b)| (a as i64, b)) {{
+                (false, false) => out.push_str(&format!("for ({i}, {v}) in {sl}.iter().cloned().enumerate().map(|(a, b)| (a as i64, b)) {{
 ")),
                 _ => out.push_str(&format!("for _ in {sl}.iter() {{
 ")),
