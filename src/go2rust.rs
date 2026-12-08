@@ -9,6 +9,10 @@ fn pty(t: &str) -> Option<String> {
     if t.trim() == "error" {
         return Some("Option<String>".to_string());
     }
+    if let Some(inner) = t.trim().strip_prefix('*') {
+        let n = inner.trim();
+        return STRUCTS.with(|s| s.borrow().iter().any(|x| x == n)).then(|| format!("&mut {n}"));
+    }
     match t.trim().strip_prefix("[]") {
         Some(inner) => ty(inner).map(|x| format!("&[{x}]")),
         None => ty(t).map(String::from).or_else(|| {
@@ -156,8 +160,18 @@ fn show_arg(a: &str) -> String {
     }
 }
 
+/// Go のポインター: `&Name{..}` は値にし、`&x` は `&mut x` にする(構造体の呼び出し引数)。
+fn go_ptrs(e: &str) -> String {
+    let mut s = e.to_string();
+    for st in STRUCTS.with(|x| x.borrow().clone()) {
+        let r = Regex::new(&format!(r"&{}\{{", regex::escape(&st))).unwrap();
+        s = r.replace_all(&s, format!("{st}{{").as_str()).into_owned();
+    }
+    Regex::new(r"([(,]\s*)&([A-Za-z_]\w*)\b").unwrap().replace_all(&s, "${1}&mut $2").into_owned()
+}
+
 fn expr(e: &str) -> String {
-    let e = &go_errors(&go_literals(e));
+    let e = &go_errors(&go_literals(&go_ptrs(e)));
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
     let e = lit.replace_all(e, |m: &regex::Captures| {
         format!("vec![{}]", &m[2])
@@ -890,5 +904,19 @@ mod errorf_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("Some(format!(\"bad {}\", n))") && s.contains("e.clone().unwrap_or_default()"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod pointer_tests {
+    use super::*;
+    #[test]
+    fn pointer_params_and_address_of() {
+        let src = "package main\n\nimport \"fmt\"\n\ntype Counter struct {\n\tN int\n}\n\nfunc (c *Counter) Inc() {\n\tc.N++\n}\n\nfunc bump(c *Counter, k int) {\n\tc.Inc()\n}\n\nfunc main() {\n\tc := Counter{N: 1}\n\tbump(&c, 3)\n\tp := &Counter{N: 10}\n\tfmt.Println(c.N, p.N)\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "a2.go", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("fn bump(c: &mut Counter, k: i64) {") && s.contains("bump(&mut c, 3)") && s.contains("let mut p = Counter{N: 10};"), "{s}");
     }
 }
