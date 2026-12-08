@@ -119,6 +119,24 @@ fn go_literals(e: &str) -> String {
 
 /// `errors.New(m)` → `Some(m.to_string())`、`nil` → `None`、`e != nil` → `e.is_some()`。(error は `Option<String>` で表す)
 fn go_errors(e: &str) -> String {
+    let errorf = Regex::new(r"\bfmt\.Errorf\(((?:[^()]|\([^()]*\))*)\)").unwrap();
+    let e = errorf
+        .replace_all(e, |m: &regex::Captures| {
+            let args = split_args(&m[1]);
+            if args.is_empty() {
+                return m[0].to_string();
+            }
+            let (f, ok) = fmt_verbs(&args[0]);
+            if !ok {
+                return m[0].to_string();
+            }
+            let rest: Vec<String> = args[1..].iter().map(|a| expr(a)).collect();
+            let tail = if rest.is_empty() { String::new() } else { format!(", {}", rest.join(", ")) };
+            format!("Some(format!({f}{tail}))")
+        })
+        .into_owned();
+    let e = Regex::new(r"\b(\w+)\.Error\(\)").unwrap().replace_all(&e, "$1.clone().unwrap_or_default()").into_owned();
+    let e = e.as_str();
     let new = Regex::new(r"\berrors\.New\(((?:[^()]|\([^()]*\))*)\)").unwrap();
     let s = new.replace_all(e, "Some(($1).to_string())").into_owned();
     let ne = Regex::new(r"\b(\w+)\s*!=\s*nil\b").unwrap();
@@ -858,5 +876,19 @@ mod error_tests {
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn div(a: i64, b: i64) -> (i64, Option<String>) {"));
         assert!(s.contains("Some((\"zero\").to_string())") && s.contains("err.is_some()") && s.contains("err.as_deref()"));
+    }
+}
+
+#[cfg(test)]
+mod errorf_tests {
+    use super::*;
+    #[test]
+    fn errorf_and_error_method() {
+        let src = "package main\n\nimport \"fmt\"\n\nfunc f(n int) error {\n\tif n < 0 {\n\t\treturn fmt.Errorf(\"bad %d\", n)\n\t}\n\treturn nil\n}\n\nfunc main() {\n\te := f(-3)\n\tif e != nil {\n\t\tfmt.Println(e.Error())\n\t}\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "z.go", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("Some(format!(\"bad {}\", n))") && s.contains("e.clone().unwrap_or_default()"), "{s}");
     }
 }
