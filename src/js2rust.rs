@@ -627,6 +627,8 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
     let meth_re = Regex::new(r"^(?:static\s+|get\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let getter_re = Regex::new(r"^get\s+(\w+)\s*\(\s*\)\s*\{$").unwrap();
     let mut getters: Vec<String> = Vec::new();
+    let setter_re = Regex::new(r"^set\s+(\w+)\s*\((\w+)\)\s*\{$").unwrap();
+    let mut setters: Vec<String> = Vec::new();
     let mut statics: Vec<(String, String)> = Vec::new();
     let this_assign = Regex::new(r"^this\.(\w+)\s*=\s*(.+?);?$").unwrap();
     if !src.lines().any(|l| head.is_match(l.trim())) {
@@ -681,6 +683,10 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                     }
                 }
                 ctor = Some((m[1].to_string(), body));
+            } else if let Some(s) = setter_re.captures(l) {
+                setters.push(s[1].to_string());
+                methods.push((format!("set_{}", &s[1]), s[2].to_string(), body));
+                JS_METHODS.with(|x| x.borrow_mut().push(format!("set_{}", &s[1])));
             } else if let Some(m) = meth_re.captures(l) {
                 if l.starts_with("static ") {
                     statics.push((cname.clone(), m[1].to_string()));
@@ -862,6 +868,10 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
     for (cn, mn) in &statics {
         let r = Regex::new(&format!(r"\b{}\.{}\(", regex::escape(cn), regex::escape(mn))).unwrap();
         rest = r.replace_all(&rest, format!("{cn}::{mn}(").as_str()).into_owned();
+    }
+    for s in &setters {
+        let r = Regex::new(&format!(r"(?m)^(\s*)(\w+)\.{}\s*=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
+        rest = r.replace_all(&rest, format!("${{1}}${{2}}.set_{s}(${{3}});").as_str()).into_owned();
     }
     for g in &getters {
         let r = Regex::new(&format!(r"\b(\w+)\.{}\b(\s*\()?", regex::escape(g))).unwrap();
@@ -1558,5 +1568,19 @@ mod class_array_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("items: Vec<f64>") && s.contains("self.items.push(x);") && s.contains("(self.items.len() as f64)"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod setter_tests {
+    use super::*;
+    #[test]
+    fn setter_becomes_set_method() {
+        let src = "class Acc {\n  constructor() {\n    this.total = 0;\n  }\n  set value(v) {\n    this.total = v * 2;\n  }\n  get value() {\n    return this.total;\n  }\n}\nconst a = new Acc();\na.value = 5;\nconsole.log(a.value);\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "s.js", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("fn set_value(&mut self, v: f64)") && s.contains("a.set_value(5.0);"), "{s}");
     }
 }
