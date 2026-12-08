@@ -1517,7 +1517,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 if is_str_ret {
                     out.push_str(&format!("return {};\n", string_expr(r)));
                 } else {
-                    out.push_str(&format!("return {};\n", expr(r)));
+                    // `double F() { return 0; }` → `return 0.0;`(直近の fn ヘッダーが f64 を返すとき)
+                    let ret_f64 = out.lines().rev().find(|x| x.starts_with("fn ")).is_some_and(|h| h.contains("-> f64"));
+                    if ret_f64 && !r.is_empty() && r.chars().all(|c| c.is_ascii_digit()) {
+                        out.push_str(&format!("return {r}.0;\n"));
+                    } else {
+                        out.push_str(&format!("return {};\n", expr(r)));
+                    }
                 }
             }
             continue;
@@ -1810,5 +1816,18 @@ mod inherit_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("struct Dog {\n    Name: String,") && s.contains("self_.Name = name.to_string();") && s.contains("return \"Woof\".to_string();") && s.contains("format!(\"{}{}\", \"I am \", self.Name)"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod poly_tests {
+    use super::*;
+    #[test]
+    fn int_return_in_double_method_and_base_typed_variable() {
+        let src = "using System;\nclass Shape {\n    public virtual double Area() { return 0; }\n}\nclass Sq : Shape {\n    double s;\n    public Sq(double s) { this.s = s; }\n    public override double Area() { return s * s; }\n}\nclass Program {\n    static void Main() {\n        Shape a = new Sq(3);\n        Console.WriteLine(a.Area());\n    }\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "p.cs", &mut rep);
+        let s = &out[0].1;
+        assert!(s.contains("return 0.0;") && s.contains("let mut a = Sq::new(3.0);"), "{s}");
     }
 }
