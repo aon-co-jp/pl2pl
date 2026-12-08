@@ -5696,3 +5696,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 ## 2026-12-08 変換結果の確認ルール / Rule for checking converted output
 **日本語**: 変換器の新機能は、必ず元の言語の本物の処理系(`go run` など)と出力を比べて確認してから「対応」と書く。未対応の文は黙って捨てず TODO とレポートに残す。ただし TODO があっても結果が違うまま通る場合があるので、レポートの確認を利用者に求める。
 **English**: A new converter feature is declared supported only after its output is compared with the real toolchain of the source language (such as `go run`). Unsupported statements are never dropped silently: they stay as TODO and in the report, but because the result can still differ, users must read the report.
+
+**追記 / Update (2026-12-08)**: 巡回のたびに4文書を読み書きする。「変化なし」でも次の機能を選んで実装し、実測(本物の処理系と出力比較、試験全件成功)してから commit する。*Each patrol reads and writes the four documents. Even with no change, pick and implement the next feature, verify by measurement (real runtime comparison, all tests passing) before committing.*
