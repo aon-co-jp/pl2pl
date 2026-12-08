@@ -73,6 +73,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl cport  <dir|file> --out <dir>        UNIX の C → Windows/Linux で通る C(互換ヘッダー+報告)
   pl2pl omp    <dir|file> --out <dir>        C/C++ の独立ループへ OpenMP 指示行を付ける
   pl2pl kokkos <dir|file> --out <dir>        C++ の独立ループを Kokkos へ
+  pl2pl py2rust <dir|file> --out <dir>       (最初の一歩)単純な Python 3(int/float/str・算術・print・if/while/for range・def)→ Rust。わからない行は TODO で残す
   pl2pl pyai   <dir|file> --out <dir>  Python 2/3 の判定と 2→3 変換、AI ライブラリ(numpy・torch 等)の Rust 側の対応先
   pl2pl pyhpc  <dir|file> --out <dir> [--mpi]  Python の数値関数へ Numba、--mpi で mpi4py の雛形
   pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea|go|java|java-servlet|php|laravel> [--frontend bootstrap-ts|rust-wasm|none|jsp|react-ts] [--db none|mysql|mariadb|tidb|postgres|cockroachdb|yugabytedb|aruaru-db|redshift|sqlite|oracle|sqlserver|db2|snowflake] [--html html5|rhtml] [--css css3|rcss] [--script typescript|rtypescript|javascript] [--ui bootstrap|rbootstrap] [--also tauri,cosmo,nodejs,...] --out <dir>
