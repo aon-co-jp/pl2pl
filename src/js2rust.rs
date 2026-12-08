@@ -622,7 +622,9 @@ thread_local! {
 fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String) {
     let head = Regex::new(r"^class\s+(\w+)(?:\s+extends\s+(\w+))?\s*\{$").unwrap();
     let ctor_re = Regex::new(r"^constructor\s*\((.*)\)\s*\{$").unwrap();
-    let meth_re = Regex::new(r"^(?:static\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
+    let meth_re = Regex::new(r"^(?:static\s+|get\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
+    let getter_re = Regex::new(r"^get\s+(\w+)\s*\(\s*\)\s*\{$").unwrap();
+    let mut getters: Vec<String> = Vec::new();
     let this_assign = Regex::new(r"^this\.(\w+)\s*=\s*(.+?);?$").unwrap();
     if !src.lines().any(|l| head.is_match(l.trim())) {
         return (String::new(), src.to_string());
@@ -676,6 +678,9 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                 }
                 ctor = Some((m[1].to_string(), body));
             } else if let Some(m) = meth_re.captures(l) {
+                if let Some(g) = getter_re.captures(l) {
+                    getters.push(g[1].to_string());
+                }
                 methods.push((m[1].to_string(), m[2].to_string(), body));
                 JS_METHODS.with(|x| x.borrow_mut().push(m[1].to_string()));
             } else if !l.is_empty() {
@@ -829,6 +834,14 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         }
         rust.push_str("}\n");
         i = end + 1;
+    }
+    for g in &getters {
+        let r = Regex::new(&format!(r"\b(\w+)\.{}\b(\s*\()?", regex::escape(g))).unwrap();
+        let fix = |text: &str| -> String {
+            r.replace_all(text, |c: &regex::Captures| if c.get(2).is_some() { c[0].to_string() } else { format!("{}.{}()", &c[1], g) }).into_owned()
+        };
+        rest = fix(&rest);
+        rust = fix(&rust).replace(&format!("fn {g}()"), &format!("fn {g}()"));
     }
     (rust, rest)
 }
