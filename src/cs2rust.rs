@@ -17,6 +17,71 @@ fn ty(t: &str) -> Option<&'static str> {
 }
 
 thread_local! {
+    /// bool 型の変数名(C# は True/False と表示するので、表示の直前に文字列へ直す)。
+    static BOOLS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
+    /// bool を返す static メソッド名(呼び出し結果の表示を True/False にする)。
+    static BOOLFNS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn note_bool(n: &str) {
+    BOOLS.with(|b| b.borrow_mut().push(n.to_string()));
+}
+
+/// 式が bool かどうかの簡単な判定(比較・論理演算・ContainsKey・bool 変数・true/false)。
+fn boolish(e: &str) -> bool {
+    let t = e.trim();
+    if t == "true" || t == "false" {
+        return true;
+    }
+    if BOOLS.with(|b| b.borrow().iter().any(|x| x == t)) {
+        return true;
+    }
+    let t = t.strip_prefix('!').unwrap_or(t);
+    if BOOLS.with(|b| b.borrow().iter().any(|x| x == t)) {
+        return true;
+    }
+    if t.contains("ContainsKey(") {
+        return true;
+    }
+    if BOOLFNS.with(|f| f.borrow().iter().any(|n| t.starts_with(&format!("{n}(")))) {
+        return true;
+    }
+    // 文字列リテラルの外にある比較・論理演算子
+    let mut q = false;
+    let b: Vec<char> = t.chars().collect();
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            '"' => q = !q,
+            '=' | '!' | '<' | '>' | '&' | '|' if !q => {
+                let two: String = b[i..(i + 2).min(b.len())].iter().collect();
+                if matches!(two.as_str(), "==" | "!=" | "<=" | ">=" | "&&" | "||") {
+                    return true;
+                }
+                if (b[i] == '<' || b[i] == '>') && !t.contains("=>") {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+/// 表示用の式: bool なら `"True"`/`"False"` の文字列にする。
+fn show(e: &str) -> String {
+    if boolish(e) {
+        format!("(if {} {{ \"True\" }} else {{ \"False\" }})", expr(e))
+    } else {
+        expr(e)
+    }
+}
+
+thread_local! {
     /// Dictionary の変数名(読み取りは `get(..).expect(..)`、書き込みは insert にする)。
     static DICTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -141,7 +206,7 @@ fn interp(lit: &str) -> Option<(String, Vec<String>)> {
     let hole = Regex::new(r"\{([^{}:]+)(?::([A-Za-z])(\d*))?\}").unwrap();
     let mut args = Vec::new();
     let f = hole.replace_all(body, |m: &regex::Captures| {
-        args.push(expr(&m[1]));
+        args.push(show(&m[1]));
         match (m.get(2).map(|x| x.as_str()), m.get(3).map(|x| x.as_str())) {
             (Some("F") | Some("f"), Some(d)) if !d.is_empty() => format!("{{:.{d}}}"),
             (Some(_), _) => "{}".to_string(),
@@ -182,7 +247,7 @@ fn concat_call(arg: &str, m: &str) -> Option<String> {
             return None;
         } else {
             fmt.push_str("{}");
-            args.push(expr(&p));
+            args.push(show(&p));
         }
     }
     let tail = if args.is_empty() { String::new() } else { format!(", {}", args.join(", ")) };
@@ -206,7 +271,7 @@ fn write_call(arg: &str, newline: bool) -> Option<String> {
     if arg.contains('"') {
         return concat_call(arg, m);
     }
-    Some(format!("{m}!(\"{{}}\", {});", expr(arg)))
+    Some(format!("{m}!(\"{{}}\", {});", show(arg)))
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
@@ -216,6 +281,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let wr = Regex::new(r"^Console\.(WriteLine|Write)\((.*)\);$").unwrap();
     let assign = Regex::new(r"^(\w+)\s*([+\-*/%]?=)\s*(.+);$").unwrap();
     let incr = Regex::new(r"^(\w+)(\+\+|--);$").unwrap();
+    BOOLFNS.with(|f| {
+        let mut f = f.borrow_mut();
+        f.clear();
+        let r = Regex::new(r"static\s+bool\s+(\w+)\s*\(").unwrap();
+        for c in r.captures_iter(src) {
+            f.push(c[1].to_string());
+        }
+    });
     let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code)]\n");
     // 開き括弧を待っている見出し(Allman 形式の `{` 単独行用)と、閉じるときの後処理の積み上げ
     let mut pending: Option<(String, String)> = None; // (出力する見出し, 閉じるときの後処理)
@@ -264,6 +337,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let mut ok = true;
             FLOATS.with(|f| f.borrow_mut().clear());
             VECS.with(|v| v.borrow_mut().clear());
+            BOOLS.with(|b| b.borrow_mut().clear());
             DICTS.with(|d| d.borrow_mut().clear());
             for p in split_args(&c[3]) {
                 let parts: Vec<&str> = p.split_whitespace().collect();
@@ -273,6 +347,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 } else if parts.len() == 2 && ty(parts[0]).is_some() {
                     if matches!(parts[0], "double" | "float") {
                         note_float(parts[1]);
+                    }
+                    if parts[0] == "bool" {
+                        note_bool(parts[1]);
                     }
                     params.push(format!("{}: {}", parts[1], ty(parts[0]).unwrap()));
                 } else if &c[2] != "Main" {
@@ -432,6 +509,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if matches!(&c[1], "double" | "float") {
                 note_float(&c[2]);
             }
+            if &c[1] == "bool" {
+                note_bool(&c[2]);
+            }
             if c.get(3).is_some_and(|m| m.as_str().contains("new ") || m.as_str().trim_start().starts_with('{')) {
                 todo(rep, &mut out, "対応外の初期化(new・配列)");
                 continue;
@@ -553,5 +633,21 @@ mod dict_tests {
         assert!(s.contains("d.insert(\"b\", 2);"));
         assert!(s.contains("*d.get_mut(&(\"a\")).expect(\"KeyNotFoundException\") += 1;"));
         assert!(s.contains("if d.contains_key(&(\"a\")) {"));
+    }
+}
+
+#[cfg(test)]
+mod bool_tests {
+    use super::*;
+    #[test]
+    fn bool_is_shown_like_csharp() {
+        let src = "class P\n{\n    static bool Ev(int n)\n    {\n        return n % 2 == 0;\n    }\n    static void Main()\n    {\n        bool f = true;\n        Console.WriteLine(f);\n        Console.WriteLine(\"e=\" + Ev(2));\n        Console.WriteLine($\"x={1 < 2}\");\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "i.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("println!(\"{}\", (if f { \"True\" } else { \"False\" }));"));
+        assert!(s.contains("(if Ev(2) { \"True\" } else { \"False\" })"));
+        assert!(s.contains("(if 1 < 2 { \"True\" } else { \"False\" })"));
     }
 }
