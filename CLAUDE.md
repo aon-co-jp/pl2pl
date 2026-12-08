@@ -5945,3 +5945,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-09, js2rust 10)**: `array_call` が `decl` の枝で配列のメソッドを扱う。受け手が `VECS` にある変数のときだけ。結果の配列も `note_vec` で配列変数として覚える。*`array_call` handles array methods in the `decl` branch, only when the receiver is in `VECS`; the resulting array is registered with `note_vec` as an array variable.*
 
 **追記 / Update (2026-12-09, js2rust 11)**: forEach は `expand_blocks`(JS のときだけ)で for-of に書き換える。ブロック形は `});` を `foreach_open` の数で閉じる(入れ子の forEach は未確認)。*forEach is rewritten into for-of by `expand_blocks` (JS mode only); the block form closes on `});` using the `foreach_open` counter (nested forEach untested).*
+
+**追記 / Update (2026-12-09, js2rust 12)**: JS の引数なし `sort()` は文字列順で、数値の配列では結果が違うので変換しない(報告に出す)。*A JS `sort()` without arguments sorts as strings, which differs on numeric arrays, so it is not converted (it is reported).*
