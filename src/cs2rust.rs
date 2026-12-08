@@ -422,7 +422,11 @@ fn expr(e: &str) -> String {
         .replace(".Trim()", ".trim()")
         .replace(".Contains(", ".contains(")
         .replace(".StartsWith(", ".starts_with(")
-        .replace(".EndsWith(", ".ends_with(");
+        .replace(".EndsWith(", ".ends_with(")
+        .replace(".Key ", ".0 ")
+        .replace(".Value ", ".1 ");
+    let e = Regex::new(r"\.Key\b").unwrap().replace_all(&e, ".0").into_owned();
+    let e = Regex::new(r"\.Value\b").unwrap().replace_all(&e, ".1").into_owned();
     let e = Regex::new(r"\b(\w+)\.IndexOf\(([^()]*)\)").unwrap().replace_all(&e, "($1.find($2).map(|i| i as i32).unwrap_or(-1))").into_owned();
     let e = Regex::new(r"\b(\w+)\.Substring\(([^(),]+),\s*([^(),]+)\)").unwrap().replace_all(&e, "$1.get(($2) as usize..(($2) + ($3)) as usize).unwrap_or_default()").into_owned();
     let e = Regex::new(r"\b(\w+)\.Substring\(([^(),]+)\)").unwrap().replace_all(&e, "$1.get(($2) as usize..).unwrap_or_default()").into_owned();
@@ -1310,7 +1314,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 format!("{} {op} 1;\n}} ", &c[4]),
             ));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head) {
-            header = Some((format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]), String::new()));
+            if is_dict(&c[2]) {
+                header = Some((format!("for {} in {}.iter().map(|(a, b)| (a.clone(), b.clone())) {{\n", &c[1], &c[2]), String::new()));
+            } else {
+                header = Some((format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]), String::new()));
+            }
         } else if let Some(r) = head.strip_prefix("switch") {
             header = Some((format!("match {} {{\n", expr(strip_one_paren(r.trim()))), "\u{1}switch".to_string()));
         } else if head == "do" {
