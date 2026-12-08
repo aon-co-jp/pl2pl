@@ -886,6 +886,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     ));
                     continue;
                 }
+                ("splice", true) if args.len() >= 3 => {
+                    let items: Vec<String> = args[2..].iter().map(|a| expr(a)).collect();
+                    out.push_str(&format!(
+                        "{{ let s = (({}) as usize).min({n}.len()); let e = (s + (({}) as usize)).min({n}.len()); {n}.splice(s..e, [{}]); }}\n",
+                        expr(&args[0]),
+                        expr(&args[1]),
+                        items.join(", ")
+                    ));
+                    continue;
+                }
                 ("pop", _) if c[3].trim().is_empty() => {
                     out.push_str(&format!("{n}.pop();\n"));
                     continue;
