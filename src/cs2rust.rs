@@ -17,6 +17,15 @@ fn ty(t: &str) -> Option<&'static str> {
 }
 
 thread_local! {
+    /// string 型の変数名(`.Length` を `.len()` にするため)。
+    static STRS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn is_str(n: &str) -> bool {
+    STRS.with(|v| v.borrow().iter().any(|x| x == n))
+}
+
+thread_local! {
     /// int / long の変数名とフィールド名(小数との演算で `as f64` を付ける)。
     static INTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -100,7 +109,7 @@ fn boolish(e: &str) -> bool {
     if BOOLS.with(|b| b.borrow().iter().any(|x| x == t)) {
         return true;
     }
-    if t.contains("ContainsKey(") {
+    if t.contains("ContainsKey(") || t.contains(".Contains(") || t.contains(".StartsWith(") || t.contains(".EndsWith(") {
         return true;
     }
     if BOOLFNS.with(|f| f.borrow().iter().any(|n| t.starts_with(&format!("{n}(")))) {
@@ -239,7 +248,7 @@ fn expr(e: &str) -> String {
     let e = lc
         .replace_all(e, |m: &regex::Captures| {
             let n = m[1].to_string();
-            let known = VECS.with(|v| v.borrow().iter().any(|x| *x == n)) || is_dict(&n);
+            let known = VECS.with(|v| v.borrow().iter().any(|x| *x == n)) || is_dict(&n) || is_str(&n);
             if known {
                 format!("({n}.len() as i32)")
             } else {
@@ -247,6 +256,13 @@ fn expr(e: &str) -> String {
             }
         })
         .into_owned();
+    let e = e
+        .replace(".ToUpper()", ".to_uppercase()")
+        .replace(".ToLower()", ".to_lowercase()")
+        .replace(".Trim()", ".trim()")
+        .replace(".Contains(", ".contains(")
+        .replace(".StartsWith(", ".starts_with(")
+        .replace(".EndsWith(", ".ends_with(");
     let ix = Regex::new(r"\b(\w+)\[([^\[\]]+)\]").unwrap();
     let e = ix.replace_all(&e, "$1[($2) as usize]").into_owned();
     let mut e = e;
@@ -635,6 +651,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
+        if let Some(c) = Regex::new(r"^\}\s*while\s*\((.*)\)\s*;$").unwrap().captures(l) {
+            if stack.pop().is_some() {
+                out.push_str(&format!("if !({}) {{ break; }}\n}}\n", expr(&c[1])));
+            }
+            continue;
+        }
         if l == "}" {
             match stack.pop() {
                 Some(p) if p == "\u{1}skip" => {}
@@ -656,6 +678,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             FLOATS.with(|f| f.borrow_mut().clear());
             VECS.with(|v| v.borrow_mut().clear());
             BOOLS.with(|b| b.borrow_mut().clear());
+            STRS.with(|v| v.borrow_mut().clear());
             INTS.with(|v| {
                 let mut v = v.borrow_mut();
                 v.retain(|x| x.starts_with("self."));
@@ -675,6 +698,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     }
                     if matches!(parts[0], "int" | "long") {
                         note_int(parts[1]);
+                    }
+                    if parts[0] == "string" {
+                        STRS.with(|v| v.borrow_mut().push(parts[1].to_string()));
                     }
                     params.push(format!("{}: {}", parts[1], ty(parts[0]).unwrap()));
                 } else if &c[2] != "Main" {
@@ -698,6 +724,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             ));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head) {
             header = Some((format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]), String::new()));
+        } else if head == "do" {
+            header = Some(("loop {\n".to_string(), String::new()));
         } else if let Some(r) = head.strip_prefix("while") {
             let cond = strip_one_paren(r.trim());
             header = Some((format!("while {} {{\n", expr(cond)), String::new()));
@@ -839,6 +867,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             if matches!(&c[1], "int" | "long") {
                 note_int(&c[2]);
+            }
+            if &c[1] == "string" {
+                STRS.with(|v| v.borrow_mut().push(c[2].to_string()));
             }
             let is_class_new = c.get(3).is_some_and(|m| {
                 let t = m.as_str().trim_start();
@@ -1012,5 +1043,22 @@ mod class_tests {
         assert!(s.contains("fn Inc(&mut self) {"));
         assert!(s.contains("let mut c = C::new(3);"));
         assert!(s.contains("c.Inc();"));
+    }
+}
+
+#[cfg(test)]
+mod dowhile_string_tests {
+    use super::*;
+    #[test]
+    fn do_while_and_string_methods() {
+        let src = "class P\n{\n    static void Main()\n    {\n        int i = 0;\n        do\n        {\n            i += 2;\n        } while (i < 7);\n        string s = \"ab\";\n        int n = s.Length;\n        Console.WriteLine(s.ToUpper() + s.Contains(\"a\"));\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "m.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("loop {\ni += 2;\nif !(i < 7) { break; }\n}"));
+        assert!(s.contains("(s.len() as i32)"));
+        assert!(s.contains("s.to_uppercase()"));
+        assert!(s.contains("(if s.contains(\"a\") { \"True\" } else { \"False\" })"));
     }
 }
