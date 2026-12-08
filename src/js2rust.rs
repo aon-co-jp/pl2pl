@@ -613,6 +613,8 @@ fn object_fields(v: &str) -> Option<Vec<(String, String)>> {
 }
 
 thread_local! {
+    /// JS のクラスの配列フィールド(`self.items`)。convert のたびに VECS へ入れ直す。
+    static JS_VEC_FIELDS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     /// JS のクラスのメソッド名(`c.inc();` を呼び出し文にする)。
     static JS_METHODS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -673,7 +675,8 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                     if let Some(a) = this_assign.captures(b) {
                         if !fields.iter().any(|f| f.0 == a[1]) {
                             let from_str_param = pnames.iter().position(|p| *p == a[2]).is_some_and(|k| str_params.get(k).copied().unwrap_or(false));
-                            fields.push((a[1].to_string(), if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else if &a[2] == "true" || &a[2] == "false" { "bool" } else { "f64" }));
+                            let ty = if a[2].trim() == "[]" { "Vec<f64>" } else if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else if &a[2] == "true" || &a[2] == "false" { "bool" } else { "f64" };
+                            fields.push((a[1].to_string(), ty));
                         }
                     }
                 }
@@ -775,9 +778,11 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             let stop = generated.rfind("fn main()").unwrap_or(generated.len());
             generated[start..stop].trim_end().to_string()
         };
-        let init: Vec<String> = fields.iter().map(|(f, t)| format!("{f}: {}", match *t { "String" => "String::new()", "bool" => "false", _ => "0.0" })).collect();
+        let init: Vec<String> = fields.iter().map(|(f, t)| format!("{f}: {}", match *t { "String" => "String::new()", "bool" => "false", "Vec<f64>" => "Vec::new()", _ => "0.0" })).collect();
+        JS_VEC_FIELDS.with(|v| *v.borrow_mut() = fields.iter().filter(|f| f.1 == "Vec<f64>").map(|f| format!("self.{}", f.0)).collect());
         if let Some((params, body)) = &ctor {
-            let js = format!("function new_({params}) {{\n{}\n}}\n", body.join("\n").replace("this.", "self_."));
+            let body_no_init: Vec<String> = body.iter().filter(|b| !Regex::new(r"^this\.\w+\s*=\s*\[\];?$").unwrap().is_match(b)).cloned().collect();
+            let js = format!("function new_({params}) {{\n{}\n}}\n", body_no_init.join("\n").replace("this.", "self_."));
             let mut sub = Vec::new();
             let g = convert(&js, name, &mut sub).into_iter().next().map(|x| x.1).unwrap_or_default();
             rep.extend(sub);
@@ -943,6 +948,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     VECS.with(|v| v.borrow_mut().clear());
+    JS_VEC_FIELDS.with(|f| VECS.with(|v| v.borrow_mut().extend(f.borrow().iter().cloned())));
     STRS.with(|v| v.borrow_mut().clear());
     let mut stack: Vec<String> = Vec::new();
     for (i, raw) in src.lines().enumerate() {
@@ -975,6 +981,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         if let Some(c) = func.captures(l) {
             VECS.with(|v| v.borrow_mut().clear());
+            JS_VEC_FIELDS.with(|f| VECS.with(|v| v.borrow_mut().extend(f.borrow().iter().cloned())));
     STRS.with(|v| v.borrow_mut().clear());
             let ps: Vec<String> = split_args(&c[2], ',')
                 .iter()
@@ -1165,7 +1172,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        let vecstmt = Regex::new(r"^(\w+)\.(push|unshift|pop|shift|reverse|splice)\((.*)\)\s*;?$").unwrap();
+        let vecstmt = Regex::new(r"^([\w\.]+)\.(push|unshift|pop|shift|reverse|splice)\((.*)\)\s*;?$").unwrap();
         if let Some(c) = vecstmt.captures(l).filter(|c| VECS.with(|x| x.borrow().iter().any(|n| n == &c[1]))) {
             let (n, args) = (&c[1], split_args(&c[3], ','));
             match (&c[2], args.iter().all(|a| !a.trim().is_empty())) {
@@ -1527,5 +1534,19 @@ mod extends_tests {
         assert!(rep.is_empty(), "{rep:?}");
         let b = &s[s.find("struct B").unwrap()..];
         assert!(b.contains("n: f64") && b.contains("fn get(&self)") && b.contains("return 2.0;") && !b.contains("return 1.0;"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod class_array_tests {
+    use super::*;
+    #[test]
+    fn class_array_field_push_and_length() {
+        let src = "class Stack {\n  constructor() {\n    this.items = [];\n  }\n  push(x) {\n    this.items.push(x);\n  }\n  size() {\n    return this.items.length;\n  }\n}\nconst s = new Stack();\ns.push(4);\nconsole.log(s.size());\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "s.js", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("items: Vec<f64>") && s.contains("self.items.push(x);") && s.contains("(self.items.len() as f64)"), "{s}");
     }
 }
