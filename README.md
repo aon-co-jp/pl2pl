@@ -6133,3 +6133,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust turns `static total = 0;` into `static mut Counter_total: f64 = 0.0;`, `Counter.total += n;` into `unsafe { Counter_total += n; }` and reads into `(unsafe { Counter_total })`. Previously a class member without braces (a field declaration) made the converter panic; such members are now handled line by line and unsupported ones are reported. Verified against RNode.js (`7 7`); 216 tests pass (one regression test added). Limits: numeric static fields only (strings and objects are reported), single-thread assumption (`static mut`), `Counter.total++` is unsupported, and instance fields written as `name = 0;` are reported.
 
+
+## 2026-12-09 js2rust: インスタンスフィールドの宣言
+
+**日本語**: クラス本体の `count = 0;`(コンストラクターの外のフィールド宣言)を、コンストラクターの先頭の `this.count = 0;` に移してから変換する(コンストラクターが無ければ作る。`static` は対象外)。以前は報告に出るだけで、フィールドが落ちていた。実測: RNode.js の出力と一致(`4 4`)、試験217件成功(回帰試験1件追加)。制限: 波括弧を含む初期値(オブジェクト・関数)、`#private` フィールドは未対応。
+
+**English**: js2rust moves field declarations in a class body (`count = 0;` outside the constructor) to the start of the constructor as `this.count = 0;` before converting (creating a constructor when none exists; `static` is left alone). Before, they were only reported and the fields were lost. Verified against RNode.js (`4 4`); 217 tests pass (one regression test added). Limits: initialisers containing braces (objects, functions) and `#private` fields are unsupported.
+
