@@ -5876,3 +5876,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts one-variable `for k := range m` (map keys, slice indexes, and `range 5` from 0). It used to emit a TODO yet keep the body, leaving `k` undefined so the code did not build. A word-count sample (map + Fields + sort.Strings) matches `go run` (`and 2|bat 1|cat 1|hat 1|the 3`); 209 tests pass. Limit: map key order is unspecified (sort when order matters).
 
+
+## 2026-12-09 cs2rust: Dictionary の foreach(Key/Value)
+
+**日本語**: C# の `foreach (var kv in dict)` と `kv.Key`・`kv.Value` を変換(以前は `dict.iter().copied()` のままでビルド不可)。タプルに複製して回し、`.Key`→`.0`、`.Value`→`.1` にする。実測: `dotnet run` と出力一致(`8 2 True 6`)、試験209件成功。制限: 反復の順序は C# の挿入順と異なる(HashMap のため。合計など順序に頼らない処理だけ一致)、`KeyValuePair` 型の明示や `.Keys`/`.Values` の列挙は未対応。
+
+**English**: cs2rust converts C# `foreach (var kv in dict)` with `kv.Key`/`kv.Value` (it used to leave `dict.iter().copied()` and not build): entries are cloned into tuples and `.Key`/`.Value` become `.0`/`.1`. Verified against `dotnet run` (`8 2 True 6`); 209 tests pass. Limits: iteration order differs from C#'s insertion order (HashMap; order-independent code like sums matches), and explicit `KeyValuePair` types and `.Keys`/`.Values` enumeration are unsupported.
+
