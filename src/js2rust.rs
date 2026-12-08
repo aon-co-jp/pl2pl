@@ -327,6 +327,32 @@ fn expand_one_line_if(src: &str) -> String {
     out
 }
 
+/// 数値だけのオブジェクトリテラル `{ x: 3, y: 4 }` を (名前, 値) の並びにする。それ以外は None。
+fn object_fields(v: &str) -> Option<Vec<(String, String)>> {
+    let v = v.trim();
+    if !(v.starts_with('{') && v.ends_with('}')) {
+        return None;
+    }
+    let inner = &v[1..v.len() - 1];
+    if inner.contains('"') || inner.contains('\'') || inner.contains('`') || inner.contains('{') || inner.contains('[') || inner.contains("=>") {
+        return None;
+    }
+    let mut fields = Vec::new();
+    for part in split_args(inner, ',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        let (k, x) = part.split_once(':')?;
+        let k = k.trim();
+        if k.is_empty() || !k.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            return None;
+        }
+        fields.push((k.to_string(), x.trim().to_string()));
+    }
+    if fields.is_empty() { None } else { Some(fields) }
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let desugared = desugar_arrows(src.trim_start_matches('\u{feff}'));
     let expanded = expand_one_line_if(&desugared);
@@ -334,11 +360,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let func = Regex::new(r"^function\s+(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(.+?);?$").unwrap();
     let for3 = Regex::new(r"^for\s*\(\s*(?:let|var)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*\{$").unwrap();
-    let assign = Regex::new(r"^(\w+)\s*([+\-*/%]?=)\s*(.+?);?$").unwrap();
+    let assign = Regex::new(r"^([\w\.]+)\s*([+\-*/%]?=)\s*(.+?);?$").unwrap();
     let incr = Regex::new(r"^(\w+)(\+\+|--);?$").unwrap();
     let log = Regex::new(r"^console\.log\((.*)\);?$").unwrap();
     let call = Regex::new(r"^\w+\(.*\);?$").unwrap();
-    let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code)]\n");
+    let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_camel_case_types)]\n");
     // 関数が値を返すか(`return expr` を含むか)を先に調べる
     let mut returns: Vec<String> = Vec::new();
     {
@@ -518,6 +544,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if is_str_lit(v) {
                 STRS.with(|x| x.borrow_mut().push(c[1].to_string()));
                 out.push_str(&format!("let mut {}: String = \"{}\".to_string();\n", &c[1], &v[1..v.len() - 1]));
+            } else if let Some(fields) = object_fields(v) {
+                let name = format!("Obj_{}", &c[1]);
+                let defs: Vec<String> = fields.iter().map(|(k, _)| format!("{k}: f64")).collect();
+                let vals: Vec<String> = fields.iter().map(|(k, x)| format!("{k}: {}", expr(x))).collect();
+                out.push_str(&format!("#[derive(Clone, Copy)] struct {name} {{ {} }}
+", defs.join(", ")));
+                out.push_str(&format!("let mut {} = {name} {{ {} }};
+", &c[1], vals.join(", ")));
             } else if v == "true" || v == "false" {
                 out.push_str(&format!("let mut {}: bool = {v};\n", &c[1]));
             } else if v.starts_with('[') || v.starts_with('{') || v.contains("=>") || v.contains("function") || v.contains("new ") || v.contains('"') || v.contains('\'') || v.contains('`') {
@@ -602,7 +636,7 @@ fn wrap_main(rust: &str) -> String {
             continue;
         }
         if depth == 0 {
-            in_fn = l.starts_with("fn ");
+            in_fn = l.starts_with("fn ") || l.starts_with("#[derive");
         }
         let target = if in_fn { &mut funcs } else { &mut top };
         target.push_str(l);
@@ -635,7 +669,7 @@ mod tests {
     #[test]
     fn unsupported_is_reported() {
         let mut rep = Vec::new();
-        convert("const o = { x: 1 };\n", "b.js", &mut rep);
+        convert("const o = { x: \"a\" };\n", "b.js", &mut rep);
         assert_eq!(rep.len(), 1);
     }
 }
@@ -705,6 +739,23 @@ mod ternary_tests {
         let out = convert("function f(x) {\n  if (x < 0) { return -1; }\n  return x > 0 ? 1 : 0;\n}\nconsole.log(f(2));\n", "e", &mut rep);
         let code = &out[0].1;
         assert!(code.contains("if x < 0.0 {") && code.contains("(if x > 0.0 { 1.0 } else { 0.0 })"));
+        assert!(rep.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod object_tests {
+    use super::*;
+    #[test]
+    fn numeric_object_becomes_struct() {
+        let mut rep = Vec::new();
+        let out = convert("let p = { x: 3, y: 4 };
+p.x = p.x + 1;
+p.y += 2;
+console.log(p.x, p.y);
+", "g", &mut rep);
+        let code = &out[0].1;
+        assert!(code.contains("struct Obj_p { x: f64, y: f64 }") && code.contains("p.x = p.x + 1.0;") && code.contains("p.y += 2.0;"));
         assert!(rep.is_empty());
     }
 }
