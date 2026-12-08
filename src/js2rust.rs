@@ -870,6 +870,14 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         rest = r.replace_all(&rest, format!("{cn}::{mn}(").as_str()).into_owned();
     }
     for s in &setters {
+        let ri = Regex::new(&format!(r"(?m)^(\s*)(?:// TODO\(js2rust\)[^\n]*? )?(?:(\w+)\.{n}(\+\+|--)|(\+\+|--)(\w+)\.{n});?\s*$", n = regex::escape(s))).unwrap();
+        rest = ri
+            .replace_all(&rest, |c: &regex::Captures| {
+                let (obj, op) = if let Some(o) = c.get(2) { (o.as_str(), &c[3]) } else { (&c[5], &c[4]) };
+                let sign = if op == "++" { "+" } else { "-" };
+                format!("{}{obj}.set_{s}({obj}.{s}() {sign} 1.0);", &c[1])
+            })
+            .into_owned();
         let rc = Regex::new(&format!(r"(?m)^(\s*)(\w+)\.{}\s*([+\-*/])=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
         rest = rc.replace_all(&rest, format!("${{1}}${{2}}.set_{s}(${{2}}.{s}() ${{3}} (${{4}}));").as_str()).into_owned();
         let r = Regex::new(&format!(r"(?m)^(\s*)(\w+)\.{}\s*=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
@@ -1584,6 +1592,9 @@ mod setter_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn set_value(&mut self, v: f64)") && s.contains("a.set_value(5.0);"), "{s}");
+        let src3 = format!("{src}a.value++;\n--a.value;\n");
+        let out3 = convert(&src3, "s.js", &mut Vec::new());
+        assert!(out3[0].1.contains("a.set_value(a.value() + 1.0);") && out3[0].1.contains("a.set_value(a.value() - 1.0);"), "{}", out3[0].1);
         let src2 = format!("{src}a.value += 3;\n");
         let out2 = convert(&src2, "s.js", &mut Vec::new());
         assert!(out2[0].1.contains("a.set_value(a.value() + (3.0));"), "{}", out2[0].1);
