@@ -6193,3 +6193,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust also turns class fields initialised with a numeric array (`this.items = [3, 5];`) into `Vec<f64>` and sets `self_.items = vec![3.0, 5.0];` at the end of the constructor. Verified against RNode.js (`3 3`); 212 tests pass. Unsupported: arrays whose elements are not numeric literals (strings, objects, variables).
 
+
+## 2026-12-09 go2rust: 構造体の表示(Println / %v)
+
+**日本語**: Go の構造体ごとに、`fmt.Println(p)` や `%v` と同じ `{bob 30 1.5}` の形で表示する `Display` を生成する(構造体のスライスは `[{ann 25 2} {cy 41 0.25}]`)。以前は構造体を `Println` するとビルドできなかった。実測: `go run` と出力一致(`{bob 30 1.5}|[{ann 25 2} {cy 41 0.25}]|{bob 30 1.5} and 2`)、試験212件成功。制限: `%+v`(フィールド名つき)、ネストした構造体のポインター、フィールドが配列・map の構造体は未対応(フィールド型が `Display` を持たないとビルドエラー)。
+
+**English**: go2rust generates a `Display` impl for every Go struct that prints the same `{bob 30 1.5}` form as `fmt.Println(p)` and `%v` (slices of structs print as `[{ann 25 2} {cy 41 0.25}]`). Printing a struct used to fail to build. Verified against `go run` (`{bob 30 1.5}|[{ann 25 2} {cy 41 0.25}]|{bob 30 1.5} and 2`); 212 tests pass. Limits: `%+v` (with field names), pointers to nested structs, and structs with array or map fields (a field type without `Display` fails to build).
+
