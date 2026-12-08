@@ -211,7 +211,12 @@ fn str_methods(e: &str) -> String {
         let rep = format!("${{1}}{to}");
         s = re.replace_all(&s, rep.as_str()).into_owned();
     }
-    s.replace(".find(", ".find(").replace("unwrap_or(-1.0)", "unwrap_or(-1.0)")
+    let names = VECS.with(|v| v.borrow().clone());
+    for n in names {
+        let re = Regex::new(&format!(r"\b{}\.findIndex\(\s*(\w+)\s*=>\s*([^()]*(?:\([^()]*\)[^()]*)*)\)", regex::escape(&n))).unwrap();
+        s = re.replace_all(&s, format!("({n}.iter().position(|&${{1}}| ${{2}}).map(|i| i as f64).unwrap_or(-1.0))").as_str()).into_owned();
+    }
+    s
 }
 fn expr(e: &str) -> String {
     ternary(&expr_plain(e))
