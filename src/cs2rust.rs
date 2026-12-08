@@ -202,8 +202,20 @@ fn floatify(s: &str) -> String {
     cur
 }
 
+thread_local! {
+    static TRY_OPEN: std::cell::RefCell<bool> = const { std::cell::RefCell::new(false) };
+}
+
+thread_local! {
+    /// `catch (Exception e)` の変数名(`e.Message` を文字列の `e` にする)。
+    static CATCHES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 fn expr(e: &str) -> String {
     let mut e = e.to_string();
+    for v in CATCHES.with(|c| c.borrow().clone()) {
+        e = e.replace(&format!("{v}.Message"), &format!("{v}.clone()"));
+    }
     for c in CLASSES.with(|c| c.borrow().clone()) {
         e = e.replace(&format!("new {c}("), &format!("{c}::new("));
     }
@@ -606,7 +618,8 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
-    let (class_rust, src, class_names) = extract_classes(src, name, rep);
+    let expanded = crate::js2rust::expand_one_line_if_only(src);
+    let (class_rust, src, class_names) = extract_classes(&expanded, name, rep);
     let src = src.as_str();
     let class_alt = if class_names.is_empty() { String::new() } else { format!("|{}", class_names.join("|")) };
     let decl = Regex::new(&format!(r"^(int|long|double|float|bool|string|var{class_alt})\s+(\w+)\s*(?:=\s*(.+))?;$")).unwrap();
@@ -641,6 +654,57 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if l.starts_with("//") {
             out.push_str(&format!("{l}\n"));
             continue;
+        }
+        if let Some(c) = Regex::new(r"^throw\s+new\s+\w+\((.*)\);$").unwrap().captures(l) {
+            let a = c[1].trim();
+            out.push_str(&if a.is_empty() { "panic!(\"error\");\n".to_string() } else { format!("panic!(\"{{}}\", {});\n", expr(a)) });
+            continue;
+        }
+        if l == "try" || l == "try {" {
+            let mut depth = 0i32;
+            let mut risky = false;
+            for later in src.lines().skip(i) {
+                let t = later.trim();
+                depth += t.matches('{').count() as i32 - t.matches('}').count() as i32;
+                if t.starts_with("return") || t == "break;" || t == "continue;" {
+                    risky = true;
+                }
+                if depth <= 0 && t.contains('}') {
+                    break;
+                }
+            }
+            if risky {
+                todo(rep, &mut out, "try の中の return・break・continue");
+                continue;
+            }
+            let h = "let __r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {\n".to_string();
+            if l == "try {" {
+                out.push_str(&h);
+                stack.push("\u{1}try".to_string());
+            } else {
+                pending = Some((h, "\u{1}try".to_string()));
+            }
+            continue;
+        }
+        if let Some(c) = Regex::new(r"^(\})?\s*catch\s*(?:\(\s*\w+(?:\s+(\w+))?\s*\))?\s*(\{)?$").unwrap().captures(l) {
+            let had_close = c.get(1).is_some();
+            if had_close {
+                stack.pop();
+                out.push_str("}));\n");
+            }
+            if had_close || TRY_OPEN.with(|t| std::mem::replace(&mut *t.borrow_mut(), false)) {
+                out.push_str("if let Err(__p) = __r {\n");
+                if let Some(v) = c.get(2).map(|m| m.as_str().to_string()) {
+                    out.push_str(&format!("let {v} = __msg(__p);\n"));
+                    CATCHES.with(|x| x.borrow_mut().push(v));
+                }
+                if c.get(3).is_some() {
+                    stack.push("\u{1}catch".to_string());
+                } else {
+                    pending = Some((String::new(), "\u{1}catch".to_string()));
+                }
+                continue;
+            }
         }
         if let Some(st) = sw.last_mut() {
             if stack.len() == st.0 {
@@ -699,6 +763,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if l == "}" {
             match stack.pop() {
                 Some(p) if p == "\u{1}skip" => {}
+                Some(p) if p == "\u{1}try" => {
+                    out.push_str("}));\n");
+                    TRY_OPEN.with(|t| *t.borrow_mut() = true);
+                }
+                Some(p) if p == "\u{1}catch" => {
+                    out.push_str("}\n");
+                }
                 Some(p) if p == "\u{1}switch" => {
                     if let Some(st) = sw.pop() {
                         if st.2 {
@@ -980,6 +1051,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         todo(rep, &mut out, "対応外の文");
     }
+    if out.contains("__msg(") {
+        out = out.replacen("fn main() {
+", "fn main() {
+std::panic::set_hook(Box::new(|_| {}));
+", 1);
+        out.push_str("fn __msg(p: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(s) = p.downcast_ref::<String>() { s.clone() } else if let Some(s) = p.downcast_ref::<&str>() { s.to_string() } else { String::from(\"error\") }
+}
+");
+    }
+    CATCHES.with(|c| c.borrow_mut().clear());
     let rname = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".cs").to_string() + ".rs";
     vec![(rname, out)]
 }
@@ -1137,5 +1219,19 @@ mod switch_tests {
         let mut rep = Vec::new();
         let o = convert(src, "o.cs", &mut rep);
         assert!(o[0].1.contains("_ => {}\n}"));
+    }
+}
+
+#[cfg(test)]
+mod exception_tests {
+    use super::*;
+    #[test]
+    fn throw_and_try_catch() {
+        let src = "class P\n{\n    static int Div(int a, int b)\n    {\n        if (b == 0) { throw new Exception(\"zero\"); }\n        return a / b;\n    }\n    static void Main()\n    {\n        try\n        {\n            Console.WriteLine(Div(1, 0));\n        }\n        catch (Exception e)\n        {\n            Console.WriteLine(\"caught \" + e.Message);\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "x.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("panic!(\"{}\", \"zero\");") && s.contains("catch_unwind") && s.contains("let e = __msg(__p);") && s.contains("e.clone()"));
     }
 }
