@@ -187,13 +187,39 @@ fn ternary(s: &str) -> String {
     s.to_string()
 }
 
+/// 文字列メソッド(`indexOf` `includes` `slice` `substring` `replace` `charAt` `repeat` など)を Rust の文字列メソッドにする。
+/// 位置はバイト単位(非 ASCII では JS の UTF-16 と異なる)。
+fn str_methods(e: &str) -> String {
+    let id = r"([A-Za-z_]\w*)";
+    let mut s = e.to_string();
+    let rules: [(&str, &str); 12] = [
+        (r"\.toUpperCase\(\)", ".to_uppercase()"),
+        (r"\.toLowerCase\(\)", ".to_lowercase()"),
+        (r"\.includes\(([^()]*)\)", ".contains($2)"),
+        (r"\.startsWith\(([^()]*)\)", ".starts_with($2)"),
+        (r"\.endsWith\(([^()]*)\)", ".ends_with($2)"),
+        (r"\.repeat\(([^(),]*)\)", ".repeat(($2) as usize)"),
+        (r"\.replace\(([^(),]*),\s*([^(),]*)\)", ".replacen($2, $3, 1usize)"),
+        (r"\.replaceAll\(([^(),]*),\s*([^(),]*)\)", ".replace($2, $3)"),
+        (r"\.charAt\(([^()]*)\)", ".chars().nth(($2) as usize).map(|c| c.to_string()).unwrap_or_default()"),
+        (r"\.indexOf\(([^()]*)\)", ".find($2).map(|i| i as f64).unwrap_or(-1.0)"),
+        (r"\.(?:slice|substring)\(([^(),]+),\s*([^(),]+)\)", ".get(($2) as usize..($3) as usize).unwrap_or_default()"),
+        (r"\.(?:slice|substring)\(([^(),]+)\)", ".get(($2) as usize..).unwrap_or_default()"),
+    ];
+    for (re, to) in rules {
+        let re = Regex::new(&format!(r"{id}{re}")).unwrap();
+        let rep = format!("${{1}}{to}");
+        s = re.replace_all(&s, rep.as_str()).into_owned();
+    }
+    s.replace(".find(", ".find(").replace("unwrap_or(-1.0)", "unwrap_or(-1.0)")
+}
 fn expr(e: &str) -> String {
     ternary(&expr_plain(e))
 }
 
 fn expr_plain(e: &str) -> String {
     let e = &array_syntax(&str_length(e));
-    let mut s = e.trim().replace("Math.PI", "std::f64::consts::PI");
+    let e = &str_methods(e);    let mut s = e.trim().replace("Math.PI", "std::f64::consts::PI");
     s = outside(&s, |t| t.replace("===", "==").replace("!==", "!="));
     s = rewrite_math(&s);
     let lit = Regex::new(r"(^|[^\w\.])(\d+)([^\w\.]|$)").unwrap();
@@ -274,6 +300,9 @@ fn log_format(args: &[String]) -> Option<(String, Vec<String>)> {
                 }
             }
             fmt.push(f);
+        } else if Regex::new(r"^[A-Za-z_][\w.]*(\([^()]*(\([^()]*\)[^()]*)*\))+$").unwrap().is_match(a) {
+            fmt.push("{}".to_string());
+            vals.push(expr(a));
         } else if a.contains('"') || a.contains('\'') || a.contains('`') {
             return None;
         } else {
