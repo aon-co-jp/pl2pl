@@ -5820,3 +5820,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts `array.find(x => cond)` to `iter().find` and yields the string `undefined` when nothing matches (for `console.log` output). Verified against RNode.js (`8 undefined 1`); 208 tests pass. Limit: the result is a string, so using the found value in arithmetic is unsupported. `splice` is unsupported.
 
+
+## 2026-12-09 js2rust: splice(削除)
+
+**日本語**: JavaScript の `配列.splice(開始, 個数)`(要素の削除)を `drain` に変換。範囲が配列の長さを超えても JS と同じく切り詰める。実測: RNode.js の出力と一致(`3 1 4 5|2 4`)、試験208件成功。制限: 負の開始位置、要素を差し込む3引数以上の形、戻り値(削除した要素)を使う形は未対応。
+
+**English**: js2rust converts `array.splice(start, count)` (removal) to `drain`, clamping to the array length as JS does. Verified against RNode.js (`3 1 4 5|2 4`); 208 tests pass. Unsupported: negative start, the insertion form with 3 or more arguments, and using the returned removed elements.
+
