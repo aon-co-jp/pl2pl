@@ -5931,3 +5931,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, cs2rust 12)**: 戻り値の型は `CLASSES` に含まれる名前ならそのまま `-> 名前` にする(メソッド見出しの `ret` の分岐)。*A return type that is in `CLASSES` becomes `-> Name` directly (the `ret` branch of the method header).*
 
 **追記 / Update (2026-12-08, cs2rust 13)**: finally は `catch` の閉じ括弧のあとに素のブロック `{ .. }` として出す。`TRY_OPEN` が真のまま(catch を通っていない)なら try-finally とみなして TODO。*`finally` is emitted as a bare block after the catch's closing brace; if `TRY_OPEN` is still true (no catch seen) it is treated as try-finally and reported as TODO.*
+
+**追記 / Update (2026-12-08, go2rust 10)**: `IFACES`・`IFACE_PARAMS`・`SFIELDS` を `convert` の先頭で集める。trait の実装は出力の最後に、メソッド名の一致だけで構造的に作る(`Rect::Area(self)` へ転送)。WSL の Go は `/usr/bin/go`(Git Bash からでなく PowerShell の `wsl -d Ubuntu-24.04 -- /usr/bin/go run ...`)。*`IFACES`, `IFACE_PARAMS` and `SFIELDS` are collected at the start of `convert`; trait impls are emitted at the end, structurally by method names, forwarding to `Rect::Area(self)`. Go in WSL is `/usr/bin/go`, run from PowerShell as `wsl -d Ubuntu-24.04 -- /usr/bin/go run ...` (not from Git Bash).*
