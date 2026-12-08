@@ -1,3 +1,4 @@
+mod js2rust;
 mod cs2rust;
 mod go2rust;
 mod py2rust;
@@ -78,6 +79,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl py2rust <dir|file> --out <dir>       (最初の一歩)単純な Python 3(int/float/str・算術・print・if/while/for range・def)→ Rust。わからない行は TODO で残す
   pl2pl go2rust <dir|file> --out <dir>       (最初の一歩)単純な Go(func・:=・var・for・if・fmt.Println/Printf・int/float64/string/bool)→ Rust。わからない行は TODO で残す
   pl2pl cs2rust <dir|file> --out <dir>       (最初の一歩)単純な C#(static メソッド・int/long/double/bool/string・for/while/if・Console.WriteLine・補間文字列)→ Rust。わからない行は TODO で残す
+  pl2pl js2rust <dir|file> --out <dir>       (最初の一歩)単純な JavaScript(let/const・function・for/while/if・console.log・テンプレート文字列・数値は f64)→ Rust。わからない行は TODO で残す
   pl2pl pyai   <dir|file> --out <dir>  Python 2/3 の判定と 2→3 変換、AI ライブラリ(numpy・torch 等)の Rust 側の対応先
   pl2pl pyhpc  <dir|file> --out <dir> [--mpi]  Python の数値関数へ Numba、--mpi で mpi4py の雛形
   pl2pl web    <dir> --backend <rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea|go|java|java-servlet|php|laravel> [--frontend bootstrap-ts|rust-wasm|none|jsp|react-ts] [--db none|mysql|mariadb|tidb|postgres|cockroachdb|yugabytedb|aruaru-db|redshift|sqlite|oracle|sqlserver|db2|snowflake] [--html html5|rhtml] [--css css3|rcss] [--script typescript|rtypescript|javascript] [--ui bootstrap|rbootstrap] [--also tauri,cosmo,nodejs,...] --out <dir>
@@ -534,6 +536,7 @@ fn main() {
         "py2rust" => run(&input, &out, &["py"], &mut rep, py2rust::convert),
         "go2rust" => run(&input, &out, &["go"], &mut rep, go2rust::convert),
         "cs2rust" => run(&input, &out, &["cs"], &mut rep, cs2rust::convert),
+        "js2rust" => run(&input, &out, &["js"], &mut rep, js2rust::convert),
         "pyai" => run(&input, &out, &["py"], &mut rep, pyai::convert),
         "pyhpc" => {
             let mpi = a.iter().any(|x| x == "--mpi");
