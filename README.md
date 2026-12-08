@@ -5907,3 +5907,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts one-line `sort.Slice(xs, func(i, j int) bool { return cond })` to `sort_by` (`xs[i]`/`xs[j]` become the two elements and the reversed condition decides Greater/Equal); `len(xs[i])` inside the condition works. Verified against `go run` (`[9 5 2 1]|[fig pear apple]`); 208 tests pass. Limits: one-line form only (multi-line bodies unsupported); ties may order differently from Go because Rust's `sort_by` is stable while Go's `sort.Slice` is not.
 
+
+## 2026-12-09 js2rust: find
+
+**日本語**: JavaScript の `配列.find(x => 条件)` を `iter().find` に変換し、見つからないときは文字列 `undefined` を返す(`console.log` の表示用)。実測: RNode.js の出力と一致(`8 undefined 1`)、試験208件成功。制限: 結果は文字列として扱うので、見つけた値を数値として計算に使う書き方は未対応(`find` の結果に `+` など)。`splice` は未対応。
+
+**English**: js2rust converts `array.find(x => cond)` to `iter().find` and yields the string `undefined` when nothing matches (for `console.log` output). Verified against RNode.js (`8 undefined 1`); 208 tests pass. Limit: the result is a string, so using the found value in arithmetic is unsupported. `splice` is unsupported.
+

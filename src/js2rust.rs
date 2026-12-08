@@ -215,6 +215,8 @@ fn str_methods(e: &str) -> String {
     for n in names {
         let re = Regex::new(&format!(r"\b{}\.findIndex\(\s*(\w+)\s*=>\s*([^()]*(?:\([^()]*\)[^()]*)*)\)", regex::escape(&n))).unwrap();
         s = re.replace_all(&s, format!("({n}.iter().position(|&${{1}}| ${{2}}).map(|i| i as f64).unwrap_or(-1.0))").as_str()).into_owned();
+        let re = Regex::new(&format!(r"\b{}\.find\(\s*(\w+)\s*=>\s*([^()]*(?:\([^()]*\)[^()]*)*)\)", regex::escape(&n))).unwrap();
+        s = re.replace_all(&s, format!("({n}.iter().copied().find(|&${{1}}| ${{2}}).map(|v| v.to_string()).unwrap_or(\"undefined\".to_string()))").as_str()).into_owned();
     }
     s
 }
