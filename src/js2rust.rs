@@ -864,7 +864,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        let vecstmt = Regex::new(r"^(\w+)\.(push|unshift|pop|shift|reverse)\((.*)\)\s*;?$").unwrap();
+        let vecstmt = Regex::new(r"^(\w+)\.(push|unshift|pop|shift|reverse|splice)\((.*)\)\s*;?$").unwrap();
         if let Some(c) = vecstmt.captures(l).filter(|c| VECS.with(|x| x.borrow().iter().any(|n| n == &c[1]))) {
             let (n, args) = (&c[1], split_args(&c[3], ','));
             match (&c[2], args.iter().all(|a| !a.trim().is_empty())) {
@@ -876,6 +876,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
                 ("unshift", true) if args.len() == 1 => {
                     out.push_str(&format!("{n}.insert(0, {});\n", expr(&args[0])));
+                    continue;
+                }
+                ("splice", true) if args.len() == 2 => {
+                    out.push_str(&format!(
+                        "{{ let s = (({}) as usize).min({n}.len()); let e = (s + (({}) as usize)).min({n}.len()); {n}.drain(s..e); }}\n",
+                        expr(&args[0]),
+                        expr(&args[1])
+                    ));
                     continue;
                 }
                 ("pop", _) if c[3].trim().is_empty() => {
