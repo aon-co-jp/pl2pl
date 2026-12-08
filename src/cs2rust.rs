@@ -858,9 +858,189 @@ fn split_args_semi(body: &str) -> Vec<String> {
     crate::js2rust::split_args(body, ';').into_iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
 }
 
+/// 継承(`class D : B`)を、基底クラスのメンバーを派生クラスへ写して平らにする(`virtual`/`override` は外す)。
+/// 型を基底として扱う多態(`Animal a = new Dog()`)には対応しない。
+fn flatten_inheritance(src: &str) -> String {
+    let head = Regex::new(r"^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*:\s*(\w+)\s*\{?\s*$").unwrap();
+    let plain = Regex::new(r"^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*\{?\s*$").unwrap();
+    let lines: Vec<&str> = src.lines().collect();
+    // クラスごとの本体(波括弧の内側の行)を集める
+    let mut bodies: Vec<(String, Option<String>, usize, usize)> = Vec::new(); // 名前, 基底, 本体の開始行, 終了行(含まない)
+    let mut i = 0;
+    while i < lines.len() {
+        let (n, b) = if let Some(c) = head.captures(lines[i]) {
+            (c[1].to_string(), Some(c[2].to_string()))
+        } else if let Some(c) = plain.captures(lines[i]) {
+            (c[1].to_string(), None)
+        } else {
+            i += 1;
+            continue;
+        };
+        let mut depth = lines[i].matches('{').count() as i32 - lines[i].matches('}').count() as i32;
+        let mut j = i + 1;
+        if depth == 0 && j < lines.len() && lines[j].trim() == "{" {
+            depth = 1;
+            j += 1;
+        }
+        let start = j;
+        while j < lines.len() && depth > 0 {
+            depth += lines[j].matches('{').count() as i32 - lines[j].matches('}').count() as i32;
+            if depth > 0 {
+                j += 1;
+            }
+        }
+        bodies.push((n, b, start, j));
+        i = j + 1;
+    }
+    if !bodies.iter().any(|b| b.1.is_some()) {
+        return src.to_string();
+    }
+    let ctor_re = |c: &str| Regex::new(&format!(r"^\s*(?:public\s+|protected\s+)?{c}\s*\(([^)]*)\)\s*(?::\s*base\(([^)]*)\))?\s*(?:\{{.*\}})?\s*\{{?\s*$")).unwrap();
+    let meth = Regex::new(r"^\s*(?:public\s+|protected\s+|internal\s+)?(?:virtual\s+|override\s+)?[\w<>\[\],]+\s+(\w+)\s*\(").unwrap();
+    // 本体を「メンバー(複数行のかたまり)」に分ける
+    let members = |s: usize, e: usize| -> Vec<Vec<String>> {
+        let mut out: Vec<Vec<String>> = Vec::new();
+        let mut cur: Vec<String> = Vec::new();
+        let mut d = 0i32;
+        for l in &lines[s..e] {
+            if l.trim().is_empty() {
+                continue;
+            }
+            cur.push(l.to_string());
+            d += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            if d == 0 {
+                let next_open = lines[s..e].iter().skip_while(|x| !std::ptr::eq(*x, l)).nth(1).is_some_and(|x| x.trim() == "{");
+                if !next_open {
+                    out.push(std::mem::take(&mut cur));
+                }
+            }
+        }
+        out
+    };
+    let by_name = |n: &str| bodies.iter().find(|b| b.0 == n).cloned();
+    let mut repl: Vec<(usize, usize, Vec<String>)> = Vec::new();
+    for (name, base, s, e) in &bodies {
+        let Some(base) = base else { continue };
+        let Some(b) = by_name(base) else { continue };
+        let own = members(*s, *e);
+        let own_methods: Vec<String> = own.iter().filter_map(|m| meth.captures(&m[0]).map(|c| c[1].to_string())).collect();
+        let base_members = members(b.2, b.3);
+        let mut out: Vec<String> = Vec::new();
+        for m in &base_members {
+            let first = &m[0];
+            if ctor_re(base).is_match(first) {
+                continue;
+            }
+            if let Some(c) = meth.captures(first) {
+                if own_methods.contains(&c[1].to_string()) {
+                    continue;
+                }
+            }
+            out.extend(m.iter().cloned());
+        }
+        for m in &own {
+            if let Some(c) = ctor_re(name).captures(&m[0]) {
+                let args = c.get(2).map(|a| split_top(a.as_str())).unwrap_or_default();
+                let sig = Regex::new(r"^(\s*(?:public\s+|protected\s+)?\w+\s*\([^)]*\))").unwrap().captures(&m[0]).map(|x| x[1].to_string()).unwrap_or_default();
+                // 本体(自分のコンストラクターの波括弧の内側)
+                let mut inner: Vec<String> = Vec::new();
+                if let Some(one) = Regex::new(r"\{(.*)\}\s*$").unwrap().captures(&m[0]).filter(|_| m.len() == 1) {
+                    if !one[1].trim().is_empty() {
+                        inner.push(one[1].trim().to_string());
+                    }
+                } else {
+                    let body: Vec<&String> = m.iter().skip(1).collect();
+                    let body: Vec<&String> = body.into_iter().filter(|l| l.trim() != "{").collect();
+                    let n = body.len().saturating_sub(1);
+                    inner.extend(body.into_iter().take(n).cloned());
+                }
+                out.push(sig);
+                out.push("{".to_string());
+                if let Some(bc) = base_members.iter().find(|bm| ctor_re(base).is_match(&bm[0])) {
+                    let bp = ctor_re(base).captures(&bc[0]).map(|x| split_top(&x[1])).unwrap_or_default();
+                    let bbody: Vec<&String> = bc.iter().skip(1).filter(|l| l.trim() != "{").collect();
+                    let n = bbody.len().saturating_sub(1);
+                    for bl in bbody.into_iter().take(n) {
+                        let mut line = bl.to_string();
+                        for (k, p) in bp.iter().enumerate() {
+                            let pname = p.split_whitespace().last().unwrap_or("");
+                            if let Some(a) = args.get(k) {
+                                line = Regex::new(&format!(r"\b{}\b", regex::escape(pname))).unwrap().replace_all(&line, a.as_str()).into_owned();
+                            }
+                        }
+                        out.push(line);
+                    }
+                }
+                out.extend(inner);
+                out.push("}".to_string());            } else {
+                out.extend(m.iter().cloned());
+            }
+        }
+        let out = out.into_iter().map(|l| l.replace("virtual ", "").replace("override ", "")).collect();
+        repl.push((*s, *e, out));
+    }
+    let mut result: Vec<String> = Vec::new();
+    let mut k = 0;
+    while k < lines.len() {
+        if let Some((_, e, body)) = repl.iter().find(|r| r.0 == k) {
+            result.extend(body.iter().cloned());
+            k = *e;
+            continue;
+        }
+        let l = lines[k];
+        result.push(match head.captures(l) {
+            Some(c) if bodies.iter().any(|b| b.0 == c[2]) => l.replacen(&format!(": {}", &c[2]), "", 1).replacen(&format!(":{}", &c[2]), "", 1),
+            Some(_) => l.to_string(),
+            None => l.replace("virtual ", "").replace("override ", ""),
+        });
+        k += 1;
+    }
+    result.join("\n") + "\n"
+}
+
+fn split_top(s: &str) -> Vec<String> {
+    if s.trim().is_empty() {
+        return Vec::new();
+    }
+    s.split(',').map(|x| x.trim().to_string()).collect()
+}
+/// 文字列の連結(`"a" + x + "b"`)や文字列リテラルを、`String` を作る式にする。
+fn string_expr(r: &str) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let (mut cur, mut q, mut depth) = (String::new(), false, 0i32);
+    for ch in r.chars() {
+        match ch {
+            '"' => {
+                q = !q;
+                cur.push(ch);
+            }
+            '(' if !q => {
+                depth += 1;
+                cur.push(ch);
+            }
+            ')' if !q => {
+                depth -= 1;
+                cur.push(ch);
+            }
+            '+' if !q && depth == 0 => parts.push(std::mem::take(&mut cur).trim().to_string()),
+            _ => cur.push(ch),
+        }
+    }
+    parts.push(cur.trim().to_string());
+    if parts.len() == 1 {
+        let e = expr(&parts[0]);
+        return if parts[0].starts_with('"') { format!("{e}.to_string()") } else { e };
+    }
+    let fmt = vec!["{}"; parts.len()].join("");
+    format!("format!(\"{fmt}\", {})", parts.iter().map(|p| expr(p)).collect::<Vec<_>>().join(", "))
+}
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
-    let expanded = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(src));
+    let pre = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(src));
+    let expanded = expand_one_line_members(&flatten_inheritance(&pre));
+    if std::env::var("PL2PL_DEBUG_FLAT").is_ok() {
+        eprintln!("--- pre ---\n{pre}\n--- flat ---\n{expanded}");
+    }
     let (class_rust, src, class_names) = extract_classes(&expanded, name, rep);
     let src = src.as_str();
     let class_alt = if class_names.is_empty() { String::new() } else { format!("|{}", class_names.join("|")) };
@@ -1103,7 +1283,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             } else if CLASSES.with(|k| k.borrow().iter().any(|n| n == &c[1])) {
                 Some(format!(" -> {}", &c[1]))
             } else {
-                ty(&c[1]).map(|t| format!(" -> {}", if t == "&str" { "&'static str" } else { t }))
+                ty(&c[1]).map(|t| format!(" -> {}", if t == "&str" { "String" } else { t }))
             };
             match (ok, ret) {
                 (true, Some(r)) if &c[2] == "Main" => header = Some((format!("fn main(){r} {{\n"), String::new())),
@@ -1311,7 +1491,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if r.is_empty() {
                 out.push_str("return;\n");
             } else {
-                out.push_str(&format!("return {};\n", expr(r)));
+                let is_str_ret = r.starts_with('"') || r.contains("\" +") || r.contains("+ \"");
+                if is_str_ret {
+                    out.push_str(&format!("return {};\n", string_expr(r)));
+                } else {
+                    out.push_str(&format!("return {};\n", expr(r)));
+                }
             }
             continue;
         }
@@ -1589,5 +1774,19 @@ mod linq_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("xs.iter().copied().reduce(|a, b| a + b).unwrap_or_default()") && s.contains(".filter(|&x| x > 2).count() as i32") && s.contains(".any(|x| x > 7)"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod inherit_tests {
+    use super::*;
+    #[test]
+    fn base_members_are_copied_into_derived() {
+        let src = "class Animal\n{\n    public string Name;\n    public Animal(string name)\n    {\n        Name = name;\n    }\n    public virtual string Speak()\n    {\n        return \"...\";\n    }\n    public string Hello()\n    {\n        return \"I am \" + Name;\n    }\n}\nclass Dog : Animal\n{\n    public Dog(string name) : base(name)\n    {\n    }\n    public override string Speak()\n    {\n        return \"Woof\";\n    }\n}\nclass P\n{\n    static void Main()\n    {\n        Dog d = new Dog(\"Rex\");\n        Console.WriteLine(d.Hello() + d.Speak());\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "n.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("struct Dog {\n    Name: String,") && s.contains("self_.Name = name.to_string();") && s.contains("return \"Woof\".to_string();") && s.contains("format!(\"{}{}\", \"I am \", self.Name)"), "{s}");
     }
 }
