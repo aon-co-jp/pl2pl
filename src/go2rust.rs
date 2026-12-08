@@ -92,7 +92,7 @@ fn note_slice(n: &str) {
 fn go_literals(e: &str) -> String {
     let mut s = e.to_string();
     for st in STRUCTS.with(|x| x.borrow().clone()) {
-        let r = Regex::new(&format!(r"\b{}\{{([^{{}}]*)\}}", regex::escape(&st))).unwrap();
+        let r = Regex::new(&format!(r"\b{}\{{((?:[^{{}}]|\{{[^{{}}]*\}})*)\}}", regex::escape(&st))).unwrap();
         s = r
             .replace_all(&s, |m: &regex::Captures| {
                 let decl: Vec<(String, String)> = SFIELDS.with(|x| x.borrow().iter().filter(|(sn, _, _)| sn == &st).map(|(_, fk, ft)| (fk.clone(), ft.clone())).collect());
@@ -101,7 +101,7 @@ fn go_literals(e: &str) -> String {
                     .enumerate()
                     .map(|(idx, f)| {
                         let (k, v) = match f.split_once(':') {
-                            Some((k, v)) if !k.contains('"') => (k.trim().to_string(), v.trim().to_string()),
+                            Some((k, v)) if !k.contains('"') && k.trim().chars().all(|c| c.is_alphanumeric() || c == '_') => (k.trim().to_string(), v.trim().to_string()),
                             _ => match decl.get(idx) {
                                 Some((fk, _)) => (fk.clone(), f.trim().to_string()),
                                 None => return f,
@@ -434,6 +434,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         STRUCTS.with(|s| s.borrow_mut().push(b[1].to_string()));
         copy_ok.push((b[1].to_string(), !b[2].contains("string")));
     }
+    // 入れ子の構造体が Copy でなければ、外側も Copy にしない(何度か回して伝える)
+    for _ in 0..3 {
+        for b in blocks.captures_iter(src) {
+            let nested_non_copy = copy_ok.iter().any(|(n, ok)| !*ok && b[2].lines().any(|l| l.split_whitespace().nth(1) == Some(n.as_str())));
+            if nested_non_copy {
+                if let Some(e) = copy_ok.iter_mut().find(|(n, _)| n == &b[1]) {
+                    e.1 = false;
+                }
+            }
+        }
+    }
     IFACES.with(|s| s.borrow_mut().clear());
     IFACE_PARAMS.with(|s| s.borrow_mut().clear());
     SFIELDS.with(|s| s.borrow_mut().clear());
@@ -523,12 +534,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 if !sn.is_empty() {
                     let fmt_str = format!("{{{{{}}}}}", vec!["{}"; sf.len()].join(" "));
                     let args: Vec<String> = sf.iter().map(|f| format!("self.{f}")).collect();
-                    let named_fmt = format!("{{{{{}}}}}", sf.iter().map(|n| format!("{n}:{{}}")).collect::<Vec<_>>().join(" "));
+                    let named_fmt = format!("{{{{{}}}}}", sf.iter().map(|n| format!("{n}:{{:#}}")).collect::<Vec<_>>().join(" "));
                     let body = if sf.is_empty() { "write!(f, \"{{}}\")".to_string() } else { format!("if f.alternate() {{ write!(f, \"{named_fmt}\", {a}) }} else {{ write!(f, \"{fmt_str}\", {a}) }}", a = args.join(", ")) };
                     out.push_str(&format!("impl std::fmt::Display for {sn} {{\nfn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {{\n{body}\n}}\n}}\n"));
                 }
             } else if let Some(c) = sfield.captures(l) {
                 cur_struct.1.push(c[1].to_string());
+                if STRUCTS.with(|s| s.borrow().iter().any(|x| x == &c[2])) {
+                    out.push_str(&format!("    {}: {},\n", &c[1], &c[2]));
+                    continue;
+                }
                 match ty(&c[2]) {
                     Some("&str") => out.push_str(&format!("    {}: String,\n", &c[1])),
                     Some(t) => out.push_str(&format!("    {}: {t},\n", &c[1])),
@@ -1199,5 +1214,19 @@ mod strings_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("s.to_uppercase()") && s.contains("s.contains(\"el\")") && s.contains("\"ab\".repeat((2) as usize)") && s.contains("s.char_indices()"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod nested_struct_tests {
+    use super::*;
+    #[test]
+    fn nested_struct_fields_and_literals() {
+        let src = "package main\nimport \"fmt\"\ntype Pt struct {\n\tX int\n\tY int\n}\ntype Seg struct {\n\tA Pt\n\tName string\n}\nfunc main() {\n\ts := Seg{Pt{1, 2}, \"ab\"}\n\tfmt.Printf(\"%+v\\n\", s)\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("A: Pt,") && s.contains("Seg{A: Pt{X: 1, Y: 2}, Name: \"ab\".to_string()}") && s.contains("A:{:#}"), "{s}");
     }
 }
