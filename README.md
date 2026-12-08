@@ -5928,3 +5928,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust converts C# `class D : B` by copying the base class's fields, methods and constructor into the derived class (`virtual`/`override` are dropped, overridden methods use the derived version, `: base(..)` arguments are substituted into the base constructor body). Also fixed an existing bug: string-returning methods returned `&'static str` and turned `\"a\" + x` into invalid Rust; they now return `String` and concatenate with `format!`. Verified against `dotnet run` (`I am Rex Woof`); 209 tests pass (one regression test added). Limits: polymorphism through a base-typed variable (`Animal a = new Dog()`), `base.Method()` calls and abstract-class details are unsupported. Interface implementation still becomes a trait.
 
+
+## 2026-12-09 cs2rust: クラス内の自分のメソッド呼び出し
+
+**日本語**: C# のクラスのメソッドから同じクラスのメソッドを `Area()` のように呼ぶ書き方が、Rust で `self.Area()` にならずビルドできなかった不具合を修正。継承で派生側がオーバーライドしたメソッドを基底由来のメソッドが呼ぶ場合も、派生側が呼ばれる(平らにしているため)。実測: `dotnet run` と出力一致(`12|area=12`)、試験209件成功。制限: 基底型の変数を通した多態は未対応のまま。
+
+**English**: Fixed cs2rust so a class method calling another method of the same class as `Area()` becomes `self.Area()` instead of invalid Rust. With inheritance, an inherited method calling an overridden one reaches the derived version (the classes are flattened). Verified against `dotnet run` (`12|area=12`); 209 tests pass. Polymorphism through a base-typed variable is still unsupported.
+
