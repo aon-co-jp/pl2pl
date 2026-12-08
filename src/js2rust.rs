@@ -43,7 +43,7 @@ fn outside<F: Fn(&str) -> String>(s: &str, f: F) -> String {
     out
 }
 
-fn split_args(a: &str, sep: char) -> Vec<String> {
+pub(crate) fn split_args(a: &str, sep: char) -> Vec<String> {
     let (mut out, mut cur, mut depth, mut q): (Vec<String>, String, i32, Option<char>) = (Vec::new(), String::new(), 0, None);
     for ch in a.chars() {
         match q {
@@ -401,17 +401,26 @@ fn expand_switch(src: &str) -> String {
 }
 
 /// 1行にまとめた `if (c) { a; b; }` を複数行に開く(波括弧の対応は1行内だけを見る)。
-fn expand_one_line_if(src: &str) -> String {
+pub(crate) fn expand_one_line_if(src: &str) -> String {
+    expand_blocks(src, true)
+}
+
+/// `expand_one_line_if` から do-while の書き換えを除いたもの(C# など、`do` を別の経路で扱う言語用)。
+pub(crate) fn expand_one_line_if_only(src: &str) -> String {
+    expand_blocks(src, false)
+}
+
+fn expand_blocks(src: &str, dowhile: bool) -> String {
     let re = Regex::new(r"^(\s*)(if\s*\(.*\)|\}?\s*else\s+if\s*\(.*\)|\}?\s*else)\s*\{\s*(.+?)\s*\}\s*$").unwrap();
     let mut out = String::new();
     let dow = Regex::new(r"^\s*\}\s*while\s*\((.*)\)\s*;?\s*$").unwrap();
     for line in src.lines() {
-        if line.trim() == "do {" {
+        if dowhile && line.trim() == "do {" {
             out.push_str("while (true) {
 ");
             continue;
         }
-        if let Some(c) = dow.captures(line) {
+        if let Some(c) = dow.captures(line).filter(|_| dowhile) {
             out.push_str(&format!("if (!({})) {{
 break;
 }}
