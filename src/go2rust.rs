@@ -1,0 +1,321 @@
+//! `pl2pl go2rust`: 単純な Go(package main、関数、`:=`・`var`、for・if・else、`fmt.Println`・`fmt.Printf`、
+//! int/float64/string/bool)を Rust へ変換する最初の一歩。ゴルーチン・チャネル・構造体・スライス・マップ・
+//! インターフェース・エラー戻り値は TODO として残しレポートに載せる。
+//! 注意: Go は整数の桁あふれで折り返すが、変換後の Rust は(debug では)パニックになる。
+use regex::Regex;
+
+fn ty(t: &str) -> Option<&'static str> {
+    match t.trim() {
+        "int" | "int64" => Some("i64"),
+        "int32" => Some("i32"),
+        "uint" | "uint64" => Some("u64"),
+        "float64" => Some("f64"),
+        "string" => Some("&str"),
+        "bool" => Some("bool"),
+        _ => None,
+    }
+}
+
+/// 式の中の型変換 `float64(x)` / `int(x)` を `as` に直す(単純な場合のみ)。
+fn expr(e: &str) -> String {
+    let c = Regex::new(r"\b(float64|int64|int)\(([^()]*)\)").unwrap();
+    let mut s = e.to_string();
+    for _ in 0..4 {
+        let n = c.replace_all(&s, |m: &regex::Captures| {
+            let to = if &m[1] == "float64" { "f64" } else { "i64" };
+            format!("({} as {})", &m[2], to)
+        });
+        if n == s {
+            break;
+        }
+        s = n.into_owned();
+    }
+    s
+}
+
+fn split_args(a: &str) -> Vec<String> {
+    let (mut out, mut cur, mut depth, mut q) = (Vec::new(), String::new(), 0i32, false);
+    for ch in a.chars() {
+        match ch {
+            '"' => {
+                q = !q;
+                cur.push(ch)
+            }
+            '(' | '[' | '{' if !q => {
+                depth += 1;
+                cur.push(ch)
+            }
+            ')' | ']' | '}' if !q => {
+                depth -= 1;
+                cur.push(ch)
+            }
+            ',' if !q && depth == 0 => out.push(std::mem::take(&mut cur).trim().to_string()),
+            _ => cur.push(ch),
+        }
+    }
+    if !cur.trim().is_empty() {
+        out.push(cur.trim().to_string());
+    }
+    out
+}
+
+fn fmt_verbs(f: &str) -> (String, bool) {
+    let v = Regex::new(r"%(\.\d+)?[dvsfq]|%%").unwrap();
+    let mut ok = true;
+    let out = v.replace_all(f, |m: &regex::Captures| {
+        let t = &m[0];
+        if t == "%%" {
+            return "%".to_string();
+        }
+        if t.ends_with('q') {
+            ok = false;
+        }
+        match m.get(1) {
+            Some(p) => format!("{{:{}}}", p.as_str()),
+            None => "{}".to_string(),
+        }
+    });
+    (out.into_owned(), ok)
+}
+
+pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let func = Regex::new(r"^func\s+(\w+)\((.*)\)\s*([\w\.]*)\s*\{$").unwrap();
+    let define = Regex::new(r"^(\w+)\s*:=\s*(.+)$").unwrap();
+    let var = Regex::new(r"^var\s+(\w+)\s+(\w+)(?:\s*=\s*(.+))?$").unwrap();
+    let for3 = Regex::new(r"^for\s+(\w+)\s*:=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\{$").unwrap();
+    let print = Regex::new(r"^fmt\.(Println|Printf|Print)\((.*)\)$").unwrap();
+    let incr = Regex::new(r"^(\w+)(\+\+|--)$").unwrap();
+    let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens)]\n");
+    let mut stack: Vec<String> = Vec::new(); // 閉じる `}` のときに足す後処理
+    let mut in_import = false;
+    for (i, raw) in src.lines().enumerate() {
+        let l = raw.trim();
+        let todo = |rep: &mut Vec<String>, out: &mut String, why: &str| {
+            rep.push(format!("{name}:{}: TODO(go2rust) {why}: {l}", i + 1));
+            out.push_str(&format!("// TODO(go2rust) {why}: {l}\n"));
+        };
+        if l.is_empty() {
+            out.push('\n');
+            continue;
+        }
+        if in_import {
+            if l == ")" {
+                in_import = false;
+            }
+            continue;
+        }
+        if l.starts_with("package ") || l.starts_with("import \"") {
+            continue;
+        }
+        if l == "import (" {
+            in_import = true;
+            continue;
+        }
+        if l.starts_with("//") {
+            out.push_str(&format!("{l}\n"));
+            continue;
+        }
+        if let Some(c) = func.captures(l) {
+            let mut params = Vec::new();
+            let mut bad = false;
+            // `a, b int` のように型を共有する書き方も受ける
+            let mut pending: Vec<String> = Vec::new();
+            for p in split_args(&c[2]) {
+                let parts: Vec<&str> = p.split_whitespace().collect();
+                if parts.len() == 1 {
+                    pending.push(parts[0].to_string());
+                } else if parts.len() == 2 {
+                    match ty(parts[1]) {
+                        Some(t) => {
+                            for n in pending.drain(..) {
+                                params.push(format!("{n}: {t}"));
+                            }
+                            params.push(format!("{}: {t}", parts[0]));
+                        }
+                        None => bad = true,
+                    }
+                } else {
+                    bad = true;
+                }
+            }
+            let ret = c[3].trim();
+            let rt = if ret.is_empty() { Some("") } else { ty(ret) };
+            if bad || !pending.is_empty() || rt.is_none() {
+                todo(rep, &mut out, "対応外の関数シグネチャ");
+                stack.push(String::new());
+                out.push_str("fn __todo() {\n");
+                continue;
+            }
+            let rt = rt.unwrap();
+            let r = if rt.is_empty() { String::new() } else { format!(" -> {rt}") };
+            out.push_str(&format!("fn {}({}){r} {{\n", &c[1], params.join(", ")));
+            stack.push(String::new());
+            continue;
+        }
+        if let Some(c) = for3.captures(l) {
+            out.push_str(&format!("{{ let mut {} = {}; while {} {{\n", &c[1], expr(&c[2]), expr(&c[3])));
+            let op = if &c[5] == "++" { "+=" } else { "-=" };
+            stack.push(format!("{} {op} 1;\n}} ", &c[4]));
+            continue;
+        }
+        if l == "for {" {
+            out.push_str("loop {\n");
+            stack.push(String::new());
+            continue;
+        }
+        if let Some(rest) = l.strip_prefix("for ") {
+            if let Some(cond) = rest.strip_suffix('{') {
+                if !cond.contains(":=") && !cond.contains("range") {
+                    out.push_str(&format!("while {} {{\n", expr(cond.trim())));
+                    stack.push(String::new());
+                    continue;
+                }
+            }
+            todo(rep, &mut out, "対応外の for");
+            out.push_str("{\n");
+            stack.push(String::new());
+            continue;
+        }
+        if l == "} else {" {
+            out.push_str("} else {\n");
+            continue;
+        }
+        if let Some(rest) = l.strip_prefix("} else if ") {
+            out.push_str(&format!("}} else if {} {{\n", expr(rest.trim_end_matches('{').trim())));
+            continue;
+        }
+        if let Some(rest) = l.strip_prefix("if ") {
+            if let Some(cond) = rest.strip_suffix('{') {
+                if !cond.contains(":=") {
+                    out.push_str(&format!("if {} {{\n", expr(cond.trim())));
+                    stack.push(String::new());
+                    continue;
+                }
+            }
+            todo(rep, &mut out, "対応外の if");
+            out.push_str("{\n");
+            stack.push(String::new());
+            continue;
+        }
+        if l == "}" {
+            let post = stack.pop().unwrap_or_default();
+            out.push_str(&post);
+            out.push_str("}\n");
+            continue;
+        }
+        if let Some(c) = print.captures(l) {
+            let args = split_args(&c[2]);
+            match &c[1] {
+                "Printf" if !args.is_empty() && args[0].starts_with('"') => {
+                    let (f, ok) = fmt_verbs(&args[0]);
+                    if ok {
+                        let f = f.strip_suffix("\\n\"").map(|s| format!("{s}\"")).unwrap_or(f);
+                        let nl = args[0].ends_with("\\n\"");
+                        let m = if nl { "println" } else { "print" };
+                        let rest: Vec<String> = args[1..].iter().map(|a| expr(a)).collect();
+                        let tail = if rest.is_empty() { String::new() } else { format!(", {}", rest.join(", ")) };
+                        out.push_str(&format!("{m}!({f}{tail});\n"));
+                    } else {
+                        todo(rep, &mut out, "対応外の書式");
+                    }
+                }
+                "Println" | "Print" => {
+                    let n = args.len();
+                    let f = vec!["{}"; n].join(" ");
+                    let rest: Vec<String> = args.iter().map(|a| expr(a)).collect();
+                    let m = if &c[1] == "Println" { "println" } else { "print" };
+                    if n == 0 {
+                        out.push_str(&format!("{m}!();\n"));
+                    } else {
+                        out.push_str(&format!("{m}!(\"{f}\", {});\n", rest.join(", ")));
+                    }
+                }
+                _ => todo(rep, &mut out, "対応外の出力"),
+            }
+            continue;
+        }
+        if let Some(c) = var.captures(l) {
+            match ty(&c[2]) {
+                Some(t) => {
+                    let init = c.get(3).map(|m| expr(m.as_str())).unwrap_or_else(|| match t {
+                        "f64" => "0.0".into(),
+                        "bool" => "false".into(),
+                        "&str" => "\"\"".into(),
+                        _ => "0".into(),
+                    });
+                    out.push_str(&format!("let mut {}: {t} = {init};\n", &c[1]));
+                }
+                None => todo(rep, &mut out, "対応外の型"),
+            }
+            continue;
+        }
+        if let Some(c) = define.captures(l) {
+            out.push_str(&format!("let mut {} = {};\n", &c[1], expr(&c[2])));
+            continue;
+        }
+        if let Some(c) = incr.captures(l) {
+            let op = if &c[2] == "++" { "+=" } else { "-=" };
+            out.push_str(&format!("{} {op} 1;\n", &c[1]));
+            continue;
+        }
+        if let Some(r) = l.strip_prefix("return") {
+            let r = r.trim();
+            if r.is_empty() {
+                out.push_str("return;\n");
+            } else {
+                out.push_str(&format!("return {};\n", expr(r)));
+            }
+            continue;
+        }
+        if l == "break" || l == "continue" {
+            out.push_str(&format!("{l};\n"));
+            continue;
+        }
+        let swap = Regex::new(r"^(\w+),\s*(\w+)\s*=\s*([^,]+),\s*(.+)$").unwrap();
+        if let Some(c) = swap.captures(l) {
+            out.push_str(&format!(
+                "let (__t1, __t2) = ({}, {});
+{} = __t1;
+{} = __t2;
+",
+                expr(&c[3]),
+                expr(&c[4]),
+                &c[1],
+                &c[2]
+            ));
+            continue;
+        }
+        let assign = Regex::new(r"^(\w+)\s*([+\-*/%]?=)\s*(.+)$").unwrap();
+        if let Some(c) = assign.captures(l) {
+            out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
+            continue;
+        }
+        todo(rep, &mut out, "対応外の文");
+    }
+    let rname = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".go").to_string() + ".rs";
+    vec![(rname, out)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_basics() {
+        let src = "package main\nimport \"fmt\"\nfunc f(a, b int) int {\n\treturn a + b\n}\nfunc main() {\n\tx := 1\n\tfor i := 0; i < 3; i++ {\n\t\tx += i\n\t}\n\tfmt.Println(f(x, 2))\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "a.go", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("fn f(a: i64, b: i64) -> i64 {"));
+        assert!(s.contains("while (i < 3)") || s.contains("while i < 3"));
+        assert!(s.contains("println!(\"{}\", f(x, 2));"));
+    }
+
+    #[test]
+    fn unsupported_is_reported() {
+        let mut rep = Vec::new();
+        convert("package main\nfunc main() {\n\tgo run()\n}\n", "b.go", &mut rep);
+        assert_eq!(rep.len(), 1);
+    }
+}
