@@ -147,7 +147,51 @@ fn rewrite_math(s: &str) -> String {
     cur
 }
 
+/// 三項演算子 `c ? a : b` を `(if c { a } else { b })` にする(括弧の外の最初の `?` と、対応する `:` だけ。入れ子は else 側のみ)。
+fn ternary(s: &str) -> String {
+    let b: Vec<char> = s.chars().collect();
+    let (mut depth, mut q, mut qi) = (0i32, None::<char>, None::<usize>);
+    let mut nest = 0i32;
+    for (i, &c) in b.iter().enumerate() {
+        if let Some(qc) = q {
+            if c == qc {
+                q = None;
+            }
+            continue;
+        }
+        match c {
+            '"' | '\'' => q = Some(c),
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            '?' if depth == 0 => {
+                if qi.is_none() {
+                    qi = Some(i);
+                } else {
+                    nest += 1;
+                }
+            }
+            ':' if depth == 0 && qi.is_some() => {
+                if nest > 0 {
+                    nest -= 1;
+                } else {
+                    let q0 = qi.unwrap();
+                    let c0: String = b[..q0].iter().collect();
+                    let a: String = b[q0 + 1..i].iter().collect();
+                    let e: String = b[i + 1..].iter().collect();
+                    return format!("(if {} {{ {} }} else {{ {} }})", c0.trim(), a.trim(), ternary(e.trim()));
+                }
+            }
+            _ => {}
+        }
+    }
+    s.to_string()
+}
+
 fn expr(e: &str) -> String {
+    ternary(&expr_plain(e))
+}
+
+fn expr_plain(e: &str) -> String {
     let e = &array_syntax(&str_length(e));
     let mut s = e.trim().replace("Math.PI", "std::f64::consts::PI");
     s = outside(&s, |t| t.replace("===", "==").replace("!==", "!="));
@@ -259,9 +303,34 @@ fn desugar_arrows(src: &str) -> String {
     out
 }
 
+/// 1行にまとめた `if (c) { a; b; }` を複数行に開く(波括弧の対応は1行内だけを見る)。
+fn expand_one_line_if(src: &str) -> String {
+    let re = Regex::new(r"^(\s*)(if\s*\(.*\)|\}?\s*else\s+if\s*\(.*\)|\}?\s*else)\s*\{\s*(.+?)\s*\}\s*$").unwrap();
+    let mut out = String::new();
+    for line in src.lines() {
+        if let Some(c) = re.captures(line) {
+            let body = &c[3];
+            if !body.contains('{') && !body.contains('}') {
+                out.push_str(&format!("{}{} {{\n", &c[1], c[2].trim()));
+                for st in split_args(body, ';') {
+                    if !st.trim().is_empty() {
+                        out.push_str(&format!("{};\n", st.trim()));
+                    }
+                }
+                out.push_str("}\n");
+                continue;
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let desugared = desugar_arrows(src);
-    let src = desugared.as_str();
+    let desugared = desugar_arrows(src.trim_start_matches('\u{feff}'));
+    let expanded = expand_one_line_if(&desugared);
+    let src = expanded.as_str();
     let func = Regex::new(r"^function\s+(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(.+?);?$").unwrap();
     let for3 = Regex::new(r"^for\s*\(\s*(?:let|var)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*\{$").unwrap();
@@ -623,6 +692,19 @@ mod str_tests {
         assert!(code.contains("let mut s: String = \"ab\".to_string();"));
         assert!(code.contains("s.push_str(\"cd\");") && code.contains("s.push_str(\"!\");"));
         assert!(code.contains("(s.len() as f64)"));
+        assert!(rep.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod ternary_tests {
+    use super::*;
+    #[test]
+    fn ternary_and_one_line_if() {
+        let mut rep = Vec::new();
+        let out = convert("function f(x) {\n  if (x < 0) { return -1; }\n  return x > 0 ? 1 : 0;\n}\nconsole.log(f(2));\n", "e", &mut rep);
+        let code = &out[0].1;
+        assert!(code.contains("if x < 0.0 {") && code.contains("(if x > 0.0 { 1.0 } else { 0.0 })"));
         assert!(rep.is_empty());
     }
 }
