@@ -111,7 +111,7 @@ fn fmt_verbs(f: &str) -> (String, bool) {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let func = Regex::new(r"^func\s+(\w+)\((.*)\)\s*([\w\.]*)\s*\{$").unwrap();
+    let func = Regex::new(r"^func\s+(\w+)\((.*?)\)\s*(\([^)]*\)|[\w\.]*)\s*\{$").unwrap();
     let define = Regex::new(r"^(\w+)\s*:=\s*(.+)$").unwrap();
     let var = Regex::new(r"^var\s+(\w+)\s+(\w+)(?:\s*=\s*(.+))?$").unwrap();
     let for3 = Regex::new(r"^for\s+(\w+)\s*:=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\{$").unwrap();
@@ -171,7 +171,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
             }
             let ret = c[3].trim();
-            let rt = if ret.is_empty() { Some(String::new()) } else { pty(ret) };
+            let rt = if ret.is_empty() {
+                Some(String::new())
+            } else if let Some(inner) = ret.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
+                let ts: Vec<Option<String>> = inner.split(',').map(pty).collect();
+                if ts.iter().all(|t| t.is_some()) {
+                    Some(format!("({})", ts.into_iter().flatten().collect::<Vec<_>>().join(", ")))
+                } else {
+                    None
+                }
+            } else {
+                pty(ret)
+            };
             if bad || !pending.is_empty() || rt.is_none() {
                 todo(rep, &mut out, "対応外の関数シグネチャ");
                 stack.push(String::new());
@@ -309,6 +320,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
+        let multi = Regex::new(r"^(\w+(?:\s*,\s*\w+)+)\s*:=\s*(.+)$").unwrap();
+        if let Some(c) = multi.captures(l) {
+            let names: Vec<String> = c[1].split(',').map(|x| format!("mut {}", x.trim())).collect();
+            out.push_str(&format!("let ({}) = {};\n", names.join(", "), expr(&c[2])));
+            continue;
+        }
         if let Some(c) = define.captures(l) {
             if c[2].starts_with("[]") {
                 note_slice(&c[1]);
@@ -326,7 +343,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if r.is_empty() {
                 out.push_str("return;\n");
             } else {
-                out.push_str(&format!("return {};\n", expr(r)));
+                let parts = split_args(r);
+                if parts.len() > 1 {
+                    let v: Vec<String> = parts.iter().map(|x| expr(x)).collect();
+                    out.push_str(&format!("return ({});\n", v.join(", ")));
+                } else {
+                    out.push_str(&format!("return {};\n", expr(r)));
+                }
             }
             continue;
         }
