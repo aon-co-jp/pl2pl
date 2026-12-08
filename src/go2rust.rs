@@ -4,6 +4,14 @@
 //! 注意: Go は整数の桁あふれで折り返すが、変換後の Rust は(debug では)パニックになる。
 use regex::Regex;
 
+/// 引数・戻り値の型。`[]T` は借用スライス `&[T]` にする(関数の中で append はできない)。
+fn pty(t: &str) -> Option<String> {
+    match t.trim().strip_prefix("[]") {
+        Some(inner) => ty(inner).map(|x| format!("&[{x}]")),
+        None => ty(t).map(String::from),
+    }
+}
+
 fn ty(t: &str) -> Option<&'static str> {
     match t.trim() {
         "int" | "int64" => Some("i64"),
@@ -17,9 +25,33 @@ fn ty(t: &str) -> Option<&'static str> {
 }
 
 /// 式の中の型変換 `float64(x)` / `int(x)` を `as` に直す(単純な場合のみ)。
+thread_local! {
+    /// 宣言済みのスライス変数名(関数へ渡すとき `&` を付けるため)。
+    static SLICES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn note_slice(n: &str) {
+    SLICES.with(|s| s.borrow_mut().push(n.to_string()));
+}
+
 fn expr(e: &str) -> String {
+    let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
+    let e = lit.replace_all(e, |m: &regex::Captures| {
+        format!("vec![{}]", &m[2])
+    });
+    let ln = Regex::new(r"\blen\((\w+)\)").unwrap();
+    let e = ln.replace_all(&e, "($1.len() as i64)");
+    let ix = Regex::new(r"(\w+)\[([^\[\]]+)\]").unwrap();
+    let e = ix.replace_all(&e, "$1[($2) as usize]");
     let c = Regex::new(r"\b(float64|int64|int)\(([^()]*)\)").unwrap();
     let mut s = e.to_string();
+    let names = SLICES.with(|n| n.borrow().clone());
+    for n in names {
+        let r = Regex::new(&format!(r"([(,]\s*){}\s*([,)])", regex::escape(&n))).unwrap();
+        for _ in 0..2 {
+            s = r.replace_all(&s, format!("${{1}}&{n}${{2}}").as_str()).into_owned();
+        }
+    }
     for _ in 0..4 {
         let n = c.replace_all(&s, |m: &regex::Captures| {
             let to = if &m[1] == "float64" { "f64" } else { "i64" };
@@ -125,7 +157,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 if parts.len() == 1 {
                     pending.push(parts[0].to_string());
                 } else if parts.len() == 2 {
-                    match ty(parts[1]) {
+                    match pty(parts[1]) {
                         Some(t) => {
                             for n in pending.drain(..) {
                                 params.push(format!("{n}: {t}"));
@@ -139,7 +171,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
             }
             let ret = c[3].trim();
-            let rt = if ret.is_empty() { Some("") } else { ty(ret) };
+            let rt = if ret.is_empty() { Some(String::new()) } else { pty(ret) };
             if bad || !pending.is_empty() || rt.is_none() {
                 todo(rep, &mut out, "対応外の関数シグネチャ");
                 stack.push(String::new());
@@ -160,6 +192,22 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         if l == "for {" {
             out.push_str("loop {\n");
+            stack.push(String::new());
+            continue;
+        }
+        let rng = Regex::new(r"^for\s+(\w+)\s*,\s*(\w+)\s*:=\s*range\s+(\w+)\s*\{$").unwrap();
+        if let Some(c) = rng.captures(l) {
+            let (i, v, sl) = (&c[1], &c[2], &c[3]);
+            match (i == "_", v == "_") {
+                (true, false) => out.push_str(&format!("for {v} in {sl}.iter().copied() {{
+")),
+                (false, true) => out.push_str(&format!("for {i} in 0..({sl}.len() as i64) {{
+")),
+                (false, false) => out.push_str(&format!("for ({i}, {v}) in {sl}.iter().copied().enumerate().map(|(a, b)| (a as i64, b)) {{
+")),
+                _ => out.push_str(&format!("for _ in {sl}.iter() {{
+")),
+            }
             stack.push(String::new());
             continue;
         }
@@ -234,6 +282,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
+        let vslice = Regex::new(r"^var\s+(\w+)\s+\[\](\w+)$").unwrap();
+        if let Some(c) = vslice.captures(l) {
+            match ty(&c[2]) {
+                Some(t) => {
+                    note_slice(&c[1]);
+                    out.push_str(&format!("let mut {}: Vec<{t}> = Vec::new();
+", &c[1]))
+                }
+                None => todo(rep, &mut out, "対応外の型"),
+            }
+            continue;
+        }
         if let Some(c) = var.captures(l) {
             match ty(&c[2]) {
                 Some(t) => {
@@ -250,6 +310,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         if let Some(c) = define.captures(l) {
+            if c[2].starts_with("[]") {
+                note_slice(&c[1]);
+            }
             out.push_str(&format!("let mut {} = {};\n", &c[1], expr(&c[2])));
             continue;
         }
@@ -285,6 +348,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             ));
             continue;
         }
+        let app = Regex::new(r"^(\w+)\s*=\s*append\((\w+),\s*(.+)\)$").unwrap();
+        if let Some(c) = app.captures(l) {
+            if c[1] == c[2] {
+                out.push_str(&format!("{}.push({});
+", &c[1], expr(&c[3])));
+                continue;
+            }
+        }
         let assign = Regex::new(r"^(\w+)\s*([+\-*/%]?=)\s*(.+)$").unwrap();
         if let Some(c) = assign.captures(l) {
             out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
@@ -317,5 +388,15 @@ mod tests {
         let mut rep = Vec::new();
         convert("package main\nfunc main() {\n\tgo run()\n}\n", "b.go", &mut rep);
         assert_eq!(rep.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod expr_tests {
+    use super::*;
+    #[test]
+    fn len_and_index() {
+        assert_eq!(expr("i < len(a)"), "i < (a.len() as i64)");
+        assert_eq!(expr("a[i]*2"), "a[(i) as usize]*2");
     }
 }
