@@ -447,6 +447,34 @@ break;
     out
 }
 
+/// `a.map(x => e)`・`a.filter(x => c)`・`a.reduce((s, x) => e, init)` を、配列変数 `a` に対するイテレーターの呼び出しにする。
+/// 戻り値は (種類, 出力する行)。種類は配列なら "vec"、数値なら "num"。
+fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
+    let v = v.trim();
+    let map = Regex::new(r"^(\w+)\.(map|filter)\(\s*(\w+)\s*=>\s*(.+)\)$").unwrap();
+    if let Some(c) = map.captures(v) {
+        if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
+            return None;
+        }
+        let body = expr(&c[4]);
+        let line = if &c[2] == "map" {
+            format!("let mut {name}: Vec<f64> = {}.iter().copied().map(|{}| {body}).collect();\n", &c[1], &c[3])
+        } else {
+            format!("let mut {name}: Vec<f64> = {}.iter().copied().filter(|&{}| {body}).collect();\n", &c[1], &c[3])
+        };
+        return Some(("vec", line));
+    }
+    let red = Regex::new(r"^(\w+)\.reduce\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>\s*(.+?)\s*,\s*([^,()]+)\)$").unwrap();
+    if let Some(c) = red.captures(v) {
+        if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
+            return None;
+        }
+        let (body, init) = (expr(&c[4]), expr(&c[5]));
+        return Some(("num", format!("let mut {name}: f64 = {}.iter().copied().fold({init}, |{}, {}| {body});\n", &c[1], &c[2], &c[3])));
+    }
+    None
+}
+
 /// 数値だけのオブジェクトリテラル `{ x: 3, y: 4 }` を (名前, 値) の並びにする。それ以外は None。
 fn object_fields(v: &str) -> Option<Vec<(String, String)>> {
     let v = v.trim();
@@ -668,6 +696,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if is_str_lit(v) {
                 STRS.with(|x| x.borrow_mut().push(c[1].to_string()));
                 out.push_str(&format!("let mut {}: String = \"{}\".to_string();\n", &c[1], &v[1..v.len() - 1]));
+            } else if let Some((kind, code)) = array_call(&c[1], v) {
+                if kind == "vec" {
+                    note_vec(&c[1]);
+                }
+                out.push_str(&code);
             } else if let Some(fields) = object_fields(v) {
                 let name = format!("Obj_{}", &c[1]);
                 let defs: Vec<String> = fields.iter().map(|(k, x)| format!("{k}: {}", if is_str_lit(x) { "&'static str" } else { "f64" })).collect();
@@ -942,5 +975,18 @@ console.log(f(1));
         let code = &out[0].1;
         assert!(code.contains("if d == 1.0 {") && code.contains("d == 2.0 || d == 3.0") && code.contains("} else {"));
         assert!(rep.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod array_call_tests {
+    use super::*;
+    #[test]
+    fn map_filter_reduce() {
+        let mut rep = Vec::new();
+        let out = convert("const a = [1, 2, 3, 4];\nconst sq = a.map(x => x * x);\nconst ev = a.filter(x => x % 2 === 0);\nconst t = a.reduce((s, x) => s + x, 0);\nconsole.log(sq.length, ev.length, t, sq[3]);\n", "m", &mut rep);
+        let code = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(code.contains(".map(|x| x * x).collect()") && code.contains(".filter(|&x| x % 2.0 == 0.0)") && code.contains(".fold(0.0, |s, x| s + x)"), "{code}");
     }
 }
