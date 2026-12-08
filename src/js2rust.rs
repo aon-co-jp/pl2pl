@@ -192,7 +192,8 @@ fn ternary(s: &str) -> String {
 fn str_methods(e: &str) -> String {
     let id = r"([A-Za-z_]\w*)";
     let mut s = e.to_string();
-    let rules: [(&str, &str); 12] = [
+    let rules: [(&str, &str); 13] = [
+        (r"\.slice\(\s*-(\d+)\s*\)", ".get(${1}.len().saturating_sub(${2}usize)..).unwrap_or_default()"),
         (r"\.toUpperCase\(\)", ".to_uppercase()"),
         (r"\.toLowerCase\(\)", ".to_lowercase()"),
         (r"\.includes\(([^()]*)\)", ".contains($2)"),
