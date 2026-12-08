@@ -6091,3 +6091,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust maps Go's `%+v` to `{:#}`; the struct `Display` prints `{Name:bob Age:30 W:1.5}` only in alternate mode (plain mode stays `{bob 30 1.5}`). Verified against `go run` (`{Name:bob Age:30 W:1.5}|{bob 30 1.5}|7|{bob 30 1.5}`); 213 tests pass. Limits: `%+v` of slices of structs, nested structs and `%#v` are unsupported.
 
+
+## 2026-12-09 js2rust: setter への複合代入
+
+**日本語**: `a.value += 3;`(`-=`・`*=`・`/=` も)を `a.set_value(a.value() + (3.0));` に変換。JS の意味どおり、getter で読んでから setter で書く。実測: RNode.js の出力と一致(`10|26|50`)、試験213件成功(回帰試験を拡張)。制限: 行全体の代入文だけ。`a.value++` や式の途中は未対応。
+
+**English**: js2rust converts compound assignments to setters (`a.value += 3;`, also `-=`, `*=`, `/=`) to `a.set_value(a.value() + (3.0));`: read through the getter, then write through the setter, as in JS. Verified against RNode.js (`10|26|50`); 213 tests pass (regression test extended). Limits: whole-line statements only; `a.value++` and mid-expression forms are unsupported.
+
