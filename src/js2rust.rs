@@ -77,7 +77,17 @@ fn split_args(a: &str, sep: char) -> Vec<String> {
     out
 }
 
+thread_local! {
+    /// 配列変数の名前(`.length` や添字、関数への受け渡しで使う)。
+    static VECS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn note_vec(n: &str) {
+    VECS.with(|v| v.borrow_mut().push(n.to_string()));
+}
+
 fn expr(e: &str) -> String {
+    let e = &array_syntax(e);
     let math = Regex::new(r"Math\.(sqrt|abs|floor|ceil|pow|max|min)\(([^()]*)\)").unwrap();
     let mut s = e.trim().replace("Math.PI", "std::f64::consts::PI");
     s = outside(&s, |t| t.replace("===", "==").replace("!==", "!="));
@@ -108,6 +118,26 @@ fn expr(e: &str) -> String {
         }
         cur
     })
+}
+
+/// `a.length` → `(a.len() as f64)`、`a[i]` → `a[(i) as usize]`、配列変数を関数へ渡すとき `&` を付ける。
+fn array_syntax(e: &str) -> String {
+    let names = VECS.with(|v| v.borrow().clone());
+    if names.is_empty() {
+        return e.to_string();
+    }
+    let mut s = e.to_string();
+    for n in &names {
+        let len = Regex::new(&format!(r"\b{}\.length\b", regex::escape(n))).unwrap();
+        s = len.replace_all(&s, format!("({n}.len() as f64)").as_str()).into_owned();
+        let ix = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]", regex::escape(n))).unwrap();
+        s = ix.replace_all(&s, format!("{n}[(${{1}}) as usize]").as_str()).into_owned();
+        let arg = Regex::new(&format!(r"([(,]\s*){}\s*([,)])", regex::escape(n))).unwrap();
+        for _ in 0..2 {
+            s = arg.replace_all(&s, format!("${{1}}&{n}${{2}}").as_str()).into_owned();
+        }
+    }
+    s
 }
 
 fn is_str_lit(a: &str) -> bool {
@@ -192,6 +222,38 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
         }
     }
+    let mut array_params: Vec<(String, String)> = Vec::new(); // (関数名, 引数名)
+    {
+        let lines: Vec<&str> = src.lines().map(|x| x.trim()).collect();
+        let mut k = 0;
+        while k < lines.len() {
+            if let Some(c) = func.captures(lines[k]) {
+                let fname = c[1].to_string();
+                let params: Vec<String> = split_args(&c[2], ',');
+                let mut depth = 0i32;
+                let mut j = k;
+                let mut body = String::new();
+                while j < lines.len() {
+                    depth += lines[j].matches('{').count() as i32 - lines[j].matches('}').count() as i32;
+                    body.push_str(lines[j]);
+                    body.push('\n');
+                    if depth == 0 && j > k {
+                        break;
+                    }
+                    j += 1;
+                }
+                for p in params {
+                    let used = Regex::new(&format!(r"\b{}(\.length\b|\[)", regex::escape(&p))).unwrap();
+                    if used.is_match(&body) {
+                        array_params.push((fname.clone(), p));
+                    }
+                }
+                k = j;
+            }
+            k += 1;
+        }
+    }
+    VECS.with(|v| v.borrow_mut().clear());
     let mut stack: Vec<String> = Vec::new();
     for (i, raw) in src.lines().enumerate() {
         let l = raw.trim();
@@ -222,7 +284,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         if let Some(c) = func.captures(l) {
-            let ps: Vec<String> = split_args(&c[2], ',').iter().map(|p| format!("{p}: f64")).collect();
+            VECS.with(|v| v.borrow_mut().clear());
+            let ps: Vec<String> = split_args(&c[2], ',')
+                .iter()
+                .map(|p| {
+                    if array_params.iter().any(|(f, a)| *f == c[1] && a == p) {
+                        note_vec(p);
+                        format!("{p}: &[f64]")
+                    } else {
+                        format!("{p}: f64")
+                    }
+                })
+                .collect();
             let r = if returns.contains(&c[1].to_string()) { " -> f64" } else { "" };
             let fname = if &c[1] == "main" { "main_js" } else { &c[1] };
             out.push_str(&format!("fn {fname}({}){r} {{\n", ps.join(", ")));
@@ -263,6 +336,47 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
             }
             continue;
+        }
+        let arrdecl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[(.*)\];?$").unwrap();
+        if let Some(c) = arrdecl.captures(l) {
+            let items = split_args(&c[2], ',');
+            if items.iter().any(|x| x.contains('"') || x.contains('\'') || x.contains('`') || x.contains('[') || x.contains('{')) {
+                todo(rep, &mut out, "対応外の配列");
+            } else {
+                note_vec(&c[1]);
+                let v: Vec<String> = items.iter().map(|x| expr(x)).collect();
+                out.push_str(&format!("let mut {}: Vec<f64> = vec![{}];\n", &c[1], v.join(", ")));
+            }
+            continue;
+        }
+        let push = Regex::new(r"^(\w+)\.push\((.*)\);?$").unwrap();
+        if let Some(c) = push.captures(l) {
+            if VECS.with(|v| v.borrow().iter().any(|x| *x == c[1])) {
+                out.push_str(&format!("{}.push({});\n", &c[1], expr(&c[2])));
+                continue;
+            }
+        }
+        let forof = Regex::new(r"^for\s*\(\s*(?:let|const|var)\s+(\w+)\s+of\s+(\w+)\s*\)\s*\{$").unwrap();
+        if let Some(c) = forof.captures(l) {
+            if VECS.with(|v| v.borrow().iter().any(|x| *x == c[2])) {
+                out.push_str(&format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]));
+                stack.push(String::new());
+                continue;
+            }
+        }
+        let idx = Regex::new(r"^(\w+)\[(.+?)\]\s*(\+\+|--|[+\-*/%]?=)\s*(.*?);?$").unwrap();
+        if let Some(c) = idx.captures(l) {
+            if VECS.with(|v| v.borrow().iter().any(|x| *x == c[1])) {
+                let (n, k, op, rhs) = (&c[1], expr(&c[2]), &c[3], c[4].trim());
+                match op {
+                    "++" | "--" => {
+                        let o = if op == "++" { "+=" } else { "-=" };
+                        out.push_str(&format!("{n}[({k}) as usize] {o} 1.0;\n"));
+                    }
+                    _ => out.push_str(&format!("{n}[({k}) as usize] {op} {};\n", expr(rhs))),
+                }
+                continue;
+            }
         }
         if let Some(c) = decl.captures(l) {
             let v = c[2].trim();
@@ -368,7 +482,27 @@ mod tests {
     #[test]
     fn unsupported_is_reported() {
         let mut rep = Vec::new();
-        convert("const a = [1, 2];\n", "b.js", &mut rep);
+        convert("const o = { x: 1 };\n", "b.js", &mut rep);
         assert_eq!(rep.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod array_tests {
+    use super::*;
+    #[test]
+    fn arrays_push_index_and_params() {
+        let src = "function sum(xs) {\n  let t = 0;\n  for (let i = 0; i < xs.length; i++) {\n    t += xs[i];\n  }\n  return t;\n}\nlet a = [1, 2];\na.push(3);\na[0] += 5;\nlet s = sum(a);\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "c.js", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("fn sum(xs: &[f64]) -> f64 {"));
+        assert!(s.contains("while i < (xs.len() as f64) {"));
+        assert!(s.contains("t += xs[(i) as usize];"));
+        assert!(s.contains("let mut a: Vec<f64> = vec![1.0, 2.0];"));
+        assert!(s.contains("a.push(3.0);"));
+        assert!(s.contains("a[(0.0) as usize] += 5.0;"));
+        assert!(s.contains("sum(&a)"));
     }
 }
