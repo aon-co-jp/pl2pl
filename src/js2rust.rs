@@ -620,7 +620,7 @@ thread_local! {
 /// `class C { constructor(..) {..} m(..) {..} }` を Rust の struct + impl にし、クラス以外の行を返す。
 /// 型は推論しない: フィールドと引数は f64、文字列リテラルで初期化したフィールドは String。
 fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String) {
-    let head = Regex::new(r"^class\s+(\w+)\s*\{$").unwrap();
+    let head = Regex::new(r"^class\s+(\w+)(?:\s+extends\s+(\w+))?\s*\{$").unwrap();
     let ctor_re = Regex::new(r"^constructor\s*\((.*)\)\s*\{$").unwrap();
     let meth_re = Regex::new(r"^(?:static\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let this_assign = Regex::new(r"^this\.(\w+)\s*=\s*(.+?);?$").unwrap();
@@ -631,6 +631,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
     let mut rust = String::new();
     let mut rest = String::new();
     let mut i = 0;
+    let mut parsed: Vec<(String, Vec<(String, &str)>, Option<(String, Vec<String>)>, Vec<(String, String, Vec<String>)>)> = Vec::new();
     JS_METHODS.with(|m| m.borrow_mut().clear());
     let block = |from: usize| -> usize {
         let mut depth = 0i32;
@@ -682,6 +683,62 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             }
             k = mend + 1;
         }
+        if let Some(bn) = c.get(2).map(|x| x.as_str().to_string()) {
+            if let Some((_, bf, bc, bm)) = parsed.iter().find(|x| x.0 == bn).cloned() {
+                let mut nf = bf.clone();
+                for f in &fields {
+                    if !nf.iter().any(|x| x.0 == f.0) {
+                        nf.push(f.clone());
+                    }
+                }
+                fields = nf;
+                // super(a, b); を基底のコンストラクター本体に展開する
+                if let Some((own_params, own_body)) = ctor.clone() {
+                    let mut nb: Vec<String> = Vec::new();
+                    for line in &own_body {
+                        if let Some(sc) = Regex::new(r"^super\((.*)\);?$").unwrap().captures(line) {
+                            if let Some((bp, bb)) = &bc {
+                                let args = split_args(&sc[1], ',');
+                                for bl in bb {
+                                    let mut l2 = bl.clone();
+                                    for (k, p) in split_args(bp, ',').iter().enumerate() {
+                                        if let Some(a) = args.get(k) {
+                                            l2 = Regex::new(&format!(r"\b{}\b", regex::escape(p))).unwrap().replace_all(&l2, a.as_str()).into_owned();
+                                        }
+                                    }
+                                    nb.push(l2);
+                                }
+                            }
+                        } else {
+                            nb.push(line.clone());
+                        }
+                    }
+                    ctor = Some((own_params, nb));
+                } else {
+                    ctor = bc.clone();
+                }
+                let own_names: Vec<String> = methods.iter().map(|m| m.0.clone()).collect();
+                let mut nm: Vec<(String, String, Vec<String>)> = bm.into_iter().filter(|m| !own_names.contains(&m.0)).collect();
+                nm.extend(methods.clone());
+                methods = nm;
+            }
+        }
+        if c.get(2).is_some() {
+            if let Some((params, body)) = &ctor {
+                let pnames: Vec<String> = split_args(params, ',');
+                for b in body {
+                    if let Some(a) = this_assign.captures(b) {
+                        let from_str_param = pnames.iter().position(|p| *p == a[2]).is_some_and(|k| str_params.get(k).copied().unwrap_or(false));
+                        if let Some(f) = fields.iter_mut().find(|f| f.0 == a[1]) {
+                            if a[2].starts_with('"') || from_str_param {
+                                f.1 = "String";
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        parsed.push((cname.clone(), fields.clone(), ctor.clone(), methods.clone()));
         rust.push_str(&format!("#[derive(Clone, Debug)]\nstruct {cname} {{\n"));
         for (f, t) in &fields {
             rust.push_str(&format!("    {f}: {t},\n"));
@@ -1412,5 +1469,20 @@ mod class_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("struct Counter {\n    n: f64,") && s.contains("fn inc(&mut self)") && s.contains("fn get(&self) -> f64") && s.contains("let mut c = Counter::new(5.0);") && s.contains("c.inc();"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod extends_tests {
+    use super::*;
+    #[test]
+    fn extends_copies_base_members() {
+        let src = "class A {\n  constructor(n) {\n    this.n = n;\n  }\n  get() {\n    return this.n;\n  }\n  who() {\n    return 1;\n  }\n}\nclass B extends A {\n  constructor(n) {\n    super(n);\n  }\n  who() {\n    return 2;\n  }\n}\nconst b = new B(4);\nconsole.log(b.get(), b.who());\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "e.js", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        let b = &s[s.find("struct B").unwrap()..];
+        assert!(b.contains("n: f64") && b.contains("fn get(&self)") && b.contains("return 2.0;") && !b.contains("return 1.0;"), "{s}");
     }
 }
