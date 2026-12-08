@@ -5942,3 +5942,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust supports C# `base.Speak()` (calling the base implementation from an override): the base method is kept in the derived class as `base_Speak` and `base.Speak(` is rewritten to it. Also fixed classes with neither fields nor a constructor, which got no `new` and did not build. Verified against `dotnet run` (`...Woof`); 209 tests pass. Polymorphism through a base-typed variable is still unsupported.
 
+
+## 2026-12-09 js2rust: splice(差し込み・置換)
+
+**日本語**: JavaScript の `配列.splice(開始, 個数, 要素...)`(要素を差し込む・置き換える形)を Rust の `splice` に変換。個数を 0 にすれば差し込み。実測: RNode.js の出力と一致(`6 9 8 2|5 7 8`)、試験209件成功。制限: 負の開始位置、戻り値(削除した要素)を使う形は未対応。
+
+**English**: js2rust converts `array.splice(start, count, items...)` (insertion and replacement) to Rust's `splice`; count 0 inserts. Verified against RNode.js (`6 9 8 2|5 7 8`); 209 tests pass. Unsupported: negative start and using the removed elements returned.
+
