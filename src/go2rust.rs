@@ -315,12 +315,15 @@ fn split_args(a: &str) -> Vec<String> {
 }
 
 fn fmt_verbs(f: &str) -> (String, bool) {
-    let v = Regex::new(r"%(\.\d+)?[dvsfq]|%%").unwrap();
+    let v = Regex::new(r"%\+v|%(\.\d+)?[dvsfq]|%%").unwrap();
     let mut ok = true;
     let out = v.replace_all(f, |m: &regex::Captures| {
         let t = &m[0];
         if t == "%%" {
             return "%".to_string();
+        }
+        if t == "%+v" {
+            return "{:#}".to_string();
         }
         if t.ends_with('q') {
             ok = false;
@@ -520,7 +523,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 if !sn.is_empty() {
                     let fmt_str = format!("{{{{{}}}}}", vec!["{}"; sf.len()].join(" "));
                     let args: Vec<String> = sf.iter().map(|f| format!("self.{f}")).collect();
-                    let body = if sf.is_empty() { "write!(f, \"{{}}\")".to_string() } else { format!("write!(f, \"{fmt_str}\", {})", args.join(", ")) };
+                    let named_fmt = format!("{{{{{}}}}}", sf.iter().map(|n| format!("{n}:{{}}")).collect::<Vec<_>>().join(" "));
+                    let body = if sf.is_empty() { "write!(f, \"{{}}\")".to_string() } else { format!("if f.alternate() {{ write!(f, \"{named_fmt}\", {a}) }} else {{ write!(f, \"{fmt_str}\", {a}) }}", a = args.join(", ")) };
                     out.push_str(&format!("impl std::fmt::Display for {sn} {{\nfn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {{\n{body}\n}}\n}}\n"));
                 }
             } else if let Some(c) = sfield.captures(l) {
