@@ -5736,3 +5736,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-09, go2rust 14)**: TODO にした行の「あと」の行が普通に実行されるとき(`switch` の本体など)、結果は黙って変わる。報告があっても出力が実行できる形のときは、出力の比較で必ず確かめる。*When lines after a TODO still run normally (such as a switch body), results change silently. Even with a report, always verify by comparing real output.*
 
 **追記 / Update (2026-12-09, go2rust 15)**: 変数の型を名前で追う仕組み(`GSTRS` など)は、入口(定義)で登録できないものを黙って別の扱いにしない。登録できない型の変数は、使う所で TODO にする。*Name-based type tracking (such as `GSTRS`) must not silently treat unregistered variables differently; where a type cannot be registered, report a TODO at the use site.*
+
+## 2026-12-09 cs2rust: LINQ と Sort/Reverse
+
+**日本語**: C# の `Sum` `Count(条件)` `Max` `Min` `Any` `All` `Where` `Select` を Rust のイテレーターに、`Sort()` `Reverse()` を `sort_by` `reverse` に変換。実測: 見本 o.cs の出力が `dotnet run` と一致、試験208件成功。制限: 複雑な LINQ(GroupBy・OrderBy・Join)は未対応。
+
+**English**: cs2rust converts C# `Sum`, `Count(pred)`, `Max`, `Min`, `Any`, `All`, `Where`, `Select` into Rust iterators and `Sort()`/`Reverse()` into `sort_by`/`reverse`. Verified: the sample o.cs output matches `dotnet run`; 208 tests pass. Limits: GroupBy, OrderBy and Join are unsupported.
+

@@ -226,8 +226,119 @@ thread_local! {
     static CATCHES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// 閉じ括弧の位置(`s` の `open` 番目は `(`)。見つからなければ None。
+fn matching_paren(s: &[char], open: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    for (k, &c) in s.iter().enumerate().skip(open) {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(k);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `xs.Where(x => c).Select(x => e).Sum()` のような LINQ の呼び出し(配列・List 変数に対するもの)を、イテレーターの呼び出しに直す。
+/// 対応: Where・Select(途中)、Sum・Count・Max・Min・Any・All(終わり)。それ以外が続くものは元のまま残す。
+fn linq(e: &str) -> String {
+    let names = VECS.with(|v| v.borrow().clone());
+    let mut s = e.to_string();
+    for n in names {
+        loop {
+            let chars: Vec<char> = s.chars().collect();
+            let pat = format!("{n}.");
+            let text: String = chars.iter().collect();
+            let Some(pos) = text.match_indices(&pat).map(|(i, _)| i).find(|&i| {
+                let before = text[..i].chars().last();
+                let after = &text[i + pat.len()..];
+                !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                    && ["Where(", "Select(", "Sum(", "Count(", "Max(", "Min(", "Any(", "All("].iter().any(|m| after.starts_with(m))
+            }) else {
+                break;
+            };
+            // 文字位置に直す
+            let start = text[..pos].chars().count();
+            let mut k = start + pat.chars().count();
+            let mut iter = format!("{n}.iter().copied()");
+            let mut done = false;
+            let mut result: Option<String> = None;
+            while !done {
+                let rest: String = chars[k..].iter().collect();
+                let Some(m) = ["Where", "Select", "Sum", "Count", "Max", "Min", "Any", "All"].iter().find(|m| rest.starts_with(&format!("{m}("))) else {
+                    break;
+                };
+                let open = k + m.chars().count();
+                let Some(close) = matching_paren(&chars, open) else {
+                    break;
+                };
+                let arg: String = chars[open + 1..close].iter().collect();
+                let lam = Regex::new(r"^\s*(\w+)\s*=>\s*(.+)$").unwrap().captures(&arg).map(|c| (c[1].to_string(), expr(&c[2])));
+                k = close + 1;
+                match (*m, lam, arg.trim().is_empty()) {
+                    ("Where", Some((p, b)), _) => iter = format!("{iter}.filter(|&{p}| {b})"),
+                    ("Select", Some((p, b)), _) => iter = format!("{iter}.map(|{p}| {b})"),
+                    ("Count", None, true) => {
+                        result = Some(format!("({iter}.count() as i32)"));
+                        done = true;
+                    }
+                    ("Count", Some((p, b)), _) => {
+                        result = Some(format!("({iter}.filter(|&{p}| {b}).count() as i32)"));
+                        done = true;
+                    }
+                    ("Sum", None, true) => {
+                        result = Some(format!("{iter}.reduce(|a, b| a + b).unwrap_or_default()"));
+                        done = true;
+                    }
+                    ("Max", None, true) => {
+                        result = Some(format!("{iter}.reduce(|a, b| if b > a {{ b }} else {{ a }}).unwrap_or_default()"));
+                        done = true;
+                    }
+                    ("Min", None, true) => {
+                        result = Some(format!("{iter}.reduce(|a, b| if b < a {{ b }} else {{ a }}).unwrap_or_default()"));
+                        done = true;
+                    }
+                    ("Any", Some((p, b)), _) => {
+                        result = Some(format!("{iter}.any(|{p}| {b})"));
+                        done = true;
+                    }
+                    ("All", Some((p, b)), _) => {
+                        result = Some(format!("{iter}.all(|{p}| {b})"));
+                        done = true;
+                    }
+                    _ => break,
+                }
+                if !done && !chars.get(k).is_some_and(|&c| c == '.') {
+                    break;
+                }
+                if !done {
+                    k += 1;
+                }
+            }
+            match result {
+                Some(r) => {
+                    let head: String = chars[..start].iter().collect();
+                    let tail: String = chars[k..].iter().collect();
+                    s = format!("{head}{r}{tail}");
+                }
+                None => break,
+            }
+        }
+    }
+    s
+}
+
 fn expr(e: &str) -> String {
-    let mut e = e.to_string();
+    let mut e = linq(e);
+    for n in VECS.with(|v| v.borrow().clone()) {
+        e = e.replace(&format!("{n}.Sort()"), &format!("{n}.sort_by(|a, b| a.partial_cmp(b).unwrap())"));
+        e = e.replace(&format!("{n}.Reverse()"), &format!("{n}.reverse()"));
+    }
     for (cn, types) in CTORS.with(|c| c.borrow().clone()) {
         let r = Regex::new(&format!(r"\b(?:new\s+{c}|{c}::new)\(([^()]*)\)", c = regex::escape(&cn))).unwrap();
         e = r
@@ -1461,5 +1572,19 @@ mod iface_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("trait IShape {\nfn Area(&self) -> f64;\n}") && s.contains("impl IShape for Rect {") && s.contains("fn Total(a: &dyn IShape, b: &dyn IShape) -> f64 {"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod linq_tests {
+    use super::*;
+    #[test]
+    fn linq_calls_become_iterators() {
+        let src = "class P\n{\n    static void Main()\n    {\n        List<int> xs = new List<int> { 5, 3, 8, 1 };\n        int total = xs.Sum();\n        int big = xs.Where(x => x > 2).Count();\n        int mx = xs.Max();\n        bool any = xs.Any(x => x > 7);\n        Console.WriteLine(total + \" \" + big + \" \" + mx);\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "o.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("xs.iter().copied().reduce(|a, b| a + b).unwrap_or_default()") && s.contains(".filter(|&x| x > 2).count() as i32") && s.contains(".any(|x| x > 7)"), "{s}");
     }
 }
