@@ -5869,3 +5869,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: Fixed three things in go2rust. (1) `x := fmt.Sprintf(..)` becomes `format!` (it used to stay as `fmt.Sprintf` and not build). (2) Struct slices with elided element types `[]Item{{..}, {..}}` become `vec![Item{..}, ..]`. (3) Positional struct literals `Item{"pen", 1.5, 4}` get field names, `.to_string()` for string fields and `.0` for integer literals in float fields. `for _, it := range items` now clones so it works for structs. Verified against `go run` (`PEN: 6.00|INK: 6.50|total=12.50`); 209 tests pass. Unsupported: nested struct literals and `%v` of structs.
 
+
+## 2026-12-09 go2rust: 変数1つの range
+
+**日本語**: Go の `for k := range m`(map はキー、スライスは添字、整数 `range 5` は 0 から)を変換(以前は TODO のうえ本体が残り、変数 `k` が未定義でビルド不可)。語数を数える見本(map + Fields + sort.Strings)が `go run` と一致(`and 2|bat 1|cat 1|hat 1|the 3`)、試験209件成功。制限: map のキーの反復順は不定(順序が要る場合は sort が必要)。
+
+**English**: go2rust converts one-variable `for k := range m` (map keys, slice indexes, and `range 5` from 0). It used to emit a TODO yet keep the body, leaving `k` undefined so the code did not build. A word-count sample (map + Fields + sort.Strings) matches `go run` (`and 2|bat 1|cat 1|hat 1|the 3`); 209 tests pass. Limit: map key order is unspecified (sort when order matters).
+
