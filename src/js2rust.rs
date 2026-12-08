@@ -612,9 +612,142 @@ fn object_fields(v: &str) -> Option<Vec<(String, String)>> {
     if fields.is_empty() { None } else { Some(fields) }
 }
 
+thread_local! {
+    /// JS のクラスのメソッド名(`c.inc();` を呼び出し文にする)。
+    static JS_METHODS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `class C { constructor(..) {..} m(..) {..} }` を Rust の struct + impl にし、クラス以外の行を返す。
+/// 型は推論しない: フィールドと引数は f64、文字列リテラルで初期化したフィールドは String。
+fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String) {
+    let head = Regex::new(r"^class\s+(\w+)\s*\{$").unwrap();
+    let ctor_re = Regex::new(r"^constructor\s*\((.*)\)\s*\{$").unwrap();
+    let meth_re = Regex::new(r"^(?:static\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
+    let this_assign = Regex::new(r"^this\.(\w+)\s*=\s*(.+?);?$").unwrap();
+    if !src.lines().any(|l| head.is_match(l.trim())) {
+        return (String::new(), src.to_string());
+    }
+    let lines: Vec<&str> = src.lines().collect();
+    let mut rust = String::new();
+    let mut rest = String::new();
+    let mut i = 0;
+    JS_METHODS.with(|m| m.borrow_mut().clear());
+    let block = |from: usize| -> usize {
+        let mut depth = 0i32;
+        let mut j = from;
+        while j < lines.len() {
+            depth += lines[j].matches('{').count() as i32 - lines[j].matches('}').count() as i32;
+            if depth == 0 {
+                return j;
+            }
+            j += 1;
+        }
+        lines.len().saturating_sub(1)
+    };
+    while i < lines.len() {
+        let Some(c) = head.captures(lines[i].trim()) else {
+            rest.push_str(lines[i]);
+            rest.push('\n');
+            i += 1;
+            continue;
+        };
+        let cname = c[1].to_string();
+        let end = block(i);
+        let call_re = Regex::new(&format!(r"new\s+{}\((.*)\)", regex::escape(&cname))).unwrap();
+        let str_params: Vec<bool> = call_re.captures(src).map(|c| split_args(&c[1], ',').iter().map(|a| a.starts_with('"') || a.starts_with('\'')).collect()).unwrap_or_default();
+        let mut fields: Vec<(String, &str)> = Vec::new();
+        let mut ctor: Option<(String, Vec<String>)> = None;
+        let mut methods: Vec<(String, String, Vec<String>)> = Vec::new();
+        let mut k = i + 1;
+        while k < end {
+            let l = lines[k].trim();
+            let mend = block(k);
+            let body: Vec<String> = lines[k + 1..mend].iter().map(|x| x.trim().to_string()).collect();
+            if let Some(m) = ctor_re.captures(l) {
+                let pnames: Vec<String> = split_args(&m[1], ',');
+                for b in &body {
+                    if let Some(a) = this_assign.captures(b) {
+                        if !fields.iter().any(|f| f.0 == a[1]) {
+                            let from_str_param = pnames.iter().position(|p| *p == a[2]).is_some_and(|k| str_params.get(k).copied().unwrap_or(false));
+                            fields.push((a[1].to_string(), if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else { "f64" }));
+                        }
+                    }
+                }
+                ctor = Some((m[1].to_string(), body));
+            } else if let Some(m) = meth_re.captures(l) {
+                methods.push((m[1].to_string(), m[2].to_string(), body));
+                JS_METHODS.with(|x| x.borrow_mut().push(m[1].to_string()));
+            } else if !l.is_empty() {
+                rep.push(format!("{name}: TODO(js2rust) クラス {cname} の対応外のメンバー: {l}"));
+            }
+            k = mend + 1;
+        }
+        rust.push_str(&format!("#[derive(Clone, Debug)]\nstruct {cname} {{\n"));
+        for (f, t) in &fields {
+            rust.push_str(&format!("    {f}: {t},\n"));
+        }
+        rust.push_str(&format!("}}\nimpl {cname} {{\n"));
+        let extract = |generated: &str, fname: &str| -> String {
+            let start = generated.find(&format!("fn {fname}(")).unwrap_or(0);
+            let stop = generated.rfind("fn main()").unwrap_or(generated.len());
+            generated[start..stop].trim_end().to_string()
+        };
+        let init: Vec<String> = fields.iter().map(|(f, t)| format!("{f}: {}", if *t == "String" { "String::new()" } else { "0.0" })).collect();
+        if let Some((params, body)) = &ctor {
+            let js = format!("function new_({params}) {{\n{}\n}}\n", body.join("\n").replace("this.", "self_."));
+            let mut sub = Vec::new();
+            let g = convert(&js, name, &mut sub).into_iter().next().map(|x| x.1).unwrap_or_default();
+            rep.extend(sub);
+            let f = extract(&g, "new_");
+            let f = f.replacen("fn new_(", "fn new(", 1);
+            let mut f = f;
+            for (k, p) in split_args(params, ',').iter().enumerate() {
+                if str_params.get(k).copied().unwrap_or(false) {
+                    f = f.replacen(&format!("{p}: f64"), &format!("{p}: &str"), 1);
+                }
+            }
+            for (fname, ft) in &fields {
+                if *ft == "String" {
+                    let r = Regex::new(&format!(r"(self_\.{} = )(.+);", regex::escape(fname))).unwrap();
+                    f = r.replace_all(&f, "${1}(${2}).to_string();").into_owned();
+                }
+            }
+            let f = f.replacen(") {", &format!(") -> {cname} {{\nlet mut self_ = {cname} {{ {} }};", init.join(", ")), 1);
+            let cut = f.rfind('}').unwrap_or(f.len());
+            rust.push_str(&format!("{}\nself_\n}}\n", &f[..cut]));
+        } else {
+            rust.push_str(&format!("fn new() -> {cname} {{\n{cname} {{ {} }}\n}}\n", init.join(", ")));
+        }
+        for (mname, params, body) in &methods {
+            let text = body.join("\n").replace("this.", "self.");
+            let mutating = Regex::new(r"self\.\w+\s*(\+\+|--|[+\-*/%]?=)[^=]").unwrap().is_match(&text);
+            let js = format!("function {mname}({params}) {{\n{text}\n}}\n");
+            let mut sub = Vec::new();
+            let g = convert(&js, name, &mut sub).into_iter().next().map(|x| x.1).unwrap_or_default();
+            rep.extend(sub);
+            let mut f = extract(&g, mname);
+            if f.contains("-> f64") && Regex::new(r"return [^;]*(==|!=|<=|>=|[^-]>|<|&&|\|\|)[^;]*;").unwrap().is_match(&f) {
+                f = f.replacen("-> f64", "-> bool", 1);
+            }
+            let selfp = if mutating { "&mut self" } else { "&self" };
+            let sep = if params.trim().is_empty() { "" } else { ", " };
+            rust.push_str(&f.replacen(&format!("fn {mname}("), &format!("fn {mname}({selfp}{sep}"), 1));
+            rust.push('\n');
+        }
+        rust.push_str("}\n");
+        i = end + 1;
+    }
+    (rust, rest)
+}
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let desugared = desugar_arrows(src.trim_start_matches('\u{feff}'));
     let expanded = expand_one_line_if(&expand_switch(&desugared));
+    let (class_rust, expanded) = extract_js_classes(&expanded, name, rep);
+    let class_names: Vec<String> = Regex::new(r"(?m)^struct (\w+) \{").unwrap().captures_iter(&class_rust).map(|c| c[1].to_string()).collect();
+    let mut expanded = expanded;
+    for cn in &class_names {
+        expanded = expanded.replace(&format!("new {cn}("), &format!("{cn}::new("));
+    }
     let src = expanded.as_str();
     let func = Regex::new(r"^function\s+(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(.+?);?$").unwrap();
@@ -624,6 +757,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let log = Regex::new(r"^console\.log\((.*)\);?$").unwrap();
     let call = Regex::new(r"^\w+\(.*\);?$").unwrap();
     let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_camel_case_types, while_true)]\n");
+    out.push_str(&class_rust);
     // 関数が値を返すか(`return expr` を含むか)を先に調べる
     let mut returns: Vec<String> = Vec::new();
     {
@@ -741,6 +875,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 stack.push(String::new());
                 continue;
             }
+        }
+        if let Some(c) = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(\w+::new\(.*\));?$").unwrap().captures(l) {
+            out.push_str(&format!("let mut {} = {};\n", &c[1], expr(&c[2])));
+            continue;
+        }
+        if let Some(c) = Regex::new(r"^(\w+)\.(\w+)\((.*)\);?$").unwrap().captures(l).filter(|c| JS_METHODS.with(|m| m.borrow().iter().any(|x| x == &c[2]))) {
+            let args: Vec<String> = split_args(&c[3], ',').iter().map(|a| expr(a)).collect();
+            out.push_str(&format!("{}.{}({});\n", &c[1], &c[2], args.join(", ")));
+            continue;
         }
         if let Some(c) = log.captures(l) {
             let args = split_args(&c[1], ',');
@@ -955,7 +1098,7 @@ fn wrap_main(rust: &str) -> String {
             continue;
         }
         if depth == 0 {
-            in_fn = l.starts_with("fn ") || l.starts_with("#[derive");
+            in_fn = l.starts_with("fn ") || l.starts_with("#[derive") || l.starts_with("struct ") || l.starts_with("impl ");
         }
         let target = if in_fn { &mut funcs } else { &mut top };
         target.push_str(l);
@@ -1199,5 +1342,19 @@ mod push_pop_tests {
         let code = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(code.contains("a.push(3.0);\na.push(4.0);") && code.contains("a.insert(0, 0.0);") && code.contains("a.reverse();") && code.contains("a.remove(0)"), "{code}");
+    }
+}
+
+#[cfg(test)]
+mod class_tests {
+    use super::*;
+    #[test]
+    fn class_becomes_struct_and_impl() {
+        let src = "class Counter {\n  constructor(start) {\n    this.n = start;\n  }\n  inc() {\n    this.n += 1;\n  }\n  get() {\n    return this.n;\n  }\n}\nconst c = new Counter(5);\nc.inc();\nconsole.log(c.get());\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "c.js", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("struct Counter {\n    n: f64,") && s.contains("fn inc(&mut self)") && s.contains("fn get(&self) -> f64") && s.contains("let mut c = Counter::new(5.0);") && s.contains("c.inc();"), "{s}");
     }
 }
