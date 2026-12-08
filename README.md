@@ -5993,3 +5993,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts string `s.slice(1, -1)` (end counted from the back) to `get(1..len.saturating_sub(1))`. Verified against RNode.js (`ello Worl Hello World`); 209 tests pass. Unsupported: start or end held in variables, and the two-argument form with a negative start.
 
+
+## 2026-12-09 js2rust: JavaScript の class → struct + impl
+
+**日本語**: JavaScript の `class`(`constructor`・メソッド)を Rust の `struct` と `impl` に変換し、`new C(..)` を `C::new(..)`、`obj.method(..);` をメソッド呼び出し文にした。以前は全行が TODO だった。型は推論で決める: フィールドと引数は `f64`、呼び出し側が最初に渡す文字列リテラルの引数と、それを代入するフィールドは `String`(引数は `&str`)、比較を返すメソッドは `bool`、`this.f` を書き換えるメソッドは `&mut self`。実測: RNode.js の出力と一致(`7`、`120|true|125`)、試験210件成功(回帰試験1件追加)。制限: 型推論は上の規則だけ(配列・オブジェクト・真偽値のフィールド、複数の呼び出しで型が違う場合は未対応)、`static`・getter/setter・継承(`extends`)は未対応。
+
+**English**: js2rust converts JavaScript `class` (`constructor` and methods) to a Rust `struct` and `impl`, `new C(..)` to `C::new(..)` and `obj.method(..);` to a method-call statement; before, every line was a TODO. Types are inferred: fields and parameters are `f64`; string-literal arguments in the first call site, and fields assigned from them, are `String` (parameters `&str`); methods returning a comparison return `bool`; methods that assign `this.f` take `&mut self`. Verified against RNode.js (`7` and `120|true|125`); 210 tests pass (one regression test added). Limits: only those inference rules (no array, object or boolean fields; calls with differing types are unsupported), and `static`, getters/setters and `extends` are unsupported.
+
