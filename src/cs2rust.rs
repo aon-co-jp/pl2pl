@@ -203,6 +203,16 @@ fn floatify(s: &str) -> String {
 }
 
 thread_local! {
+    /// コンストラクターの引数の型: (クラス名, 型の並び)。`new C(2)` の整数を float の引数では小数にする。
+    static CTORS: std::cell::RefCell<Vec<(String, Vec<String>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
+    /// インターフェース名(trait にし、引数の型は `&dyn` にする)。
+    static IFACES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
     /// クラス型のローカル変数(関数へ渡すとき `&mut` を付ける)。
     static OWNED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -218,6 +228,22 @@ thread_local! {
 
 fn expr(e: &str) -> String {
     let mut e = e.to_string();
+    for (cn, types) in CTORS.with(|c| c.borrow().clone()) {
+        let r = Regex::new(&format!(r"\b(?:new\s+{c}|{c}::new)\(([^()]*)\)", c = regex::escape(&cn))).unwrap();
+        e = r
+            .replace_all(&e, |m: &regex::Captures| {
+                let args: Vec<String> = split_args(&m[1])
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, a)| {
+                        let float = types.get(i).is_some_and(|t| t == "f64" || t == "f32");
+                        if float && !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) { format!("{a}.0") } else { a }
+                    })
+                    .collect();
+                format!("{cn}::new({})", args.join(", "))
+            })
+            .into_owned();
+    }
     for v in OWNED.with(|c| c.borrow().clone()) {
         let r = Regex::new(&format!(r"([(,]\s*){}(\s*[,)])", regex::escape(&v))).unwrap();
         for _ in 0..2 {
@@ -445,7 +471,22 @@ fn block(lines: &[&str], start: usize) -> Option<(Vec<String>, usize)> {
 /// インスタンスを持つクラス(Main を含まないもの)を `struct` + `impl` に直し、元のソースから取り除く。
 fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String, Vec<String>) {
     let lines: Vec<&str> = src.lines().collect();
-    let class_re = Regex::new(r"^(?:public\s+|internal\s+)?class\s+(\w+)\s*\{?$").unwrap();
+    let class_re = Regex::new(r"^(?:public\s+|internal\s+)?class\s+(\w+)(?:\s*:\s*([\w\s,]+?))?\s*\{?$").unwrap();
+    let iface_re = Regex::new(r"^(?:public\s+|internal\s+)?interface\s+(\w+)\s*\{?$").unwrap();
+    let isig_re = Regex::new(r"^(\w+)\s+(\w+)\((.*)\);$").unwrap();
+    if lines.iter().any(|l| iface_re.is_match(l.trim())) {
+        IFACES.with(|v| v.borrow_mut().clear());
+    }
+    let mut iface_sigs: Vec<(String, Vec<(String, String, String)>)> = Vec::new();
+    for (k, l) in lines.iter().enumerate() {
+        if let Some(c) = iface_re.captures(l.trim()) {
+            IFACES.with(|v| v.borrow_mut().push(c[1].to_string()));
+            let sigs = block(&lines, k)
+                .map(|(b, _)| b.iter().filter_map(|x| isig_re.captures(x.trim()).map(|m| (m[2].to_string(), m[3].to_string(), m[1].to_string()))).collect())
+                .unwrap_or_default();
+            iface_sigs.push((c[1].to_string(), sigs));
+        }
+    }
     let field_re = Regex::new(r"^(?:public\s+|private\s+|internal\s+|protected\s+)?(int|long|double|float|bool|string)\s+(\w+)\s*(?:=\s*(.+))?;$").unwrap();
     let prop_re = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?(int|long|double|float|bool|string)\s+(\w+)\s*\{\s*get;\s*(?:private\s+)?set;\s*\}$").unwrap();
     let mut out_src = String::new();
@@ -475,6 +516,27 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
     CLASSES.with(|c| *c.borrow_mut() = names.clone());
     while i < lines.len() {
         let l = lines[i].trim();
+        if let Some(c) = iface_re.captures(l) {
+            if let Some((_, end)) = block(&lines, i) {
+                let sigs = iface_sigs.iter().find(|x| x.0 == c[1]).map(|x| x.1.clone()).unwrap_or_default();
+                rust.push_str(&format!("trait {} {{\n", &c[1]));
+                for (m, params, ret) in &sigs {
+                    let ps: Vec<String> = split_args(params)
+                        .iter()
+                        .filter_map(|p| {
+                            let parts: Vec<&str> = p.split_whitespace().collect();
+                            (parts.len() == 2).then(|| ty(parts[0]).map(|t| format!("{}: {t}", parts[1]))).flatten()
+                        })
+                        .collect();
+                    let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {t}")).unwrap_or_default() };
+                    let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
+                    rust.push_str(&format!("fn {m}(&self{sep}){r};\n"));
+                }
+                rust.push_str("}\n");
+                i = end + 1;
+                continue;
+            }
+        }
         let Some(c) = class_re.captures(l) else {
             out_src.push_str(lines[i]);
             out_src.push('\n');
@@ -482,6 +544,7 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
             continue;
         };
         let cname = c[1].to_string();
+        let bases: Vec<String> = c.get(2).map(|m| m.as_str().split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()).unwrap_or_default();
         let Some((body, end)) = block(&lines, i) else {
             out_src.push_str(lines[i]);
             out_src.push('\n');
@@ -556,12 +619,15 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
         };
         if let Some((params, cbody)) = &ctor {
             let mut ps = Vec::new();
+            let mut ptypes = Vec::new();
             for p in split_args(params) {
                 let parts: Vec<&str> = p.split_whitespace().collect();
                 if parts.len() == 2 && ty(parts[0]).is_some() {
                     ps.push(format!("{}: {}", parts[1], ty(parts[0]).unwrap()));
+                    ptypes.push(ty(parts[0]).unwrap().to_string());
                 }
             }
+            CTORS.with(|c| c.borrow_mut().push((cname.clone(), ptypes)));
             let inits: Vec<String> = fields
                 .iter()
                 .map(|(n, t, d)| {
@@ -621,6 +687,29 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
             rust.push('\n');
         }
         rust.push_str("}\n");
+        for b in &bases {
+            let Some((_, sigs)) = iface_sigs.iter().find(|x| &x.0 == b) else {
+                rep.push(format!("{name}: TODO(cs2rust) クラス {cname} の継承 {b}(クラスの継承は未対応)"));
+                continue;
+            };
+            rust.push_str(&format!("impl {b} for {cname} {{\n"));
+            for (m, params, ret) in sigs {
+                let mut ps = Vec::new();
+                let mut an = Vec::new();
+                for (k, p) in split_args(params).iter().enumerate() {
+                    let parts: Vec<&str> = p.split_whitespace().collect();
+                    if let Some(t) = parts.first().and_then(|t| ty(t)) {
+                        ps.push(format!("p{k}: {t}"));
+                        an.push(format!("p{k}"));
+                    }
+                }
+                let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {t}")).unwrap_or_default() };
+                let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
+                let args = if an.is_empty() { String::new() } else { format!(", {}", an.join(", ")) };
+                rust.push_str(&format!("fn {m}(&self{sep}){r} {{ {cname}::{m}(self{args}) }}\n"));
+            }
+            rust.push_str("}\n");
+        }
     }
     FFLOATS.with(|f| f.borrow_mut().clear());
     INTS.with(|v| v.borrow_mut().clear());
@@ -887,6 +976,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         STRS.with(|v| v.borrow_mut().push(parts[1].to_string()));
                     }
                     params.push(format!("{}: {}", parts[1], ty(parts[0]).unwrap()));
+                } else if parts.len() == 2 && IFACES.with(|k| k.borrow().iter().any(|n| n == parts[0])) {
+                    params.push(format!("{}: &dyn {}", parts[1], parts[0]));
                 } else if parts.len() == 2 && CLASSES.with(|k| k.borrow().iter().any(|n| n == parts[0])) {
                     params.push(format!("{}: &mut {}", parts[1], parts[0]));
                 } else if &c[2] != "Main" {
@@ -1356,5 +1447,19 @@ mod finally_tests {
         let mut rep = Vec::new();
         convert(src, "f.cs", &mut rep);
         assert_eq!(rep.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod iface_tests {
+    use super::*;
+    #[test]
+    fn interface_becomes_trait() {
+        let src = "interface IShape\n{\n    double Area();\n}\nclass Rect : IShape\n{\n    public double W;\n    public double Area()\n    {\n        return W * W;\n    }\n}\nclass P\n{\n    static double Total(IShape a, IShape b)\n    {\n        return a.Area() + b.Area();\n    }\n    static void Main()\n    {\n        Rect r = new Rect();\n        Console.WriteLine(Total(r, r));\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "n.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("trait IShape {\nfn Area(&self) -> f64;\n}") && s.contains("impl IShape for Rect {") && s.contains("fn Total(a: &dyn IShape, b: &dyn IShape) -> f64 {"), "{s}");
     }
 }
