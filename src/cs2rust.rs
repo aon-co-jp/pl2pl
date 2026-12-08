@@ -1,0 +1,316 @@
+//! `pl2pl cs2rust`: 単純な C#(`static` メソッド・int/long/double/bool/string・for/while/if/else・
+//! `Console.WriteLine`/`Write`・補間文字列・キャスト)を Rust へ変換する最初の一歩。
+//! クラスのインスタンス・LINQ・ジェネリクス・例外・async・配列は TODO として残しレポートに載せる。
+//! 注意: C# の int は 32 ビット(桁あふれは折り返す)、変換後の Rust は debug ではパニックする。
+use regex::Regex;
+
+fn ty(t: &str) -> Option<&'static str> {
+    match t.trim() {
+        "int" => Some("i32"),
+        "long" => Some("i64"),
+        "double" => Some("f64"),
+        "float" => Some("f32"),
+        "bool" => Some("bool"),
+        "string" => Some("&str"),
+        _ => None,
+    }
+}
+
+thread_local! {
+    /// メソッド内の double / float 変数名(整数リテラルを `2.0` に直す判断に使う)。
+    static FLOATS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn note_float(n: &str) {
+    FLOATS.with(|f| f.borrow_mut().push(n.to_string()));
+}
+
+/// 式が小数を含むとき、単独の整数リテラルを `N.0` にする(C# は `x / 2` を許すが Rust は許さない)。
+fn floatify(s: &str) -> String {
+    let names = FLOATS.with(|f| f.borrow().clone());
+    let has_float = s.contains("as f64")
+        || s.contains("as f32")
+        || names.iter().any(|n| Regex::new(&format!(r"\b{}\b", regex::escape(n))).unwrap().is_match(s));
+    if !has_float {
+        return s.to_string();
+    }
+    let lit = Regex::new(r"(^|[^\w\.])(\d+)([^\w\.]|$)").unwrap();
+    let mut cur = s.to_string();
+    for _ in 0..3 {
+        cur = lit.replace_all(&cur, "${1}${2}.0${3}").into_owned();
+    }
+    cur
+}
+
+fn expr(e: &str) -> String {
+    let cast = Regex::new(r"\((int|long|double|float)\)\s*(\w+|\([^()]*\))").unwrap();
+    let mut s = e.trim().to_string();
+    for _ in 0..4 {
+        let n = cast.replace_all(&s, |m: &regex::Captures| {
+            format!("({} as {})", &m[2], ty(&m[1]).unwrap_or("i64"))
+        });
+        if n == s {
+            break;
+        }
+        s = n.into_owned();
+    }
+    floatify(&s)
+}
+
+fn split_args(a: &str) -> Vec<String> {
+    let (mut out, mut cur, mut depth, mut q) = (Vec::new(), String::new(), 0i32, false);
+    for ch in a.chars() {
+        match ch {
+            '"' => {
+                q = !q;
+                cur.push(ch)
+            }
+            '(' | '[' | '{' if !q => {
+                depth += 1;
+                cur.push(ch)
+            }
+            ')' | ']' | '}' if !q => {
+                depth -= 1;
+                cur.push(ch)
+            }
+            ',' if !q && depth == 0 => out.push(std::mem::take(&mut cur).trim().to_string()),
+            _ => cur.push(ch),
+        }
+    }
+    if !cur.trim().is_empty() {
+        out.push(cur.trim().to_string());
+    }
+    out
+}
+
+/// `$"x={x:F2}"` を `("x={:.2}", [x])` に直す。
+fn interp(lit: &str) -> Option<(String, Vec<String>)> {
+    let body = lit.strip_prefix("$\"")?.strip_suffix('"')?;
+    let hole = Regex::new(r"\{([^{}:]+)(?::([A-Za-z])(\d*))?\}").unwrap();
+    let mut args = Vec::new();
+    let f = hole.replace_all(body, |m: &regex::Captures| {
+        args.push(expr(&m[1]));
+        match (m.get(2).map(|x| x.as_str()), m.get(3).map(|x| x.as_str())) {
+            (Some("F") | Some("f"), Some(d)) if !d.is_empty() => format!("{{:.{d}}}"),
+            (Some(_), _) => "{}".to_string(),
+            _ => "{}".to_string(),
+        }
+    });
+    Some((f.into_owned(), args))
+}
+
+fn write_call(arg: &str, newline: bool) -> Option<String> {
+    let m = if newline { "println" } else { "print" };
+    let arg = arg.trim();
+    if arg.is_empty() {
+        return Some(format!("{m}!();"));
+    }
+    if arg.starts_with("$\"") {
+        let (f, a) = interp(arg)?;
+        let tail = if a.is_empty() { String::new() } else { format!(", {}", a.join(", ")) };
+        return Some(format!("{m}!(\"{f}\"{tail});"));
+    }
+    if arg.starts_with('"') && arg.ends_with('"') && arg.matches('"').count() == 2 {
+        return Some(format!("{m}!(\"{{}}\", {arg});"));
+    }
+    if arg.contains('"') {
+        return None; // 文字列の連結などは対応外
+    }
+    Some(format!("{m}!(\"{{}}\", {});", expr(arg)))
+}
+
+pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
+    let decl = Regex::new(r"^(int|long|double|float|bool|string|var)\s+(\w+)\s*(?:=\s*(.+))?;$").unwrap();
+    let for3 = Regex::new(r"^for\s*\(\s*(?:int|long)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*(\{)?$").unwrap();
+    let wr = Regex::new(r"^Console\.(WriteLine|Write)\((.*)\);$").unwrap();
+    let assign = Regex::new(r"^(\w+)\s*([+\-*/%]?=)\s*(.+);$").unwrap();
+    let incr = Regex::new(r"^(\w+)(\+\+|--);$").unwrap();
+    let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code)]\n");
+    // 開き括弧を待っている見出し(Allman 形式の `{` 単独行用)と、閉じるときの後処理の積み上げ
+    let mut pending: Option<(String, String)> = None; // (出力する見出し, 閉じるときの後処理)
+    let mut stack: Vec<String> = Vec::new();
+    for (i, raw) in src.lines().enumerate() {
+        let l = raw.trim();
+        let todo = |rep: &mut Vec<String>, out: &mut String, why: &str| {
+            rep.push(format!("{name}:{}: TODO(cs2rust) {why}: {l}", i + 1));
+            out.push_str(&format!("// TODO(cs2rust) {why}: {l}\n"));
+        };
+        if l.is_empty() || l.starts_with("using ") {
+            continue;
+        }
+        if l.starts_with("//") {
+            out.push_str(&format!("{l}\n"));
+            continue;
+        }
+        let open_here = l.ends_with('{');
+        let head = l.trim_end_matches('{').trim();
+        if l == "{" {
+            if let Some((h, post)) = pending.take() {
+                out.push_str(&h);
+                stack.push(post);
+            } else {
+                stack.push("\u{1}skip".to_string());
+            }
+            continue;
+        }
+        if l == "}" {
+            match stack.pop() {
+                Some(p) if p == "\u{1}skip" => {}
+                Some(p) => {
+                    out.push_str(&p);
+                    out.push_str("}\n");
+                }
+                None => {}
+            }
+            continue;
+        }
+        // 見出し(メソッド・for・if・while・else・class・namespace)
+        let mut header: Option<(String, String)> = None;
+        if head.starts_with("class ") || head.starts_with("static class ") || head.starts_with("public class ") || head.starts_with("namespace ") {
+            header = Some((String::new(), "\u{1}skip".to_string()));
+        } else if let Some(c) = method.captures(l) {
+            let mut params = Vec::new();
+            let mut ok = true;
+            FLOATS.with(|f| f.borrow_mut().clear());
+            for p in split_args(&c[3]) {
+                let parts: Vec<&str> = p.split_whitespace().collect();
+                if parts.len() == 2 && ty(parts[0]).is_some() {
+                    if matches!(parts[0], "double" | "float") {
+                        note_float(parts[1]);
+                    }
+                    params.push(format!("{}: {}", parts[1], ty(parts[0]).unwrap()));
+                } else if &c[2] != "Main" {
+                    ok = false;
+                }
+            }
+            let ret = if &c[1] == "void" { Some(String::new()) } else { ty(&c[1]).map(|t| format!(" -> {t}")) };
+            match (ok, ret) {
+                (true, Some(r)) if &c[2] == "Main" => header = Some((format!("fn main(){r} {{\n"), String::new())),
+                (true, Some(r)) => header = Some((format!("fn {}({}){r} {{\n", &c[2], params.join(", ")), String::new())),
+                _ => {
+                    todo(rep, &mut out, "対応外のメソッド");
+                    header = Some(("fn __todo() {\n".to_string(), String::new()));
+                }
+            }
+        } else if let Some(c) = for3.captures(head) {
+            let op = if &c[5] == "++" { "+=" } else { "-=" };
+            header = Some((
+                format!("{{ let mut {} = {}; while {} {{\n", &c[1], expr(&c[2]), expr(&c[3])),
+                format!("{} {op} 1;\n}} ", &c[4]),
+            ));
+        } else if let Some(r) = head.strip_prefix("while") {
+            let cond = r.trim().trim_start_matches('(').trim_end_matches(')');
+            header = Some((format!("while {} {{\n", expr(cond)), String::new()));
+        } else if let Some(r) = head.strip_prefix("if") {
+            if r.starts_with(' ') || r.starts_with('(') {
+                let cond = r.trim().trim_start_matches('(').trim_end_matches(')');
+                header = Some((format!("if {} {{\n", expr(cond)), String::new()));
+            }
+        } else if head == "else" {
+            // 直前の `}` で閉じた if に続ける: 直前の出力末尾の "}\n" を "} else {\n" に置き換える
+            if out.ends_with("}\n") {
+                out.truncate(out.len() - 2);
+                header = Some(("} else {\n".to_string(), String::new()));
+            }
+        } else if let Some(r) = head.strip_prefix("else if") {
+            if out.ends_with("}\n") {
+                out.truncate(out.len() - 2);
+                let cond = r.trim().trim_start_matches('(').trim_end_matches(')');
+                header = Some((format!("}} else if {} {{\n", expr(cond)), String::new()));
+            }
+        }
+        if let Some((h, post)) = header {
+            if open_here {
+                out.push_str(&h);
+                stack.push(post);
+            } else {
+                pending = Some((h, post));
+            }
+            continue;
+        }
+        if let Some(c) = wr.captures(l) {
+            match write_call(&c[2], &c[1] == "WriteLine") {
+                Some(s) => out.push_str(&format!("{s}\n")),
+                None => todo(rep, &mut out, "対応外の出力"),
+            }
+            continue;
+        }
+        if let Some(c) = decl.captures(l) {
+            let t = if &c[1] == "var" { None } else { ty(&c[1]) };
+            if matches!(&c[1], "double" | "float") {
+                note_float(&c[2]);
+            }
+            let init = c.get(3).map(|m| expr(m.as_str()));
+            match (t, init) {
+                (Some(t), Some(i)) => out.push_str(&format!("let mut {}: {t} = {i};\n", &c[2])),
+                (Some(t), None) => {
+                    let z = match t {
+                        "f64" | "f32" => "0.0",
+                        "bool" => "false",
+                        "&str" => "\"\"",
+                        _ => "0",
+                    };
+                    out.push_str(&format!("let mut {}: {t} = {z};\n", &c[2]));
+                }
+                (None, Some(i)) => out.push_str(&format!("let mut {} = {i};\n", &c[2])),
+                _ => todo(rep, &mut out, "対応外の宣言"),
+            }
+            continue;
+        }
+        if let Some(c) = incr.captures(l) {
+            let op = if &c[2] == "++" { "+=" } else { "-=" };
+            out.push_str(&format!("{} {op} 1;\n", &c[1]));
+            continue;
+        }
+        if let Some(r) = l.strip_prefix("return") {
+            let r = r.trim().trim_end_matches(';').trim();
+            if r.is_empty() {
+                out.push_str("return;\n");
+            } else {
+                out.push_str(&format!("return {};\n", expr(r)));
+            }
+            continue;
+        }
+        if l == "break;" || l == "continue;" {
+            out.push_str(&format!("{l}\n"));
+            continue;
+        }
+        if let Some(c) = assign.captures(l) {
+            out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
+            continue;
+        }
+        let call = Regex::new(r"^\w+\(.*\);$").unwrap();
+        if call.is_match(l) {
+            out.push_str(&format!("{}\n", expr(l)));
+            continue;
+        }
+        todo(rep, &mut out, "対応外の文");
+    }
+    let rname = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".cs").to_string() + ".rs";
+    vec![(rname, out)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_basics() {
+        let src = "using System;\nclass P\n{\n    static int Add(int a, int b)\n    {\n        return a + b;\n    }\n    static void Main()\n    {\n        int x = Add(1, 2);\n        for (int i = 0; i < 3; i++)\n        {\n            x += i;\n        }\n        Console.WriteLine($\"x={x}\");\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "a.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("fn Add(a: i32, b: i32) -> i32 {"));
+        assert!(s.contains("fn main() {"));
+        assert!(s.contains("println!(\"x={}\", x);"));
+    }
+
+    #[test]
+    fn unsupported_is_reported() {
+        let mut rep = Vec::new();
+        convert("class P { static void Main() { var l = new List<int>(); } }\n", "b.cs", &mut rep);
+        assert!(!rep.is_empty());
+    }
+}
