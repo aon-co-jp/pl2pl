@@ -158,7 +158,9 @@ fn go_errors(e: &str) -> String {
 /// 出力に渡す error 変数(`err` で始まる名前)は、メッセージの文字列にする。
 fn show_arg(a: &str) -> String {
     let a = a.trim();
-    if Regex::new(r"^err\w*$").unwrap().is_match(a) {
+    if SLICES.with(|s| s.borrow().iter().any(|x| x == a)) {
+        format!("format!(\"[{{}}]\", {a}.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(\" \"))")
+    } else if Regex::new(r"^err\w*$").unwrap().is_match(a) {
         format!("{a}.as_deref().unwrap_or(\"<nil>\")")
     } else {
         expr(a)
@@ -862,10 +864,20 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         let app = Regex::new(r"^(\w+)\s*=\s*append\((\w+),\s*(.+)\)$").unwrap();
         if let Some(c) = app.captures(l) {
             if c[1] == c[2] {
-                out.push_str(&format!("{}.push({});
-", &c[1], expr(&c[3])));
+                for a in split_args(&c[3]) {
+                    out.push_str(&format!("{}.push({});
+", &c[1], expr(&a)));
+                }
                 continue;
             }
+        }
+        if let Some(c) = Regex::new(r"^sort\.(Ints|Strings|Float64s)\((\w+)\)$").unwrap().captures(l) {
+            if &c[1] == "Float64s" {
+                out.push_str(&format!("{}.sort_by(|a, b| a.partial_cmp(b).unwrap());\n", &c[2]));
+            } else {
+                out.push_str(&format!("{}.sort();\n", &c[2]));
+            }
+            continue;
         }
         let assign = Regex::new(r"^([\w\.]+)\s*([+\-*/%]?=)\s*(.+)$").unwrap();
         if let Some(c) = assign.captures(l) {
