@@ -627,6 +627,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     // 開き括弧を待っている見出し(Allman 形式の `{` 単独行用)と、閉じるときの後処理の積み上げ
     let mut pending: Option<(String, String)> = None; // (出力する見出し, 閉じるときの後処理)
     let mut stack: Vec<String> = Vec::new();
+    // switch の状態: (switch のブロックの深さ, 待機中の case パターン, アームを開いているか, default があるか)
+    let mut sw: Vec<(usize, Vec<String>, bool, bool)> = Vec::new();
     for (i, raw) in src.lines().enumerate() {
         let l = raw.trim();
         let todo = |rep: &mut Vec<String>, out: &mut String, why: &str| {
@@ -640,11 +642,48 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("{l}\n"));
             continue;
         }
+        if let Some(st) = sw.last_mut() {
+            if stack.len() == st.0 {
+                let close_arm = |st: &mut (usize, Vec<String>, bool, bool), out: &mut String| {
+                    if st.2 {
+                        out.push_str("}\n");
+                        st.2 = false;
+                    }
+                    st.1.clear();
+                };
+                if let Some(v) = l.strip_prefix("case ").and_then(|x| x.strip_suffix(':')) {
+                    if st.2 {
+                        close_arm(st, &mut out);
+                    }
+                    st.1.push(expr(v));
+                    continue;
+                }
+                if l == "default:" {
+                    if st.2 {
+                        close_arm(st, &mut out);
+                    }
+                    st.1.push("_".to_string());
+                    st.3 = true;
+                    continue;
+                }
+                if l == "break;" {
+                    close_arm(st, &mut out);
+                    continue;
+                }
+                if !st.1.is_empty() && !st.2 && l != "{" && l != "}" {
+                    out.push_str(&format!("{} => {{\n", st.1.join(" | ")));
+                    st.2 = true;
+                }
+            }
+        }
         let open_here = l.ends_with('{');
         let head = l.trim_end_matches('{').trim();
         if l == "{" {
             if let Some((h, post)) = pending.take() {
                 out.push_str(&h);
+                if post == "\u{1}switch" {
+                    sw.push((stack.len() + 1, Vec::new(), false, false));
+                }
                 stack.push(post);
             } else {
                 stack.push("\u{1}skip".to_string());
@@ -660,6 +699,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if l == "}" {
             match stack.pop() {
                 Some(p) if p == "\u{1}skip" => {}
+                Some(p) if p == "\u{1}switch" => {
+                    if let Some(st) = sw.pop() {
+                        if st.2 {
+                            out.push_str("}\n");
+                        }
+                        if !st.3 {
+                            out.push_str("_ => {}\n");
+                        }
+                    }
+                    out.push_str("}\n");
+                }
                 Some(p) => {
                     out.push_str(&p);
                     out.push_str("}\n");
@@ -707,7 +757,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     ok = false;
                 }
             }
-            let ret = if &c[1] == "void" { Some(String::new()) } else { ty(&c[1]).map(|t| format!(" -> {t}")) };
+            let ret = if &c[1] == "void" { Some(String::new()) } else { ty(&c[1]).map(|t| format!(" -> {}", if t == "&str" { "&'static str" } else { t })) };
             match (ok, ret) {
                 (true, Some(r)) if &c[2] == "Main" => header = Some((format!("fn main(){r} {{\n"), String::new())),
                 (true, Some(r)) => header = Some((format!("fn {}({}){r} {{\n", &c[2], params.join(", ")), String::new())),
@@ -724,6 +774,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             ));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head) {
             header = Some((format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]), String::new()));
+        } else if let Some(r) = head.strip_prefix("switch") {
+            header = Some((format!("match {} {{\n", expr(strip_one_paren(r.trim()))), "\u{1}switch".to_string()));
         } else if head == "do" {
             header = Some(("loop {\n".to_string(), String::new()));
         } else if let Some(r) = head.strip_prefix("while") {
@@ -750,6 +802,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some((h, post)) = header {
             if open_here {
                 out.push_str(&h);
+                if post == "\u{1}switch" {
+                    sw.push((stack.len() + 1, Vec::new(), false, false));
+                }
                 stack.push(post);
             } else {
                 pending = Some((h, post));
@@ -1060,5 +1115,27 @@ mod dowhile_string_tests {
         assert!(s.contains("(s.len() as i32)"));
         assert!(s.contains("s.to_uppercase()"));
         assert!(s.contains("(if s.contains(\"a\") { \"True\" } else { \"False\" })"));
+    }
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::*;
+    #[test]
+    fn switch_becomes_match() {
+        let src = "class P\n{\n    static void Main()\n    {\n        int k = 2;\n        switch (k)\n        {\n            case 1:\n            case 2:\n                Console.WriteLine(\"a\");\n                break;\n            default:\n                Console.WriteLine(\"b\");\n                break;\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "n.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("match k {\n1 | 2 => {\nprintln!(\"{}\", \"a\");\n}\n_ => {\nprintln!(\"{}\", \"b\");\n}\n}"), "{s}");
+    }
+
+    #[test]
+    fn switch_without_default_gets_wildcard() {
+        let src = "class P\n{\n    static void Main()\n    {\n        int k = 1;\n        switch (k)\n        {\n            case 1:\n                k = 2;\n                break;\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "o.cs", &mut rep);
+        assert!(o[0].1.contains("_ => {}\n}"));
     }
 }
