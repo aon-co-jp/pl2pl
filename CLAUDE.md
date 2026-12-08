@@ -5947,3 +5947,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-09, js2rust 11)**: forEach は `expand_blocks`(JS のときだけ)で for-of に書き換える。ブロック形は `});` を `foreach_open` の数で閉じる(入れ子の forEach は未確認)。*forEach is rewritten into for-of by `expand_blocks` (JS mode only); the block form closes on `});` using the `foreach_open` counter (nested forEach untested).*
 
 **追記 / Update (2026-12-09, js2rust 12)**: JS の引数なし `sort()` は文字列順で、数値の配列では結果が違うので変換しない(報告に出す)。*A JS `sort()` without arguments sorts as strings, which differs on numeric arrays, so it is not converted (it is reported).*
+
+**追記 / Update (2026-12-09, js2rust 13)**: `join` の結果は文字列変数として `STRS` に登録する(`.length` はバイト数)。`slice` は範囲外を JS が切り詰めるのに Rust はパニックするので、範囲が配列の長さに収まる前提。*A `join` result is registered in `STRS` as a string variable (`.length` is bytes). `slice` assumes the range fits the array, since JS clamps out-of-range indexes while Rust panics.*
