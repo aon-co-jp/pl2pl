@@ -6186,3 +6186,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: In js2rust classes, `this.items = [];` becomes a `Vec<f64>` field (initialised with `Vec::new()`) and `this.items.push(x)`, `.pop()`, `.length` and indexing work inside methods. Verified against RNode.js (`2 2`); 212 tests pass (one regression test added). Root cause fixed: the per-function reset of the array table was erasing the registered class array fields. Limits: only fields initialised with `[]` (arrays initialised with `[1, 2]`, string arrays and object arrays are unsupported).
 
+
+## 2026-12-09 js2rust: 数値の配列で初期化するクラスのフィールド
+
+**日本語**: JavaScript のクラスの `this.items = [3, 5];` のように数値の配列で初期化するフィールドも `Vec<f64>` にし、コンストラクターの最後で `self_.items = vec![3.0, 5.0];` を設定。実測: RNode.js の出力と一致(`3 3`)、試験212件成功。制限: 数値以外(文字列・オブジェクト・変数)の要素を持つ配列の初期化は未対応。
+
+**English**: js2rust also turns class fields initialised with a numeric array (`this.items = [3, 5];`) into `Vec<f64>` and sets `self_.items = vec![3.0, 5.0];` at the end of the constructor. Verified against RNode.js (`3 3`); 212 tests pass. Unsupported: arrays whose elements are not numeric literals (strings, objects, variables).
+
