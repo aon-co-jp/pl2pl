@@ -256,7 +256,7 @@ fn expr(e: &str) -> String {
     let e = lit.replace_all(e, |m: &regex::Captures| {
         format!("vec![{}]", &m[2])
     });
-    let ln = Regex::new(r"\blen\((\w+)\)").unwrap();
+    let ln = Regex::new(r"\blen\(([\w\.]+)\)").unwrap();
     let e = ln.replace_all(&e, "($1.len() as i64)");
     let mut e = e.to_string();
     let maps: Vec<(String, String)> = MAPS.with(|m| m.borrow().clone());
@@ -432,7 +432,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut copy_ok: Vec<(String, bool)> = Vec::new();
     for b in blocks.captures_iter(src) {
         STRUCTS.with(|s| s.borrow_mut().push(b[1].to_string()));
-        copy_ok.push((b[1].to_string(), !b[2].contains("string")));
+        copy_ok.push((b[1].to_string(), !b[2].contains("string") && !b[2].contains("[]")));
     }
     // 入れ子の構造体が Copy でなければ、外側も Copy にしない(何度か回して伝える)
     for _ in 0..3 {
@@ -481,7 +481,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut in_struct = false;
     let mut cur_struct: (String, Vec<String>) = (String::new(), Vec::new());
     let tstruct = Regex::new(r"^type\s+(\w+)\s+struct\s*\{$").unwrap();
-    let sfield = Regex::new(r"^(\w+)\s+(\w+)$").unwrap();
+    let sfield = Regex::new(r"^(\w+)\s+(\w+|\[\]\w+)$").unwrap();
     for (i, raw) in src.lines().enumerate() {
         let l = raw.trim();
         let todo = |rep: &mut Vec<String>, out: &mut String, why: &str| {
@@ -533,13 +533,24 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 let (sn, sf) = std::mem::take(&mut cur_struct);
                 if !sn.is_empty() {
                     let fmt_str = format!("{{{{{}}}}}", vec!["{}"; sf.len()].join(" "));
-                    let args: Vec<String> = sf.iter().map(|f| format!("self.{f}")).collect();
-                    let named_fmt = format!("{{{{{}}}}}", sf.iter().map(|n| format!("{n}:{{:#}}")).collect::<Vec<_>>().join(" "));
+                    let args: Vec<String> = sf.iter().map(|f| match f.strip_prefix("[]") {
+                        Some(n) => format!("format!(\"[{{}}]\", self.{n}.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(\" \"))"),
+                        None => format!("self.{f}"),
+                    }).collect();
+                    let named_fmt = format!("{{{{{}}}}}", sf.iter().map(|n| format!("{}:{{:#}}", n.trim_start_matches("[]"))).collect::<Vec<_>>().join(" "));
                     let body = if sf.is_empty() { "write!(f, \"{{}}\")".to_string() } else { format!("if f.alternate() {{ write!(f, \"{named_fmt}\", {a}) }} else {{ write!(f, \"{fmt_str}\", {a}) }}", a = args.join(", ")) };
                     out.push_str(&format!("impl std::fmt::Display for {sn} {{\nfn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {{\n{body}\n}}\n}}\n"));
                 }
             } else if let Some(c) = sfield.captures(l) {
                 cur_struct.1.push(c[1].to_string());
+                if let Some(e) = Regex::new(r"^\[\](int|int64|float64|bool)$").unwrap().captures(&c[2]) {
+                    let et = match &e[1] { "float64" => "f64", "bool" => "bool", _ => "i64" };
+                    if let Some(last) = cur_struct.1.last_mut() {
+                        *last = format!("[]{}", c[1].to_string());
+                    }
+                    out.push_str(&format!("    {}: Vec<{et}>,\n", &c[1]));
+                    continue;
+                }
                 if STRUCTS.with(|s| s.borrow().iter().any(|x| x == &c[2])) {
                     out.push_str(&format!("    {}: {},\n", &c[1], &c[2]));
                     continue;
@@ -667,7 +678,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             stack.push(String::new());
             continue;
         }
-        let rng = Regex::new(r#"^for\s+(\w+)\s*,\s*(\w+)\s*:=\s*range\s+(\w+|"[^"]*"|strings\.\w+\([^{}]*\))\s*\{$"#).unwrap();
+        let rng = Regex::new(r#"^for\s+(\w+)\s*,\s*(\w+)\s*:=\s*range\s+([\w\.]+|"[^"]*"|strings\.\w+\([^{}]*\))\s*\{$"#).unwrap();
         if let Some(c) = rng.captures(l) {
             let (i, v) = (&c[1], &c[2]);
             let sl_owned = if c[3].starts_with("strings.") { go_strings(&c[3]) } else { c[3].to_string() };
@@ -956,7 +967,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             ));
             continue;
         }
-        let app = Regex::new(r"^(\w+)\s*=\s*append\((\w+),\s*(.+)\)$").unwrap();
+        let app = Regex::new(r"^([\w\.]+)\s*=\s*append\(([\w\.]+),\s*(.+)\)$").unwrap();
         if let Some(c) = app.captures(l) {
             if c[1] == c[2] && Regex::new(r"^\w+\.\.\.$").unwrap().is_match(c[3].trim()) {
                 out.push_str(&format!("{}.extend({}.iter().cloned());\n", &c[1], c[3].trim().trim_end_matches("...")));
@@ -1228,5 +1239,19 @@ mod nested_struct_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("A: Pt,") && s.contains("Seg{A: Pt{X: 1, Y: 2}, Name: \"ab\".to_string()}") && s.contains("A:{:#}"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod slice_field_tests {
+    use super::*;
+    #[test]
+    fn slice_fields_in_structs() {
+        let src = "package main\nimport \"fmt\"\ntype Bag struct {\n\tName string\n\tItems []int\n}\nfunc main() {\n\tb := Bag{Name: \"x\", Items: []int{1, 2}}\n\tb.Items = append(b.Items, 3)\n\tfmt.Println(len(b.Items), b)\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("Items: Vec<i64>,") && s.contains("b.Items.push(3);") && s.contains("(b.Items.len() as i64)"), "{s}");
     }
 }
