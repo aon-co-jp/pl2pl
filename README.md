@@ -5900,3 +5900,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts `a = append(a, b...)` (spread) to `extend`; it used to emit an invalid `push(b...)`. Verified against `go run` (`[1 2 3 4 5] 5`); 208 tests pass. Unsupported: appends assigned to a different variable, and `sort.Slice`.
 
+
+## 2026-12-09 go2rust: sort.Slice(1行形式)
+
+**日本語**: Go の `sort.Slice(xs, func(i, j int) bool { return 条件 })` を `sort_by` に変換(`xs[i]`/`xs[j]` を比較の2要素にし、逆向きの条件も作って Less/Greater/Equal を決める)。条件内の `len(xs[i])` も対応。実測: `go run` と出力一致(`[9 5 2 1]|[fig pear apple]`)、試験208件成功。制限: 1行に書いた形だけ(複数行の関数本体は未対応)、安定でない並べ替えで同順位の並びは Go と異なることがある(Rust の `sort_by` は安定、Go は不安定)。
+
+**English**: go2rust converts one-line `sort.Slice(xs, func(i, j int) bool { return cond })` to `sort_by` (`xs[i]`/`xs[j]` become the two elements and the reversed condition decides Greater/Equal); `len(xs[i])` inside the condition works. Verified against `go run` (`[9 5 2 1]|[fig pear apple]`); 208 tests pass. Limits: one-line form only (multi-line bodies unsupported); ties may order differently from Go because Rust's `sort_by` is stable while Go's `sort.Slice` is not.
+

@@ -875,6 +875,21 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
         }
+        if let Some(c) = Regex::new(r"^sort\.Slice\((\w+),\s*func\((\w+),\s*(\w+)\s+int\)\s*bool\s*\{\s*return\s+(.+?)\s*\}\)$").unwrap().captures(l) {
+            let (xs, i, j, body) = (&c[1], &c[2], &c[3], c[4].to_string());
+            let sub = |x: &str, y: &str| {
+                let r1 = Regex::new(&format!(r"\b{xs}\[{i}\]")).unwrap().replace_all(&body, "\u{1}A").into_owned();
+                let r2 = Regex::new(&format!(r"\b{xs}\[{j}\]")).unwrap().replace_all(&r1, "\u{1}B").into_owned();
+                let e = expr(&r2.replace("\u{1}A", &format!("(*{x})")).replace("\u{1}B", &format!("(*{y})")));
+                Regex::new(r"\blen\((\(\*[ab]\))\)").unwrap().replace_all(&e, "(($1).len() as i64)").into_owned()
+            };
+            out.push_str(&format!(
+                "{xs}.sort_by(|a, b| if {} {{ std::cmp::Ordering::Less }} else if {} {{ std::cmp::Ordering::Greater }} else {{ std::cmp::Ordering::Equal }});\n",
+                sub("a", "b"),
+                sub("b", "a")
+            ));
+            continue;
+        }
         if let Some(c) = Regex::new(r"^sort\.(Ints|Strings|Float64s)\((\w+)\)$").unwrap().captures(l) {
             if &c[1] == "Float64s" {
                 out.push_str(&format!("{}.sort_by(|a, b| a.partial_cmp(b).unwrap());\n", &c[2]));
