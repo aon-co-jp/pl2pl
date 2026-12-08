@@ -6079,3 +6079,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust turns Go `f func(int) int` parameters into `f: impl Fn(i64) -> i64` and `double := func(x int) int { return x * 2 }` into `let double = |x: i64| -> i64 { x * 2 };`. It also makes integer literals float where Go's untyped constants would: arguments to float64 parameters (`scale(5, half)`) and literals in float64 closure bodies (`v / 2`). Before, lines containing `func` were unsupported and broke the braces, so the output did not build. Verified against `go run` (`12|3.5`); 222 tests pass (one regression test added). Limits: only one-line closures consisting of a single `return` with basic-type parameters and results. Multi-line closures, closures that modify outer variables, functions returning slices, and `defer` are unsupported.
 
+
+## 2026-12-09 go2rust: defer
+
+**日本語**: 関数の本体の直下にある1行の `defer 文` を、関数の最後(最後が `return` ならその直前)へ逆順に並べ直して変換する。以前は `defer` が TODO になり実行されなかった。実測: `go run` と出力一致(`working 4|cleanup 2|cleanup 1|8|main done`)、試験223件成功(回帰試験1件追加)。制限: 途中の `return`・パニックでは実行されない(近似)、`defer func() { .. }()` のような複数行、ループや `if` の中の `defer` は未対応(元のまま TODO)。`return` の式が defer で変わる値(名前付き戻り値)も未対応。
+
+**English**: go2rust now handles one-line `defer` statements directly in a function body by moving them to the end of the function in reverse order (just before a final `return`). Before, `defer` became a TODO and never ran. Verified against `go run` (`working 4|cleanup 2|cleanup 1|8|main done`); 223 tests pass (one regression test added). Limits: defers do not run on early `return` or panic (an approximation); multi-line forms such as `defer func() { .. }()` and defers inside loops or `if` stay TODO; named results modified by a defer are unsupported.
+

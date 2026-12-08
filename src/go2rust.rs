@@ -373,6 +373,56 @@ fn fmt_verbs(f: &str) -> (String, bool) {
     (out.into_owned(), ok)
 }
 
+/// 関数の中の `defer 文` を取り除き、関数の最後(最後が `return` ならその直前)へ逆順に並べ直す。
+/// 途中の `return`・パニックでは実行されない(近似)。関数の本体の直下(入れ子の外)にある1行の `defer` だけが対象。
+fn expand_defers(src: &str) -> String {
+    let head = Regex::new(r"^func\b.*\{$").unwrap();
+    let lines: Vec<&str> = src.lines().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if !head.is_match(lines[i].trim_end()) || !lines[i].starts_with("func") {
+            out.push(lines[i].to_string());
+            i += 1;
+            continue;
+        }
+        let (mut depth, mut end) = (0i32, lines.len() - 1);
+        for (k, l) in lines.iter().enumerate().skip(i) {
+            depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            if depth == 0 {
+                end = k;
+                break;
+            }
+        }
+        let mut defers: Vec<String> = Vec::new();
+        let mut body: Vec<String> = Vec::new();
+        let mut d = 1i32;
+        for l in &lines[i + 1..end] {
+            let tl = l.trim();
+            if d == 1 && tl.starts_with("defer ") && !tl.contains('{') {
+                defers.push(format!("\t{}", tl.trim_start_matches("defer ").trim()));
+                continue;
+            }
+            d += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            body.push(l.to_string());
+        }
+        out.push(lines[i].to_string());
+        if defers.is_empty() {
+            out.extend(body);
+        } else {
+            defers.reverse();
+            let last_ret = body.last().is_some_and(|l| l.trim().starts_with("return"));
+            let cut = if last_ret { body.len() - 1 } else { body.len() };
+            out.extend(body[..cut].iter().cloned());
+            out.extend(defers);
+            out.extend(body[cut..].iter().cloned());
+        }
+        out.push(lines[end].to_string());
+        i = end + 1;
+    }
+    out.join("\n") + "\n"
+}
+
 /// Go の `switch`(式あり・式なし)を `if / else if / else` に直す。Go は落ち込まないので、そのまま連鎖にできる。
 /// `fallthrough` を含むもの、`case` の外で `{` を開く複雑なものは元のまま残す。
 fn expand_go_switch(src: &str) -> String {
@@ -451,7 +501,7 @@ fn expand_go_switch(src: &str) -> String {
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     GSTRS.with(|g| g.borrow_mut().clear());
-    let expanded = expand_go_switch(src);
+    let expanded = expand_defers(&expand_go_switch(src));
     let src = expanded.as_str();
     let func = Regex::new(r"^func\s+(\w+)\((.*?)\)\s*(\([^)]*\)|[\w\.]*)\s*\{$").unwrap();
     let method = Regex::new(r"^func\s+\((\w+)\s+(\*?)(\w+)\)\s+(\w+)\((.*?)\)\s*([\w\.]*)\s*\{$").unwrap();
@@ -1325,5 +1375,20 @@ mod func_value_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("f: impl Fn(i64) -> i64") && s.contains("let double = |x: i64| -> i64 { x * 2 };") && s.contains("v / 2.0") && s.contains("scale(5.0, half)"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod defer_tests {
+    use super::*;
+    #[test]
+    fn defer_runs_at_function_end_in_reverse_order() {
+        let src = "package main\nimport \"fmt\"\nfunc main() {\n\tdefer fmt.Println(\"a\")\n\tdefer fmt.Println(\"b\")\n\tfmt.Println(\"body\")\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        let (body, b, a) = (s.find("\"body\"").unwrap(), s.find("\"b\"").unwrap(), s.find("\"a\"").unwrap());
+        assert!(body < b && b < a, "{s}");
     }
 }
