@@ -9,6 +9,14 @@ fn pty(t: &str) -> Option<String> {
     if t.trim() == "error" {
         return Some("Option<String>".to_string());
     }
+    if let Some(c) = Regex::new(r"^func\(([^()]*)\)\s*(\w*)$").unwrap().captures(t.trim()) {
+        let ps: Option<Vec<String>> = split_args(&c[1]).iter().map(|x| ty(x).map(|y| if y == "&str" { "&str".to_string() } else { y.to_string() })).collect();
+        let r = if c[2].is_empty() { Some(String::new()) } else { ty(&c[2]).map(|y| format!(" -> {}", if y == "&str" { "String" } else { y })) };
+        return match (ps, r) {
+            (Some(ps), Some(r)) => Some(format!("impl Fn({}){r}", ps.join(", "))),
+            _ => None,
+        };
+    }
     if let Some(inner) = t.trim().strip_prefix('*') {
         let n = inner.trim();
         return STRUCTS.with(|s| s.borrow().iter().any(|x| x == n)).then(|| format!("&mut {n}"));
@@ -28,6 +36,16 @@ fn pty(t: &str) -> Option<String> {
 thread_local! {
     /// 文字列で初期化された変数の名前(`for range` を文字単位にする)。
     static GSTRS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
+    /// float64 の引数を持つ関数: (関数名, 引数の位置)。整数リテラルの引数を小数にする。
+    static FLOAT_PARAMS: std::cell::RefCell<Vec<(String, Vec<usize>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// 整数リテラル(`2`)を小数(`2.0`)にする(小数点・識別子の一部・添字の中は除く)。
+fn floatify(e: &str) -> String {
+    Regex::new(r"(^|[^\w\.])(\d+)\b([^\.\w]|$)").unwrap().replace_all(e, "${1}${2}.0${3}").into_owned()
 }
 
 thread_local! {
@@ -251,6 +269,17 @@ fn go_sprintf_and_struct_slices(e: &str) -> String {
 
 fn expr(e: &str) -> String {
     let e = &go_sprintf_and_struct_slices(e);
+    let mut fixed_e = e.to_string();
+    for (fnm, idxs) in FLOAT_PARAMS.with(|f| f.borrow().clone()) {
+        let r = Regex::new(&format!(r"\b{}\(((?:[^()]|\([^()]*\))*)\)", regex::escape(&fnm))).unwrap();
+        fixed_e = r
+            .replace_all(&fixed_e, |m: &regex::Captures| {
+                let args: Vec<String> = split_args(&m[1]).into_iter().enumerate().map(|(i, a)| if idxs.contains(&i) && !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) { format!("{a}.0") } else { a }).collect();
+                format!("{fnm}({})", args.join(", "))
+            })
+            .into_owned();
+    }
+    let e = &fixed_e;
     let e = &go_strings(&go_errors(&go_literals(&go_ptrs(e))));
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
     let e = lit.replace_all(e, |m: &regex::Captures| {
@@ -435,6 +464,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut stack: Vec<String> = Vec::new(); // 閉じる `}` のときに足す後処理
     let mut in_import = false;
     STRUCTS.with(|s| s.borrow_mut().clear());
+    FLOAT_PARAMS.with(|f| f.borrow_mut().clear());
+    for c in Regex::new(r"(?m)^func\s+(\w+)\((.*?)\)\s*(?:\([^)]*\)|[\w\.\[\]\*]*)\s*\{$").unwrap().captures_iter(src) {
+        let fidx: Vec<usize> = split_args(&c[2]).iter().enumerate().filter(|(_, p)| p.split_whitespace().nth(1) == Some("float64")).map(|(i, _)| i).collect();
+        if !fidx.is_empty() {
+            FLOAT_PARAMS.with(|f| f.borrow_mut().push((c[1].to_string(), fidx)));
+        }
+    }
     MAPS.with(|m| m.borrow_mut().clear());
     let blocks = Regex::new(r"(?s)type\s+(\w+)\s+struct\s*\{(.*?)\n\}").unwrap();
     let mut copy_ok: Vec<(String, bool)> = Vec::new();
@@ -636,6 +672,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 let parts: Vec<&str> = p.split_whitespace().collect();
                 if parts.len() == 1 {
                     pending.push(parts[0].to_string());
+                } else if parts.len() >= 3 && parts[1].starts_with("func(") {
+                    match pty(p.trim().split_once(char::is_whitespace).map(|x| x.1.trim()).unwrap_or("")) {
+                        Some(t) => params.push(format!("{}: {t}", parts[0])),
+                        None => bad = true,
+                    }
                 } else if parts.len() == 2 {
                     match pty(parts[1]) {
                         Some(t) => {
@@ -674,6 +715,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("fn {}({}){r} {{\n", &c[1], params.join(", ")));
             stack.push(String::new());
             continue;
+        }
+        if let Some(c) = Regex::new(r"^(\w+)\s*:=\s*func\(([^()]*)\)\s*(\w*)\s*\{\s*return\s+(.+?)\s*\}$").unwrap().captures(l) {
+            let ps: Option<Vec<String>> = split_args(&c[2]).iter().map(|x| { let q: Vec<&str> = x.split_whitespace().collect(); (q.len() == 2).then(|| ty(q[1])).flatten().map(|t| format!("{}: {t}", q[0])) }).collect();
+            let r = if c[3].is_empty() { Some(String::new()) } else { ty(&c[3]).map(|y| format!(" -> {}", if y == "&str" { "String" } else { y })) };
+            if let (Some(ps), Some(r)) = (ps, r) {
+                let body = if r.contains("f64") || ps.iter().any(|x| x.ends_with(": f64")) { floatify(&expr(&c[4])) } else { expr(&c[4]) };
+                out.push_str(&format!("let {} = |{}|{r} {{ {} }};\n", &c[1], ps.join(", "), body));
+                continue;
+            }
         }
         if let Some(c) = for3.captures(l) {
             out.push_str(&format!("{{ let mut {} = {}; while {} {{\n", &c[1], expr(&c[2]), expr(&c[3])));
@@ -1261,5 +1311,19 @@ mod slice_field_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("Items: Vec<i64>,") && s.contains("b.Items.push(3);") && s.contains("(b.Items.len() as i64)"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod func_value_tests {
+    use super::*;
+    #[test]
+    fn function_parameters_and_literals() {
+        let src = "package main\nimport \"fmt\"\nfunc apply(x int, f func(int) int) int {\n\treturn f(f(x))\n}\nfunc scale(x float64, g func(float64) float64) float64 {\n\treturn g(x) + 1.0\n}\nfunc main() {\n\tdouble := func(x int) int { return x * 2 }\n\thalf := func(v float64) float64 { return v / 2 }\n\tfmt.Println(apply(3, double), scale(5, half))\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("f: impl Fn(i64) -> i64") && s.contains("let double = |x: i64| -> i64 { x * 2 };") && s.contains("v / 2.0") && s.contains("scale(5.0, half)"), "{s}");
     }
 }
