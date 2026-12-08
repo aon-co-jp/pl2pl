@@ -17,6 +17,63 @@ fn ty(t: &str) -> Option<&'static str> {
 }
 
 thread_local! {
+    /// int / long の変数名とフィールド名(小数との演算で `as f64` を付ける)。
+    static INTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn note_int(n: &str) {
+    INTS.with(|v| v.borrow_mut().push(n.to_string()));
+}
+
+/// 小数を含む式の中の整数変数(`self.X` 形のフィールドも)を `(x as f64)` にする。`[...]` の中は触らない。
+fn wrap_ints(s: &str) -> String {
+    let names = INTS.with(|v| v.borrow().clone());
+    if names.is_empty() {
+        return s.to_string();
+    }
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let (mut i, mut depth) = (0usize, 0i32);
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '[' {
+            depth += 1;
+        } else if c == ']' {
+            depth -= 1;
+        }
+        if depth == 0 && (c.is_alphabetic() || c == '_') && (i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_' || chars[i - 1] == '.')) {
+            let mut j = i;
+            while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_' || chars[j] == '.') {
+                j += 1;
+            }
+            let word: String = chars[i..j].iter().collect();
+            let bare = word.strip_prefix("self.").or_else(|| word.strip_prefix("self_.")).unwrap_or(&word);
+            let next = chars.get(j).copied().unwrap_or(' ');
+            let is_call = next == '(' || (next == ':' && chars.get(j + 1) == Some(&':'));
+            let prev_as = out.trim_end().ends_with(" as") || out.trim_end().ends_with("as");
+            if !is_call && !prev_as && names.iter().any(|n| n == &word || (n == bare && !word.starts_with("self"))) && !word.contains(".len") {
+                out.push_str(&format!("({word} as f64)"));
+                i = j;
+                continue;
+            }
+            out.push_str(&word);
+            i = j;
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+thread_local! {
+    /// 変換対象のクラス名(`new C(..)` を `C::new(..)` にする)。
+    static CLASSES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// double / float のフィールド名(メソッド内の整数リテラルを `2.0` にする判断に使う)。
+    static FFLOATS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
     /// bool 型の変数名(C# は True/False と表示するので、表示の直前に文字列へ直す)。
     static BOOLS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -119,7 +176,8 @@ fn note_float(n: &str) {
 
 /// 式が小数を含むとき、単独の整数リテラルを `N.0` にする(C# は `x / 2` を許すが Rust は許さない)。
 fn floatify(s: &str) -> String {
-    let names = FLOATS.with(|f| f.borrow().clone());
+    let mut names = FLOATS.with(|f| f.borrow().clone());
+    names.extend(FFLOATS.with(|f| f.borrow().clone()));
     let has_float = s.contains("as f64")
         || s.contains("consts::PI")
         || s.contains("as f32")
@@ -128,7 +186,7 @@ fn floatify(s: &str) -> String {
         return s.to_string();
     }
     let lit = Regex::new(r"(^|[^\w\.])(\d+)([^\w\.]|$)").unwrap();
-    let mut cur = s.to_string();
+    let mut cur = wrap_ints(s);
     for _ in 0..3 {
         cur = lit.replace_all(&cur, "${1}${2}.0${3}").into_owned();
     }
@@ -137,6 +195,9 @@ fn floatify(s: &str) -> String {
 
 fn expr(e: &str) -> String {
     let mut e = e.to_string();
+    for c in CLASSES.with(|c| c.borrow().clone()) {
+        e = e.replace(&format!("new {c}("), &format!("{c}::new("));
+    }
     for n in DICTS.with(|d| d.borrow().clone()) {
         let r = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]", regex::escape(&n))).unwrap();
         e = r.replace_all(&e, format!("{n}.get(&($1)).copied().expect(\"KeyNotFoundException\")").as_str()).into_owned();
@@ -175,7 +236,17 @@ fn expr(e: &str) -> String {
     }
     let e = e.as_str();
     let lc = Regex::new(r"\b(\w+)\.(Length|Count)\b").unwrap();
-    let e = lc.replace_all(e, "($1.len() as i32)").into_owned();
+    let e = lc
+        .replace_all(e, |m: &regex::Captures| {
+            let n = m[1].to_string();
+            let known = VECS.with(|v| v.borrow().iter().any(|x| *x == n)) || is_dict(&n);
+            if known {
+                format!("({n}.len() as i32)")
+            } else {
+                m[0].to_string()
+            }
+        })
+        .into_owned();
     let ix = Regex::new(r"\b(\w+)\[([^\[\]]+)\]").unwrap();
     let e = ix.replace_all(&e, "$1[($2) as usize]").into_owned();
     let mut e = e;
@@ -305,13 +376,228 @@ fn write_call(arg: &str, newline: bool) -> Option<String> {
     Some(format!("{m}!(\"{{}}\", {});", show(arg)))
 }
 
+/// 波括弧の対応から、`start` 行目(`{` を含む行か、次の行が `{`)のブロックの本体行と終了行を返す。
+fn block(lines: &[&str], start: usize) -> Option<(Vec<String>, usize)> {
+    let mut depth = 0i32;
+    let mut opened = false;
+    let mut body = Vec::new();
+    for (i, l) in lines.iter().enumerate().skip(start) {
+        let t = l.trim();
+        for ch in t.chars() {
+            if ch == '{' {
+                depth += 1;
+                opened = true;
+            } else if ch == '}' {
+                depth -= 1;
+            }
+        }
+        if opened && depth == 0 {
+            return Some((body, i));
+        }
+        if opened && i > start || (opened && !t.starts_with('{') && !t.ends_with('{') && t != "{") {
+            body.push(t.to_string());
+        } else if opened && i == start && !t.ends_with('{') && !t.starts_with('{') {
+            body.push(t.to_string());
+        }
+    }
+    None
+}
+
+/// インスタンスを持つクラス(Main を含まないもの)を `struct` + `impl` に直し、元のソースから取り除く。
+fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String, Vec<String>) {
+    let lines: Vec<&str> = src.lines().collect();
+    let class_re = Regex::new(r"^(?:public\s+|internal\s+)?class\s+(\w+)\s*\{?$").unwrap();
+    let field_re = Regex::new(r"^(?:public\s+|private\s+|internal\s+|protected\s+)?(int|long|double|float|bool|string)\s+(\w+)\s*(?:=\s*(.+))?;$").unwrap();
+    let prop_re = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?(int|long|double|float|bool|string)\s+(\w+)\s*\{\s*get;\s*(?:private\s+)?set;\s*\}$").unwrap();
+    let mut out_src = String::new();
+    let mut rust = String::new();
+    let mut names = Vec::new();
+    let mut i = 0;
+    // 先にクラス名を集める(メソッド本体の `new C(..)` の変換に使う)
+    for l in &lines {
+        if let Some(c) = class_re.captures(l.trim()) {
+            let text = src;
+            if !text.contains(&format!("class {} ", &c[1])) && text.contains("static void Main") || true {
+                names.push(c[1].to_string());
+            }
+        }
+    }
+    names.retain(|n| {
+        // Main を持つクラスと、メソッド変換用の一時クラス(__W)は対象外
+        if n.starts_with("__") {
+            return false;
+        }
+        let start = lines.iter().position(|l| class_re.captures(l.trim()).is_some_and(|c| &c[1] == n)).unwrap_or(0);
+        block(&lines, start).is_some_and(|(b, _)| !b.iter().any(|x| x.contains("static void Main")))
+    });
+    if names.is_empty() {
+        return (String::new(), src.to_string(), names);
+    }
+    CLASSES.with(|c| *c.borrow_mut() = names.clone());
+    while i < lines.len() {
+        let l = lines[i].trim();
+        let Some(c) = class_re.captures(l) else {
+            out_src.push_str(lines[i]);
+            out_src.push('\n');
+            i += 1;
+            continue;
+        };
+        let cname = c[1].to_string();
+        let Some((body, end)) = block(&lines, i) else {
+            out_src.push_str(lines[i]);
+            out_src.push('\n');
+            i += 1;
+            continue;
+        };
+        if !names.contains(&cname) {
+            for k in i..=end {
+                out_src.push_str(lines[k]);
+                out_src.push('\n');
+            }
+            i = end + 1;
+            continue;
+        }
+        i = end + 1;
+        // メンバーを分類する
+        let mut fields: Vec<(String, &'static str, Option<String>)> = Vec::new();
+        let mut ctor: Option<(String, Vec<String>)> = None;
+        let mut methods: Vec<(String, String, String, Vec<String>)> = Vec::new(); // (戻り値の型, 名前, 引数, 本体)
+        let bl: Vec<&str> = body.iter().map(|x| x.as_str()).collect();
+        let method_re = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?(\w+)\s+(\w+)\((.*)\)\s*\{?$").unwrap();
+        let ctor_re = Regex::new(&format!(r"^(?:public\s+|internal\s+)?{}\((.*)\)\s*\{{?$", regex::escape(&cname))).unwrap();
+        let mut k = 0;
+        while k < bl.len() {
+            let t = bl[k].trim();
+            if t.is_empty() || t == "{" || t == "}" || t.starts_with("//") {
+                k += 1;
+                continue;
+            }
+            if let Some(f) = field_re.captures(t).or_else(|| prop_re.captures(t)) {
+                fields.push((f[2].to_string(), ty(&f[1]).unwrap_or("i32"), f.get(3).map(|m| m.as_str().to_string())));
+                k += 1;
+                continue;
+            }
+            if let Some(m) = ctor_re.captures(t) {
+                if let Some((b, e)) = block(&bl, k) {
+                    ctor = Some((m[1].to_string(), b));
+                    k = e + 1;
+                    continue;
+                }
+            }
+            if !t.contains("static ") {
+                if let Some(m) = method_re.captures(t) {
+                    if let Some((b, e)) = block(&bl, k) {
+                        methods.push((m[1].to_string(), m[2].to_string(), m[3].to_string(), b));
+                        k = e + 1;
+                        continue;
+                    }
+                }
+            }
+            rep.push(format!("{name}: TODO(cs2rust) クラス {cname} の対応外のメンバー: {t}"));
+            k += 1;
+        }
+        let fnames: Vec<String> = fields.iter().map(|f| f.0.clone()).collect();
+        INTS.with(|v| *v.borrow_mut() = fields.iter().filter(|x| x.1 == "i32" || x.1 == "i64").map(|x| format!("self.{}", x.0)).collect());
+        FFLOATS.with(|f| *f.borrow_mut() = fields.iter().filter(|x| x.1 == "f64" || x.1 == "f32").map(|x| x.0.clone()).collect());
+        rust.push_str(&format!("#[derive(Clone, Debug)]\nstruct {cname} {{\n"));
+        for (n, t, _) in &fields {
+            let t = if *t == "&str" { "String" } else { t };
+            rust.push_str(&format!("    {n}: {t},\n"));
+        }
+        rust.push_str("}\n");
+        rust.push_str(&format!("impl {cname} {{\n"));
+        // フィールド名を `self.` つきに直す
+        let selfify = |text: &str| -> String {
+            let mut t = text.replace("this.", "self.");
+            for f in &fnames {
+                let r = Regex::new(&format!(r"(^|[^\w\.]){}\b", regex::escape(f))).unwrap();
+                t = r.replace_all(&t, format!("${{1}}self.{f}").as_str()).into_owned();
+            }
+            t
+        };
+        if let Some((params, cbody)) = &ctor {
+            let mut ps = Vec::new();
+            for p in split_args(params) {
+                let parts: Vec<&str> = p.split_whitespace().collect();
+                if parts.len() == 2 && ty(parts[0]).is_some() {
+                    ps.push(format!("{}: {}", parts[1], ty(parts[0]).unwrap()));
+                }
+            }
+            let inits: Vec<String> = fields
+                .iter()
+                .map(|(n, t, d)| {
+                    let z = match *t {
+                        "f64" | "f32" => "0.0".to_string(),
+                        "bool" => "false".to_string(),
+                        "&str" => "String::new()".to_string(),
+                        _ => "0".to_string(),
+                    };
+                    format!("{n}: {}", d.as_ref().map(|x| expr(x)).unwrap_or(z))
+                })
+                .collect();
+            rust.push_str(&format!("fn new({}) -> {cname} {{\nlet mut self_ = {cname} {{ {} }};\n", ps.join(", "), inits.join(", ")));
+            for b in cbody {
+                let b = b.trim();
+                if b.is_empty() || b == "{" || b == "}" {
+                    continue;
+                }
+                let b = b.replace("this.", "self_.");
+                match Regex::new(r"^(\w+(?:\.\w+)?)\s*=\s*(.+);$").unwrap().captures(&b) {
+                    Some(m) => {
+                        let lhs = if m[1].contains('.') { m[1].to_string() } else { format!("self_.{}", &m[1]) };
+                        let fname = lhs.rsplit('.').next().unwrap_or("");
+                        let is_str = fields.iter().any(|f| f.0 == fname && f.1 == "&str");
+                        let rhs = if is_str && !m[2].trim().starts_with('"') {
+                            format!("{}.to_string()", expr(&m[2]))
+                        } else if is_str {
+                            format!("{}.to_string()", expr(&m[2]))
+                        } else {
+                            expr(&m[2])
+                        };
+                        rust.push_str(&format!("{lhs} = {rhs};\n"));
+                    }
+                    None => rep.push(format!("{name}: TODO(cs2rust) コンストラクターの対応外の文: {b}")),
+                }
+            }
+            rust.push_str("self_\n}\n");
+        } else if !fields.is_empty() {
+            let inits: Vec<String> = fields.iter().map(|(n, t, d)| {
+                let z = match *t { "f64" | "f32" => "0.0", "bool" => "false", "&str" => "String::new()", _ => "0" };
+                format!("{n}: {}", d.as_ref().map(|x| expr(x)).unwrap_or_else(|| z.to_string()))
+            }).collect();
+            rust.push_str(&format!("fn new() -> {cname} {{\n{cname} {{ {} }}\n}}\n", inits.join(", ")));
+        }
+        for (ret, mname, params, mbody) in &methods {
+            let text = selfify(&mbody.join("\n"));
+            let mutating = Regex::new(r"self\.\w+\s*(\+\+|--|[+\-*/%]?=)[^=]").unwrap().is_match(&text);
+            let wrapper = format!("class __W\n{{\n    static {ret} {mname}({params})\n    {{\n{text}\n    }}\n}}\n");
+            let mut sub = Vec::new();
+            let conv = convert(&wrapper, name, &mut sub);
+            rep.extend(sub);
+            let code = conv.first().map(|x| x.1.clone()).unwrap_or_default();
+            let code = code.lines().filter(|l| !l.starts_with("#![allow")).collect::<Vec<_>>().join("\n");
+            let selfp = if mutating { "&mut self" } else { "&self" };
+            let code = code.replacen(&format!("fn {mname}("), &format!("fn {mname}({selfp}{}", if params.trim().is_empty() { "" } else { ", " }), 1);
+            rust.push_str(&code);
+            rust.push('\n');
+        }
+        rust.push_str("}\n");
+    }
+    FFLOATS.with(|f| f.borrow_mut().clear());
+    INTS.with(|v| v.borrow_mut().clear());
+    (rust, out_src, names)
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
-    let decl = Regex::new(r"^(int|long|double|float|bool|string|var)\s+(\w+)\s*(?:=\s*(.+))?;$").unwrap();
+    let (class_rust, src, class_names) = extract_classes(src, name, rep);
+    let src = src.as_str();
+    let class_alt = if class_names.is_empty() { String::new() } else { format!("|{}", class_names.join("|")) };
+    let decl = Regex::new(&format!(r"^(int|long|double|float|bool|string|var{class_alt})\s+(\w+)\s*(?:=\s*(.+))?;$")).unwrap();
     let for3 = Regex::new(r"^for\s*\(\s*(?:int|long)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*(\{)?$").unwrap();
     let wr = Regex::new(r"^Console\.(WriteLine|Write)\((.*)\);$").unwrap();
-    let assign = Regex::new(r"^(\w+)\s*([+\-*/%]?=)\s*(.+);$").unwrap();
-    let incr = Regex::new(r"^(\w+)(\+\+|--);$").unwrap();
+    let assign = Regex::new(r"^([\w\.]+)\s*([+\-*/%]?=)\s*(.+);$").unwrap();
+    let incr = Regex::new(r"^([\w\.]+)(\+\+|--);$").unwrap();
     BOOLFNS.with(|f| {
         let mut f = f.borrow_mut();
         f.clear();
@@ -321,6 +607,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     });
     let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code)]\n");
+    out.push_str(&class_rust);
     // 開き括弧を待っている見出し(Allman 形式の `{` 単独行用)と、閉じるときの後処理の積み上げ
     let mut pending: Option<(String, String)> = None; // (出力する見出し, 閉じるときの後処理)
     let mut stack: Vec<String> = Vec::new();
@@ -369,6 +656,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             FLOATS.with(|f| f.borrow_mut().clear());
             VECS.with(|v| v.borrow_mut().clear());
             BOOLS.with(|b| b.borrow_mut().clear());
+            INTS.with(|v| {
+                let mut v = v.borrow_mut();
+                v.retain(|x| x.starts_with("self."));
+            });
             DICTS.with(|d| d.borrow_mut().clear());
             for p in split_args(&c[3]) {
                 let parts: Vec<&str> = p.split_whitespace().collect();
@@ -381,6 +672,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     }
                     if parts[0] == "bool" {
                         note_bool(parts[1]);
+                    }
+                    if matches!(parts[0], "int" | "long") {
+                        note_int(parts[1]);
                     }
                     params.push(format!("{}: {}", parts[1], ty(parts[0]).unwrap()));
                 } else if &c[2] != "Main" {
@@ -543,7 +837,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if &c[1] == "bool" {
                 note_bool(&c[2]);
             }
-            if c.get(3).is_some_and(|m| m.as_str().contains("new ") || m.as_str().trim_start().starts_with('{')) {
+            if matches!(&c[1], "int" | "long") {
+                note_int(&c[2]);
+            }
+            let is_class_new = c.get(3).is_some_and(|m| {
+                let t = m.as_str().trim_start();
+                class_names.iter().any(|n| t.starts_with(&format!("new {n}(")))
+            });
+            if !is_class_new && c.get(3).is_some_and(|m| m.as_str().contains("new ") || m.as_str().trim_start().starts_with('{')) {
                 todo(rep, &mut out, "対応外の初期化(new・配列)");
                 continue;
             }
@@ -586,7 +887,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
             continue;
         }
-        let call = Regex::new(r"^\w+\(.*\);$").unwrap();
+        let call = Regex::new(r"^[\w\.]+\(.*\);$").unwrap();
         if call.is_match(l) {
             out.push_str(&format!("{}\n", expr(l)));
             continue;
@@ -692,5 +993,24 @@ mod math_tests {
         assert_eq!(expr("Math.Max(a, b)"), "(a).max(b)");
         assert_eq!(expr("Math.Abs(-7.5)"), "(-7.5_f64).abs()");
         assert!(expr("Math.Pow(2, 10)").contains(".powf("));
+    }
+}
+
+#[cfg(test)]
+mod class_tests {
+    use super::*;
+    #[test]
+    fn class_becomes_struct_and_impl() {
+        let src = "class C\n{\n    public int N;\n    public C(int n)\n    {\n        N = n;\n    }\n    public int Twice()\n    {\n        return N * 2;\n    }\n    public void Inc()\n    {\n        N++;\n    }\n}\nclass Program\n{\n    static void Main()\n    {\n        C c = new C(3);\n        c.Inc();\n        int t = c.Twice();\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "k.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("struct C {\n    N: i32,\n}"));
+        assert!(s.contains("fn new(n: i32) -> C {"));
+        assert!(s.contains("fn Twice(&self) -> i32 {"));
+        assert!(s.contains("fn Inc(&mut self) {"));
+        assert!(s.contains("let mut c = C::new(3);"));
+        assert!(s.contains("c.Inc();"));
     }
 }
