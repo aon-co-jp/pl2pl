@@ -6284,3 +6284,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: In C#, a variable declared with a base type, as in `Shape a = new Sq(3);`, becomes `let mut a = Sq::new(3.0);` using the type of the `new` expression; with inheritance flattening, `a.Area()` calls the real type's method (statically resolved polymorphism). Fixed a real bug: `return 0;` in a `double` method is now `return 0.0;` (it was a type error). Verified against `dotnet run` (net10.0), `9|10`; 220 tests pass (one regression test added). Limits: variables whose type changes at run time (`Shape a = cond ? new Sq(1) : new Rect(1, 2);`) and polymorphism through lists or parameters of the base type are unsupported (would need trait objects).
 
+
+## 2026-12-09 cs2rust: インターフェース型の変数と、引数への new の直接渡し
+
+**日本語**: C# の `IShape a = new Sq(3);` を `let mut a = Sq::new(3.0);` に、`Show(a)` を `Show(&mut a)`、`Show(new Rect(2, 5))` を `Show(&mut Rect::new(2.0, 5.0))` に変換する(`Show(IShape x)` は `&dyn IShape`)。以前は宣言が TODO になり、変数が未定義・`new` の直渡しが型エラーだった。実測: `dotnet run`(net10.0)と出力一致(`9|10`)、試験221件成功(回帰試験1件追加)。内部の修正: クラス・インターフェース型の引数を持つ関数の表(`REFFNS`)を、メソッド本体の変換で空に上書きしないようにした。制限: 実行時に型が変わる変数、基底型のリスト(`List<IShape>`)は未対応。
+
+**English**: C# `IShape a = new Sq(3);` becomes `let mut a = Sq::new(3.0);`, `Show(a)` becomes `Show(&mut a)` and `Show(new Rect(2, 5))` becomes `Show(&mut Rect::new(2.0, 5.0))` (`Show(IShape x)` takes `&dyn IShape`). Before, the declaration became a TODO, the variable was undefined and a direct `new` argument was a type error. Verified against `dotnet run` (net10.0): `9|10`; 221 tests pass (one regression test added). Internal fix: the table of functions taking class or interface parameters (`REFFNS`) is no longer overwritten with an empty one by the conversion of method bodies. Limits: variables whose type changes at run time and lists of the base type (`List<IShape>`) are unsupported.
+
