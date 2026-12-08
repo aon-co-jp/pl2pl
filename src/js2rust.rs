@@ -758,6 +758,20 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
     }
     (rust, rest)
 }
+/// 関数 `fname` の最初の呼び出しで、`pi` 番目の引数が文字列リテラルか。
+fn str_param(src: &str, fname: &str, pi: usize) -> bool {
+    let call = Regex::new(&format!(r"\b{}\((.*)\)", regex::escape(fname))).unwrap();
+    for l in src.lines() {
+        let l = l.trim();
+        if l.starts_with("function") {
+            continue;
+        }
+        if let Some(c) = call.captures(l) {
+            return split_args(&c[1], ',').get(pi).is_some_and(|a| a.starts_with('"') || a.starts_with('\''));
+        }
+    }
+    false
+}
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let desugared = desugar_arrows(src.trim_start_matches('\u{feff}'));
     let expanded = expand_one_line_if(&expand_switch(&desugared));
@@ -790,7 +804,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if let Some(f) = &cur {
                 if l.starts_with("return ") {
                     returns.push(f.clone());
-                    if l.contains('"') && !l.contains('`') {
+                    if l.contains('"') || l.contains('`') {
                         str_returns.push(f.clone());
                     }
                 }
@@ -864,10 +878,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     STRS.with(|v| v.borrow_mut().clear());
             let ps: Vec<String> = split_args(&c[2], ',')
                 .iter()
-                .map(|p| {
+                .enumerate()
+                .map(|(pi, p)| {
                     if array_params.iter().any(|(f, a)| *f == c[1] && a == p) {
                         note_vec(p);
                         format!("{p}: &[f64]")
+                    } else if str_param(src, &c[1], pi) {
+                        format!("{p}: &str")
                     } else {
                         format!("{p}: f64")
                     }
@@ -1000,6 +1017,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 } else {
                     let vals: Vec<String> = parts.iter().map(|p| expr(p)).collect();
                     out.push_str(&format!("return format!(\"{}\", {});\n", "{}".repeat(parts.len()), vals.join(", ")));
+                }
+            } else if r.starts_with('`') && r.ends_with('`') && r.len() >= 2 {
+                match log_format(&[r.to_string()]) {
+                    Some((f, vals)) => {
+                        let tail = if vals.is_empty() { String::new() } else { format!(", {}", vals.join(", ")) };
+                        out.push_str(&format!("return format!(\"{f}\"{tail});\n"));
+                    }
+                    None => todo(rep, &mut out, "文字列を返す return"),
                 }
             } else if r.contains('"') || r.contains('\'') || r.contains('`') {
                 todo(rep, &mut out, "文字列を返す return");
