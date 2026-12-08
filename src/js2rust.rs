@@ -681,7 +681,9 @@ fn hoist_class_fields(src: &str) -> String {
 }
 
 fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String) {
-    let hoisted = hoist_class_fields(src);
+    // `#private` は同名の通常のフィールド(`priv_x`)として扱う(Rust 側では外から見えない構造体のフィールドと同じ扱い)
+    let priv_src = Regex::new(r"(?m)(^\s*|\bthis\.)#(\w+)").unwrap().replace_all(src, "${1}priv_${2}").into_owned();
+    let hoisted = hoist_class_fields(&priv_src);
     let src = hoisted.as_str();
     let head = Regex::new(r"^class\s+(\w+)(?:\s+extends\s+(\w+))?\s*\{$").unwrap();
     let ctor_re = Regex::new(r"^constructor\s*\((.*)\)\s*\{$").unwrap();
@@ -1711,5 +1713,19 @@ mod instance_field_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("count: f64,") && s.contains("self_.count = 0.0;"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod private_field_tests {
+    use super::*;
+    #[test]
+    fn hash_private_fields_become_plain_fields() {
+        let src = "class C {\n  #n = 1;\n  inc() {\n    this.#n += 2;\n  }\n  get() {\n    return this.#n;\n  }\n}\nconst c = new C();\nc.inc();\nconsole.log(c.get());\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "s.js", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("priv_n: f64,") && !s.contains("#n"), "{s}");
     }
 }
