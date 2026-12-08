@@ -5976,3 +5976,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust converts C# `IndexOf` (-1 when absent), `Substring(a)`, `Substring(a, n)` and `Replace` to `find`, `get` and `replace`. Verified against `dotnet run`; 208 tests pass. Limits: positions are byte offsets, so they differ from C# (UTF-16) for non-ASCII text; an out-of-range Substring yields an empty string instead of throwing.
 
+
+## 2026-12-09 js2rust: 文字列メソッドと console.log の呼び出し引数
+
+**日本語**: JavaScript の `toUpperCase` `toLowerCase` `includes` `startsWith` `endsWith` `indexOf`(無ければ -1)`slice` `substring` `replace`(最初の1件)`replaceAll` `charAt` `repeat` を Rust に変換。引用符を含む呼び出しを `console.log` の引数にできない不具合も直した(以前は TODO になっていた)。実測: RNode.js の出力と一致、試験208件成功。制限: 位置はバイト単位(非 ASCII では JS の UTF-16 と異なる)、`substring(a, b)` の a>b の入れ替えと負の位置は未対応、文字列リテラルの中に同じ形の文字列があると書き換える。
+
+**English**: js2rust converts `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `indexOf` (-1 when absent), `slice`, `substring`, `replace` (first match), `replaceAll`, `charAt` and `repeat` to Rust, and call arguments containing quotes can now be passed to `console.log` (they used to become a TODO). Verified against RNode.js; 208 tests pass. Limits: byte offsets (differ from JS UTF-16 for non-ASCII), no swapping of `substring(a, b)` when a>b and no negative positions, and text that looks like these calls inside a string literal is rewritten too.
+
