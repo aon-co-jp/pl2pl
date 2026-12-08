@@ -729,6 +729,10 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                 let r = Regex::new(&format!(r"(^|[^\w\.]){}\b", regex::escape(f))).unwrap();
                 t = r.replace_all(&t, format!("${{1}}self.{f}").as_str()).into_owned();
             }
+            for m in &methods {
+                let r = Regex::new(&format!(r"(^|[^\w\.]){}\(", regex::escape(&m.1))).unwrap();
+                t = r.replace_all(&t, format!("${{1}}self.{}(", m.1).as_str()).into_owned();
+            }
             t
         };
         if let Some((params, cbody)) = &ctor {
