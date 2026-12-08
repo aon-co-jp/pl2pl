@@ -254,6 +254,14 @@ fn expr(e: &str) -> String {
     let e = &go_strings(&go_errors(&go_literals(&go_ptrs(e))));
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
     let e = lit.replace_all(e, |m: &regex::Captures| {
+        if &m[1] == "float64" {
+            let fixed: Vec<String> = split_args(&m[2]).iter().map(|x| if !x.is_empty() && x.chars().all(|c| c.is_ascii_digit()) { format!("{x}.0") } else { x.clone() }).collect();
+            return format!("vec![{}]", fixed.join(", "));
+        }
+        if &m[1] == "string" {
+            let fixed: Vec<String> = split_args(&m[2]).iter().map(|x| if x.starts_with('"') { format!("{x}.to_string()") } else { x.clone() }).collect();
+            return format!("vec![{}]", fixed.join(", "));
+        }
         format!("vec![{}]", &m[2])
     });
     let ln = Regex::new(r"\blen\(([\w\.]+)\)").unwrap();
