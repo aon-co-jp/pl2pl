@@ -6,6 +6,9 @@ use regex::Regex;
 
 /// 引数・戻り値の型。`[]T` は借用スライス `&[T]` にする(関数の中で append はできない)。
 fn pty(t: &str) -> Option<String> {
+    if t.trim() == "error" {
+        return Some("Option<String>".to_string());
+    }
     match t.trim().strip_prefix("[]") {
         Some(inner) => ty(inner).map(|x| format!("&[{x}]")),
         None => ty(t).map(String::from).or_else(|| {
@@ -114,8 +117,29 @@ fn go_literals(e: &str) -> String {
     s
 }
 
+/// `errors.New(m)` → `Some(m.to_string())`、`nil` → `None`、`e != nil` → `e.is_some()`。(error は `Option<String>` で表す)
+fn go_errors(e: &str) -> String {
+    let new = Regex::new(r"\berrors\.New\(((?:[^()]|\([^()]*\))*)\)").unwrap();
+    let s = new.replace_all(e, "Some(($1).to_string())").into_owned();
+    let ne = Regex::new(r"\b(\w+)\s*!=\s*nil\b").unwrap();
+    let eq = Regex::new(r"\b(\w+)\s*==\s*nil\b").unwrap();
+    let s = ne.replace_all(&s, "$1.is_some()").into_owned();
+    let s = eq.replace_all(&s, "$1.is_none()").into_owned();
+    Regex::new(r"\bnil\b").unwrap().replace_all(&s, "None").into_owned()
+}
+
+/// 出力に渡す error 変数(`err` で始まる名前)は、メッセージの文字列にする。
+fn show_arg(a: &str) -> String {
+    let a = a.trim();
+    if Regex::new(r"^err\w*$").unwrap().is_match(a) {
+        format!("{a}.as_deref().unwrap_or(\"<nil>\")")
+    } else {
+        expr(a)
+    }
+}
+
 fn expr(e: &str) -> String {
-    let e = &go_literals(e);
+    let e = &go_errors(&go_literals(e));
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
     let e = lit.replace_all(e, |m: &regex::Captures| {
         format!("vec![{}]", &m[2])
@@ -497,7 +521,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         let f = f.strip_suffix("\\n\"").map(|s| format!("{s}\"")).unwrap_or(f);
                         let nl = args[0].ends_with("\\n\"");
                         let m = if nl { "println" } else { "print" };
-                        let rest: Vec<String> = args[1..].iter().map(|a| expr(a)).collect();
+                        let rest: Vec<String> = args[1..].iter().map(|a| show_arg(a)).collect();
                         let tail = if rest.is_empty() { String::new() } else { format!(", {}", rest.join(", ")) };
                         out.push_str(&format!("{m}!({f}{tail});\n"));
                     } else {
@@ -507,7 +531,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 "Println" | "Print" => {
                     let n = args.len();
                     let f = vec!["{}"; n].join(" ");
-                    let rest: Vec<String> = args.iter().map(|a| expr(a)).collect();
+                    let rest: Vec<String> = args.iter().map(|a| show_arg(a)).collect();
                     let m = if &c[1] == "Println" { "println" } else { "print" };
                     if n == 0 {
                         out.push_str(&format!("{m}!();\n"));
@@ -819,5 +843,20 @@ mod iface_tests {
         assert!(s.contains("fn total(a: &dyn Shape, b: &dyn Shape) -> f64 {"));
         assert!(s.contains("total(&r, &r)") && s.contains("Rect{W: 2.0, H: 3.0}"));
         assert!(s.contains("impl Shape for Rect {"));
+    }
+}
+
+#[cfg(test)]
+mod error_tests {
+    use super::*;
+    #[test]
+    fn error_returns() {
+        let src = "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\nfunc div(a int, b int) (int, error) {\n\tif b == 0 {\n\t\treturn 0, errors.New(\"zero\")\n\t}\n\treturn a / b, nil\n}\n\nfunc main() {\n\tq, err := div(6, 3)\n\tif err != nil {\n\t\tfmt.Println(\"error:\", err)\n\t\treturn\n\t}\n\tfmt.Println(q)\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "y.go", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("fn div(a: i64, b: i64) -> (i64, Option<String>) {"));
+        assert!(s.contains("Some((\"zero\").to_string())") && s.contains("err.is_some()") && s.contains("err.as_deref()"));
     }
 }
