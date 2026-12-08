@@ -120,6 +120,7 @@ fn fmt_verbs(f: &str) -> (String, bool) {
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let func = Regex::new(r"^func\s+(\w+)\((.*?)\)\s*(\([^)]*\)|[\w\.]*)\s*\{$").unwrap();
+    let method = Regex::new(r"^func\s+\((\w+)\s+(\*?)(\w+)\)\s+(\w+)\((.*?)\)\s*([\w\.]*)\s*\{$").unwrap();
     let define = Regex::new(r"^(\w+)\s*:=\s*(.+)$").unwrap();
     let var = Regex::new(r"^var\s+(\w+)\s+(\w+)(?:\s*=\s*(.+))?$").unwrap();
     let for3 = Regex::new(r"^for\s+(\w+)\s*:=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\{$").unwrap();
@@ -185,6 +186,35 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         if l.starts_with("//") {
             out.push_str(&format!("{l}\n"));
+            continue;
+        }
+        if let Some(c) = method.captures(l) {
+            let (recv, star, tname, mname) = (&c[1], &c[2], &c[3], &c[4]);
+            let mut params = Vec::new();
+            let mut ok = true;
+            for p in split_args(&c[5]) {
+                let parts: Vec<&str> = p.split_whitespace().collect();
+                match (parts.len() == 2, parts.get(1).and_then(|t| pty(t))) {
+                    (true, Some(t)) => params.push(format!("{}: {t}", parts[0])),
+                    _ => ok = false,
+                }
+            }
+            let ret = c[6].trim();
+            let rt = if ret.is_empty() { Some(String::new()) } else { pty(ret) };
+            match (ok, rt, STRUCTS.with(|s| s.borrow().iter().any(|x| x == tname))) {
+                (true, Some(rt), true) => {
+                    let r = if rt.is_empty() { String::new() } else { format!(" -> {rt}") };
+                    let sf = if star == "*" { "&mut self" } else { "&self" };
+                    let sep = if params.is_empty() { String::new() } else { format!(", {}", params.join(", ")) };
+                    out.push_str(&format!("impl {tname} {{\nfn {mname}({sf}{sep}){r} {{\nlet {recv} = self;\n"));
+                    stack.push("\u{1}impl".to_string());
+                }
+                _ => {
+                    todo(rep, &mut out, "対応外のメソッド");
+                    out.push_str("fn __todo_method() {\n");
+                    stack.push(String::new());
+                }
+            }
             continue;
         }
         if let Some(c) = func.captures(l) {
@@ -298,8 +328,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         if l == "}" {
             let post = stack.pop().unwrap_or_default();
-            out.push_str(&post);
-            out.push_str("}\n");
+            if post == "\u{1}impl" {
+                out.push_str("}\n}\n");
+            } else {
+                out.push_str(&post);
+                out.push_str("}\n");
+            }
             continue;
         }
         if let Some(c) = print.captures(l) {
@@ -424,6 +458,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
             continue;
         }
+        let call = Regex::new(r"^[\w\.]+\(.*\)$").unwrap();
+        if call.is_match(l) {
+            out.push_str(&format!("{};\n", expr(l)));
+            continue;
+        }
         todo(rep, &mut out, "対応外の文");
     }
     let rname = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".go").to_string() + ".rs";
@@ -478,5 +517,21 @@ mod struct_tests {
         assert!(s.contains("fn mk(a: i64) -> (P, i64) {"));
         assert!(s.contains("let (mut p, mut n) = mk(3);"));
         assert!(s.contains("p.X = 5;"));
+    }
+}
+
+#[cfg(test)]
+mod method_tests {
+    use super::*;
+    #[test]
+    fn methods_become_impl_blocks() {
+        let src = "package main\ntype R struct {\n\tW int\n}\nfunc (r R) Area() int {\n\treturn r.W\n}\nfunc (r *R) Grow(k int) {\n\tr.W = r.W * k\n}\nfunc main() {\n\tx := R{W: 1}\n\tx.Grow(2)\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "d.go", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("impl R {\nfn Area(&self) -> i64 {\nlet r = self;"));
+        assert!(s.contains("fn Grow(&mut self, k: i64) {"));
+        assert!(s.contains("x.Grow(2);"));
     }
 }
