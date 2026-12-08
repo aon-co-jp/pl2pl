@@ -15,7 +15,7 @@ COBOL(各方言・各版・固定/自由形式)を自動判定し、Python(FastA
 - `NOTIFY.md` / `notify.example.toml` 更新通知(version-control の `[notify] email_to` に 2 件)
 
 ### 方針(守ること)
-- **REST は作らない**。API は Connect(`POST /cobol_to.Program/Run`)。JSON は RS-JSON に寄せる方針(現状は未使用の小さなコード)。
+- **REST は作らない**。API は Connect(`POST /cobol_to.Program/Run`)。JSON は RJSON に寄せる方針(現状は未使用の小さなコード)。
 - **未対応の構文は黙って落とさない**(`TODO(COBOL_to)`)。生成物の依存は**固定しない**。
 - RPoem 向けには Bootstrap・TypeScript・Next.js・Node.js を**使わない**(RPoem は Rust→WASM)。
 - Windows 配布は `.exe`(Inno Setup)。PowerShell スクリプトを利用者向けの入口にしない。
@@ -50,7 +50,7 @@ A tool that auto-detects COBOL (dialects, standards, fixed/free format) and conv
 - `NOTIFY.md` / `notify.example.toml` update notifications (two addresses in version-control's `[notify] email_to`)
 
 ### Rules
-- **No REST.** The API is Connect (`POST /cobol_to.Program/Run`). JSON should move to RS-JSON (currently not used by this small code).
+- **No REST.** The API is Connect (`POST /cobol_to.Program/Run`). JSON should move to RJSON (currently not used by this small code).
 - **Never drop unsupported syntax silently** (`TODO(COBOL_to)`). Do **not pin** dependencies of generated projects.
 - No Bootstrap/TypeScript/Next.js/Node.js for the RPoem target (RPoem is Rust→WASM).
 - Windows ships as `.exe` (Inno Setup); PowerShell scripts are not a user entry point.

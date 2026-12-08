@@ -61,7 +61,7 @@ The APIs of this repository are **Versionless**: no `v1` or similar in URLs or p
 
 ## API policy: no more REST, use gRPC / Connect
 
-This repository **does not add new REST APIs**. An API called from a browser or `curl` uses a **Connect unary call** (`POST /<package>.<Service>/<Method>`, `content-type: application/json`). Calls between services use **gRPC / gRPC-web**. GraphQL is read-only. Existing REST is moved when we touch it, and the old route is removed once moved. Read JSON with RS-JSON (`from_str_secure` / `parse_secure`). The only exceptions are cases where someone else's standard decides the shape (ACME, OAuth/OIDC callbacks, third-party webhooks, health checks, static files, OTLP). When in doubt, use Connect. The source of truth is [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md).
+This repository **does not add new REST APIs**. An API called from a browser or `curl` uses a **Connect unary call** (`POST /<package>.<Service>/<Method>`, `content-type: application/json`). Calls between services use **gRPC / gRPC-web**. GraphQL is read-only. Existing REST is moved when we touch it, and the old route is removed once moved. Read JSON with RJSON (`from_str_secure` / `parse_secure`). The only exceptions are cases where someone else's standard decides the shape (ACME, OAuth/OIDC callbacks, third-party webhooks, health checks, static files, OTLP). When in doubt, use Connect. The source of truth is [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md).
 
 ## 2026-12-02 Update: BASIC, word-processor files, s390x, Fortran
 
