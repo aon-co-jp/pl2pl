@@ -6077,3 +6077,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust generates a `Display` impl for every Go struct that prints the same `{bob 30 1.5}` form as `fmt.Println(p)` and `%v` (slices of structs print as `[{ann 25 2} {cy 41 0.25}]`). Printing a struct used to fail to build. Verified against `go run` (`{bob 30 1.5}|[{ann 25 2} {cy 41 0.25}]|{bob 30 1.5} and 2`); 212 tests pass. Limits: `%+v` (with field names), pointers to nested structs, and structs with array or map fields (a field type without `Display` fails to build).
 
+
+## 2026-12-09 js2rust: クラスの setter
+
+**日本語**: JavaScript のクラスの `set value(v) { .. }` を `fn set_value(&mut self, v: f64)` にし、呼び出し側の `a.value = 5;` を `a.set_value(5.0);` に書き換える(getter は従来どおり `a.value()`)。以前は setter が「対応外のメンバー」として捨てられ、代入が壊れていた。実測: RNode.js の出力と一致(`10`)、試験213件成功(回帰試験1件追加)。制限: 代入の行だけを書き換える(`a.value += 1` や式の途中の代入は未対応)、setter の引数は1つの数値のみ。
+
+**English**: js2rust turns a class `set value(v) { .. }` into `fn set_value(&mut self, v: f64)` and rewrites `a.value = 5;` to `a.set_value(5.0);` (getters stay `a.value()`). Setters used to be dropped as unsupported members, which broke the assignment. Verified against RNode.js (`10`); 213 tests pass (one regression test added). Limits: only whole-line assignments are rewritten (not `a.value += 1` or assignments inside expressions), and the setter takes one numeric argument.
+
