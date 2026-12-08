@@ -5839,3 +5839,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust converts C# `Sum`, `Count(pred)`, `Max`, `Min`, `Any`, `All`, `Where`, `Select` into Rust iterators and `Sort()`/`Reverse()` into `sort_by`/`reverse`. Verified: the sample o.cs output matches `dotnet run`; 208 tests pass. Limits: GroupBy, OrderBy and Join are unsupported.
 
+
+## 2026-12-09 go2rust: strings.Index/Count/TrimPrefix/TrimSuffix
+
+**日本語**: Go の `strings.Index`(無ければ -1)・`Count`・`TrimPrefix`・`TrimSuffix` を Rust の文字列メソッドに変換。実測: `go run` と出力一致、試験208件成功。Split/Join/Fields と map の range は未対応。
+
+**English**: go2rust now converts `strings.Index` (-1 when absent), `Count`, `TrimPrefix` and `TrimSuffix`. Verified against `go run`; 208 tests pass. Split/Join/Fields and map range are still unsupported.
+
