@@ -5927,3 +5927,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, cs2rust 10)**: cs2rust の入口で `js2rust::expand_one_line_if_only` を呼び、1行の `if (c) { .. }` を複数行に開く(do-while の書き換えは含まない。C# は `do` を別の経路で扱うため)。例外は `catch_unwind`+`AssertUnwindSafe`、メッセージは `__msg` で取り出し、パニックの表示は `set_hook` で消す。*cs2rust now expands one-line `if` blocks via `js2rust::expand_one_line_if_only` (without the do-while rewrite). Exceptions use `catch_unwind` + `AssertUnwindSafe`, with `__msg` extracting the message and `set_hook` silencing panic output.*
 
 **追記 / Update (2026-12-08, cs2rust 11)**: `OWNED`(クラス型のローカル変数)を関数へ渡すとき `expr` が `&mut` を付ける。クラス型の引数は `&mut` のまま渡す。1行メンバーは `expand_one_line_members` で複数行にする。*`OWNED` (class-typed locals) get `&mut` added by `expr` when passed to functions; class-typed parameters are passed on as they are. One-line members are expanded by `expand_one_line_members`.*
+
+**追記 / Update (2026-12-08, cs2rust 12)**: 戻り値の型は `CLASSES` に含まれる名前ならそのまま `-> 名前` にする(メソッド見出しの `ret` の分岐)。*A return type that is in `CLASSES` becomes `-> Name` directly (the `ret` branch of the method header).*
