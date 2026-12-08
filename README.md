@@ -6021,3 +6021,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts functions and methods that return a template literal to `format!` with return type `String`. Parameters that receive a string literal in the first call are now `&str` (they were `f64` and did not build). Verified against RNode.js (`cart has 8 items|box of width 3`); 210 tests pass. Limits: types are inferred from the first call only, and branches mixing string and non-string returns are unsupported.
 
+
+## 2026-12-09 js2rust: クラスの継承(extends)
+
+**日本語**: JavaScript の `class B extends A`(`super(..)`)を、基底クラスのフィールドとメソッドを派生クラスへ写して変換(オーバーライドは派生側、`super(a)` は基底のコンストラクター本体へ展開、文字列の引数に由来するフィールドは `String`)。実測: RNode.js の出力と一致(`2 2 2`)、試験211件成功(回帰試験1件追加)。制限: `super.method()`、基底型の変数を通した多態、`static`・getter/setter は未対応。
+
+**English**: js2rust converts `class B extends A` with `super(..)` by copying the base class's fields and methods into the derived class (overrides use the derived version, `super(a)` expands to the base constructor body, and fields coming from string arguments become `String`). Verified against RNode.js (`2 2 2`); 211 tests pass (one regression test added). Unsupported: `super.method()`, polymorphism through base-typed variables, `static` and getters/setters.
+
