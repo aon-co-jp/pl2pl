@@ -17,6 +17,15 @@ fn ty(t: &str) -> Option<&'static str> {
 }
 
 thread_local! {
+    /// Dictionary の変数名(読み取りは `get(..).expect(..)`、書き込みは insert にする)。
+    static DICTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn is_dict(n: &str) -> bool {
+    DICTS.with(|d| d.borrow().iter().any(|x| x == n))
+}
+
+thread_local! {
     /// 配列・List の変数名(関数へ渡すとき `&` を付ける)。
     static VECS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -61,6 +70,14 @@ fn floatify(s: &str) -> String {
 }
 
 fn expr(e: &str) -> String {
+    let mut e = e.to_string();
+    for n in DICTS.with(|d| d.borrow().clone()) {
+        let r = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]", regex::escape(&n))).unwrap();
+        e = r.replace_all(&e, format!("{n}.get(&($1)).copied().expect(\"KeyNotFoundException\")").as_str()).into_owned();
+        let c = Regex::new(&format!(r#"\b{}\.ContainsKey\(([^()]+)\)"#, regex::escape(&n))).unwrap();
+        e = c.replace_all(&e, format!("{n}.contains_key(&($1))").as_str()).into_owned();
+    }
+    let e = e.as_str();
     let lc = Regex::new(r"\b(\w+)\.(Length|Count)\b").unwrap();
     let e = lc.replace_all(e, "($1.len() as i32)").into_owned();
     let ix = Regex::new(r"\b(\w+)\[([^\[\]]+)\]").unwrap();
@@ -85,6 +102,11 @@ fn expr(e: &str) -> String {
         s = n.into_owned();
     }
     floatify(&s)
+}
+
+/// 外側の括弧を1組だけ外す(`(f(x))` → `f(x)`)。
+fn strip_one_paren(c: &str) -> &str {
+    c.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(c)
 }
 
 fn split_args(a: &str) -> Vec<String> {
@@ -156,7 +178,7 @@ fn concat_call(arg: &str, m: &str) -> Option<String> {
     for p in parts {
         if p.len() >= 2 && p.starts_with('"') && p.ends_with('"') && p.matches('"').count() == 2 {
             fmt.push_str(&p[1..p.len() - 1].replace('{', "{{").replace('}', "}}"));
-        } else if p.contains('"') || p.is_empty() {
+        } else if p.is_empty() || (p.contains('"') && !p.contains('[') && !p.contains('(')) {
             return None;
         } else {
             fmt.push_str("{}");
@@ -242,6 +264,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let mut ok = true;
             FLOATS.with(|f| f.borrow_mut().clear());
             VECS.with(|v| v.borrow_mut().clear());
+            DICTS.with(|d| d.borrow_mut().clear());
             for p in split_args(&c[3]) {
                 let parts: Vec<&str> = p.split_whitespace().collect();
                 if parts.len() == 2 && elem_ty(parts[0]).is_some() && !parts[0].eq_ignore_ascii_case("string[]") {
@@ -274,11 +297,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head) {
             header = Some((format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]), String::new()));
         } else if let Some(r) = head.strip_prefix("while") {
-            let cond = r.trim().trim_start_matches('(').trim_end_matches(')');
+            let cond = strip_one_paren(r.trim());
             header = Some((format!("while {} {{\n", expr(cond)), String::new()));
         } else if let Some(r) = head.strip_prefix("if") {
             if r.starts_with(' ') || r.starts_with('(') {
-                let cond = r.trim().trim_start_matches('(').trim_end_matches(')');
+                let cond = strip_one_paren(r.trim());
                 header = Some((format!("if {} {{\n", expr(cond)), String::new()));
             }
         } else if head == "else" {
@@ -290,7 +313,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(r) = head.strip_prefix("else if") {
             if out.ends_with("}\n") {
                 out.truncate(out.len() - 2);
-                let cond = r.trim().trim_start_matches('(').trim_end_matches(')');
+                let cond = strip_one_paren(r.trim());
                 header = Some((format!("}} else if {} {{\n", expr(cond)), String::new()));
             }
         }
@@ -309,6 +332,50 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 None => todo(rep, &mut out, "対応外の出力"),
             }
             continue;
+        }
+        let dictdecl = Regex::new(r"^(?:Dictionary<(\w+),\s*(\w+)>|var)\s+(\w+)\s*=\s*new\s+Dictionary<(\w+),\s*(\w+)>\s*(?:\(\)\s*)?(?:\{(.*)\})?;$").unwrap();
+        if let Some(c) = dictdecl.captures(l) {
+            match (ty(&c[4]), ty(&c[5])) {
+                (Some(kt), Some(vt)) => {
+                    let mut items = Vec::new();
+                    if let Some(body) = c.get(6) {
+                        let pair = Regex::new(r"\{\s*([^{},]+),\s*([^{}]+?)\s*\}").unwrap();
+                        for p in pair.captures_iter(body.as_str()) {
+                            items.push(format!("({}, {})", expr(p[1].trim()), expr(p[2].trim())));
+                        }
+                    }
+                    DICTS.with(|d| d.borrow_mut().push(c[3].to_string()));
+                    out.push_str(&format!(
+                        "let mut {}: std::collections::HashMap<{kt}, {vt}> = std::collections::HashMap::from([{}]);\n",
+                        &c[3],
+                        items.join(", ")
+                    ));
+                }
+                _ => todo(rep, &mut out, "対応外の Dictionary 型"),
+            }
+            continue;
+        }
+        let drm = Regex::new(r"^(\w+)\.Remove\((.+)\);$").unwrap();
+        if let Some(c) = drm.captures(l) {
+            if is_dict(&c[1]) {
+                out.push_str(&format!("{}.remove(&({}));\n", &c[1], expr(&c[2])));
+                continue;
+            }
+        }
+        let didx = Regex::new(r"^(\w+)\[(.+?)\]\s*(\+\+|--|[+\-*/%]?=)\s*(.*?);?$").unwrap();
+        if let Some(c) = didx.captures(l) {
+            if is_dict(&c[1]) {
+                let (n, k, op, rhs) = (&c[1], expr(&c[2]), &c[3], c[4].trim());
+                match op {
+                    "=" => out.push_str(&format!("{n}.insert({k}, {});\n", expr(rhs))),
+                    "++" | "--" => {
+                        let o = if op == "++" { "+=" } else { "-=" };
+                        out.push_str(&format!("*{n}.get_mut(&({k})).expect(\"KeyNotFoundException\") {o} 1;\n"));
+                    }
+                    _ => out.push_str(&format!("*{n}.get_mut(&({k})).expect(\"KeyNotFoundException\") {op} {};\n", expr(rhs))),
+                }
+                continue;
+            }
         }
         let arrdecl = Regex::new(r"^(int|long|double|float|bool|string)\[\]\s+(\w+)\s*=\s*(?:new\s+\w+\[\]\s*)?\{(.*)\};$").unwrap();
         if let Some(c) = arrdecl.captures(l) {
@@ -365,7 +432,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if matches!(&c[1], "double" | "float") {
                 note_float(&c[2]);
             }
-            if c.get(3).is_some_and(|m| m.as_str().contains("new ") || m.as_str().contains('[')) {
+            if c.get(3).is_some_and(|m| m.as_str().contains("new ") || m.as_str().trim_start().starts_with('{')) {
                 todo(rep, &mut out, "対応外の初期化(new・配列)");
                 continue;
             }
@@ -438,7 +505,7 @@ mod tests {
     #[test]
     fn unsupported_is_reported() {
         let mut rep = Vec::new();
-        convert("class P\n{\n    static void Main()\n    {\n        var d = new Dictionary<string, int>();\n    }\n}\n", "b.cs", &mut rep);
+        convert("class P\n{\n    static void Main()\n    {\n        var q = new Queue<int>();\n    }\n}\n", "b.cs", &mut rep);
         assert!(!rep.is_empty());
     }
 }
@@ -469,5 +536,22 @@ mod array_tests {
         assert!(s.contains("l.push(a[(0) as usize]);"));
         assert!(s.contains("S(&a)"));
         assert!(s.contains("(l.len() as i32)"));
+    }
+}
+
+#[cfg(test)]
+mod dict_tests {
+    use super::*;
+    #[test]
+    fn dictionary_basics() {
+        let src = "class P\n{\n    static void Main()\n    {\n        var d = new Dictionary<string, int> { { \"a\", 1 } };\n        d[\"b\"] = 2;\n        d[\"a\"]++;\n        d.Remove(\"b\");\n        if (d.ContainsKey(\"a\"))\n        {\n            int n = d[\"a\"];\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "h.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("HashMap::from([(\"a\", 1)])"));
+        assert!(s.contains("d.insert(\"b\", 2);"));
+        assert!(s.contains("*d.get_mut(&(\"a\")).expect(\"KeyNotFoundException\") += 1;"));
+        assert!(s.contains("if d.contains_key(&(\"a\")) {"));
     }
 }
