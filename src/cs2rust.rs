@@ -99,6 +99,44 @@ fn interp(lit: &str) -> Option<(String, Vec<String>)> {
     Some((f.into_owned(), args))
 }
 
+/// `"a" + x + "b"` のような文字列連結を書式つきの出力にする(各項は文字列リテラルか単純な式)。
+fn concat_call(arg: &str, m: &str) -> Option<String> {
+    let (mut parts, mut cur, mut depth, mut q) = (Vec::new(), String::new(), 0i32, false);
+    for ch in arg.chars() {
+        match ch {
+            '"' => {
+                q = !q;
+                cur.push(ch)
+            }
+            '(' if !q => {
+                depth += 1;
+                cur.push(ch)
+            }
+            ')' if !q => {
+                depth -= 1;
+                cur.push(ch)
+            }
+            '+' if !q && depth == 0 => parts.push(std::mem::take(&mut cur).trim().to_string()),
+            _ => cur.push(ch),
+        }
+    }
+    parts.push(cur.trim().to_string());
+    let mut fmt = String::new();
+    let mut args = Vec::new();
+    for p in parts {
+        if p.len() >= 2 && p.starts_with('"') && p.ends_with('"') && p.matches('"').count() == 2 {
+            fmt.push_str(&p[1..p.len() - 1].replace('{', "{{").replace('}', "}}"));
+        } else if p.contains('"') || p.is_empty() {
+            return None;
+        } else {
+            fmt.push_str("{}");
+            args.push(expr(&p));
+        }
+    }
+    let tail = if args.is_empty() { String::new() } else { format!(", {}", args.join(", ")) };
+    Some(format!("{m}!(\"{fmt}\"{tail});"))
+}
+
 fn write_call(arg: &str, newline: bool) -> Option<String> {
     let m = if newline { "println" } else { "print" };
     let arg = arg.trim();
@@ -114,7 +152,7 @@ fn write_call(arg: &str, newline: bool) -> Option<String> {
         return Some(format!("{m}!(\"{{}}\", {arg});"));
     }
     if arg.contains('"') {
-        return None; // 文字列の連結などは対応外
+        return concat_call(arg, m);
     }
     Some(format!("{m}!(\"{{}}\", {});", expr(arg)))
 }
@@ -316,5 +354,15 @@ mod tests {
         let mut rep = Vec::new();
         convert("class P\n{\n    static void Main()\n    {\n        var l = new List<int>();\n    }\n}\n", "b.cs", &mut rep);
         assert!(!rep.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod concat_tests {
+    use super::*;
+    #[test]
+    fn string_concatenation() {
+        assert_eq!(write_call("\"n=\" + n + \" r\"", true).unwrap(), "println!(\"n={} r\", n);");
+        assert_eq!(write_call("\"{}\" + n", false).unwrap(), "print!(\"{{}}{}\", n);");
     }
 }
