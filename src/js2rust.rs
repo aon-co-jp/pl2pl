@@ -669,7 +669,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                     if let Some(a) = this_assign.captures(b) {
                         if !fields.iter().any(|f| f.0 == a[1]) {
                             let from_str_param = pnames.iter().position(|p| *p == a[2]).is_some_and(|k| str_params.get(k).copied().unwrap_or(false));
-                            fields.push((a[1].to_string(), if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else { "f64" }));
+                            fields.push((a[1].to_string(), if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else if &a[2] == "true" || &a[2] == "false" { "bool" } else { "f64" }));
                         }
                     }
                 }
@@ -692,7 +692,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             let stop = generated.rfind("fn main()").unwrap_or(generated.len());
             generated[start..stop].trim_end().to_string()
         };
-        let init: Vec<String> = fields.iter().map(|(f, t)| format!("{f}: {}", if *t == "String" { "String::new()" } else { "0.0" })).collect();
+        let init: Vec<String> = fields.iter().map(|(f, t)| format!("{f}: {}", match *t { "String" => "String::new()", "bool" => "false", _ => "0.0" })).collect();
         if let Some((params, body)) = &ctor {
             let js = format!("function new_({params}) {{\n{}\n}}\n", body.join("\n").replace("this.", "self_."));
             let mut sub = Vec::new();
@@ -728,6 +728,13 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             let mut f = extract(&g, mname);
             if f.contains("-> f64") && Regex::new(r"return [^;]*(==|!=|<=|>=|[^-]>|<|&&|\|\|)[^;]*;").unwrap().is_match(&f) {
                 f = f.replacen("-> f64", "-> bool", 1);
+            }
+            if let Some(rf) = Regex::new(r"return self\.(\w+);").unwrap().captures(&f).map(|c| c[1].to_string()) {
+                match fields.iter().find(|x| x.0 == rf).map(|x| x.1) {
+                    Some("bool") => f = f.replacen("-> f64", "-> bool", 1),
+                    Some("String") => f = f.replacen("-> f64", "-> String", 1).replace(&format!("return self.{rf};"), &format!("return self.{rf}.clone();")),
+                    _ => {}
+                }
             }
             let selfp = if mutating { "&mut self" } else { "&self" };
             let sep = if params.trim().is_empty() { "" } else { ", " };
