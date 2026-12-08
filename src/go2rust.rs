@@ -863,6 +863,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         let app = Regex::new(r"^(\w+)\s*=\s*append\((\w+),\s*(.+)\)$").unwrap();
         if let Some(c) = app.captures(l) {
+            if c[1] == c[2] && Regex::new(r"^\w+\.\.\.$").unwrap().is_match(c[3].trim()) {
+                out.push_str(&format!("{}.extend({}.iter().cloned());\n", &c[1], c[3].trim().trim_end_matches("...")));
+                continue;
+            }
             if c[1] == c[2] {
                 for a in split_args(&c[3]) {
                     out.push_str(&format!("{}.push({});
