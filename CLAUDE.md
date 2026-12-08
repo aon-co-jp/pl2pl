@@ -6060,3 +6060,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: Fixed cs2rust so a class method calling another method of the same class as `Area()` becomes `self.Area()` instead of invalid Rust. With inheritance, an inherited method calling an overridden one reaches the derived version (the classes are flattened). Verified against `dotnet run` (`12|area=12`); 209 tests pass. Polymorphism through a base-typed variable is still unsupported.
 
+
+## 2026-12-09 cs2rust: base.Method() とフィールドのないクラス
+
+**日本語**: C# の `base.Speak()`(オーバーライドの中から基底の実装を呼ぶ)に対応。基底のメソッドを `base_Speak` の名前で派生側に残し、`base.Speak(` をそれへ置き換える。あわせて、フィールドもコンストラクターもないクラスに `new` が作られずビルドできなかった不具合を修正。実測: `dotnet run` と出力一致(`...Woof`)、試験209件成功。制限: 基底型の変数を通した多態は未対応のまま。
+
+**English**: cs2rust supports C# `base.Speak()` (calling the base implementation from an override): the base method is kept in the derived class as `base_Speak` and `base.Speak(` is rewritten to it. Also fixed classes with neither fields nor a constructor, which got no `new` and did not build. Verified against `dotnet run` (`...Woof`); 209 tests pass. Polymorphism through a base-typed variable is still unsupported.
+
