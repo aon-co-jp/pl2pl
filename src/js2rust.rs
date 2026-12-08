@@ -413,8 +413,27 @@ pub(crate) fn expand_one_line_if_only(src: &str) -> String {
 fn expand_blocks(src: &str, dowhile: bool) -> String {
     let re = Regex::new(r"^(\s*)(if\s*\(.*\)|\}?\s*else\s+if\s*\(.*\)|\}?\s*else)\s*\{\s*(.+?)\s*\}\s*$").unwrap();
     let mut out = String::new();
+    let mut foreach_open = 0usize;
     let dow = Regex::new(r"^\s*\}\s*while\s*\((.*)\)\s*;?\s*$").unwrap();
     for line in src.lines() {
+        if dowhile {
+            let fe_expr = Regex::new(r"^(\s*)(\w+)\.forEach\(\s*(\w+)\s*=>\s*([^{].*)\)\s*;?\s*$").unwrap();
+            let fe_block = Regex::new(r"^(\s*)(\w+)\.forEach\(\s*(\w+)\s*=>\s*\{\s*$").unwrap();
+            if let Some(c) = fe_expr.captures(line) {
+                out.push_str(&format!("{}for (const {} of {}) {{\n{};\n}}\n", &c[1], &c[3], &c[2], c[4].trim().trim_end_matches(';')));
+                continue;
+            }
+            if let Some(c) = fe_block.captures(line) {
+                out.push_str(&format!("{}for (const {} of {}) {{\n", &c[1], &c[3], &c[2]));
+                foreach_open += 1;
+                continue;
+            }
+            if foreach_open > 0 && line.trim() == "});" {
+                foreach_open -= 1;
+                out.push_str("}\n");
+                continue;
+            }
+        }
         if dowhile && line.trim() == "do {" {
             out.push_str("while (true) {
 ");
@@ -463,6 +482,14 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
             format!("let mut {name}: Vec<f64> = {}.iter().copied().filter(|&{}| {body}).collect();\n", &c[1], &c[3])
         };
         return Some(("vec", line));
+    }
+    let sev = Regex::new(r"^(\w+)\.(some|every)\(\s*(\w+)\s*=>\s*(.+)\)$").unwrap();
+    if let Some(c) = sev.captures(v) {
+        if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
+            return None;
+        }
+        let m = if &c[2] == "some" { "any" } else { "all" };
+        return Some(("bool", format!("let mut {name}: bool = {}.iter().copied().{m}(|{}| {});\n", &c[1], &c[3], expr(&c[4]))));
     }
     let red = Regex::new(r"^(\w+)\.reduce\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>\s*(.+?)\s*,\s*([^,()]+)\)$").unwrap();
     if let Some(c) = red.captures(v) {
@@ -988,5 +1015,18 @@ mod array_call_tests {
         let code = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(code.contains(".map(|x| x * x).collect()") && code.contains(".filter(|&x| x % 2.0 == 0.0)") && code.contains(".fold(0.0, |s, x| s + x)"), "{code}");
+    }
+}
+
+#[cfg(test)]
+mod foreach_tests {
+    use super::*;
+    #[test]
+    fn foreach_some_every() {
+        let mut rep = Vec::new();
+        let out = convert("const a = [1, 2, 3];\na.forEach(x => console.log(x));\na.forEach(x => {\n  console.log(x * 2);\n});\nconst s = a.some(x => x > 2);\nconst e = a.every(x => x > 2);\nconsole.log(s, e);\n", "f", &mut rep);
+        let code = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(code.contains(".any(|x| x > 2.0)") && code.contains(".all(|x| x > 2.0)") && code.matches("for x in a.iter().copied()").count() == 2, "{code}");
     }
 }
