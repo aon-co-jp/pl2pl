@@ -5867,3 +5867,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts `strings.Fields`, `Split` and `Join` and allows ranging directly over such a call (`for _, w := range strings.Split(..)`). Verified against `go run` (`3|x|y|z|a-b-c`); 208 tests pass. Unsupported: map range, `strings.SplitN` and `Join` over non-string slices.
 
+
+## 2026-12-09 js2rust: findIndex
+
+**日本語**: JavaScript の `配列.findIndex(x => 条件)` を Rust の `iter().position` に変換(無ければ -1)。式の中や `console.log` の引数でも使える。実測: RNode.js の出力と一致(`1 -1 3`)、試験208件成功。未対応: `find`(undefined を返す)、`split` で作る文字列の配列、`for (const p of ..)`、`splice`。
+
+**English**: js2rust converts `array.findIndex(x => cond)` to `iter().position` (-1 when absent), also inside expressions and `console.log` arguments. Verified against RNode.js (`1 -1 3`); 208 tests pass. Unsupported: `find` (returns undefined), arrays of strings made by `split`, `for (const p of ..)` and `splice`.
+
