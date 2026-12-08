@@ -722,6 +722,23 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             stack.push(String::new());
             continue;
         }
+        if let Some(c) = Regex::new(r"^sort\.Slice\((\w+),\s*func\((\w+),\s*(\w+)\s+int\)\s*bool\s*\{$").unwrap().captures(l) {
+            out.push_str(&format!("{{\nlet less = |{}: usize, {}: usize| -> bool {{\n", &c[2], &c[3]));
+            stack.push(format!("\u{2}{}", &c[1]));
+            continue;
+        }
+        if l == "})" {
+            let post = stack.pop().unwrap_or_default();
+            if let Some(xs) = post.strip_prefix('\u{2}') {
+                out.push_str(&format!(
+                    "}};\nlet mut __idx: Vec<usize> = (0..{xs}.len()).collect();\n__idx.sort_by(|&a, &b| if less(a, b) {{ std::cmp::Ordering::Less }} else if less(b, a) {{ std::cmp::Ordering::Greater }} else {{ std::cmp::Ordering::Equal }});\nlet __new: Vec<_> = __idx.iter().map(|&k| {xs}[k].clone()).collect();\n{xs} = __new;\n}}\n"
+                ));
+            } else {
+                out.push_str(&post);
+                out.push_str("});\n");
+            }
+            continue;
+        }
         if l == "}" {
             let post = stack.pop().unwrap_or_default();
             if post == "\u{1}impl" {

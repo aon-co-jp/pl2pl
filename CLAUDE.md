@@ -6172,3 +6172,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust turns class `static square(x) { .. }` into a function without `self` and rewrites `MathUtil.square(5)` to `MathUtil::square(5.0)`. Verified against RNode.js (`25 8`); 211 tests pass. Unsupported: setters, array fields and static fields.
 
+
+## 2026-12-09 go2rust: 複数行の sort.Slice
+
+**日本語**: Go の `sort.Slice(xs, func(i, j int) bool { .. })` で関数本体が複数行(`if` と `return` を含む)の形を変換。比較用の閉包 `less(i, j)` を作り、添字の並びを `sort_by` で並べ替えてから `xs` を作り直す(比較の中の `xs[i]`・`xs[j]` は元のスライスをそのまま読む)。実測: `go run` と出力一致(`bob 30|cy 30|ann 25`)、試験211件成功。制限: 同順位の並びは Go(不安定)と Rust(安定)で異なることがある。比較関数の中で `xs` を書き換える形は未対応。
+
+**English**: go2rust converts the multi-line form of `sort.Slice(xs, func(i, j int) bool { .. })` (bodies with `if` and `return`). It builds a `less(i, j)` closure, sorts an index permutation with `sort_by` and rebuilds `xs` (`xs[i]`/`xs[j]` inside the comparison read the original slice). Verified against `go run` (`bob 30|cy 30|ann 25`); 211 tests pass. Limits: ties may order differently from Go (unstable) because Rust's sort is stable, and writing to `xs` inside the comparison is unsupported.
+
