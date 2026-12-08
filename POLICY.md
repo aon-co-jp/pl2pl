@@ -6072,3 +6072,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: C# `IShape a = new Sq(3);` becomes `let mut a = Sq::new(3.0);`, `Show(a)` becomes `Show(&mut a)` and `Show(new Rect(2, 5))` becomes `Show(&mut Rect::new(2.0, 5.0))` (`Show(IShape x)` takes `&dyn IShape`). Before, the declaration became a TODO, the variable was undefined and a direct `new` argument was a type error. Verified against `dotnet run` (net10.0): `9|10`; 221 tests pass (one regression test added). Internal fix: the table of functions taking class or interface parameters (`REFFNS`) is no longer overwritten with an empty one by the conversion of method bodies. Limits: variables whose type changes at run time and lists of the base type (`List<IShape>`) are unsupported.
 
+
+## 2026-12-09 go2rust: 関数を引数に渡す・関数リテラル
+
+**日本語**: Go の `f func(int) int` 引数を `f: impl Fn(i64) -> i64` に、`double := func(x int) int { return x * 2 }` を `let double = |x: i64| -> i64 { x * 2 };` に変換する。あわせて、float64 の引数を持つ関数への整数リテラルの引数(`scale(5, half)`)と、float64 のクロージャの本体の整数リテラル(`v / 2`)を小数にする(Go の型なし定数の挙動)。以前は `func` を含む行が対応外になり、波括弧が崩れてビルドできなかった。実測: `go run` と出力一致(`12|3.5`)、試験222件成功(回帰試験1件追加)。制限: 1行で `return` だけのクロージャ、引数と戻り値が基本型のものだけ。複数行のクロージャ、外の変数を書き換えるクロージャ、スライスを返す関数、`defer` は未対応。
+
+**English**: go2rust turns Go `f func(int) int` parameters into `f: impl Fn(i64) -> i64` and `double := func(x int) int { return x * 2 }` into `let double = |x: i64| -> i64 { x * 2 };`. It also makes integer literals float where Go's untyped constants would: arguments to float64 parameters (`scale(5, half)`) and literals in float64 closure bodies (`v / 2`). Before, lines containing `func` were unsupported and broke the braces, so the output did not build. Verified against `go run` (`12|3.5`); 222 tests pass (one regression test added). Limits: only one-line closures consisting of a single `return` with basic-type parameters and results. Multi-line closures, closures that modify outer variables, functions returning slices, and `defer` are unsupported.
+
