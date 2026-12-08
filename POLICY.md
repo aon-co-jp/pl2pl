@@ -5714,3 +5714,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, cs2rust 13)**: 比較用の `dotnet run` の出力は、コンパイラの警告行を除いてから突き合わせる。*When comparing with `dotnet run`, strip compiler warning lines from its output first.*
 
 **追記 / Update (2026-12-08, go2rust 10)**: 型を持つ値(構造体リテラルなど)の変換は、欄の型まで見て確認する。見た目が通っても rustc が弾くことがある。*Check typed values (such as struct literals) down to field types; code that looks fine can still be rejected by rustc.*
+
+**追記 / Update (2026-12-08, go2rust 11)**: 名前の見た目で型を決める近道(`err` で始まる名前は error など)を使ったら、その限界を CLAUDE.md に書く。*When a shortcut guesses a type from a name (such as `err…` meaning error), record its limit in CLAUDE.md.*
