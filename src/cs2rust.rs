@@ -870,7 +870,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     ok = false;
                 }
             }
-            let ret = if &c[1] == "void" { Some(String::new()) } else { ty(&c[1]).map(|t| format!(" -> {}", if t == "&str" { "&'static str" } else { t })) };
+            let ret = if &c[1] == "void" {
+                Some(String::new())
+            } else if CLASSES.with(|k| k.borrow().iter().any(|n| n == &c[1])) {
+                Some(format!(" -> {}", &c[1]))
+            } else {
+                ty(&c[1]).map(|t| format!(" -> {}", if t == "&str" { "&'static str" } else { t }))
+            };
             match (ok, ret) {
                 (true, Some(r)) if &c[2] == "Main" => header = Some((format!("fn main(){r} {{\n"), String::new())),
                 (true, Some(r)) => header = Some((format!("fn {}({}){r} {{\n", &c[2], params.join(", ")), String::new())),
@@ -1292,5 +1298,18 @@ mod class_param_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn Bump(c: &mut Counter, d: i32)") && s.contains("Bump(&mut c, 3);") && s.contains("c.Add(d);"));
+    }
+}
+
+#[cfg(test)]
+mod class_return_tests {
+    use super::*;
+    #[test]
+    fn function_returning_class() {
+        let src = "class Counter\n{\n    public int N;\n    public Counter(int n)\n    {\n        N = n;\n    }\n}\nclass P\n{\n    static Counter Make(int n)\n    {\n        return new Counter(n * 2);\n    }\n    static void Main()\n    {\n        Counter c = Make(4);\n        Console.WriteLine(c.N);\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "l.cs", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(o[0].1.contains("fn Make(n: i32) -> Counter {"));
     }
 }
