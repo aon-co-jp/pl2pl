@@ -483,6 +483,28 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
         };
         return Some(("vec", line));
     }
+    let idx = Regex::new(r"^(\w+)\.indexOf\((.+)\)$").unwrap();
+    if let Some(c) = idx.captures(v) {
+        if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
+            return None;
+        }
+        return Some(("num", format!("let mut {name}: f64 = {}.iter().position(|&e| e == ({})).map(|i| i as f64).unwrap_or(-1.0);\n", &c[1], expr(&c[2]))));
+    }
+    let join = Regex::new(r#"^(\w+)\.join\(\s*"([^"]*)"\s*\)$"#).unwrap();
+    if let Some(c) = join.captures(v) {
+        if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
+            return None;
+        }
+        STRS.with(|x| x.borrow_mut().push(name.to_string()));
+        return Some(("str", format!("let mut {name}: String = {}.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(\"{}\");\n", &c[1], &c[2])));
+    }
+    let slice = Regex::new(r"^(\w+)\.slice\(\s*(\d+)\s*,\s*(\d+)\s*\)$").unwrap();
+    if let Some(c) = slice.captures(v) {
+        if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
+            return None;
+        }
+        return Some(("vec", format!("let mut {name}: Vec<f64> = {}[{}..{}].to_vec();\n", &c[1], &c[2], &c[3])));
+    }
     let inc = Regex::new(r"^(\w+)\.includes\((.+)\)$").unwrap();
     if let Some(c) = inc.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
@@ -1060,5 +1082,18 @@ mod sort_tests {
         let code = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(code.contains("a.sort_by(|p, q| p.partial_cmp(q).unwrap());") && code.contains("a.sort_by(|p, q| q.partial_cmp(p).unwrap());") && code.contains("a.contains(&(2.0))"), "{code}");
+    }
+}
+
+#[cfg(test)]
+mod indexof_tests {
+    use super::*;
+    #[test]
+    fn index_of_join_slice() {
+        let mut rep = Vec::new();
+        let out = convert("const a = [5, 6, 7, 8];\nconst i = a.indexOf(7);\nconst s = a.join(\"-\");\nconst b = a.slice(1, 3);\nconsole.log(i, s, b.length, s.length);\n", "i", &mut rep);
+        let code = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(code.contains(".position(|&e| e == (7.0))") && code.contains(".join(\"-\")") && code.contains("a[1..3].to_vec()"), "{code}");
     }
 }
