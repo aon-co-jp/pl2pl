@@ -82,6 +82,25 @@ thread_local! {
     static VECS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+thread_local! {
+    /// 文字列変数の名前(`+=` での連結、`.length` で使う)。
+    static STRS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn is_str_var(n: &str) -> bool {
+    STRS.with(|v| v.borrow().iter().any(|x| x == n))
+}
+
+fn str_length(e: &str) -> String {
+    let names = STRS.with(|v| v.borrow().clone());
+    let mut s = e.to_string();
+    for n in &names {
+        let len = Regex::new(&format!(r"\b{}\.length\b", regex::escape(n))).unwrap();
+        s = len.replace_all(&s, format!("({n}.len() as f64)").as_str()).into_owned();
+    }
+    s
+}
+
 fn note_vec(n: &str) {
     VECS.with(|v| v.borrow_mut().push(n.to_string()));
 }
@@ -129,7 +148,7 @@ fn rewrite_math(s: &str) -> String {
 }
 
 fn expr(e: &str) -> String {
-    let e = &array_syntax(e);
+    let e = &array_syntax(&str_length(e));
     let mut s = e.trim().replace("Math.PI", "std::f64::consts::PI");
     s = outside(&s, |t| t.replace("===", "==").replace("!==", "!="));
     s = rewrite_math(&s);
@@ -145,6 +164,7 @@ fn expr(e: &str) -> String {
 
 /// `a.length` → `(a.len() as f64)`、`a[i]` → `a[(i) as usize]`、配列変数を関数へ渡すとき `&` を付ける。
 fn array_syntax(e: &str) -> String {
+    let e = &str_length(e);
     let names = VECS.with(|v| v.borrow().clone());
     if names.is_empty() {
         return e.to_string();
@@ -298,6 +318,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     VECS.with(|v| v.borrow_mut().clear());
+    STRS.with(|v| v.borrow_mut().clear());
     let mut stack: Vec<String> = Vec::new();
     for (i, raw) in src.lines().enumerate() {
         let l = raw.trim();
@@ -329,6 +350,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         if let Some(c) = func.captures(l) {
             VECS.with(|v| v.borrow_mut().clear());
+    STRS.with(|v| v.borrow_mut().clear());
             let ps: Vec<String> = split_args(&c[2], ',')
                 .iter()
                 .map(|p| {
@@ -425,7 +447,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = decl.captures(l) {
             let v = c[2].trim();
             if is_str_lit(v) {
-                out.push_str(&format!("let mut {} = \"{}\";\n", &c[1], &v[1..v.len() - 1]));
+                STRS.with(|x| x.borrow_mut().push(c[1].to_string()));
+                out.push_str(&format!("let mut {}: String = \"{}\".to_string();\n", &c[1], &v[1..v.len() - 1]));
             } else if v == "true" || v == "false" {
                 out.push_str(&format!("let mut {}: bool = {v};\n", &c[1]));
             } else if v.starts_with('[') || v.starts_with('{') || v.contains("=>") || v.contains("function") || v.contains("new ") || v.contains('"') || v.contains('\'') || v.contains('`') {
@@ -456,7 +479,24 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         if let Some(c) = assign.captures(l) {
-            if c[3].contains('"') || c[3].contains('\'') || c[3].contains('`') {
+            let (lhs, op, rhs) = (c[1].to_string(), c[2].to_string(), c[3].trim_end_matches(';').trim().to_string());
+            let part = |x: &str| -> Option<String> {
+                let x = x.trim();
+                if is_str_lit(x) {
+                    Some(format!("\"{}\"", &x[1..x.len() - 1]))
+                } else if is_str_var(x) {
+                    Some(format!("&{x}"))
+                } else {
+                    None
+                }
+            };
+            if is_str_var(&lhs) && op == "=" && is_str_lit(&rhs) {
+                out.push_str(&format!("{lhs} = \"{}\".to_string();\n", &rhs[1..rhs.len() - 1]));
+            } else if is_str_var(&lhs) && op == "+=" && part(&rhs).is_some() {
+                out.push_str(&format!("{lhs}.push_str({});\n", part(&rhs).unwrap()));
+            } else if is_str_var(&lhs) && op == "=" && rhs.starts_with(&format!("{lhs} + ")) && part(&rhs[lhs.len() + 3..]).is_some() {
+                out.push_str(&format!("{lhs}.push_str({});\n", part(&rhs[lhs.len() + 3..]).unwrap()));
+            } else if c[3].contains('"') || c[3].contains('\'') || c[3].contains('`') {
                 todo(rep, &mut out, "文字列の代入");
             } else {
                 out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
@@ -569,5 +609,20 @@ mod arrow_tests {
     fn nested_math_calls() {
         assert_eq!(rewrite_math("Math.sqrt(f(a) + g(b))"), "((f(a) + g(b)) as f64).sqrt()");
         assert_eq!(rewrite_math("Math.max(Math.abs(x), 2)"), "((((x) as f64).abs()) as f64).max(2)");
+    }
+}
+
+#[cfg(test)]
+mod str_tests {
+    use super::*;
+    #[test]
+    fn string_concat_and_length() {
+        let mut rep = Vec::new();
+        let out = convert("let s = \"ab\";\ns = s + \"cd\";\ns += \"!\";\nconsole.log(s, s.length);\n", "d", &mut rep);
+        let code = &out[0].1;
+        assert!(code.contains("let mut s: String = \"ab\".to_string();"));
+        assert!(code.contains("s.push_str(\"cd\");") && code.contains("s.push_str(\"!\");"));
+        assert!(code.contains("(s.len() as f64)"));
+        assert!(rep.is_empty());
     }
 }
