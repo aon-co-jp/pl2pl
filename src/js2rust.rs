@@ -625,6 +625,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
     let meth_re = Regex::new(r"^(?:static\s+|get\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let getter_re = Regex::new(r"^get\s+(\w+)\s*\(\s*\)\s*\{$").unwrap();
     let mut getters: Vec<String> = Vec::new();
+    let mut statics: Vec<(String, String)> = Vec::new();
     let this_assign = Regex::new(r"^this\.(\w+)\s*=\s*(.+?);?$").unwrap();
     if !src.lines().any(|l| head.is_match(l.trim())) {
         return (String::new(), src.to_string());
@@ -678,6 +679,9 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                 }
                 ctor = Some((m[1].to_string(), body));
             } else if let Some(m) = meth_re.captures(l) {
+                if l.starts_with("static ") {
+                    statics.push((cname.clone(), m[1].to_string()));
+                }
                 if let Some(g) = getter_re.captures(l) {
                     getters.push(g[1].to_string());
                 }
@@ -827,13 +831,22 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                     _ => {}
                 }
             }
+            let is_static = statics.iter().any(|s| s.0 == cname && s.1 == *mname);
             let selfp = if mutating { "&mut self" } else { "&self" };
             let sep = if params.trim().is_empty() { "" } else { ", " };
-            rust.push_str(&f.replacen(&format!("fn {mname}("), &format!("fn {mname}({selfp}{sep}"), 1));
+            if is_static {
+                rust.push_str(&f);
+            } else {
+                rust.push_str(&f.replacen(&format!("fn {mname}("), &format!("fn {mname}({selfp}{sep}"), 1));
+            }
             rust.push('\n');
         }
         rust.push_str("}\n");
         i = end + 1;
+    }
+    for (cn, mn) in &statics {
+        let r = Regex::new(&format!(r"\b{}\.{}\(", regex::escape(cn), regex::escape(mn))).unwrap();
+        rest = r.replace_all(&rest, format!("{cn}::{mn}(").as_str()).into_owned();
     }
     for g in &getters {
         let r = Regex::new(&format!(r"\b(\w+)\.{}\b(\s*\()?", regex::escape(g))).unwrap();
