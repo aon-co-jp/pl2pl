@@ -121,6 +121,7 @@ fn note_float(n: &str) {
 fn floatify(s: &str) -> String {
     let names = FLOATS.with(|f| f.borrow().clone());
     let has_float = s.contains("as f64")
+        || s.contains("consts::PI")
         || s.contains("as f32")
         || names.iter().any(|n| Regex::new(&format!(r"\b{}\b", regex::escape(n))).unwrap().is_match(s));
     if !has_float {
@@ -141,6 +142,36 @@ fn expr(e: &str) -> String {
         e = r.replace_all(&e, format!("{n}.get(&($1)).copied().expect(\"KeyNotFoundException\")").as_str()).into_owned();
         let c = Regex::new(&format!(r#"\b{}\.ContainsKey\(([^()]+)\)"#, regex::escape(&n))).unwrap();
         e = c.replace_all(&e, format!("{n}.contains_key(&($1))").as_str()).into_owned();
+    }
+    let mut e = e.replace("Math.PI", "std::f64::consts::PI");
+    let math = Regex::new(r"Math\.(Sqrt|Abs|Floor|Ceiling|Pow|Max|Min)\(([^()]*)\)").unwrap();
+    for _ in 0..4 {
+        let n = math.replace_all(&e, |m: &regex::Captures| {
+            let a = split_args(&m[2]);
+            match (&m[1], a.len()) {
+                ("Sqrt", 1) => format!("(({}) as f64).sqrt()", a[0]),
+                ("Floor", 1) => format!("(({}) as f64).floor()", a[0]),
+                ("Ceiling", 1) => format!("(({}) as f64).ceil()", a[0]),
+                ("Abs", 1) => {
+                    let t = a[0].trim();
+                    let num = t.trim_start_matches('-');
+                    if !num.is_empty() && num.chars().all(|c| c.is_ascii_digit() || c == '.') {
+                        let suffix = if num.contains('.') { "_f64" } else { "_i32" };
+                        format!("({t}{suffix}).abs()")
+                    } else {
+                        format!("({t}).abs()")
+                    }
+                }
+                ("Pow", 2) => format!("(({}) as f64).powf(({}) as f64)", a[0], a[1]),
+                ("Max", 2) => format!("({}).max({})", a[0], a[1]),
+                ("Min", 2) => format!("({}).min({})", a[0], a[1]),
+                _ => m[0].to_string(),
+            }
+        });
+        if n == e {
+            break;
+        }
+        e = n.into_owned();
     }
     let e = e.as_str();
     let lc = Regex::new(r"\b(\w+)\.(Length|Count)\b").unwrap();
@@ -649,5 +680,17 @@ mod bool_tests {
         assert!(s.contains("println!(\"{}\", (if f { \"True\" } else { \"False\" }));"));
         assert!(s.contains("(if Ev(2) { \"True\" } else { \"False\" })"));
         assert!(s.contains("(if 1 < 2 { \"True\" } else { \"False\" })"));
+    }
+}
+
+#[cfg(test)]
+mod math_tests {
+    use super::*;
+    #[test]
+    fn math_functions() {
+        assert_eq!(expr("Math.Sqrt(x)"), "((x) as f64).sqrt()");
+        assert_eq!(expr("Math.Max(a, b)"), "(a).max(b)");
+        assert_eq!(expr("Math.Abs(-7.5)"), "(-7.5_f64).abs()");
+        assert!(expr("Math.Pow(2, 10)").contains(".powf("));
     }
 }
