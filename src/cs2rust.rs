@@ -203,6 +203,11 @@ fn floatify(s: &str) -> String {
 }
 
 thread_local! {
+    /// クラス型のローカル変数(関数へ渡すとき `&mut` を付ける)。
+    static OWNED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
     static TRY_OPEN: std::cell::RefCell<bool> = const { std::cell::RefCell::new(false) };
 }
 
@@ -213,6 +218,12 @@ thread_local! {
 
 fn expr(e: &str) -> String {
     let mut e = e.to_string();
+    for v in OWNED.with(|c| c.borrow().clone()) {
+        let r = Regex::new(&format!(r"([(,]\s*){}(\s*[,)])", regex::escape(&v))).unwrap();
+        for _ in 0..2 {
+            e = r.replace_all(&e, format!("${{1}}&mut {v}${{2}}").as_str()).into_owned();
+        }
+    }
     for v in CATCHES.with(|c| c.borrow().clone()) {
         e = e.replace(&format!("{v}.Message"), &format!("{v}.clone()"));
     }
@@ -616,9 +627,37 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
     (rust, out_src, names)
 }
 
+/// 1行にまとめたメソッド・コンストラクター `public void Add(int d) { N += d; }` を複数行に開く。
+fn expand_one_line_members(src: &str) -> String {
+    let re = Regex::new(r"^(\s*(?:(?:public|private|internal|protected|static)\s+)*(?:\w+\s+)?\w+\([^()]*\))\s*\{\s*(.+?)\s*\}\s*$").unwrap();
+    let mut out = String::new();
+    for line in src.lines() {
+        if let Some(c) = re.captures(line) {
+            let head = c[1].trim_start();
+            let kw = head.split(|ch: char| ch == '(' || ch.is_whitespace()).next().unwrap_or("");
+            let body = &c[2];
+            if !body.contains('{') && !body.contains('}') && !matches!(kw, "if" | "while" | "for" | "foreach" | "switch" | "catch") {
+                out.push_str(&format!("{}\n{{\n", &c[1]));
+                for st in split_args_semi(body) {
+                    out.push_str(&format!("{st};\n"));
+                }
+                out.push_str("}\n");
+                continue;
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+fn split_args_semi(body: &str) -> Vec<String> {
+    crate::js2rust::split_args(body, ';').into_iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
-    let expanded = crate::js2rust::expand_one_line_if_only(src);
+    let expanded = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(src));
     let (class_rust, src, class_names) = extract_classes(&expanded, name, rep);
     let src = src.as_str();
     let class_alt = if class_names.is_empty() { String::new() } else { format!("|{}", class_names.join("|")) };
@@ -805,6 +844,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 v.retain(|x| x.starts_with("self."));
             });
             DICTS.with(|d| d.borrow_mut().clear());
+            OWNED.with(|d| d.borrow_mut().clear());
             for p in split_args(&c[3]) {
                 let parts: Vec<&str> = p.split_whitespace().collect();
                 if parts.len() == 2 && elem_ty(parts[0]).is_some() && !parts[0].eq_ignore_ascii_case("string[]") {
@@ -824,6 +864,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         STRS.with(|v| v.borrow_mut().push(parts[1].to_string()));
                     }
                     params.push(format!("{}: {}", parts[1], ty(parts[0]).unwrap()));
+                } else if parts.len() == 2 && CLASSES.with(|k| k.borrow().iter().any(|n| n == parts[0])) {
+                    params.push(format!("{}: &mut {}", parts[1], parts[0]));
                 } else if &c[2] != "Main" {
                     ok = false;
                 }
@@ -967,7 +1009,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         let add = Regex::new(r"^(\w+)\.Add\((.+)\);$").unwrap();
-        if let Some(c) = add.captures(l) {
+        if let Some(c) = add.captures(l).filter(|c| VECS.with(|v| v.borrow().iter().any(|x| x == &c[1]))) {
             out.push_str(&format!("{}.push({});\n", &c[1], expr(&c[2])));
             continue;
         }
@@ -996,6 +1038,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             if &c[1] == "string" {
                 STRS.with(|v| v.borrow_mut().push(c[2].to_string()));
+            }
+            if CLASSES.with(|k| k.borrow().iter().any(|n| n == &c[1])) {
+                OWNED.with(|v| v.borrow_mut().push(c[2].to_string()));
             }
             let is_class_new = c.get(3).is_some_and(|m| {
                 let t = m.as_str().trim_start();
@@ -1233,5 +1278,19 @@ mod exception_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("panic!(\"{}\", \"zero\");") && s.contains("catch_unwind") && s.contains("let e = __msg(__p);") && s.contains("e.clone()"));
+    }
+}
+
+#[cfg(test)]
+mod class_param_tests {
+    use super::*;
+    #[test]
+    fn class_as_parameter_and_one_line_members() {
+        let src = "class Counter\n{\n    public int N;\n    public Counter(int n) { N = n; }\n    public void Add(int d) { N += d; }\n    public int Get() { return N; }\n}\nclass P\n{\n    static void Bump(Counter c, int d)\n    {\n        c.Add(d);\n    }\n    static void Main()\n    {\n        Counter c = new Counter(5);\n        Bump(c, 3);\n        Console.WriteLine(c.Get());\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "k.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("fn Bump(c: &mut Counter, d: i32)") && s.contains("Bump(&mut c, 3);") && s.contains("c.Add(d);"));
     }
 }
