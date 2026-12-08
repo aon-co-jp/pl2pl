@@ -5728,3 +5728,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-09, js2rust 11)**: 既存の対応(for-of など)に書き換えて済ませられる構文は、新しい経路を作らず前処理で寄せる。*When a syntax can be rewritten into an already supported one (such as for-of), rewrite it in preprocessing instead of building a new path.*
 
 **追記 / Update (2026-12-09, js2rust 12)**: 元の言語の既定の挙動が直感と違うもの(`sort()` の文字列順など)は、似た形に黙って直さず、変換しないで報告する。*When the source language's default behaviour is counter-intuitive (such as string-order `sort()`), do not silently map it to a similar form; leave it and report it.*
+
+**追記 / Update (2026-12-09, js2rust 13)**: 元の言語が黙って丸める操作(範囲外の `slice` など)は、変換先で停止(パニック)になりうる。その差は CLAUDE.md の制限に書く。*Operations the source language silently clamps (such as out-of-range `slice`) can panic in the target; record that difference as a limit in CLAUDE.md.*
