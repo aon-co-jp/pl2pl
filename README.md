@@ -5881,3 +5881,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust turns `const parts = s.split(",")` into a `Vec<&str>` and supports `parts.length`, `parts.join(..)` and `for (const p of parts)`. Verified against RNode.js (`3 a-b-c|a|b|c`); 208 tests pass. Limits: only a single string-literal separator (no empty string or regex); mixing numbers into the result with `push` is unverified.
 
+
+## 2026-12-09 go2rust: map の range
+
+**日本語**: Go の `for k, v := range m`(`_` を含む形も)を、HashMap の反復に変換(以前は TODO)。Go の map の反復順は不定なので、順序に頼らない処理(合計・存在確認など)だけが一致する。実測: `go run` と出力一致(`has b|12 3`)、試験208件成功(旧試験は「変換される」に更新)。順序に頼る処理は、キーを並べ替えてから回す書き方に直す必要がある。
+
+**English**: go2rust converts `for k, v := range m` (including `_` forms) to a HashMap iteration (it used to be a TODO). Go's map iteration order is unspecified, so only order-independent code (sums, lookups) matches. Verified against `go run` (`has b|12 3`); 208 tests pass (the old test now expects conversion). Order-dependent code must sort the keys first.
+
