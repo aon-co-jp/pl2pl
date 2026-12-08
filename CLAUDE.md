@@ -5983,3 +5983,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust converts `toUpperCase`, `toLowerCase`, `includes`, `startsWith`, `endsWith`, `indexOf` (-1 when absent), `slice`, `substring`, `replace` (first match), `replaceAll`, `charAt` and `repeat` to Rust, and call arguments containing quotes can now be passed to `console.log` (they used to become a TODO). Verified against RNode.js; 208 tests pass. Limits: byte offsets (differ from JS UTF-16 for non-ASCII), no swapping of `substring(a, b)` when a>b and no negative positions, and text that looks like these calls inside a string literal is rewritten too.
 
+
+## 2026-12-09 go2rust: strings.Fields/Split/Join と range
+
+**日本語**: Go の `strings.Fields`・`Split`・`Join` を Rust に変換し、`for _, w := range strings.Split(..)` のように呼び出しを直接 range できるようにした。実測: `go run` と出力一致(`3|x|y|z|a-b-c`)、試験208件成功。未対応: map の range、`strings.SplitN`、`Join` の対象が文字列以外のスライスの場合。
+
+**English**: go2rust converts `strings.Fields`, `Split` and `Join` and allows ranging directly over such a call (`for _, w := range strings.Split(..)`). Verified against `go run` (`3|x|y|z|a-b-c`); 208 tests pass. Unsupported: map range, `strings.SplitN` and `Join` over non-string slices.
+
