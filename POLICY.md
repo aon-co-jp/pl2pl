@@ -5700,3 +5700,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08)**: 巡回のたびに4文書を読み書きする。「変化なし」でも次の機能を選んで実装し、実測(本物の処理系と出力比較、試験全件成功)してから commit する。*Each patrol reads and writes the four documents. Even with no change, pick and implement the next feature, verify by measurement (real runtime comparison, all tests passing) before committing.*
 
 **追記 / Update (2026-12-08, js2rust 7)**: 機能を広げて古い「未対応」の試験が失敗したら、試験の例をまだ未対応の別の入力に差し替える(試験を消さない)。*When widening a feature makes an old "unsupported" test fail, swap its input for something still unsupported; do not delete the test.*
+
+**追記 / Update (2026-12-08, js2rust 8)**: 前処理で構文を書き換える場合は、書き換え後に意味が変わる入力(`continue` など)を制限として文書に書く。*When a syntax is rewritten in preprocessing, document inputs whose meaning would change (such as `continue`) as limits.*
