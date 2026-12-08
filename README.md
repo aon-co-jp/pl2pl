@@ -6033,3 +6033,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: js2rust supports `super.area()` (calling the base implementation from an override): the base method is kept in the derived class as `base_area` and `super.area(` becomes `self.base_area(`. Verified against RNode.js (`18`); 211 tests pass. Unsupported: polymorphism through base-typed variables, `static`, getters/setters and array fields.
 
+
+## 2026-12-09 js2rust: getter
+
+**日本語**: JavaScript のクラスの `get area() { .. }` をメソッドにし、`obj.area`(括弧なしの参照)を `obj.area()` に書き換える(クラスの中の `this.area` も同様)。実測: RNode.js の出力と一致(`6|24 4`)、試験211件成功。制限: setter(`set x(v)`)、`static`、配列フィールドは未対応。getter と同じ名前のフィールドがあると誤って書き換える。
+
+**English**: js2rust turns class `get area() { .. }` into a method and rewrites `obj.area` (no parentheses) to `obj.area()`, including `this.area` inside the class. Verified against RNode.js (`6|24 4`); 211 tests pass. Unsupported: setters (`set x(v)`), `static` and array fields. A field with the same name as a getter is rewritten by mistake.
+
