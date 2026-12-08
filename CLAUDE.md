@@ -5929,3 +5929,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, cs2rust 11)**: `OWNED`(クラス型のローカル変数)を関数へ渡すとき `expr` が `&mut` を付ける。クラス型の引数は `&mut` のまま渡す。1行メンバーは `expand_one_line_members` で複数行にする。*`OWNED` (class-typed locals) get `&mut` added by `expr` when passed to functions; class-typed parameters are passed on as they are. One-line members are expanded by `expand_one_line_members`.*
 
 **追記 / Update (2026-12-08, cs2rust 12)**: 戻り値の型は `CLASSES` に含まれる名前ならそのまま `-> 名前` にする(メソッド見出しの `ret` の分岐)。*A return type that is in `CLASSES` becomes `-> Name` directly (the `ret` branch of the method header).*
+
+**追記 / Update (2026-12-08, cs2rust 13)**: finally は `catch` の閉じ括弧のあとに素のブロック `{ .. }` として出す。`TRY_OPEN` が真のまま(catch を通っていない)なら try-finally とみなして TODO。*`finally` is emitted as a bare block after the catch's closing brace; if `TRY_OPEN` is still true (no catch seen) it is treated as try-finally and reported as TODO.*
