@@ -896,9 +896,24 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         } else {
             rust.push_str(&format!("fn new() -> {cname} {{\n{cname} {{ {} }}\n}}\n", init.join(", ")));
         }
+        // 直接フィールドを書き換えるメソッドと、それを呼ぶメソッド(推移的)は `&mut self`
+        let direct_mut = Regex::new(r"self\.\w+\s*(\+\+|--|[+\-*/%]?=)[^=]").unwrap();
+        let mut mut_methods: Vec<String> = methods.iter().filter(|(_, _, b)| direct_mut.is_match(&b.join("\n").replace("this.", "self."))).map(|m| m.0.clone()).collect();
+        loop {
+            let before = mut_methods.len();
+            for (mn, _, b) in &methods {
+                let tx = b.join("\n").replace("this.", "self.");
+                if !mut_methods.contains(mn) && mut_methods.iter().any(|m| tx.contains(&format!("self.{m}("))) {
+                    mut_methods.push(mn.clone());
+                }
+            }
+            if mut_methods.len() == before {
+                break;
+            }
+        }
         for (mname, params, body) in &methods {
             let text = body.join("\n").replace("this.", "self.");
-            let mutating = Regex::new(r"self\.\w+\s*(\+\+|--|[+\-*/%]?=)[^=]").unwrap().is_match(&text);
+            let mutating = mut_methods.contains(mname);
             let js = format!("function {mname}({params}) {{\n{text}\n}}\n");
             let mut sub = Vec::new();
             let g = convert(&js, name, &mut sub).into_iter().next().map(|x| x.1).unwrap_or_default();
@@ -1727,5 +1742,18 @@ mod private_field_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("priv_n: f64,") && !s.contains("#n"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod transitive_mut_tests {
+    use super::*;
+    #[test]
+    fn method_calling_mutating_method_is_mut() {
+        let src = "class C {\n  #n = 1;\n  #bump(k) {\n    this.#n += k;\n  }\n  run() {\n    this.#bump(4);\n  }\n  get() {\n    return this.#n;\n  }\n}\nconst c = new C();\nc.run();\nconsole.log(c.get());\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "s.js", &mut rep);
+        let s = &out[0].1;
+        assert!(s.contains("fn run(&mut self)") && s.contains("fn get(&self)"), "{s}");
     }
 }
