@@ -615,8 +615,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
             if map_zero(sl).is_some() {
-                todo(rep, &mut out, "マップの range(順序が Go では不定)");
-                out.push_str("{\n");
+                let it = format!("{sl}.iter().map(|(a, b)| (a.clone(), b.clone()))");
+                match (i == "_", v == "_") {
+                    (false, false) => out.push_str(&format!("for ({i}, {v}) in {it} {{\n")),
+                    (false, true) => out.push_str(&format!("for ({i}, _) in {it} {{\n")),
+                    (true, false) => out.push_str(&format!("for (_, {v}) in {it} {{\n")),
+                    _ => out.push_str(&format!("for _ in {it} {{\n")),
+                }
                 stack.push(String::new());
                 continue;
             }
@@ -990,10 +995,11 @@ mod map_tests {
     }
 
     #[test]
-    fn range_over_map_is_reported() {
+    fn range_over_map_is_converted() {
         let mut rep = Vec::new();
-        convert("package main\nfunc main() {\n\tm := map[string]int{\"a\": 1}\n\tfor k, v := range m {\n\t}\n}\n", "f.go", &mut rep);
-        assert_eq!(rep.len(), 1);
+        let out = convert("package main\nfunc main() {\n\tm := map[string]int{\"a\": 1}\n\tfor k, v := range m {\n\t}\n}\n", "f.go", &mut rep);
+        assert_eq!(rep.len(), 0);
+        assert!(out.iter().any(|(_, s)| s.contains("for (k, v) in m.iter()")));
     }
 }
 
