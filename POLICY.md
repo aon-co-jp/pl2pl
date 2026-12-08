@@ -5718,3 +5718,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, go2rust 11)**: 名前の見た目で型を決める近道(`err` で始まる名前は error など)を使ったら、その限界を CLAUDE.md に書く。*When a shortcut guesses a type from a name (such as `err…` meaning error), record its limit in CLAUDE.md.*
 
 **追記 / Update (2026-12-08, go2rust 12)**: 見本のソースは、本物の処理系が受け付けること(`go run`・`dotnet run`)を先に確かめてから変換する。*Run each sample on the real toolchain first to be sure it is valid, then convert.*
+
+**追記 / Update (2026-12-08, go2rust 13)**: 元の言語の「参照の共有」は、Rust の所有権では再現できない。再現できない書き方は、黙って値に変えず、制限として文書に書く。*Shared references in the source language cannot be reproduced under Rust ownership; document such cases as limits instead of silently turning them into values.*

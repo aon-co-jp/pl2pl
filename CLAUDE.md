@@ -5937,3 +5937,5 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **追記 / Update (2026-12-08, go2rust 11)**: error は `Option<String>`。出力の引数で `err` で始まる名前だけを文字列にする(`show_arg`)ので、別名の error 変数は `{}` で表示できず rustc が弾く(その場合は変数名を `err…` にするか、未対応として扱う)。*`error` is `Option<String>`. Only names starting with `err` are shown as strings in print arguments (`show_arg`); error variables with other names fail in rustc (rename to `err…` or treat as unsupported).*
 
 **追記 / Update (2026-12-08, go2rust 12)**: `go_errors` が `fmt.Errorf` と `.Error()` も扱う。`.Error()` はどの変数にも当たるので、error 以外の型が `Error()` を持つ場合(独自のエラー型)は別途対応が要る。*`go_errors` now also handles `fmt.Errorf` and `.Error()`. The `.Error()` rewrite applies to any variable, so types with their own `Error()` method (custom error types) need separate handling.*
+
+**追記 / Update (2026-12-08, go2rust 13)**: `go_ptrs` が `&Name{` を値に、`(` や `,` の後の `&x` を `&mut x` にする。ポインターのエイリアス(同じ実体を2つの変数が指す)は再現できない。*`go_ptrs` turns `&Name{` into a value and `&x` after `(` or `,` into `&mut x`. Pointer aliasing (two variables sharing one object) is not reproduced.*
