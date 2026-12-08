@@ -303,6 +303,103 @@ fn desugar_arrows(src: &str) -> String {
     out
 }
 
+/// `switch (e) { case a: ..; break; default: .. }` を `if / else if / else` に直す。
+/// 各 case が `break` か `return` で終わるものだけ(落ち込み・途中の `break` があれば元のまま残す)。
+fn expand_switch(src: &str) -> String {
+    let lines: Vec<&str> = src.lines().collect();
+    let head = Regex::new(r"^\s*switch\s*\((.*)\)\s*\{\s*$").unwrap();
+    let case = Regex::new(r"^\s*case\s+(.+?)\s*:\s*$").unwrap();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let Some(h) = head.captures(lines[i]) else {
+            out.push_str(lines[i]);
+            out.push('\n');
+            i += 1;
+            continue;
+        };
+        // switch ブロックの終わりを探す
+        let (mut depth, mut end) = (0i32, None);
+        for (k, l) in lines.iter().enumerate().skip(i) {
+            depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            if depth == 0 {
+                end = Some(k);
+                break;
+            }
+        }
+        let Some(end) = end else {
+            out.push_str(lines[i]);
+            out.push('\n');
+            i += 1;
+            continue;
+        };
+        // (ラベル一覧, 本体) の並びに分ける
+        let mut groups: Vec<(Vec<String>, Vec<String>)> = Vec::new();
+        let (mut labels, mut body): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+        let mut ok = true;
+        let mut d = 0i32;
+        for l in &lines[i + 1..end] {
+            let t = l.trim();
+            if d == 0 && (case.is_match(l) || t == "default:") {
+                if !body.is_empty() {
+                    groups.push((std::mem::take(&mut labels), std::mem::take(&mut body)));
+                }
+                labels.push(case.captures(l).map(|c| c[1].to_string()).unwrap_or_else(|| "default".to_string()));
+                continue;
+            }
+            d += l.matches('{').count() as i32 - l.matches('}').count() as i32;
+            body.push(t.to_string());
+        }
+        if !body.is_empty() || !labels.is_empty() {
+            groups.push((labels, body));
+        }
+        for (k, (_, b)) in groups.iter().enumerate() {
+            let last = b.last().map(|s| s.trim_end_matches(';').trim().to_string()).unwrap_or_default();
+            let ends = last == "break" || last.starts_with("return");
+            let inner_break = b.iter().take(b.len().saturating_sub(1)).any(|s| s.trim_end_matches(';').trim() == "break");
+            if !ends && k + 1 != groups.len() || inner_break || b.is_empty() {
+                ok = false;
+            }
+        }
+        if !ok || groups.is_empty() {
+            for l in &lines[i..=end] {
+                out.push_str(l);
+                out.push('\n');
+            }
+            i = end + 1;
+            continue;
+        }
+        let subject = h[1].trim().to_string();
+        let mut default_body: Option<Vec<String>> = None;
+        let mut first = true;
+        for (labels, b) in &groups {
+            let mut b = b.clone();
+            if b.last().map(|s| s.trim_end_matches(';').trim() == "break").unwrap_or(false) {
+                b.pop();
+            }
+            if labels.iter().any(|x| x == "default") {
+                default_body = Some(b);
+                continue;
+            }
+            let cond: Vec<String> = labels.iter().map(|v| format!("{subject} === {v}")).collect();
+            out.push_str(&format!("{}if ({}) {{\n", if first { "" } else { "} else " }, cond.join(" || ")));
+            first = false;
+            for s in b {
+                out.push_str(&format!("{s}\n"));
+            }
+        }
+        if let Some(b) = default_body {
+            out.push_str(if first { "{\n" } else { "} else {\n" });
+            for s in b {
+                out.push_str(&format!("{s}\n"));
+            }
+        }
+        out.push_str("}\n");
+        i = end + 1;
+    }
+    out
+}
+
 /// 1行にまとめた `if (c) { a; b; }` を複数行に開く(波括弧の対応は1行内だけを見る)。
 fn expand_one_line_if(src: &str) -> String {
     let re = Regex::new(r"^(\s*)(if\s*\(.*\)|\}?\s*else\s+if\s*\(.*\)|\}?\s*else)\s*\{\s*(.+?)\s*\}\s*$").unwrap();
@@ -373,7 +470,7 @@ fn object_fields(v: &str) -> Option<Vec<(String, String)>> {
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let desugared = desugar_arrows(src.trim_start_matches('\u{feff}'));
-    let expanded = expand_one_line_if(&desugared);
+    let expanded = expand_one_line_if(&expand_switch(&desugared));
     let src = expanded.as_str();
     let func = Regex::new(r"^function\s+(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(.+?);?$").unwrap();
@@ -810,6 +907,31 @@ console.log(i);
 ", "i", &mut rep);
         let code = &out[0].1;
         assert!(code.contains("while true {") && code.contains("break;"));
+        assert!(rep.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::*;
+    #[test]
+    fn switch_becomes_if_chain() {
+        let mut rep = Vec::new();
+        let out = convert("function f(d) {
+  switch (d) {
+    case 1:
+      return 10;
+    case 2:
+    case 3:
+      return 20;
+    default:
+      return 0;
+  }
+}
+console.log(f(1));
+", "s", &mut rep);
+        let code = &out[0].1;
+        assert!(code.contains("if d == 1.0 {") && code.contains("d == 2.0 || d == 3.0") && code.contains("} else {"));
         assert!(rep.is_empty());
     }
 }
