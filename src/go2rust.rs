@@ -8,8 +8,16 @@ use regex::Regex;
 fn pty(t: &str) -> Option<String> {
     match t.trim().strip_prefix("[]") {
         Some(inner) => ty(inner).map(|x| format!("&[{x}]")),
-        None => ty(t).map(String::from),
+        None => ty(t).map(String::from).or_else(|| {
+            let n = t.trim();
+            STRUCTS.with(|s| s.borrow().iter().any(|x| x == n)).then(|| n.to_string())
+        }),
     }
+}
+
+thread_local! {
+    /// ソースで宣言された構造体名(引数・戻り値の型に使えるようにする)。
+    static STRUCTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 fn ty(t: &str) -> Option<&'static str> {
@@ -116,10 +124,20 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let var = Regex::new(r"^var\s+(\w+)\s+(\w+)(?:\s*=\s*(.+))?$").unwrap();
     let for3 = Regex::new(r"^for\s+(\w+)\s*:=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\{$").unwrap();
     let print = Regex::new(r"^fmt\.(Println|Printf|Print)\((.*)\)$").unwrap();
-    let incr = Regex::new(r"^(\w+)(\+\+|--)$").unwrap();
+    let incr = Regex::new(r"^([\w\.]+)(\+\+|--)$").unwrap();
     let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens)]\n");
     let mut stack: Vec<String> = Vec::new(); // 閉じる `}` のときに足す後処理
     let mut in_import = false;
+    STRUCTS.with(|s| s.borrow_mut().clear());
+    let blocks = Regex::new(r"(?s)type\s+(\w+)\s+struct\s*\{(.*?)\n\}").unwrap();
+    let mut copy_ok: Vec<(String, bool)> = Vec::new();
+    for b in blocks.captures_iter(src) {
+        STRUCTS.with(|s| s.borrow_mut().push(b[1].to_string()));
+        copy_ok.push((b[1].to_string(), !b[2].contains("string")));
+    }
+    let mut in_struct = false;
+    let tstruct = Regex::new(r"^type\s+(\w+)\s+struct\s*\{$").unwrap();
+    let sfield = Regex::new(r"^(\w+)\s+(\w+)$").unwrap();
     for (i, raw) in src.lines().enumerate() {
         let l = raw.trim();
         let todo = |rep: &mut Vec<String>, out: &mut String, why: &str| {
@@ -128,6 +146,28 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         };
         if l.is_empty() {
             out.push('\n');
+            continue;
+        }
+        if in_struct {
+            if l == "}" {
+                in_struct = false;
+                out.push_str("}\n");
+            } else if let Some(c) = sfield.captures(l) {
+                match ty(&c[2]) {
+                    Some("&str") => out.push_str(&format!("    {}: String,\n", &c[1])),
+                    Some(t) => out.push_str(&format!("    {}: {t},\n", &c[1])),
+                    None => todo(rep, &mut out, "対応外のフィールド型"),
+                }
+            } else {
+                todo(rep, &mut out, "対応外のフィールド");
+            }
+            continue;
+        }
+        if let Some(c) = tstruct.captures(l) {
+            let copy = copy_ok.iter().any(|(n, ok)| n == &c[1] && *ok);
+            let d = if copy { "Clone, Copy, Debug" } else { "Clone, Debug" };
+            out.push_str(&format!("#[derive({d})]\nstruct {} {{\n", &c[1]));
+            in_struct = true;
             continue;
         }
         if in_import {
@@ -379,7 +419,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
         }
-        let assign = Regex::new(r"^(\w+)\s*([+\-*/%]?=)\s*(.+)$").unwrap();
+        let assign = Regex::new(r"^([\w\.]+)\s*([+\-*/%]?=)\s*(.+)$").unwrap();
         if let Some(c) = assign.captures(l) {
             out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
             continue;
@@ -421,5 +461,22 @@ mod expr_tests {
     fn len_and_index() {
         assert_eq!(expr("i < len(a)"), "i < (a.len() as i64)");
         assert_eq!(expr("a[i]*2"), "a[(i) as usize]*2");
+    }
+}
+
+#[cfg(test)]
+mod struct_tests {
+    use super::*;
+    #[test]
+    fn struct_and_multi_return() {
+        let src = "package main\ntype P struct {\n\tX int\n\tY int\n}\nfunc mk(a int) (P, int) {\n\treturn P{X: a, Y: 2}, a\n}\nfunc main() {\n\tp, n := mk(3)\n\tp.X = 5\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "c.go", &mut rep);
+        assert!(rep.is_empty(), "{rep:?}");
+        let s = &o[0].1;
+        assert!(s.contains("#[derive(Clone, Copy, Debug)]\nstruct P {"));
+        assert!(s.contains("fn mk(a: i64) -> (P, i64) {"));
+        assert!(s.contains("let (mut p, mut n) = mk(3);"));
+        assert!(s.contains("p.X = 5;"));
     }
 }
