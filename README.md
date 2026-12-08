@@ -6119,3 +6119,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust turns struct fields like `Items []int` (`int`, `int64`, `float64`, `bool`) into `Items: Vec<i64>` and converts `b.Items = append(b.Items, 3)`, `len(b.Items)`, `for _, v := range b.Items`, `b.Items[0]` and printing (`{x [1 2 3]}`, also `%+v`). Structs holding slices are not `Copy`. Verified against `go run` (`3 6 1|{x [1 2 3]}`); 215 tests pass (one regression test added). Limits: string slice fields, int-to-float fixes inside slice literals (`[]float64{1}`) and pointer fields are unsupported.
 
+
+## 2026-12-09 go2rust: スライスのリテラルの型の補正
+
+**日本語**: `[]float64{1, 2.5, 3}` の整数を `1.0` にし、`[]string{"a"}` の文字列に `.to_string()` を付ける(構造体のフィールドの初期値でも同様)。以前は `vec![1, 2.5, 3]` で型エラーになっていた。実測: `go run` と出力一致(`15.5 2|{[4 5]}`)、試験215件成功。制限: 変数や式の要素は補正しない(整数の変数を `[]float64` に入れる形は未対応)。
+
+**English**: go2rust writes integers in `[]float64{1, 2.5, 3}` as `1.0` and adds `.to_string()` to strings in `[]string{"a"}` (also for struct field initialisers). Before, `vec![1, 2.5, 3]` failed to type-check. Verified against `go run` (`15.5 2|{[4 5]}`); 215 tests pass. Limits: variable or expression elements are not adjusted (putting an integer variable into a `[]float64` is unsupported).
+
