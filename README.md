@@ -5984,3 +5984,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust converts `foreach (var k in dict.Keys)` / `dict.Values` to `keys().cloned()` / `values().cloned()`. Also fixed `.Length` on variables of unknown type (such as loop variables), which stayed as a field access and did not build; it is now `(x.len() as i32)`. Verified against `dotnet run` (`10 2`); 209 tests pass. Limits: iteration order differs from C#, and `.Length` counts bytes (differs from C# UTF-16 for non-ASCII text).
 
+
+## 2026-12-09 js2rust: 文字列の slice(a, -b)
+
+**日本語**: JavaScript の `s.slice(1, -1)`(終わりを末尾から数える形)を `get(1..len.saturating_sub(1))` に変換。実測: RNode.js の出力と一致(`ello Worl Hello World`)、試験209件成功。制限: 開始位置・終了位置が変数の場合、開始が負の2引数形は未対応。
+
+**English**: js2rust converts string `s.slice(1, -1)` (end counted from the back) to `get(1..len.saturating_sub(1))`. Verified against RNode.js (`ello Worl Hello World`); 209 tests pass. Unsupported: start or end held in variables, and the two-argument form with a negative start.
+
