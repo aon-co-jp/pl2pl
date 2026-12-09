@@ -1252,6 +1252,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
+        if let Some(c) = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[\s*\.\.\.\s*(\w+)\((.*)\)\s*\];?$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
+            note_vec(&c[1]);
+            out.push_str(&format!("let mut {}: Vec<f64> = {};\n", &c[1], expr(&format!("{}({})", &c[2], &c[3]))));
+            continue;
+        }
         let arrdecl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[(.*)\];?$").unwrap();
         if let Some(c) = arrdecl.captures(l) {
             let items = split_args(&c[2], ',');
@@ -1873,5 +1878,8 @@ mod async_tests {
         let o = convert(src, "g.js", &mut rep);
         let s = &o[0].1;
         assert!(s.contains("fn tri() -> Vec<f64>") && s.contains("__y.push(1.0);") && s.contains("for y in tri()"), "{s}");
+        let src2 = "function* tri() {\n  yield 1;\n}\nconst a = [...tri()];\nconsole.log(a.length);\n";
+        let o2 = convert(src2, "g.js", &mut rep);
+        assert!(o2[0].1.contains("let mut a: Vec<f64> = tri();"), "{}", o2[0].1);
     }
 }
