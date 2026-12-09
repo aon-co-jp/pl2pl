@@ -989,6 +989,12 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
             }
         }
         if !fields.is_empty() {
+            let lists: Vec<String> = Regex::new(&format!(r"List<{}>\s+(\w+)\b", regex::escape(&iname))).unwrap().captures_iter(&out).map(|c| c[1].to_string()).collect();
+            for l in lists {
+                for (_, fnm) in &fields {
+                    out = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]\.{}\b(\s*[^=\s(;,)\]]|\s*[;,)\]]|\s*==)", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, format!("{l}[$1].Get_{fnm}()$2").as_str()).into_owned();
+                }
+            }
             let vars: Vec<String> = Regex::new(&format!(r"\b{}\s+(\w+)\b", regex::escape(&iname))).unwrap().captures_iter(&out).map(|c| c[1].to_string()).collect();
             for v in vars {
                 for (_, fnm) in &fields {
@@ -2210,5 +2216,8 @@ mod convert_class_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("z.Get_Legs()"), "{s}");
+        let src2 = src.replace("Console.WriteLine(total);", "Console.WriteLine(zoo[0].Legs + 1);");
+        let o2 = convert(&src2, "t.cs", &mut rep);
+        assert!(o2[0].1.contains("zoo[(0) as usize].Get_Legs()"), "{}", o2[0].1);
     }
 }

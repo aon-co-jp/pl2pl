@@ -6417,3 +6417,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の `zoo[0].Legs`、2RPoRea・2RFastAPI の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: C# `zoo[0].Legs` and review of 2RPoRea and 2RFastAPI.
 
+
+## 2026-12-09 cs2rust: 基底型の List のインデックス参照(`zoo[0].Legs`)
+
+**日本語**: `List<Animal>` の要素をインデックスで読む `zoo[1].Legs + zoo[0].Legs` を `zoo[(1) as usize].Get_Legs() + ...` に変換する(読み取りのみ)。実測: `dotnet run`(net10.0)と出力一致(`6` / `B makes a sound`)、試験247件成功(既存の回帰試験に確認を追加)。制限: `zoo[0].Legs = 5` のような代入・複合代入は未対応(読み取りだけ)。
+
+**English**: Reading a field of a `List<Animal>` element by index (`zoo[1].Legs + zoo[0].Legs`) becomes `zoo[(1) as usize].Get_Legs() + ...` (read only). Verified against `dotnet run` (net10.0): `6` / `B makes a sound`; 247 tests pass (extra check added to the existing regression test). Limit: assignments and compound assignments such as `zoo[0].Legs = 5` are unsupported (reads only).
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は 2RPoRea・2RFastAPI の見直し、C# の `zoo[0].Legs = 5`。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: review 2RPoRea and 2RFastAPI, and C# `zoo[0].Legs = 5`.
+
