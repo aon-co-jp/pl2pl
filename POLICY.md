@@ -6422,3 +6422,6 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust の文字列リスト(`Vec<String>` のメソッド)、辞書のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust string lists (`Vec<String>` methods) and dict fields.
 
+## 2026-12-09 py2rust: 文字列リストの `'b' in names`(途中) / string-list membership (partial)
+**日本語**: 文字列リテラルの `in` をリストの `contains(&"b".to_string())` に変換する正規表現を追加(試験255件成功)。**未完**: `print('b' in names)` の出力、`names.insert(0, 'z')` の `.to_string()`、`', '.join(names)` を含む `print` はまだビルドできない(`F:\_work_fresh\pytest2\i.py`)。
+**English**: Added a rule turning a string-literal `in` into `contains(&"b".to_string())` for lists (255 tests pass). **Unfinished**: `print('b' in names)`, `.to_string()` for `names.insert(0, 'z')` and a `print` with `', '.join(names)` still fail to build (`F:\_work_fresh\pytest2\i.py`).
