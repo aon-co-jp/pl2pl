@@ -2201,4 +2201,14 @@ mod convert_class_tests {
         let o3 = convert(&src3, "t.cs", &mut rep);
         assert!(o3[0].1.contains("a.Set_Legs(a.Get_Legs() + 1);"), "{}", o3[0].1);
     }
+
+    #[test]
+    fn base_field_in_foreach_over_list() {
+        let src = "using System;\nusing System.Collections.Generic;\nclass Animal\n{\n    public int Legs;\n    public Animal(int legs)\n    {\n        Legs = legs;\n    }\n    public virtual string Speak()\n    {\n        return \"a\";\n    }\n}\nclass Dog : Animal\n{\n    public Dog() : base(4)\n    {\n    }\n    public override string Speak()\n    {\n        return \"b\";\n    }\n}\nclass P\n{\n    static void Main()\n    {\n        List<Animal> zoo = new List<Animal>();\n        zoo.Add(new Dog());\n        int total = 0;\n        foreach (Animal z in zoo)\n        {\n            total += z.Legs;\n        }\n        Console.WriteLine(total);\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "t.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("z.Get_Legs()"), "{s}");
+    }
 }
