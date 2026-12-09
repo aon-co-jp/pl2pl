@@ -6446,3 +6446,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は 2RFastAPI の `validate()`・リレーション(試験は WSL の手順で)、他の言語(Java・Kotlin など)の継承と基底型の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: 2RFastAPI `validate()` and relations (tests via the WSL recipe) and inheritance in other languages (Java, Kotlin).
 
+
+## 2026-12-09 py2rust: `super().__init__` の展開・単引用符・注釈なしの str 引数
+
+**日本語**: Python の `class Dog(Animal)` で `super().__init__(name, 4)` を、親の `__init__` の本体(引数を実引数で置き換えたもの)に展開して Dog のフィールドに含める。単引用符の文字列(`'Rex'`)を二重引用符にそろえる(コメント・三連引用符・二重引用符の中は触らない)。型注釈がなくても、`Dog('Rex')` のように文字列リテラルを渡している `__init__` の引数は str とみなし、`super().__init__` へそのまま渡す親の引数にも伝える。実測: `python` と出力一致(`Rex barks` / `4`)、試験248件成功(回帰試験1件追加)。制限: 文字列の変数だけを渡す呼び出し、`super().method()`(`__init__` 以外)、多重継承は未対応。
+
+**English**: In Python `class Dog(Animal)`, `super().__init__(name, 4)` is inlined from the parent's `__init__` body (parameters replaced by the actual arguments) so Dog gets the fields. Single-quoted strings (`'Rex'`) are normalised to double quotes (comments, triple quotes and double-quoted text are untouched). Without type hints, `__init__` parameters that receive string literals at `Dog('Rex')` are treated as str, and this propagates to the parent parameters passed straight through `super().__init__`. Verified against `python`: `Rex barks` / `4`; 248 tests pass (one regression test added). Limits: calls that pass only string variables, `super().method()` other than `__init__`, and multiple inheritance are unsupported.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は py2rust の `super().method()`、フィールドの型(float・list)の推定、他言語の継承の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust `super().method()`, field type inference (float, list), inheritance in other languages.
+
