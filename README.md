@@ -6252,3 +6252,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust now remembers, per function, variables of type float64 (`var a float64`, `b := 1.5`, `b := float64(..)`, float64 parameters and `ParseFloat` results) and turns integer literals next to them into floats: `a = 3` becomes `a = 3.0`, `a*2 + b*4` becomes `a*2.0 + b*4.0` and `x / 2` becomes `x / 2.0` (Go's untyped-constant behaviour). The table is cleared at every function, so a same-named variable in another function is unaffected (the first implementation leaked parameter `x` into another function's `x * 2`; an existing test caught it and it is fixed). Verified against `go run` (`12 4.5`); 232 tests pass (one regression test added). Limits: no type inference across expressions (`float64(n) * 2` conversions, float64 struct fields), and a same-named integer parameter inside a closure cannot be told apart.
 
+
+## 2026-12-09 go2rust: 構造体の float64 フィールドの整数リテラル
+
+**日本語**: 構造体の `W float64` のようなフィールドについて、`a.W = 4` を `a.W = 4.0`、`a.W * 2` を `a.W * 2.0`、`3 + a.W` を `3.0 + a.W` にする(フィールド名で判定するため、別の構造体の同名の整数フィールドがあると誤って小数にする可能性がある)。実測: `go run` と出力一致(`4 8 7 4`)、試験233件成功(回帰試験1件追加)。制限: 同名で型が違うフィールド、入れ子の構造体のフィールド、ポインター経由の代入は未対応。
+
+**English**: For struct fields such as `W float64`, go2rust turns `a.W = 4` into `a.W = 4.0`, `a.W * 2` into `a.W * 2.0` and `3 + a.W` into `3.0 + a.W`. The decision is made by field name, so a same-named integer field in another struct could be mistaken for a float. Verified against `go run` (`4 8 7 4`); 233 tests pass (one regression test added). Limits: same-named fields of different types, fields of nested structs and assignments through pointers are unsupported.
+
