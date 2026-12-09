@@ -39,6 +39,11 @@ thread_local! {
 }
 
 thread_local! {
+    /// `var sb strings.Builder` の変数名(`String` にして `WriteString` を `push_str` にする)。
+    static BUILDERS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
     /// スライス(`[]T`)を返す関数の名前。`x := f(..)` の `x` をスライスとして扱う。
     static RET_SLICES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     /// スライスの引数を持つ関数: (関数名, 引数の位置)。呼び出し結果を直接渡すとき `&` を付ける。
@@ -212,6 +217,8 @@ fn go_ptrs(e: &str) -> String {
 
 /// `strings.ToUpper(s)` などの標準ライブラリの呼び出しを、Rust の文字列メソッドにする(引数に入れ子の括弧が1段まで)。
 fn go_strings(e: &str) -> String {
+    let itoa = Regex::new(r"\bstrconv\.Itoa\(((?:[^()]|\([^()]*\))*)\)").unwrap();
+    let e = &itoa.replace_all(e, "(($1).to_string())").into_owned();
     let re = Regex::new(r"\bstrings\.(ToUpper|ToLower|Contains|HasPrefix|HasSuffix|Repeat|TrimSpace|ReplaceAll|Fields|Split|Join|Index|Count|TrimPrefix|TrimSuffix)\(((?:[^()]|\([^()]*\))*)\)").unwrap();
     let mut s = e.to_string();
     for _ in 0..3 {
@@ -299,6 +306,10 @@ fn expr(e: &str) -> String {
             })
             .into_owned();
     }
+    for b in BUILDERS.with(|b| b.borrow().clone()) {
+        fixed_e = fixed_e.replace(&format!("{b}.WriteString("), &format!("{b}.push_str(")).replace(&format!("{b}.String()"), &format!("{b}.clone()")).replace(&format!("{b}.Len()"), &format!("({b}.len() as i64)"));
+    }
+    fixed_e = Regex::new(r"(^|[^\w\.:])(min|max)\(").unwrap().replace_all(&fixed_e, "${1}std::cmp::${2}(").into_owned();
     let e = &fixed_e;
     let e = &go_strings(&go_errors(&go_literals(&go_ptrs(e))));
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
@@ -556,6 +567,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut stack: Vec<String> = Vec::new(); // 閉じる `}` のときに足す後処理
     let mut in_import = false;
     STRUCTS.with(|s| s.borrow_mut().clear());
+    BUILDERS.with(|b| b.borrow_mut().clear());
     FLOAT_PARAMS.with(|f| f.borrow_mut().clear());
     RET_SLICES.with(|f| f.borrow_mut().clear());
     SLICE_PARAMS.with(|f| f.borrow_mut().clear());
@@ -1086,9 +1098,19 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         let multi = Regex::new(r"^(\w+(?:\s*,\s*\w+)+)\s*:=\s*(.+)$").unwrap();
+        if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*:=\s*strconv\.Atoi\((.+)\)$").unwrap().captures(l) {
+            out.push_str(&format!("let ({}, {}) = match {}.parse::<i64>() {{ Ok(v) => (v, None), Err(e) => (0, Some(e.to_string())) }};\n", format_args!("mut {}", &c[1]), format_args!("mut {}", &c[2]), expr(&c[3])));
+            continue;
+        }
         if let Some(c) = multi.captures(l) {
             let names: Vec<String> = c[1].split(',').map(|x| format!("mut {}", x.trim())).collect();
             out.push_str(&format!("let ({}) = {};\n", names.join(", "), expr(&c[2])));
+            continue;
+        }
+        if let Some(c) = Regex::new(r"^var\s+(\w+)\s+strings\.Builder$").unwrap().captures(l) {
+            BUILDERS.with(|b| b.borrow_mut().push(c[1].to_string()));
+            GSTRS.with(|g| g.borrow_mut().push(c[1].to_string()));
+            out.push_str(&format!("let mut {} = String::new();\n", &c[1]));
             continue;
         }
         if let Some(c) = define.captures(l) {
@@ -1496,5 +1518,19 @@ mod defer_func_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.find("\"body\"").unwrap() < s.find("\"bye\"").unwrap(), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod strconv_tests {
+    use super::*;
+    #[test]
+    fn strconv_builder_min_max() {
+        let src = "package main\nimport (\n\t\"fmt\"\n\t\"strconv\"\n\t\"strings\"\n)\nfunc main() {\n\tn, err := strconv.Atoi(\"42\")\n\tif err != nil {\n\t\treturn\n\t}\n\ts := strconv.Itoa(n + 1)\n\tvar sb strings.Builder\n\tsb.WriteString(s)\n\tfmt.Println(sb.String(), min(3, 7), max(3, 7))\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains(".parse::<i64>()") && s.contains("let mut sb = String::new();") && s.contains("sb.push_str(") && s.contains("std::cmp::min(3, 7)") && s.contains(".to_string())"), "{s}");
     }
 }
