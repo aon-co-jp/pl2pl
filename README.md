@@ -6473,3 +6473,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust のリスト・bool フィールド、他言語の継承の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust list and bool fields, inheritance in other languages.
 
+
+## 2026-12-09 py2rust: クラスの bool フィールド
+
+**日本語**: `self.on = False` / `True` で初期化するフィールドを `bool` にし、初期値を Rust の `false` / `true` で出す(以前は `i64` 型・`False` のままでビルドできなかった)。`self.on = not self.on` の反転や `if self.on:` もそのまま通る。実測: `python` と出力一致(`desk on` / `desk on` / `3`)、試験251件成功(回帰試験1件追加)。制限: bool を引数で受けるフィールド、リストのフィールドは未対応。
+
+**English**: Fields initialised with `self.on = False` / `True` become `bool` with Rust `false` / `true` initial values (before, they were `i64` with a literal `False` and did not build). `self.on = not self.on` and `if self.on:` pass through. Verified against `python`: `desk on` / `desk on` / `3`; 251 tests pass (one regression test added). Limits: bool fields received as parameters and list fields are unsupported.
+
+**再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust のリストのフィールド、bool の引数のフィールド、他言語の継承の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust list fields, bool parameter fields, inheritance in other languages.
+
