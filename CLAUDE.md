@@ -6382,3 +6382,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: For struct fields such as `W float64`, go2rust turns `a.W = 4` into `a.W = 4.0`, `a.W * 2` into `a.W * 2.0` and `3 + a.W` into `3.0 + a.W`. The decision is made by field name, so a same-named integer field in another struct could be mistaken for a float. Verified against `go run` (`4 8 7 4`); 233 tests pass (one regression test added). Limits: same-named fields of different types, fields of nested structs and assignments through pointers are unsupported.
 
+
+## 2026-12-09 go2rust: bufio.Scanner(標準入力)と os.Args
+
+**日本語**: Go の `sc := bufio.NewScanner(os.Stdin)` と `for sc.Scan() { ... sc.Text() ... }` を `for __line in std::io::stdin().lines()...`(`sc.Text()` は `__line.as_str()`)に、`len(os.Args)` を `(std::env::args().count() as i64)`、`os.Args[1]` を `std::env::args().nth(1).unwrap_or_default()` に変換する。実測: 3行の標準入力と引数 `hello` で `go run` と出力一致(`2|hello|1 a|2 b|3 c`)、試験234件成功(回帰試験1件追加)。直した点: `for sc.Scan() {` が汎用の `for 条件 {`(while)に先に取られていたため、スキャナー用の分岐を前へ移した。制限: `sc.Err()`・`sc.Buffer()`・`bufio.NewReader`・`fmt.Scan`・`os.Args[1:]` は未対応、複数のスキャナーは区別せず同じ標準入力として扱う。
+
+**English**: go2rust converts `sc := bufio.NewScanner(os.Stdin)` with `for sc.Scan() { ... sc.Text() ... }` into `for __line in std::io::stdin().lines()...` (`sc.Text()` becomes `__line.as_str()`), `len(os.Args)` into `(std::env::args().count() as i64)` and `os.Args[1]` into `std::env::args().nth(1).unwrap_or_default()`. Verified with three lines on stdin and the argument `hello`: identical to `go run` (`2|hello|1 a|2 b|3 c`); 234 tests pass (one regression test added). Fixed on the way: `for sc.Scan() {` was first taken by the generic `for cond {` (while) branch, so the scanner branch was moved earlier. Limits: `sc.Err()`, `sc.Buffer()`, `bufio.NewReader`, `fmt.Scan` and `os.Args[1:]` are unsupported, and several scanners are all treated as the same stdin.
+
