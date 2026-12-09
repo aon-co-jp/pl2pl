@@ -43,6 +43,43 @@ fn outside<F: Fn(&str) -> String>(s: &str, f: F) -> String {
     out
 }
 
+/// `function* g() { yield a; }` を、値を集めて返す普通の関数にする(遅延評価ではなく、有限のジェネレーターだけ正しい)。
+fn desugar_generators(src: &str) -> String {
+    let head = Regex::new(r"^(\s*)function\*\s*(\w+)\s*\((.*)\)\s*\{\s*$").unwrap();
+    let mut out = Vec::new();
+    let mut depth_stack: Vec<i32> = Vec::new();
+    let mut depth = 0i32;
+    for line in src.lines() {
+        let opens = line.matches('{').count() as i32;
+        let closes = line.matches('}').count() as i32;
+        if let Some(c) = head.captures(line) {
+            out.push(format!("{}function {}({}) {{", &c[1], &c[2], &c[3]));
+            out.push(format!("{}  const __y = [];", &c[1]));
+            depth_stack.push(depth);
+            depth += opens - closes;
+            continue;
+        }
+        let in_gen = !depth_stack.is_empty();
+        let trimmed = line.trim();
+        if in_gen && trimmed.starts_with("yield ") {
+            let v = trimmed.trim_start_matches("yield ").trim_end_matches(';').trim();
+            out.push(format!("{}__y.push({v});", &line[..line.len() - line.trim_start().len()]));
+            continue;
+        }
+        depth += opens - closes;
+        if in_gen && trimmed == "}" && depth == *depth_stack.last().unwrap() {
+            depth_stack.pop();
+            out.push(format!("{}  return __y;", &line[..line.len() - line.trim_start().len()]));
+        }
+        out.push(line.to_string());
+    }
+    let mut s = out.join("\n");
+    if src.ends_with('\n') {
+        s.push('\n');
+    }
+    s
+}
+
 pub(crate) fn split_args(a: &str, sep: char) -> Vec<String> {
     let (mut out, mut cur, mut depth, mut q): (Vec<String>, String, i32, Option<char>) = (Vec::new(), String::new(), 0, None);
     for ch in a.chars() {
@@ -1041,6 +1078,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     for cn in &class_names {
         expanded = expanded.replace(&format!("new {cn}("), &format!("{cn}::new("));
     }
+    let expanded = desugar_generators(&expanded);
     let src = expanded.as_str();
     let func = Regex::new(r"^function\s+(\w+)\s*\((.*)\)\s*\{$").unwrap();
     let decl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(.+?);?$").unwrap();
@@ -1054,14 +1092,26 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     // 関数が値を返すか(`return expr` を含むか)を先に調べる
     let mut returns: Vec<String> = Vec::new();
     let mut str_returns: Vec<String> = Vec::new();
+    let mut vec_returns: Vec<String> = Vec::new();
     {
         let mut cur: Option<String> = None;
+        let mut local_arrays: Vec<String> = Vec::new();
+        let local_arr = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[\];?$").unwrap();
         for raw in src.lines() {
             let l = raw.trim();
             if let Some(c) = func.captures(l) {
                 cur = Some(c[1].to_string());
+                local_arrays.clear();
+            }
+            if let Some(c) = local_arr.captures(l) {
+                local_arrays.push(c[1].to_string());
             }
             if let Some(f) = &cur {
+                if let Some(r) = l.strip_prefix("return ") {
+                    if local_arrays.iter().any(|a| a == r.trim().trim_end_matches(';')) {
+                        vec_returns.push(f.clone());
+                    }
+                }
                 if l.starts_with("return ") {
                     returns.push(f.clone());
                     if l.contains('"') || l.contains('`') {
@@ -1152,7 +1202,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     }
                 })
                 .collect();
-            let r = if str_returns.contains(&c[1].to_string()) { " -> String" } else if returns.contains(&c[1].to_string()) { " -> f64" } else { "" };
+            let r = if vec_returns.contains(&c[1].to_string()) { " -> Vec<f64>" } else if str_returns.contains(&c[1].to_string()) { " -> String" } else if returns.contains(&c[1].to_string()) { " -> f64" } else { "" };
             let fname = if &c[1] == "main" { "main_js" } else { &c[1] };
             out.push_str(&format!("fn {fname}({}){r} {{\n", ps.join(", ")));
             stack.push(String::new());
@@ -1212,6 +1262,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 let v: Vec<String> = items.iter().map(|x| expr(x)).collect();
                 out.push_str(&format!("let mut {}: Vec<f64> = vec![{}];\n", &c[1], v.join(", ")));
             }
+            continue;
+        }
+        if let Some(c) = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(\w+)\((.*)\);?$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
+            note_vec(&c[1]);
+            out.push_str(&format!("let mut {}: Vec<f64> = {};\n", &c[1], expr(&format!("{}({})", &c[2], &c[3]))));
+            continue;
+        }
+        if let Some(c) = Regex::new(r"^for\s*\(\s*(?:let|const|var)\s+(\w+)\s+of\s+(\w+)\((.*)\)\s*\)\s*\{$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
+            out.push_str(&format!("for {} in {} {{\n", &c[1], expr(&format!("{}({})", &c[2], &c[3]))));
+            stack.push(String::new());
             continue;
         }
         let forof = Regex::new(r"^for\s*\(\s*(?:let|const|var)\s+(\w+)\s+of\s+(\w+)\s*\)\s*\{$").unwrap();
@@ -1804,5 +1864,14 @@ mod async_tests {
         let o = convert(src, "c.js", &mut rep);
         let s = &o[0].1;
         assert!(s.contains("if !__first { i += 1.0; }"), "{s}");
+    }
+
+    #[test]
+    fn generators_collect_yields() {
+        let src = "function* tri() {\n  yield 1;\n  yield 3;\n}\nlet t = 0;\nfor (const y of tri()) {\n  t += y;\n}\nconsole.log(t);\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "g.js", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("fn tri() -> Vec<f64>") && s.contains("__y.push(1.0);") && s.contains("for y in tri()"), "{s}");
     }
 }
