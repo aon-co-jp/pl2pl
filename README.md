@@ -6356,3 +6356,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の基底型経由のフィールド参照(トレイトにゲッターを足す)、js2rust の `[...g()]` と配列を返す関数の引数渡し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: C# field access through base-typed variables (getters in the trait), js2rust `[...g()]` and passing returned arrays.
 
+
+## 2026-12-09 cs2rust: 基底型の変数からのフィールド参照(`a.Legs`)
+
+**日本語**: 基底クラスの公開フィールド(`public int Legs;`)を、トレイトに出せないため各クラスにゲッターのメソッド(`Get_Legs`)として足し、基底型の変数からの `a.Legs` を `a.Get_Legs()` にする。文字列を返すゲッターで `return self.Name;` が `&self` から移動できない問題は `.clone()` で解決。実測: `dotnet run`(net10.0)と出力一致(`Rex barks` / `4` / `Cat makes a sound`)、試験244件成功(回帰試験1件追加)。制限: 基底型の変数への代入(`a.Legs = 5`)、プロパティ(`{ get; set; }`)、基底型の `List` 要素のフィールドは未対応。
+
+**English**: Public base-class fields (`public int Legs;`) cannot appear in a trait, so each class gets a getter method (`Get_Legs`) and `a.Legs` on a base-typed variable becomes `a.Get_Legs()`. String getters that returned `self.Name` from `&self` now use `.clone()`. Verified against `dotnet run` (net10.0): `Rex barks` / `4` / `Cat makes a sound`; 244 tests pass (one regression test added). Limits: assigning through a base-typed variable (`a.Legs = 5`), properties (`{ get; set; }`) and fields of base-typed `List` elements are unsupported.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は js2rust の `[...g()]`、C# の基底型変数への代入とプロパティ、他の変換器の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: js2rust `[...g()]`, C# assignment through base-typed variables and properties.
+
