@@ -992,6 +992,7 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
             let lists: Vec<String> = Regex::new(&format!(r"List<{}>\s+(\w+)\b", regex::escape(&iname))).unwrap().captures_iter(&out).map(|c| c[1].to_string()).collect();
             for l in lists {
                 for (ft, fnm) in &fields {
+                    out = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]\.{}(\+\+|--)\s*;", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, |m: &regex::Captures| format!("{ft} __v = {l}[{}].Get_{fnm}() {} 1;\n        {l}[{}].Set_{fnm}(__v);", &m[1], if &m[2] == "++" { "+" } else { "-" }, &m[1])).into_owned();
                     out = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]\.{}\s*([+\-*/%])=\s*([^;]+);", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, format!("{ft} __v = {l}[$1].Get_{fnm}() $2 ($3);\n        {l}[$1].Set_{fnm}(__v);").as_str()).into_owned();
                     out = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]\.{}\s*=\s*([^=;][^;]*);", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, format!("{l}[$1].Set_{fnm}($2);").as_str()).into_owned();
                     out = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]\.{}\b(\s*[^=\s(;,)\]]|\s*[;,)\]]|\s*==)", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, format!("{l}[$1].Get_{fnm}()$2").as_str()).into_owned();
@@ -2221,7 +2222,7 @@ mod convert_class_tests {
         let src2 = src.replace("Console.WriteLine(total);", "Console.WriteLine(zoo[0].Legs + 1);");
         let o2 = convert(&src2, "t.cs", &mut rep);
         assert!(o2[0].1.contains("zoo[(0) as usize].Get_Legs()"), "{}", o2[0].1);
-        let src3 = src.replace("Console.WriteLine(total);", "zoo[0].Legs = 9;\n        zoo[0].Legs += 1;");
+        let src3 = src.replace("Console.WriteLine(total);", "zoo[0].Legs = 9;\n        zoo[0].Legs += 1;\n        zoo[0].Legs++;");
         let o3 = convert(&src3, "t.cs", &mut rep);
         assert!(rep.is_empty(), "{rep:?}");
         assert!(o3[0].1.contains("zoo[(0) as usize].Set_Legs(9);") && o3[0].1.contains("zoo[(0) as usize].Set_Legs(__v);"), "{}", o3[0].1);
