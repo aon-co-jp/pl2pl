@@ -711,7 +711,7 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                             (parts.len() == 2).then(|| ty(parts[0]).map(|t| format!("{}: {t}", parts[1]))).flatten()
                         })
                         .collect();
-                    let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {t}")).unwrap_or_default() };
+                    let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {}", if t == "&str" { "String" } else { t })).unwrap_or_default() };
                     let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
                     rust.push_str(&format!("fn {m}(&self{sep}){r};\n"));
                 }
@@ -890,7 +890,7 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                         an.push(format!("p{k}"));
                     }
                 }
-                let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {t}")).unwrap_or_default() };
+                let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {}", if t == "&str" { "String" } else { t })).unwrap_or_default() };
                 let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
                 let args = if an.is_empty() { String::new() } else { format!(", {}", an.join(", ")) };
                 rust.push_str(&format!("fn {m}(&self{sep}){r} {{ {cname}::{m}(self{args}) }}\n"));
@@ -946,7 +946,7 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
         let Some(start) = Regex::new(&format!(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{}\b", regex::escape(&b))).unwrap().find(pre).map(|m| m.start()) else { continue };
         let body_end = Regex::new(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+\w+").unwrap().find_at(pre, start + 6).map(|m| m.start()).unwrap_or(pre.len());
         let sigs: Vec<String> = virt.captures_iter(&pre[start..body_end]).map(|c| format!("    {} {}({});", &c[1], &c[2], &c[3])).collect();
-        let used = Regex::new(&format!(r"List<{b}>|\(\s*{b}\s+\w+|,\s*{b}\s+\w+|^\s*{b}\s+\w+\s*=|foreach\s*\(\s*{b}\s+", b = regex::escape(&b))).unwrap();
+        let used = Regex::new(&format!(r"(?m)List<{b}>|\(\s*{b}\s+\w+|,\s*{b}\s+\w+|^\s*{b}\s+\w+\s*=|foreach\s*\(\s*{b}\s+|^\s*(?:(?:public|private|internal)\s+)?static\s+{b}\s+\w+\s*\(", b = regex::escape(&b))).unwrap();
         if sigs.is_empty() || !used.is_match(&out) {
             continue;
         }
@@ -959,6 +959,7 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
         }
         out = Regex::new(&format!(r"\bList<{}>", regex::escape(&b))).unwrap().replace_all(&out, format!("List<{iname}>").as_str()).into_owned();
         out = Regex::new(&format!(r"(\(\s*|,\s*|foreach\s*\(\s*|(?m)^\s*){}(\s+\w+)", regex::escape(&b))).unwrap().replace_all(&out, format!("${{1}}{iname}${{2}}").as_str()).into_owned();
+        out = Regex::new(&format!(r"(?m)^(\s*(?:(?:public|private|internal)\s+)?static\s+){}(\s+\w+\s*\()", regex::escape(&b))).unwrap().replace_all(&out, format!("${{1}}{iname}${{2}}").as_str()).into_owned();
         out = format!("{out}\ninterface {iname} {{\n{}\n}}\n", sigs.join("\n"));
     }
     out
@@ -1413,6 +1414,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             let ret = if &c[1] == "void" {
                 Some(String::new())
+            } else if IFACES.with(|k| k.borrow().iter().any(|n| n == &c[1])) {
+                Some(format!(" -> Box<dyn {}>", &c[1]))
             } else if CLASSES.with(|k| k.borrow().iter().any(|n| n == &c[1])) {
                 Some(format!(" -> {}", &c[1]))
             } else {
@@ -1683,6 +1686,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     out.push_str(&format!("return {};\n", string_expr(r)));
                 } else {
                     // `double F() { return 0; }` → `return 0.0;`(直近の fn ヘッダーが f64 を返すとき)
+                    let ret_dyn = out.lines().rev().find(|x| x.starts_with("fn ")).is_some_and(|h| h.contains("-> Box<dyn"));
+                    if ret_dyn {
+                        out.push_str(&format!("return Box::new({});\n", expr(r)));
+                        continue;
+                    }
                     let ret_f64 = out.lines().rev().find(|x| x.starts_with("fn ")).is_some_and(|h| h.contains("-> f64"));
                     if ret_f64 && !r.is_empty() && r.chars().all(|c| c.is_ascii_digit()) {
                         out.push_str(&format!("return {r}.0;\n"));
@@ -2105,5 +2113,14 @@ mod convert_class_tests {
         let s = &out[0].1;
         assert!(s.contains("{ i += 1; continue; }"), "{s}");
         assert!(s.contains("let mut n: i32 = 0;") && s.contains("if !(match"), "{s}");
+    }
+
+    #[test]
+    fn base_class_return_type_becomes_box_dyn() {
+        let src = "using System;\nclass Animal\n{\n    public string Name;\n    public Animal(string name)\n    {\n        Name = name;\n    }\n    public virtual string Speak()\n    {\n        return Name + \" sound\";\n    }\n}\nclass Dog : Animal\n{\n    public Dog(string name) : base(name)\n    {\n    }\n    public override string Speak()\n    {\n        return Name + \" barks\";\n    }\n}\nclass P\n{\n    static Animal Make(bool d)\n    {\n        if (d)\n        {\n            return new Dog(\"Rex\");\n        }\n        return new Animal(\"Cat\");\n    }\n    static void Main()\n    {\n        Console.WriteLine(Make(true).Speak());\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "t.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("-> Box<dyn IAnimal>") && s.contains("return Box::new(Dog::new("), "{s}");
     }
 }
