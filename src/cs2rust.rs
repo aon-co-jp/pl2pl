@@ -992,6 +992,7 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
             let vars: Vec<String> = Regex::new(&format!(r"\b{}\s+(\w+)\b", regex::escape(&iname))).unwrap().captures_iter(&out).map(|c| c[1].to_string()).collect();
             for v in vars {
                 for (_, fnm) in &fields {
+                    out = Regex::new(&format!(r"\b{}\.{}\s*([+\-*/%])=\s*([^;]+);", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Set_{fnm}({v}.Get_{fnm}() $1 ($2));").as_str()).into_owned();
                     out = Regex::new(&format!(r"\b{}\.{}\s*=\s*([^=;][^;]*);", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Set_{fnm}($1);").as_str()).into_owned();
                     out = Regex::new(&format!(r"\b{}\.{}\b", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Get_{fnm}()").as_str()).into_owned();
                 }
@@ -2192,5 +2193,8 @@ mod convert_class_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn Set_Legs(&mut self, v: i32);") && s.contains("a.Set_Legs(7);"), "{s}");
+        let src2 = src.replace("a.Legs = 7;", "a.Legs += 3;");
+        let o2 = convert(&src2, "t.cs", &mut rep);
+        assert!(o2[0].1.contains("a.Set_Legs(a.Get_Legs() + (3));"), "{}", o2[0].1);
     }
 }
