@@ -6365,3 +6365,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は js2rust の `[...g()]`、C# の基底型変数への代入とプロパティ、他の変換器の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: js2rust `[...g()]`, C# assignment through base-typed variables and properties.
 
+
+## 2026-12-09 cs2rust: 基底型の変数へのフィールド代入(`a.Legs = 7`)と自動プロパティの確認
+
+**日本語**: 基底型の変数への `a.Legs = expr;` を `a.Set_Legs(expr);` に変換する(各クラスに `Set_Legs` を足し、トレイトでは `&mut self`)。メソッド内で `self.X = 文字列の引数` を `.to_string()` で所有する文字列にするようにもした。また、自動プロパティ(`public int Count { get; set; }`)は既に変換できることを実測で確認した(`hits:7` / `7`、変更なし)。実測: `dotnet run`(net10.0)と出力一致(`Rex barks` / `6` / `Cat makes a sound`)、試験245件成功(回帰試験1件追加)。制限: `a.Legs += 1` のような複合代入、基底型の `List` の要素のフィールドは未対応。
+
+**English**: Assignments through a base-typed variable (`a.Legs = expr;`) become `a.Set_Legs(expr);` (each class gets `Set_Legs`; the trait takes `&mut self`). Inside methods, `self.X = <string variable>` now uses `.to_string()`. Auto-properties (`public int Count { get; set; }`) were also confirmed to convert already (`hits:7` / `7`, no change). Verified against `dotnet run` (net10.0): `Rex barks` / `6` / `Cat makes a sound`; 245 tests pass (one regression test added). Limits: compound assignments such as `a.Legs += 1` and fields of base-typed `List` elements are unsupported.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は js2rust の `[...g()]`、C# の `a.Legs += 1`(複合代入)と基底型の `List` 要素のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: js2rust `[...g()]`, C# compound assignment through base-typed variables and fields of base-typed list elements.
+
