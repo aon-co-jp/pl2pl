@@ -6509,3 +6509,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust の文字列リスト、`pop(i)`・`insert`。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust string lists, `pop(i)` and `insert`.
 
+
+## 2026-12-09 py2rust: リストのメソッド(insert / remove / reverse / sort / pop(i))と `in`
+
+**日本語**: 数値のリストの `xs.insert(i, v)`・`xs.remove(v)`・`xs.reverse()`・`xs.sort()`(小数は `partial_cmp`)・`xs.pop(i)`(→ `remove`)と、`9 in xs` / `9 not in xs`(→ `contains`。`print` では `True` / `False` と出す)を変換する。`self.items` のフィールドにも効く。実測: `python` と出力一致(`5` / `3` / `15` / `6` / `6` / `True`)、試験255件成功(回帰試験1件追加)。制限: `remove` の対象が無いときの `ValueError` は再現しない(何もしない)、`pop(i)` の範囲外は Rust の panic、文字列のリストは未対応。
+
+**English**: For numeric lists, `xs.insert(i, v)`, `xs.remove(v)`, `xs.reverse()`, `xs.sort()` (`partial_cmp` for floats), `xs.pop(i)` (becomes `remove`) and `9 in xs` / `9 not in xs` (becomes `contains`; `print` shows `True` / `False`) are converted. They work on `self.items` fields too. Verified against `python`: `5` / `3` / `15` / `6` / `6` / `True`; 255 tests pass (one regression test added). Limits: the `ValueError` of `remove` on a missing value is not reproduced (it does nothing), an out-of-range `pop(i)` is a Rust panic, and lists of strings are unsupported.
+
+**再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust の文字列リスト(`Vec<String>` のメソッド)、辞書のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust string lists (`Vec<String>` methods) and dict fields.
+
