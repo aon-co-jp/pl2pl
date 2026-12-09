@@ -6296,3 +6296,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の `a.Legs++` と基底型の `List` 要素のフィールド、js2rust の `[...a, ...b]`。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: C# `a.Legs++`, fields of base-typed list elements, js2rust `[...a, ...b]`.
 
+
+## 2026-12-09 cs2rust: 基底型の変数への ++ / --(`a.Legs++`)
+
+**日本語**: 基底型の変数の `a.Legs++;` / `a.Legs--;` を `a.Set_Legs(a.Get_Legs() + 1);` に変換する。実測: `dotnet run`(net10.0)と出力一致(`19`)、試験245件成功(既存の回帰試験に確認を追加)。制限: 式の中の `a.Legs++`(`x = a.Legs++`)、基底型の `List` の要素のフィールドは未対応。
+
+**English**: `a.Legs++;` / `a.Legs--;` on a base-typed variable become `a.Set_Legs(a.Get_Legs() + 1);`. Verified against `dotnet run` (net10.0): `19`; 245 tests pass (extra check added to the existing regression test). Limits: `a.Legs++` inside an expression (`x = a.Legs++`) and fields of base-typed `List` elements are unsupported.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の基底型の `List` 要素のフィールド、js2rust の `[...a, ...b]`、他の変換器の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: fields of base-typed list elements, js2rust `[...a, ...b]`, review of other converters.
+
