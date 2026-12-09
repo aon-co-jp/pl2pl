@@ -201,6 +201,10 @@ fn indent_of(l: &str) -> usize {
 
 thread_local! { static FFIELDS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new()); }
 
+thread_local! { static BPARAMS: std::cell::RefCell<HashMap<String, Vec<bool>>> = std::cell::RefCell::new(HashMap::new()); }
+
+fn is_bparam(f: &str, k: usize) -> bool { BPARAMS.with(|m| m.borrow().get(f).and_then(|v| v.get(k).copied()).unwrap_or(false)) }
+
 thread_local! { static FPARAMS: std::cell::RefCell<HashMap<String, Vec<bool>>> = std::cell::RefCell::new(HashMap::new()); }
 
 fn is_fparam(f: &str, k: usize) -> bool { FPARAMS.with(|m| m.borrow().get(f).and_then(|v| v.get(k).copied()).unwrap_or(false)) }
@@ -235,6 +239,7 @@ fn str_args(s: &str) -> String {
 fn strip_hints(src: &str) -> String {
     // `float` 注釈の引数の位置を先に覚える(self は数えない)
     FPARAMS.with(|m| m.borrow_mut().clear());
+    BPARAMS.with(|m| m.borrow_mut().clear());
     SPARAMS.with(|m| m.borrow_mut().clear());
     for c in Regex::new(r"(?m)^[ \t]*def[ \t]+(\w+)[ \t]*\(([^()\n]*)\)").unwrap().captures_iter(src) {
         let fl: Vec<bool> = c[2].split(',').map(str::trim).filter(|p| !p.is_empty() && *p != "self")
@@ -269,6 +274,16 @@ fn strip_hints(src: &str) -> String {
                     let a = a.trim();
                     let quoted = a.len() >= 2 && ((a.starts_with('"') && a.ends_with('"')) || (a.starts_with('\'') && a.ends_with('\'')));
                     let is_float_lit = Regex::new(r"^-?\d+\.\d*$|^-?\.\d+$").unwrap().is_match(a);
+                    if a == "True" || a == "False" {
+                        BPARAMS.with(|m| {
+                            let mut m = m.borrow_mut();
+                            let v = m.entry(key.clone()).or_default();
+                            if v.len() <= k {
+                                v.resize(k + 1, false);
+                            }
+                            v[k] = true;
+                        });
+                    }
                     if is_float_lit {
                         FPARAMS.with(|m| {
                             let mut m = m.borrow_mut();
@@ -324,9 +339,21 @@ fn strip_hints(src: &str) -> String {
                         let quoted = at.len() >= 2 && ((at.starts_with('"') && at.ends_with('"')) || (at.starts_with('\'') && at.ends_with('\'')));
                         let ci = cn.iter().position(|n| n == at);
                         let flit = Regex::new(r"^-?\d+\.\d*$|^-?\.\d+$").unwrap().is_match(at);
-                        if ci.is_none() && !quoted && !flit { continue; }
+                        let blit = at == "True" || at == "False";
+                        if ci.is_none() && !quoted && !flit && !blit { continue; }
                         let is_s = quoted || SPARAMS.with(|m| m.borrow().get(&ck).and_then(|v| v.get(ci.unwrap_or(0)).copied()).unwrap_or(false));
                         let is_f = Regex::new(r"^-?\d+\.\d*$|^-?\.\d+$").unwrap().is_match(at) || ci.is_some_and(|ci| FPARAMS.with(|m| m.borrow().get(&ck).and_then(|v| v.get(ci).copied()).unwrap_or(false)));
+                        let is_b = blit || ci.is_some_and(|ci| BPARAMS.with(|m| m.borrow().get(&ck).and_then(|v| v.get(ci).copied()).unwrap_or(false)));
+                        if is_b {
+                            BPARAMS.with(|m| {
+                                let mut m = m.borrow_mut();
+                                let v = m.entry(pk.clone()).or_default();
+                                if v.len() <= k {
+                                    v.resize(k + 1, false);
+                                }
+                                v[k] = true;
+                            });
+                        }
                         if is_f {
                             FPARAMS.with(|m| {
                                 let mut m = m.borrow_mut();
@@ -606,6 +633,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         SPARAMS.with(|m| m.borrow_mut().insert(key.clone(), sl));
                         let fl: Vec<bool> = (0..params.len()).map(|k| is_fparam(&ik, k)).collect();
                         FPARAMS.with(|m| m.borrow_mut().insert(key.clone(), fl));
+                        let bl: Vec<bool> = (0..params.len()).map(|k| is_bparam(&ik, k)).collect();
+                        BPARAMS.with(|m| m.borrow_mut().insert(key.clone(), bl));
                         PNAMES.with(|m| m.borrow_mut().insert(key, names));
                         let ib = indent_of(l2);
                         let mut k = j + 1;
@@ -681,7 +710,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = clsre.captures(t) {
             let (ps, fields) = &classes[&c[1].to_string()];
             let key = format!("{}::new", &c[1]);
-            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else if FFIELDS.with(|ff| ff.borrow().iter().any(|x| x == f)) { "f64" } else if e == "True" || e == "False" { "bool" } else if e.starts_with('[') { if FLISTS.with(|l| l.borrow().contains(&format!("self.{f}"))) { "Vec<f64>" } else { "Vec<i64>" } } else { "i64" })).collect();
+            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else if FFIELDS.with(|ff| ff.borrow().iter().any(|x| x == f)) { "f64" } else if e == "True" || e == "False" || ps.iter().position(|p| p == e).is_some_and(|k| is_bparam(&key, k)) { "bool" } else if e.starts_with('[') { if FLISTS.with(|l| l.borrow().contains(&format!("self.{f}"))) { "Vec<f64>" } else { "Vec<i64>" } } else { "i64" })).collect();
             fn_out.push_str(&format!("#[derive(Clone)]
 struct {} {{ {} }}
 impl {} {{
@@ -698,7 +727,7 @@ impl {} {{
                 let (cn, (_, fields)) = classes.iter().find(|(_, (p, _))| *p == ps).map(|(k, v)| (k.clone(), v.clone())).unwrap();
                 let _ = cn;
                 let key = format!("{cn}::new");
-                let plist: Vec<String> = ps.iter().enumerate().map(|(k, p)| format!("{p}: {}", if is_sparam(&key, k) { "String" } else if is_fparam(&key, k) { "f64" } else { "i64" })).collect();
+                let plist: Vec<String> = ps.iter().enumerate().map(|(k, p)| format!("{p}: {}", if is_sparam(&key, k) { "String" } else if is_fparam(&key, k) { "f64" } else if is_bparam(&key, k) { "bool" } else { "i64" })).collect();
                 let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else if e == "True" || e == "False" { format!("{f}: {}", e.to_lowercase()) } else if e.starts_with('[') && e.ends_with(']') { let isf = FLISTS.with(|l| l.borrow().contains(&format!("self.{f}"))); let its: Vec<String> = split_args(&e[1..e.len() - 1]).iter().map(|x| conv_expr(x, if isf { T::F } else { T::I }, &HashMap::new())).collect(); format!("{f}: vec![{}]", its.join(", ")) } else { format!("{f}: {e}") }).collect();
                 fn_out.push_str(&format!("fn new({}) -> Self {{ Self {{ {} }} }}
 ", plist.join(", "), init.join(", ")));
@@ -1272,5 +1301,14 @@ mod super_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("self.cells[(i) as usize] = v;") && s.contains("self.cells.pop().unwrap()"), "{s}");
+    }
+
+    #[test]
+    fn bool_params_from_call_sites_become_bool_fields() {
+        let src = "class Lamp:\n    def __init__(self, name, on):\n        self.name = name\n        self.on = on\n\n    def state(self):\n        if self.on:\n            return self.name + ' on'\n        return self.name + ' off'\n\n\nl = Lamp('desk', True)\nprint(l.state())\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "g.py", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("on: bool") && s.contains("fn new(name: String, on: bool)"), "{s}");
     }
 }
