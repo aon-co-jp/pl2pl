@@ -6292,3 +6292,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust converts `Convert.ToInt32(x)` to `(x).trim().parse::<i32>().unwrap()` for strings (literals, string variables, `Console.ReadLine()`), to `((x).round_ties_even() as i32)` for float variables and literals (the same banker's rounding as C#), and to `((x) as i32)` otherwise; `ToInt64`, `ToDouble` and `ToString` likewise. Verified against `dotnet run` (net10.0): `47|1.5|41` including the banker's rounding `2.5 to 2` and `3.5 to 4`; 238 tests pass (one regression test added). Limits: expressions of unknown type (such as method return values) are treated as integers (a float would be truncated, unlike C#), and radix forms such as `Convert.ToInt32(s, 16)` and `ToBoolean` are unsupported.
 
+
+## 2026-12-09 cs2rust: Math.Round / Math.Truncate
+
+**日本語**: C# の `Math.Round(x)`(偶数丸め)を `(x as f64).round_ties_even()`、`Math.Truncate(x)` を `.trunc()` に変換する。実測: `dotnet run`(net10.0)と出力一致(`2|4|-2|-3`)、試験238件成功。制限: 桁数つきの `Math.Round(x, 2)` は未対応(`2.675` を C# は `2.68` にするが、2進小数のままだと `2.67` になり結果が違うため、あえて TODO のまま)。
+
+**English**: cs2rust converts `Math.Round(x)` (banker's rounding) to `(x as f64).round_ties_even()` and `Math.Truncate(x)` to `.trunc()`. Verified against `dotnet run` (net10.0): `2|4|-2|-3`; 238 tests pass. Limit: `Math.Round(x, 2)` with digits is left as a TODO on purpose (C# gives `2.68` for `2.675` while binary scaling gives `2.67`).
+
