@@ -6401,3 +6401,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の基底型の `List` 要素のフィールド、js2rust の `[...a, ...b]`、他の変換器の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: fields of base-typed list elements, js2rust `[...a, ...b]`, review of other converters.
 
+
+## 2026-12-09 js2rust: 配列の展開(`[...a, 10, ...b]`)
+
+**日本語**: `const c = [...a, 10, ...b];` のように、既知の数値配列の展開と数値の要素を混ぜた配列リテラルを、`Vec::new()` + `extend` / `push` に変換する。実測: RNode.js と出力一致(`16 4`)、試験246件成功(回帰試験1件追加)。制限: 数値だけ(文字列・入れ子・オブジェクトは対象外)、展開できるのは配列変数のみ(ジェネレーターは `[...g()]` の単独形だけ)。
+
+**English**: Array literals that mix spreads of known numeric arrays with numeric elements (`const c = [...a, 10, ...b];`) become `Vec::new()` plus `extend` / `push`. Verified against RNode.js (`16 4`); 246 tests pass (one regression test added). Limits: numbers only (no strings, nesting or objects) and only array variables can be spread (generators only in the single `[...g()]` form).
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の基底型の `List` 要素のフィールド、他の変換器(rust2c・rust2f・vba)の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: fields of base-typed list elements and review of rust2c, rust2f and vba.
+
