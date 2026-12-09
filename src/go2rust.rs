@@ -330,6 +330,7 @@ fn expr(e: &str) -> String {
         fixed_e = r2.replace_all(&fixed_e, "${1}${2}.0${3}").into_owned();
     }
     fixed_e = Regex::new(r"\blen\(os\.Args\)").unwrap().replace_all(&fixed_e, "(std::env::args().count() as i64)").into_owned();
+    fixed_e = Regex::new(r"\bos\.Args\[1:\]").unwrap().replace_all(&fixed_e, "std::env::args().skip(1).collect::<Vec<String>>()").into_owned();
     fixed_e = Regex::new(r"\bos\.Args\[(\d+)\]").unwrap().replace_all(&fixed_e, "std::env::args().nth($1).unwrap_or_default()").into_owned();
     for s in SCANNERS.with(|s| s.borrow().clone()) {
         fixed_e = fixed_e.replace(&format!("{s}.Text()"), "__line.as_str()");
@@ -1073,6 +1074,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     if t == "f64" {
                         FVARS.with(|v| v.borrow_mut().push(c[1].to_string()));
                     }
+                    if t == "&str" {
+                        GSTRS.with(|g| g.borrow_mut().push(c[1].to_string()));
+                    }
                     out.push_str(&format!("let mut {}: {t} = {init};\n", &c[1]));
                 }
                 None => todo(rep, &mut out, "対応外の型"),
@@ -1158,6 +1162,20 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let names: Vec<String> = c[1].split(',').map(|x| format!("mut {}", x.trim())).collect();
             out.push_str(&format!("let ({}) = {};\n", names.join(", "), expr(&c[2])));
             continue;
+        }
+        if let Some(c) = Regex::new(r"^fmt\.Scan\((.*)\)$").unwrap().captures(l) {
+            let names: Vec<String> = split_args(&c[1]).iter().map(|a| a.trim_start_matches('&').to_string()).collect();
+            if names.iter().all(|n| !n.is_empty() && n.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '.')) {
+                for n in names {
+                    if GSTRS.with(|g| g.borrow().iter().any(|x| x == &n)) {
+                        // 文字列の変数は `&str` で表しているので、読んだ文字列は(小さいので)リークして借用にする
+                        out.push_str(&format!("{n} = Box::leak(__scan::<String>().into_boxed_str());\n"));
+                    } else {
+                        out.push_str(&format!("{n} = __scan();\n"));
+                    }
+                }
+                continue;
+            }
         }
         if let Some(c) = Regex::new(r"^(\w+)\s*:=\s*bufio\.NewScanner\(os\.Stdin\)$").unwrap().captures(l) {
             SCANNERS.with(|s| s.borrow_mut().push(c[1].to_string()));
@@ -1301,6 +1319,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     let rname = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".go").to_string() + ".rs";
+    if out.contains("__scan(") {
+        out.push_str("fn __scan<T: std::str::FromStr>() -> T\nwhere\n    T::Err: std::fmt::Debug,\n{\n    use std::io::Read;\n    thread_local! {\n        static TOK: std::cell::RefCell<Option<std::collections::VecDeque<String>>> = const { std::cell::RefCell::new(None) };\n    }\n    TOK.with(|t| {\n        let mut t = t.borrow_mut();\n        if t.is_none() {\n            let mut s = String::new();\n            std::io::stdin().read_to_string(&mut s).unwrap_or_default();\n            *t = Some(s.split_whitespace().map(|x| x.to_string()).collect());\n        }\n        t.as_mut().and_then(|q| q.pop_front()).unwrap_or_default().parse().expect(\"scan\")\n    })\n}\n");
+    }
     vec![(rname, out)]
 }
 
@@ -1651,5 +1672,19 @@ mod stdin_args_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("for __line in std::io::stdin().lines()") && s.contains("__line.as_str()") && s.contains("std::env::args().nth(1)"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod fmt_scan_tests {
+    use super::*;
+    #[test]
+    fn fmt_scan_reads_tokens() {
+        let src = "package main\nimport \"fmt\"\nfunc main() {\n\tvar n int\n\tvar x float64\n\tfmt.Scan(&n, &x)\n\tfmt.Println(n, x)\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("n = __scan();") && s.contains("x = __scan();") && s.contains("fn __scan<T"), "{s}");
     }
 }
