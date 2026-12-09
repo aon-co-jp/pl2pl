@@ -39,6 +39,11 @@ thread_local! {
 }
 
 thread_local! {
+    /// float64 の局所変数の名前。`f * 2` の整数リテラルを小数にする(Go の型なし定数の挙動)。
+    static FVARS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
     /// `var sb strings.Builder` の変数名(`String` にして `WriteString` を `push_str` にする)。
     static BUILDERS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -306,6 +311,12 @@ fn expr(e: &str) -> String {
             })
             .into_owned();
     }
+    for v in FVARS.with(|v| v.borrow().clone()) {
+        let a = Regex::new(&format!(r"\b{}(\s*[*/+\-]\s*)(\d+)\b([^\.\w]|$)", regex::escape(&v))).unwrap();
+        fixed_e = a.replace_all(&fixed_e, format!("{v}${{1}}${{2}}.0${{3}}").as_str()).into_owned();
+        let b = Regex::new(&format!(r"(^|[^\w\.])(\d+)(\s*[*/+\-]\s*){}\b", regex::escape(&v))).unwrap();
+        fixed_e = b.replace_all(&fixed_e, format!("${{1}}${{2}}.0${{3}}{v}").as_str()).into_owned();
+    }
     for b in BUILDERS.with(|b| b.borrow().clone()) {
         fixed_e = fixed_e.replace(&format!("{b}.WriteString("), &format!("{b}.push_str(")).replace(&format!("{b}.String()"), &format!("{b}.clone()")).replace(&format!("{b}.Len()"), &format!("({b}.len() as i64)"));
     }
@@ -568,6 +579,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut in_import = false;
     STRUCTS.with(|s| s.borrow_mut().clear());
     BUILDERS.with(|b| b.borrow_mut().clear());
+    FVARS.with(|b| b.borrow_mut().clear());
     FLOAT_PARAMS.with(|f| f.borrow_mut().clear());
     RET_SLICES.with(|f| f.borrow_mut().clear());
     SLICE_PARAMS.with(|f| f.borrow_mut().clear());
@@ -1098,6 +1110,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         let multi = Regex::new(r"^(\w+(?:\s*,\s*\w+)+)\s*:=\s*(.+)$").unwrap();
+        if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*:=\s*strconv\.ParseFloat\((.+),\s*64\)$").unwrap().captures(l) {
+            FVARS.with(|v| v.borrow_mut().push(c[1].to_string()));
+            out.push_str(&format!("let (mut {}, mut {}) = match {}.parse::<f64>() {{ Ok(v) => (v, None), Err(e) => (0.0, Some(e.to_string())) }};\n", &c[1], &c[2], expr(&c[3])));
+            continue;
+        }
         if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*:=\s*strconv\.Atoi\((.+)\)$").unwrap().captures(l) {
             out.push_str(&format!("let ({}, {}) = match {}.parse::<i64>() {{ Ok(v) => (v, None), Err(e) => (0, Some(e.to_string())) }};\n", format_args!("mut {}", &c[1]), format_args!("mut {}", &c[2]), expr(&c[3])));
             continue;
@@ -1532,5 +1549,19 @@ mod strconv_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains(".parse::<i64>()") && s.contains("let mut sb = String::new();") && s.contains("sb.push_str(") && s.contains("std::cmp::min(3, 7)") && s.contains(".to_string())"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod parsefloat_tests {
+    use super::*;
+    #[test]
+    fn parse_float_pair() {
+        let src = "package main\nimport (\n\t\"fmt\"\n\t\"strconv\"\n)\nfunc main() {\n\tf, err := strconv.ParseFloat(\"2.5\", 64)\n\tfmt.Println(f, err != nil)\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains(".parse::<f64>()"), "{s}");
     }
 }
