@@ -6368,3 +6368,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts `f, err := strconv.ParseFloat(s, 64)` to a `match s.parse::<f64>()` giving `(v, None)` or `(0.0, Some(msg))`, remembers `f` as a float64 variable and turns integer literals next to it into floats (`f*2` becomes `f*2.0`, matching Go's untyped constants). Before, `f64 * {integer}` was a type error. Verified against `go run` (`5 0 true`); 231 tests pass (one regression test added). Limits: only `ParseFloat` results are tracked as floats (`var x float64` and `x := 1.5` are not registered yet), only bit size 64 is handled, and the error text differs from Go's.
 
+
+## 2026-12-09 go2rust: float64 変数の登録(整数リテラルを小数にする)
+
+**日本語**: `var a float64`・`b := 1.5`・`b := float64(..)`・float64 の引数・`ParseFloat` の結果を float64 の変数として関数ごとに覚え、`a = 3` を `a = 3.0`、`a*2 + b*4` を `a*2.0 + b*4.0`、`x / 2` を `x / 2.0` にする(Go の型なし定数の挙動)。関数ごとに表を空にするので、別の関数の同名の変数には影響しない(最初の実装では引数 `x` が別の関数の `x * 2` に漏れて壊れ、既存の試験で見つけて直した)。実測: `go run` と出力一致(`12 4.5`)、試験232件成功(回帰試験1件追加)。制限: 式の中の変数どうしの型推論はしない(`float64(n) * 2` のような型変換の式、構造体のフィールドの float64 は未対応)、クロージャの中で同名の整数引数を使う場合は区別できない。
+
+**English**: go2rust now remembers, per function, variables of type float64 (`var a float64`, `b := 1.5`, `b := float64(..)`, float64 parameters and `ParseFloat` results) and turns integer literals next to them into floats: `a = 3` becomes `a = 3.0`, `a*2 + b*4` becomes `a*2.0 + b*4.0` and `x / 2` becomes `x / 2.0` (Go's untyped-constant behaviour). The table is cleared at every function, so a same-named variable in another function is unaffected (the first implementation leaked parameter `x` into another function's `x * 2`; an existing test caught it and it is fixed). Verified against `go run` (`12 4.5`); 232 tests pass (one regression test added). Limits: no type inference across expressions (`float64(n) * 2` conversions, float64 struct fields), and a same-named integer parameter inside a closure cannot be told apart.
+
