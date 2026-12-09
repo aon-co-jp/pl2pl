@@ -951,6 +951,13 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
             continue;
         }
         let iname = format!("I{b}");
+        // 基底クラスの公開フィールドは、トレイトに出せないのでゲッターのメソッド(`Get_X`)にする
+        let fld = Regex::new(r"(?m)^\s*public\s+(int|long|double|float|bool|string)\s+(\w+)\s*;").unwrap();
+        let fields: Vec<(String, String)> = fld.captures_iter(&pre[start..body_end]).map(|c| (c[1].to_string(), c[2].to_string())).collect();
+        let mut sigs = sigs;
+        for (ft, fnm) in &fields {
+            sigs.push(format!("    {ft} Get_{fnm}();"));
+        }
         let mut family: Vec<String> = derived.captures_iter(pre).filter(|c| c[2] == b).map(|c| c[1].to_string()).collect();
         family.push(b.clone());
         for cn in &family {
@@ -959,6 +966,33 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
         }
         out = Regex::new(&format!(r"\bList<{}>", regex::escape(&b))).unwrap().replace_all(&out, format!("List<{iname}>").as_str()).into_owned();
         out = Regex::new(&format!(r"(\(\s*|,\s*|foreach\s*\(\s*|(?m)^\s*){}(\s+\w+)", regex::escape(&b))).unwrap().replace_all(&out, format!("${{1}}{iname}${{2}}").as_str()).into_owned();
+        for cn in &family {
+            let head = Regex::new(&format!(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{}\b[^\n]*\n", regex::escape(cn))).unwrap();
+            if let Some(m) = head.find(&out) {
+                if m.as_str().contains('{') {
+                    let at = m.end() - 1;
+                    let getters: String = fields.iter().map(|(ft, fnm)| format!("\n    public {ft} Get_{fnm}()\n    {{\n        return {fnm};\n    }}")).collect();
+                    out.insert_str(at, &getters);
+                    continue;
+                }
+                let rest = &out[m.end()..];
+                if let Some(off) = rest.find('{') {
+                    if rest[..off].trim().is_empty() {
+                        let at = m.end() + off + 1;
+                        let getters: String = fields.iter().map(|(ft, fnm)| format!("\n    public {ft} Get_{fnm}()\n    {{\n        return {fnm};\n    }}")).collect();
+                        out.insert_str(at, &getters);
+                    }
+                }
+            }
+        }
+        if !fields.is_empty() {
+            let vars: Vec<String> = Regex::new(&format!(r"\b{}\s+(\w+)\b", regex::escape(&iname))).unwrap().captures_iter(&out).map(|c| c[1].to_string()).collect();
+            for v in vars {
+                for (_, fnm) in &fields {
+                    out = Regex::new(&format!(r"\b{}\.{}\b", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Get_{fnm}()").as_str()).into_owned();
+                }
+            }
+        }
         out = Regex::new(&format!(r"(?m)^(\s*(?:(?:public|private|internal)\s+)?static\s+){}(\s+\w+\s*\()", regex::escape(&b))).unwrap().replace_all(&out, format!("${{1}}{iname}${{2}}").as_str()).into_owned();
         out = format!("{out}\ninterface {iname} {{\n{}\n}}\n", sigs.join("\n"));
     }
@@ -1695,7 +1729,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     if ret_f64 && !r.is_empty() && r.chars().all(|c| c.is_ascii_digit()) {
                         out.push_str(&format!("return {r}.0;\n"));
                     } else {
-                        out.push_str(&format!("return {};\n", expr(r)));
+                        let e = expr(r);
+                        let ret_string = out.lines().rev().find(|x| x.starts_with("fn ")).is_some_and(|h| h.contains("-> String"));
+                        if ret_string && e.starts_with("self.") && e.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+                            out.push_str(&format!("return {e}.clone();\n"));
+                        } else {
+                            out.push_str(&format!("return {e};\n"));
+                        }
                     }
                 }
             }
@@ -2122,5 +2162,15 @@ mod convert_class_tests {
         let o = convert(src, "t.cs", &mut rep);
         let s = &o[0].1;
         assert!(s.contains("-> Box<dyn IAnimal>") && s.contains("return Box::new(Dog::new("), "{s}");
+    }
+
+    #[test]
+    fn base_field_read_through_base_variable() {
+        let src = "using System;\nclass Animal\n{\n    public int Legs;\n    public Animal(int legs)\n    {\n        Legs = legs;\n    }\n    public virtual string Speak()\n    {\n        return \"a\";\n    }\n}\nclass Dog : Animal\n{\n    public Dog() : base(4)\n    {\n    }\n    public override string Speak()\n    {\n        return \"b\";\n    }\n}\nclass P\n{\n    static void Main()\n    {\n        Animal a = new Dog();\n        Console.WriteLine(a.Legs);\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "t.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("fn Get_Legs(&self) -> i32;") && s.contains("a.Get_Legs()"), "{s}");
     }
 }
