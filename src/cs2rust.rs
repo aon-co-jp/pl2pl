@@ -339,6 +339,13 @@ fn linq(e: &str) -> String {
 
 fn expr(e: &str) -> String {
     let mut e = linq(e);
+    e = e.replace("Console.ReadLine()", "__read_line().unwrap_or_default()");
+    for (ty_name, rust) in [("int", "i32"), ("long", "i64"), ("double", "f64"), ("float", "f32")] {
+        let r = Regex::new(&format!(r"\b{ty_name}\.Parse\(((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*)\)")).unwrap();
+        for _ in 0..3 {
+            e = r.replace_all(&e, format!("(${{1}}).trim().parse::<{rust}>().unwrap()").as_str()).into_owned();
+        }
+    }
     for n in VECS.with(|v| v.borrow().clone()) {
         e = e.replace(&format!("{n}.Sort()"), &format!("{n}.sort_by(|a, b| a.partial_cmp(b).unwrap())"));
         e = e.replace(&format!("{n}.Reverse()"), &format!("{n}.reverse()"));
@@ -1370,7 +1377,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 ty(&c[1]).map(|t| format!(" -> {}", if t == "&str" { "String" } else { t }))
             };
             match (ok, ret) {
-                (true, Some(r)) if &c[2] == "Main" => header = Some((format!("fn main(){r} {{\n"), String::new())),
+                (true, Some(r)) if &c[2] == "Main" => {
+                    let args_name = Regex::new(r"string\[\]\s+(\w+)").unwrap().captures(&c[3]).map(|m| m[1].to_string());
+                    let prelude = args_name.map(|n| format!("let {n}: Vec<String> = std::env::args().skip(1).collect();\n")).unwrap_or_default();
+                    header = Some((format!("fn main(){r} {{\n{prelude}"), String::new()))
+                }
                 (true, Some(r)) => header = Some((format!("fn {}({}){r} {{\n", &c[2], params.join(", ")), String::new())),
                 _ => {
                     todo(rep, &mut out, "対応外のメソッド");
@@ -1398,6 +1409,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             header = Some((format!("match {} {{\n", expr(strip_one_paren(r.trim()))), "\u{1}switch".to_string()));
         } else if head == "do" {
             header = Some(("loop {\n".to_string(), String::new()));
+        } else if let Some(c) = Regex::new(r"^while\s*\(\s*\(\s*(\w+)\s*=\s*Console\.ReadLine\(\)\s*\)\s*!=\s*null\s*\)$").unwrap().captures(head) {
+            header = Some((format!("while let Some({}) = __read_line() {{\n", &c[1]), String::new()));
         } else if let Some(r) = head.strip_prefix("while") {
             let cond = strip_one_paren(r.trim());
             header = Some((format!("while {} {{\n", expr(cond)), String::new()));
@@ -1576,6 +1589,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             let init = c.get(3).map(|m| expr(m.as_str()));
             match (t, init) {
+                (Some("&str"), Some(i)) if i.contains("__read_line") => out.push_str(&format!("let mut {}: String = {i};\n", &c[2])),
                 (Some(t), Some(i)) => {
                     let i = if t == "f64" && !i.is_empty() && i.chars().all(|ch| ch.is_ascii_digit()) { format!("{i}.0") } else { i };
                     out.push_str(&format!("let mut {}: {t} = {i};\n", &c[2]))
@@ -1633,6 +1647,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         todo(rep, &mut out, "対応外の文");
+    }
+    if out.contains("__read_line(") {
+        out.push_str("fn __read_line() -> Option<String> {\n    let mut s = String::new();\n    match std::io::stdin().read_line(&mut s) {\n        Ok(0) | Err(_) => None,\n        Ok(_) => Some(s.trim_end_matches(['\\r', '\\n']).to_string()),\n    }\n}\n");
     }
     if out.contains("__msg(") {
         out = out.replacen("fn main() {
@@ -1965,5 +1982,19 @@ mod base_class_poly_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("trait IShape") && s.contains("Vec<Box<dyn IShape>>") && s.contains("x: &dyn IShape") && s.contains("impl IShape for Sq"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod console_input_tests {
+    use super::*;
+    #[test]
+    fn readline_parse_and_args() {
+        let src = "using System;\nclass Program {\n    static void Main(string[] args) {\n        Console.WriteLine(args.Length);\n        string line = Console.ReadLine();\n        int n = int.Parse(line);\n        double x = double.Parse(Console.ReadLine());\n        string rest;\n        while ((rest = Console.ReadLine()) != null) {\n            Console.WriteLine(rest.Trim());\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "p.cs", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("std::env::args().skip(1)") && s.contains("let mut line: String = __read_line()") && s.contains(".parse::<i32>().unwrap()") && s.contains("while let Some(rest) = __read_line()") && s.contains("fn __read_line()"), "{s}");
     }
 }
