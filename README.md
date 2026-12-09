@@ -6187,3 +6187,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts `func squares(n int) []int` to `fn squares(n: i64) -> Vec<i64>`, treats `s := squares(4)` as a slice (printing `[1 4 9 16]`, `len(s)`, `sum(&s)`) and adds `&` when a call result is passed straight into a slice parameter, as in `sum(squares(3))`. Before, the return type `[]int` was not understood, the whole function became unsupported and the braces broke. Verified against `go run` (`[1 4 9 16] 4 30|14`); 224 tests pass (one regression test added). Limits: only slices of int, float64 and bool are returned (string slices are unsupported), and slices inside multiple return values are unsupported.
 
+
+## 2026-12-09 cs2rust: インターフェースのリスト(List<IShape>)
+
+**日本語**: C# の `List<IShape> shapes = new List<IShape>();` を `Vec<Box<dyn IShape>>` に、`shapes.Add(new Sq(3));` を `shapes.push(Box::new(Sq::new(3.0)));` に、`foreach (IShape s in shapes)` を `for s in shapes.iter()` に変換する(トレイトオブジェクトの多態)。あわせて `double total = 0;` を `let mut total: f64 = 0.0;` に直した(以前は型エラー)。実測: `dotnet run`(net10.0)と出力一致(`19|2`)、試験225件成功(回帰試験1件追加)。制限: インターフェース型のリストだけ(基底クラスのリストは、継承をインターフェースにしていないため未対応)、リストの初期化子 `{ new Sq(1), .. }`・要素の更新は未対応。
+
+**English**: C# `List<IShape> shapes = new List<IShape>();` becomes `Vec<Box<dyn IShape>>`, `shapes.Add(new Sq(3));` becomes `shapes.push(Box::new(Sq::new(3.0)));` and `foreach (IShape s in shapes)` becomes `for s in shapes.iter()` (trait-object polymorphism). Also `double total = 0;` is now `let mut total: f64 = 0.0;` (it was a type error). Verified against `dotnet run` (net10.0): `19|2`; 225 tests pass (one regression test added). Limits: interface-typed lists only (lists of a base class are unsupported because inheritance is flattened, not turned into interfaces), and list initialisers `{ new Sq(1), .. }` and element updates are unsupported.
+
