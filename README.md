@@ -6489,3 +6489,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust の `self.items[i]`・`pop`・文字列リスト、bool の引数のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust `self.items[i]`, `pop`, string lists and bool parameter fields.
 
+
+## 2026-12-09 py2rust: リストフィールドの添字代入と pop
+
+**日本語**: `self.cells[i] = v`(`+=` などの複合も)を `self.cells[(i) as usize] = v;` に、`self.cells.pop()` を `.pop().unwrap()` に変換する(リスト・リストの変数にも効く)。実測: `python` と出力一致(`5` / `7` / `5`)、試験253件成功(回帰試験1件追加)。制限: 空のリストの `pop()` は Python の例外ではなく Rust の panic になる、文字列のリスト・`pop(i)`・`insert` は未対応。
+
+**English**: `self.cells[i] = v` (and compound forms such as `+=`) become `self.cells[(i) as usize] = v;` and `self.cells.pop()` becomes `.pop().unwrap()` (this also applies to plain list variables). Verified against `python`: `5` / `7` / `5`; 253 tests pass (one regression test added). Limits: `pop()` on an empty list is a Rust panic instead of a Python exception, and lists of strings, `pop(i)` and `insert` are unsupported.
+
+**再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust の文字列リスト、`pop(i)`・`insert`、bool の引数のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust string lists, `pop(i)`, `insert` and bool parameter fields.
+

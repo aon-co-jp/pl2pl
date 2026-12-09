@@ -92,6 +92,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     s = Regex::new(r"(-?[\w.]+|\([^()]*\))\s*%\s*(-?[\w.]+|\([^()]*\))").unwrap().replace_all(&s, if want == T::F { "__modf($1, $2)" } else { "__mod($1, $2)" }).into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| if vars.get(&c[1]) == Some(&T::S) { format!("({}.chars().count() as i64)", &c[1]) } else { c[0].to_string() }).into_owned();
     let s = Regex::new(r"\blen\(([\w\.]+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
+    let s = Regex::new(r"\b([\w\.]+)\.pop\(\)").unwrap().replace_all(&s, "$1.pop().unwrap()").into_owned();
     str_ops(&str_args(&list_fix(&fill_defaults(&s))), vars)
 }
 
@@ -922,7 +923,7 @@ impl {} {{
             for (n, v) in [(n1, "__a"), (n2, "__b")] {
                 if vars.contains_key(&n) { sink.push_str(&format!("{pad}{n} = {v};\n")); } else { vars.insert(n.clone(), ty); sink.push_str(&format!("{pad}let mut {n}: {} = {v};\n", tname(ty))); }
             }
-        } else if let Some(c) = Regex::new(r"^(\w+)\[(.+?)\]\s*(\+|-|\*)?=\s*(.+)$").unwrap().captures(t).filter(|c| !c[4].starts_with('=') && LISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
+        } else if let Some(c) = Regex::new(r"^([\w\.]+)\[(.+?)\]\s*(\+|-|\*)?=\s*(.+)$").unwrap().captures(t).filter(|c| !c[4].starts_with('=') && LISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
             let idx = conv_expr(&c[2], T::I, &vars);
             let e = conv_expr(&c[4], if ft { T::F } else { T::I }, &vars);
@@ -1261,5 +1262,15 @@ mod super_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("items: Vec<i64>") && s.contains("items: vec![]") && s.contains("self.items.push(x)") && s.contains("self.items.len()"), "{s}");
+    }
+
+    #[test]
+    fn list_field_index_assignment_and_pop() {
+        let src = "class Grid:\n    def __init__(self, n):\n        self.n = n\n        self.cells = [0, 0, 0]\n\n    def put(self, i, v):\n        self.cells[i] = v\n\n    def last(self):\n        return self.cells.pop()\n\n\ng = Grid(3)\ng.put(1, 5)\nprint(g.last())\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "f.py", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("self.cells[(i) as usize] = v;") && s.contains("self.cells.pop().unwrap()"), "{s}");
     }
 }
