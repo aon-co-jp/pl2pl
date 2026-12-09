@@ -94,8 +94,8 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     let s = Regex::new(r"\blen\(([\w\.]+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
     let s = Regex::new(r"\b([\w\.]+)\.pop\(\)").unwrap().replace_all(&s, "$1.pop().unwrap()").into_owned();
     let s = Regex::new(r"\b([\w\.]+)\.pop\(([^()]+)\)").unwrap().replace_all(&s, "$1.remove(($2) as usize)").into_owned();
-    let s = Regex::new(r"\b(\w+)\s+(not\s+)?in\s+([\w\.]+)\b").unwrap().replace_all(&s, |c: &regex::Captures| {
-        if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], &c[1]) } else { c[0].to_string() }
+    let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(not\s+)?in\s+([\w\.]+)\b"#).unwrap().replace_all(&s, |c: &regex::Captures| {
+        if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else { c[1].to_string() }; format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], lhs) } else { c[0].to_string() }
     }).into_owned();
     str_ops(&str_args(&list_fix(&fill_defaults(&s))), vars)
 }
