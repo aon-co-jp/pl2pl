@@ -1122,9 +1122,24 @@ fn string_expr(r: &str) -> String {
     let fmt = vec!["{}"; parts.len()].join("");
     format!("format!(\"{fmt}\", {})", parts.iter().map(|p| expr(p)).collect::<Vec<_>>().join(", "))
 }
+/// K&R 形式の `} else {`・`} else if (c) {` を、`}` と `else` を別の行にした形へ直す(変換器は `else` を単独の行として扱う)。
+fn split_k_and_r_else(src: &str) -> String {
+    let re = Regex::new(r"^(\s*)\}\s*(else(?:\s+if\s*\(.*\))?)\s*\{\s*$").unwrap();
+    let mut out = String::new();
+    for l in src.lines() {
+        if let Some(c) = re.captures(l) {
+            out.push_str(&format!("{0}}}\n{0}{1}\n{0}{{\n", &c[1], &c[2]));
+        } else {
+            out.push_str(l);
+            out.push('\n');
+        }
+    }
+    out
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
-    let pre = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(src));
+    let pre = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(&split_k_and_r_else(src)));
     let expanded = expand_one_line_members(&flatten_inheritance(&pre));
     let expanded = interfaceize_bases(&pre, &expanded);
     if std::env::var("PL2PL_DEBUG_FLAT").is_ok() {
@@ -1414,6 +1429,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(r) = head.strip_prefix("while") {
             let cond = strip_one_paren(r.trim());
             header = Some((format!("while {} {{\n", expr(cond)), String::new()));
+        } else if let Some(c) = Regex::new(r"^if\s*\(\s*(int|long|double|float)\.TryParse\((.+?),\s*out\s+(?:int|long|double|float)\s+(\w+)\s*\)\s*\)$").unwrap().captures(head) {
+            let rust = match &c[1] { "int" => "i32", "long" => "i64", "float" => "f32", _ => "f64" };
+            if matches!(&c[1], "double" | "float") {
+                note_float(&c[3]);
+            } else {
+                note_int(&c[3]);
+            }
+            header = Some((format!("if let Ok({}) = ({}).trim().parse::<{rust}>() {{\n", &c[3], expr(&c[2])), String::new()));
         } else if let Some(r) = head.strip_prefix("if") {
             if r.starts_with(' ') || r.starts_with('(') {
                 let cond = strip_one_paren(r.trim());
@@ -1996,5 +2019,19 @@ mod console_input_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("std::env::args().skip(1)") && s.contains("let mut line: String = __read_line()") && s.contains(".parse::<i32>().unwrap()") && s.contains("while let Some(rest) = __read_line()") && s.contains("fn __read_line()"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod tryparse_tests {
+    use super::*;
+    #[test]
+    fn try_parse_in_if_condition() {
+        let src = "using System;\nclass Program {\n    static void Main() {\n        string s = \"12\";\n        if (int.TryParse(s, out int n)) {\n            Console.WriteLine(n + 1);\n        } else {\n            Console.WriteLine(\"bad\");\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "p.cs", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("if let Ok(n) = (s).trim().parse::<i32>() {"), "{s}");
     }
 }
