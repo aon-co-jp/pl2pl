@@ -1257,6 +1257,28 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("let mut {}: Vec<f64> = {};\n", &c[1], expr(&format!("{}({})", &c[2], &c[3]))));
             continue;
         }
+        if let Some(c) = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[(.*\.\.\..*)\];?$").unwrap().captures(l) {
+            let items = split_args(&c[2], ',');
+            let spread_ok = items.iter().all(|x| {
+                let x = x.trim();
+                match x.strip_prefix("...") {
+                    Some(n) => VECS.with(|v| v.borrow().iter().any(|y| y == n.trim())),
+                    None => !x.contains('"') && !x.contains('[') && !x.contains('{') && !x.contains('`') && !x.is_empty(),
+                }
+            });
+            if spread_ok {
+                note_vec(&c[1]);
+                out.push_str(&format!("let mut {}: Vec<f64> = Vec::new();\n", &c[1]));
+                for x in &items {
+                    let x = x.trim();
+                    match x.strip_prefix("...") {
+                        Some(n) => out.push_str(&format!("{}.extend({}.iter().copied());\n", &c[1], n.trim())),
+                        None => out.push_str(&format!("{}.push({});\n", &c[1], expr(x))),
+                    }
+                }
+                continue;
+            }
+        }
         let arrdecl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[(.*)\];?$").unwrap();
         if let Some(c) = arrdecl.captures(l) {
             let items = split_args(&c[2], ',');
@@ -1881,5 +1903,15 @@ mod async_tests {
         let src2 = "function* tri() {\n  yield 1;\n}\nconst a = [...tri()];\nconsole.log(a.length);\n";
         let o2 = convert(src2, "g.js", &mut rep);
         assert!(o2[0].1.contains("let mut a: Vec<f64> = tri();"), "{}", o2[0].1);
+    }
+
+    #[test]
+    fn array_spread_concatenates() {
+        let src = "const a = [1, 2];\nconst b = [3];\nconst c = [...a, 10, ...b];\nconsole.log(c.length);\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "s.js", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("c.extend(a.iter().copied());") && s.contains("c.push(10.0);") && s.contains("c.extend(b.iter().copied());"), "{s}");
     }
 }
