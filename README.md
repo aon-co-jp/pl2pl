@@ -6231,3 +6231,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: When C# code uses a base class type for variables, parameters or lists (`List<Shape>`, `Show(Shape x)`, `foreach (Shape s in ..)`), cs2rust now builds an interface `IShape` from the base class's `virtual`/`abstract` methods, makes the base and derived classes implement it, and rewrites the type uses to `IShape` (the earlier interface support then yields `Vec<Box<dyn IShape>>` and `&dyn IShape`). Verified against `dotnet run` (net10.0): `19|4`; 229 tests pass (one regression test added). Limits: reading or writing base-class fields from outside, base-class return types and fields, non-virtual (hidden) methods, and variables typed as an intermediate class in multi-level hierarchies are unsupported.
 
+
+## 2026-12-09 go2rust: strconv・strings.Builder・min/max
+
+**日本語**: Go の `n, err := strconv.Atoi(s)` を `match s.parse::<i64>() { Ok(v) => (v, None), Err(e) => (0, Some(e.to_string())) }` に、`strconv.Itoa(x)` を `(x).to_string()` に、`var sb strings.Builder` を `let mut sb = String::new();`(`sb.WriteString(x)` → `push_str`、`sb.String()` → `clone()`、`sb.Len()`)に、組み込みの `min(a, b)`・`max(a, b)` を `std::cmp::min`・`max` に変換する。実測: `go run` と出力一致(`43 2|xxx|3 7`)、試験230件成功(回帰試験1件追加)。制限: `Atoi` のエラーメッセージは Go と文言が違う(`err` を表示すると差が出る)、`strconv.ParseFloat`・`Quote`・`bufio`・`os.Args` は未対応、`min`/`max` は整数・同じ型の引数だけ(小数は `f64::min` が必要)。
+
+**English**: go2rust converts `n, err := strconv.Atoi(s)` to a `match s.parse::<i64>()` returning `(v, None)` or `(0, Some(msg))`, `strconv.Itoa(x)` to `(x).to_string()`, `var sb strings.Builder` to `let mut sb = String::new();` (`WriteString` to `push_str`, `String()` to `clone()`, `Len()`), and the built-in `min`/`max` to `std::cmp::min`/`max`. Verified against `go run` (`43 2|xxx|3 7`); 230 tests pass (one regression test added). Limits: the `Atoi` error text differs from Go's (printing `err` shows the difference); `strconv.ParseFloat`, `Quote`, `bufio` and `os.Args` are unsupported; `min`/`max` work for integers of one type only (floats need `f64::min`).
+
