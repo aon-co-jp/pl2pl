@@ -6464,3 +6464,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust のクラスのフィールドの型(小数・リスト・bool)の推定。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust class field types (float, list, bool).
 
+
+## 2026-12-09 py2rust: クラスの小数フィールド
+
+**日本語**: 型注釈がなくても、`Square(3.0)` や `super().__init__('square', 1.5)` のように小数リテラルを渡している `__init__` の引数を f64 とみなし(`super()` を通した親の引数にも伝える)、それを入れるフィールド(`self.scale = scale`、`self.scale = 1.5`)を `f64` にする。メソッド内の `self.x` も小数として扱うので、`area` の戻り値も `f64` になる。実測: `python` と出力一致(`square scaled!` / `13.5`)、試験250件成功(回帰試験1件追加)。制限: 小数リテラルを渡さない(変数だけを渡す)呼び出し、フィールド名が別のクラスと重複して型が違う場合、リスト・bool のフィールドは未対応。
+
+**English**: Without type hints, `__init__` parameters that receive float literals at `Square(3.0)` or `super().__init__('square', 1.5)` are treated as f64 (including parent parameters reached through `super()`), and the fields they initialise (`self.scale = scale`, `self.scale = 1.5`) become `f64`. `self.x` inside methods is treated as a float too, so `area` returns `f64`. Verified against `python`: `square scaled!` / `13.5`; 250 tests pass (one regression test added). Limits: calls that pass only variables instead of float literals, field names shared by classes with different types, and list or bool fields are unsupported.
+
+**再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust のリスト・bool フィールド、他言語の継承の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust list and bool fields, inheritance in other languages.
+
