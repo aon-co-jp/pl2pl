@@ -417,14 +417,36 @@ fn expand_defers(src: &str) -> String {
         let mut defers: Vec<String> = Vec::new();
         let mut body: Vec<String> = Vec::new();
         let mut d = 1i32;
-        for l in &lines[i + 1..end] {
+        let mut k = i + 1;
+        while k < end {
+            let l = lines[k];
             let tl = l.trim();
             if d == 1 && tl.starts_with("defer ") && !tl.contains('{') {
                 defers.push(format!("\t{}", tl.trim_start_matches("defer ").trim()));
+                k += 1;
+                continue;
+            }
+            // `defer func() { .. }()`(複数行)は、本体を `if true { .. }` のブロックにして最後へ
+            if d == 1 && tl == "defer func() {" {
+                let mut depth = 1i32;
+                let mut j = k + 1;
+                let mut blk = vec!["\tif true {".to_string()];
+                while j < end {
+                    depth += lines[j].matches('{').count() as i32 - lines[j].matches('}').count() as i32;
+                    if depth == 0 {
+                        break;
+                    }
+                    blk.push(lines[j].to_string());
+                    j += 1;
+                }
+                blk.push("\t}".to_string());
+                defers.push(blk.join("\n"));
+                k = j + 1;
                 continue;
             }
             d += l.matches('{').count() as i32 - l.matches('}').count() as i32;
             body.push(l.to_string());
+            k += 1;
         }
         out.push(lines[i].to_string());
         if defers.is_empty() {
@@ -1460,5 +1482,19 @@ mod closure_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("let mut add = |n: i64| -> i64 {") && s.contains("};"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod defer_func_tests {
+    use super::*;
+    #[test]
+    fn defer_func_literal_runs_at_end() {
+        let src = "package main\nimport \"fmt\"\nfunc main() {\n\tdefer func() {\n\t\tfmt.Println(\"bye\")\n\t}()\n\tfmt.Println(\"body\")\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.find("\"body\"").unwrap() < s.find("\"bye\"").unwrap(), "{s}");
     }
 }
