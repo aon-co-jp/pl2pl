@@ -340,6 +340,28 @@ fn linq(e: &str) -> String {
 fn expr(e: &str) -> String {
     let mut e = linq(e);
     e = e.replace("Console.ReadLine()", "__read_line().unwrap_or_default()");
+    // Convert.ToInt32 / ToDouble / ToString(文字列は解析、小数は偶数丸め、それ以外は変換)
+    let conv = Regex::new(r"\bConvert\.(ToInt32|ToInt64|ToDouble|ToString)\(((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*)\)").unwrap();
+    for _ in 0..3 {
+        e = conv
+            .replace_all(&e, |m: &regex::Captures| {
+                let a = m[2].trim();
+                let is_s = a.starts_with('"') || a.contains("__read_line") || is_str(a);
+                let is_f = FLOATS.with(|f| f.borrow().iter().any(|x| x == a)) || a.contains('.') && a.chars().all(|c| c.is_ascii_digit() || c == '.');
+                match (&m[1], is_s, is_f) {
+                    ("ToInt32", true, _) => format!("({a}).trim().parse::<i32>().unwrap()"),
+                    ("ToInt64", true, _) => format!("({a}).trim().parse::<i64>().unwrap()"),
+                    ("ToDouble", true, _) => format!("({a}).trim().parse::<f64>().unwrap()"),
+                    ("ToInt32", false, true) => format!("(({a}).round_ties_even() as i32)"),
+                    ("ToInt64", false, true) => format!("(({a}).round_ties_even() as i64)"),
+                    ("ToInt32", false, false) => format!("(({a}) as i32)"),
+                    ("ToInt64", false, false) => format!("(({a}) as i64)"),
+                    ("ToDouble", false, _) => format!("(({a}) as f64)"),
+                    _ => format!("({a}).to_string()"),
+                }
+            })
+            .into_owned();
+    }
     for (ty_name, rust) in [("int", "i32"), ("long", "i64"), ("double", "f64"), ("float", "f32")] {
         let r = Regex::new(&format!(r"\b{ty_name}\.Parse\(((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*)\)")).unwrap();
         for _ in 0..3 {
@@ -2033,5 +2055,19 @@ mod tryparse_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("if let Ok(n) = (s).trim().parse::<i32>() {"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod convert_class_tests {
+    use super::*;
+    #[test]
+    fn convert_to_numbers() {
+        let src = "using System;\nclass Program {\n    static void Main() {\n        string s = \"41\";\n        int a = Convert.ToInt32(s);\n        double d = 2.5;\n        int b = Convert.ToInt32(d);\n        double c = Convert.ToDouble(\"1.5\");\n        Console.WriteLine(a + b);\n        Console.WriteLine(c);\n    }\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "p.cs", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("(s).trim().parse::<i32>().unwrap()") && s.contains("round_ties_even() as i32") && s.contains("(\"1.5\").trim().parse::<f64>().unwrap()"), "{s}");
     }
 }
