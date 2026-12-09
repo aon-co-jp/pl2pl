@@ -6347,3 +6347,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の基底型経由のフィールド参照(トレイトにゲッターを足す)、js2rust のジェネレーター(状態機械に変換、まず `function*` + `yield` の単純形)。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: field access through base-typed variables (add getters to the trait) and js2rust generators (state machine, simple `function*` + `yield` first).
 
+
+## 2026-12-09 js2rust: ジェネレーター(function*)と配列を返す関数
+
+**日本語**: JavaScript の `function* g() { yield a; }` を、`yield` の値を `Vec<f64>` に集めて返す関数にする(`yield e;` → `__y.push(e);`)。あわせて、ローカルの配列(`const out = []`)を `return` する普通の関数も `-> Vec<f64>` で変換できるようにし、`const r = g(..)` と `for (const x of g(..))` を扱う。実測: RNode.js と出力一致(`22`)、試験243件成功(回帰試験1件追加)。制限: 遅延評価ではなく先に全部集めるので、無限のジェネレーター・`yield` の戻り値の利用・`yield*`・副作用の実行順(`yield` と消費側の交互実行)は未対応・不一致になる。
+
+**English**: js2rust turns `function* g() { yield a; }` into a function that collects the yielded values into a `Vec<f64>` (`yield e;` becomes `__y.push(e);`). Ordinary functions that `return` a local array (`const out = []`) now convert with `-> Vec<f64>` too, and `const r = g(..)` and `for (const x of g(..))` are handled. Verified against RNode.js (`22`); 243 tests pass (one regression test added). Limits: values are collected eagerly rather than lazily, so infinite generators, using the value of `yield`, `yield*` and the interleaving of side effects between the generator and its consumer are unsupported or differ.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の基底型経由のフィールド参照(トレイトにゲッターを足す)、js2rust の `[...g()]` と配列を返す関数の引数渡し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: C# field access through base-typed variables (getters in the trait), js2rust `[...g()]` and passing returned arrays.
+
