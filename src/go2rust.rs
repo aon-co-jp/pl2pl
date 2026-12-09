@@ -890,9 +890,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
         }
         if let Some(c) = for3.captures(l) {
-            out.push_str(&format!("{{ let mut {} = {}; while {} {{\n", &c[1], expr(&c[2]), expr(&c[3])));
+            // 更新を条件の評価の側に入れて、`continue` でも更新が飛ばないようにする
             let op = if &c[5] == "++" { "+=" } else { "-=" };
-            stack.push(format!("{} {op} 1;\n}} ", &c[4]));
+            out.push_str(&format!("{{ let mut {} = {}; let mut __first = true; while {{ if !__first {{ {} {op} 1; }} __first = false; {} }} {{\n", &c[1], expr(&c[2]), &c[4], expr(&c[3])));
+            stack.push("} ".to_string());
             continue;
         }
         if Regex::new(r"^for\s+(\w+)\.Scan\(\)\s*\{$").unwrap().captures(l).is_some_and(|c| SCANNERS.with(|s| s.borrow().iter().any(|x| x == &c[1]))) {
@@ -1337,7 +1338,7 @@ mod tests {
         assert!(rep.is_empty(), "{rep:?}");
         let s = &o[0].1;
         assert!(s.contains("fn f(a: i64, b: i64) -> i64 {"));
-        assert!(s.contains("while (i < 3)") || s.contains("while i < 3"));
+        assert!(s.contains("i < 3 }") || s.contains("(i < 3) }"), "{s}");
         assert!(s.contains("println!(\"{}\", f(x, 2));"));
     }
 

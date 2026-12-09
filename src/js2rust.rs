@@ -1160,8 +1160,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         if let Some(c) = for3.captures(l) {
             let op = if &c[5] == "++" { "+=" } else { "-=" };
-            out.push_str(&format!("{{ let mut {}: f64 = {}; while {} {{\n", &c[1], expr(&c[2]), expr(&c[3])));
-            stack.push(format!("{} {op} 1.0;\n}} ", &c[4]));
+            out.push_str(&format!("{{ let mut {}: f64 = {}; let mut __first = true; while {{ if !__first {{ {} {op} 1.0; }} __first = false; {} }} {{\n", &c[1], expr(&c[2]), &c[4], expr(&c[3])));
+            stack.push("} ".to_string());
             continue;
         }
         if let Some(r) = l.strip_prefix("while") {
@@ -1441,7 +1441,7 @@ mod tests {
         let s = &o[0].1;
         assert!(s.contains("fn add(a: f64, b: f64) -> f64 {"));
         assert!(s.contains("let mut x: f64 = add(1.0, 2.0);"));
-        assert!(s.contains("while i < 3.0 {"));
+        assert!(s.contains("i < 3.0 } {"), "{s}");
         assert!(s.contains("println!(\"x={} y={}\", x, x * 2.0);"));
         assert!(s.contains("fn main() {"));
     }
@@ -1465,7 +1465,7 @@ mod array_tests {
         assert!(rep.is_empty(), "{rep:?}");
         let s = &o[0].1;
         assert!(s.contains("fn sum(xs: &[f64]) -> f64 {"));
-        assert!(s.contains("while i < (xs.len() as f64) {"));
+        assert!(s.contains("i < (xs.len() as f64) } {"), "{s}");
         assert!(s.contains("t += xs[(i) as usize];"));
         assert!(s.contains("let mut a: Vec<f64> = vec![1.0, 2.0];"));
         assert!(s.contains("a.push(3.0);"));
@@ -1795,5 +1795,14 @@ mod async_tests {
         let mut rep2 = Vec::new();
         let _ = convert("async function f() { return new Promise(r => r(1)); }\n", "s.js", &mut rep2);
         assert!(rep2.iter().any(|r| r.contains("Promise")), "{rep2:?}");
+    }
+
+    #[test]
+    fn continue_in_for_still_advances() {
+        let src = "let t = 0;\nfor (let i = 0; i < 6; i++) {\n  if (i % 2 === 0) {\n    continue;\n  }\n  t += i;\n}\nconsole.log(t);\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "c.js", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("if !__first { i += 1.0; }"), "{s}");
     }
 }
