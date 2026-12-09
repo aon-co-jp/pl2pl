@@ -1472,7 +1472,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = listdecl.captures(l).filter(|c| IFACES.with(|k| k.borrow().iter().any(|n| n == &c[3]))) {
             DYNLISTS.with(|d| d.borrow_mut().push(c[2].to_string()));
             note_vec(&c[2]);
-            out.push_str(&format!("let mut {}: Vec<Box<dyn {}>> = Vec::new();\n", &c[2], &c[3]));
+            match c.get(4) {
+                Some(items) => {
+                    let v: Vec<String> = split_args(items.as_str()).iter().map(|x| format!("Box::new({})", expr(x))).collect();
+                    out.push_str(&format!("let mut {}: Vec<Box<dyn {}>> = vec![{}];\n", &c[2], &c[3], v.join(", ")));
+                }
+                None => out.push_str(&format!("let mut {}: Vec<Box<dyn {}>> = Vec::new();\n", &c[2], &c[3])),
+            }
             continue;
         }
         if let Some(c) = listdecl.captures(l) {
@@ -1907,6 +1913,9 @@ mod dyn_list_tests {
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
+        let src2 = src.replace("new List<IShape>();", "new List<IShape> { new Sq(1), new Sq(2) };");
+        let out2 = convert(&src2, "p.cs", &mut Vec::new());
+        assert!(out2[0].1.contains("vec![Box::new(Sq::new(1.0)), Box::new(Sq::new(2.0))]"), "{}", out2[0].1);
         assert!(s.contains("Vec<Box<dyn IShape>>") && s.contains("shapes.push(Box::new(Sq::new(3.0)));") && s.contains("for s in shapes.iter() {") && s.contains("let mut total: f64 = 0.0;"), "{s}");
     }
 }
