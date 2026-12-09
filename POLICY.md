@@ -6235,3 +6235,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は js2rust のジェネレーター、C# の基底クラス型の戻り値・フィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: js2rust generators, C# base-class return types and fields.
 
+
+## 2026-12-09 pl2pl 依存の更新(Cargo.lock のみ)
+
+**日本語**: `cargo update`(互換範囲)で serde 系 1.0.230(旧 1.0.229 は yanked)・ureq 3.6.0 などを更新し、`cargo audit` の yanked 警告が消えた(serde_json は 1.0.157 のまま)。`cargo test --locked` 241件成功。ソースの変更なし。
+
+**English**: `cargo update` (compatible range) moved the serde family to 1.0.230 (1.0.229 was yanked) and ureq to 3.6.0, clearing the yanked warning in `cargo audit` (serde_json stays at 1.0.157). `cargo test --locked`: 241 pass. No source changes.
+
