@@ -6142,3 +6142,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust converts `n, err := strconv.Atoi(s)` to a `match s.parse::<i64>()` returning `(v, None)` or `(0, Some(msg))`, `strconv.Itoa(x)` to `(x).to_string()`, `var sb strings.Builder` to `let mut sb = String::new();` (`WriteString` to `push_str`, `String()` to `clone()`, `Len()`), and the built-in `min`/`max` to `std::cmp::min`/`max`. Verified against `go run` (`43 2|xxx|3 7`); 230 tests pass (one regression test added). Limits: the `Atoi` error text differs from Go's (printing `err` shows the difference); `strconv.ParseFloat`, `Quote`, `bufio` and `os.Args` are unsupported; `min`/`max` work for integers of one type only (floats need `f64::min`).
 
+
+## 2026-12-09 go2rust: strconv.ParseFloat と float 変数の整数リテラル
+
+**日本語**: Go の `f, err := strconv.ParseFloat(s, 64)` を `match s.parse::<f64>()`(成功なら `(v, None)`、失敗なら `(0.0, Some(msg))`)に変換し、`f` を float64 の変数として覚えて、`f*2` の整数リテラルを `f*2.0` にする(Go の型なし定数の挙動)。以前は `f64 * {integer}` の型エラーだった。実測: `go run` と出力一致(`5 0 true`)、試験231件成功(回帰試験1件追加)。制限: 小数と見なす変数は `ParseFloat` の結果だけ(`var x float64` や `x := 1.5` からの登録は未対応)、`ParseFloat` の第2引数は 64 だけ、エラーメッセージは Go と文言が違う。
+
+**English**: go2rust converts `f, err := strconv.ParseFloat(s, 64)` to a `match s.parse::<f64>()` giving `(v, None)` or `(0.0, Some(msg))`, remembers `f` as a float64 variable and turns integer literals next to it into floats (`f*2` becomes `f*2.0`, matching Go's untyped constants). Before, `f64 * {integer}` was a type error. Verified against `go run` (`5 0 true`); 231 tests pass (one regression test added). Limits: only `ParseFloat` results are tracked as floats (`var x float64` and `x := 1.5` are not registered yet), only bit size 64 is handled, and the error text differs from Go's.
+
