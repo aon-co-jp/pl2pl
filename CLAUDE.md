@@ -6497,3 +6497,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は js2rust の `[...g()]`、C# の `a.Legs += 1`(複合代入)と基底型の `List` 要素のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: js2rust `[...g()]`, C# compound assignment through base-typed variables and fields of base-typed list elements.
 
+
+## 2026-12-09 cs2rust: 基底型の変数への複合代入(`a.Legs += 3`)
+
+**日本語**: 基底型の変数への `a.Legs += expr;`(`+= -= *= /= %=`)を `a.Set_Legs(a.Get_Legs() + (expr));` に変換する。実測: `dotnet run`(net10.0)と出力一致(`(4+2+3)*2` で `18`)、試験245件成功(既存の回帰試験に確認を追加)。制限: `a.Legs++`、基底型の `List` の要素のフィールドは未対応。
+
+**English**: Compound assignments through a base-typed variable (`a.Legs += expr;` with `+= -= *= /= %=`) become `a.Set_Legs(a.Get_Legs() + (expr));`. Verified against `dotnet run` (net10.0): `18` for `(4+2+3)*2`; 245 tests pass (extra check added to the existing regression test). Limits: `a.Legs++` and fields of base-typed `List` elements are unsupported.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は js2rust の `[...g()]`、C# の `a.Legs++` と基底型の `List` 要素のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: js2rust `[...g()]`, C# `a.Legs++` and fields of base-typed list elements.
+
