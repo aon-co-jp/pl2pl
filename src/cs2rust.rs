@@ -1342,6 +1342,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     out.push_str("}));\n");
                     TRY_OPEN.with(|t| *t.borrow_mut() = true);
                 }
+                Some(p) if p == "\u{2}loop" => {
+                    out.push_str("}\n");
+                }
                 Some(p) if p == "\u{1}catch" => {
                     out.push_str("}\n");
                 }
@@ -1435,24 +1438,24 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             ));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\.(Keys|Values)\s*\)$").unwrap().captures(head).filter(|c| is_dict(&c[2])) {
             let m = if &c[3] == "Keys" { "keys" } else { "values" };
-            header = Some((format!("for {} in {}.{m}().cloned() {{\n", &c[1], &c[2]), String::new()));
+            header = Some((format!("for {} in {}.{m}().cloned() {{\n", &c[1], &c[2]), "\u{2}loop".to_string()));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*\w+\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head).filter(|c| DYNLISTS.with(|d| d.borrow().iter().any(|x| x == &c[2]))) {
-            header = Some((format!("for {} in {}.iter() {{\n", &c[1], &c[2]), String::new()));
+            header = Some((format!("for {} in {}.iter() {{\n", &c[1], &c[2]), "\u{2}loop".to_string()));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head) {
             if is_dict(&c[2]) {
-                header = Some((format!("for {} in {}.iter().map(|(a, b)| (a.clone(), b.clone())) {{\n", &c[1], &c[2]), String::new()));
+                header = Some((format!("for {} in {}.iter().map(|(a, b)| (a.clone(), b.clone())) {{\n", &c[1], &c[2]), "\u{2}loop".to_string()));
             } else {
-                header = Some((format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]), String::new()));
+                header = Some((format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]), "\u{2}loop".to_string()));
             }
         } else if let Some(r) = head.strip_prefix("switch") {
             header = Some((format!("match {} {{\n", expr(strip_one_paren(r.trim()))), "\u{1}switch".to_string()));
         } else if head == "do" {
-            header = Some(("loop {\n".to_string(), String::new()));
+            header = Some(("loop {\n".to_string(), "\u{2}loop".to_string()));
         } else if let Some(c) = Regex::new(r"^while\s*\(\s*\(\s*(\w+)\s*=\s*Console\.ReadLine\(\)\s*\)\s*!=\s*null\s*\)$").unwrap().captures(head) {
-            header = Some((format!("while let Some({}) = __read_line() {{\n", &c[1]), String::new()));
+            header = Some((format!("while let Some({}) = __read_line() {{\n", &c[1]), "\u{2}loop".to_string()));
         } else if let Some(r) = head.strip_prefix("while") {
             let cond = strip_one_paren(r.trim());
-            header = Some((format!("while {} {{\n", expr(cond)), String::new()));
+            header = Some((format!("while {} {{\n", expr(cond)), "\u{2}loop".to_string()));
         } else if let Some(c) = Regex::new(r"^if\s*\(\s*(int|long|double|float)\.TryParse\((.+?),\s*out\s+(?:int|long|double|float)\s+(\w+)\s*\)\s*\)$").unwrap().captures(head) {
             let rust = match &c[1] { "int" => "i32", "long" => "i64", "float" => "f32", _ => "f64" };
             if matches!(&c[1], "double" | "float") {
@@ -1461,6 +1464,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 note_int(&c[3]);
             }
             header = Some((format!("if let Ok({}) = ({}).trim().parse::<{rust}>() {{\n", &c[3], expr(&c[2])), String::new()));
+        } else if let Some(c) = Regex::new(r"^if\s*\(\s*!\s*(int|long|double|float)\.TryParse\((.+?),\s*out\s+(?:int|long|double|float)\s+(\w+)\s*\)\s*\)$").unwrap().captures(head) {
+            let rust = match &c[1] { "int" => "i32", "long" => "i64", "float" => "f32", _ => "f64" };
+            if matches!(&c[1], "double" | "float") {
+                note_float(&c[3]);
+            } else {
+                note_int(&c[3]);
+            }
+            let zero = if rust.starts_with('f') { "0.0" } else { "0" };
+            out.push_str(&format!("let mut {}: {rust} = {zero};\n", &c[3]));
+            header = Some((format!("if !(match ({}).trim().parse::<{rust}>() {{ Ok(__v) => {{ {} = __v; true }} Err(_) => false }}) {{\n", expr(&c[2]), &c[3]), String::new()));
         } else if let Some(r) = head.strip_prefix("if") {
             if r.starts_with(' ') || r.starts_with('(') {
                 let cond = strip_one_paren(r.trim());
@@ -1680,8 +1693,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        if l == "break;" || l == "continue;" {
-            out.push_str(&format!("{l}\n"));
+        if l == "continue;" {
+            // for → while 変換ではカウンターの更新が飛ばないよう、continue の前に更新を入れる
+            let inner = stack.iter().rev().find(|p| p.as_str() == "\u{2}loop" || p.ends_with("1;\n} "));
+            match inner {
+                Some(p) if p != "\u{2}loop" => out.push_str(&format!("{{ {} continue; }}\n", p.trim_end_matches("} ").trim_end())),
+                _ => out.push_str("continue;\n"),
+            }
+            continue;
+        }
+        if l == "break;" {
+            out.push_str("break;\n");
             continue;
         }
         if let Some(c) = assign.captures(l) {
@@ -2073,5 +2095,15 @@ mod convert_class_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("(s).trim().parse::<i32>().unwrap()") && s.contains("round_ties_even() as i32") && s.contains("(\"1.5\").trim().parse::<f64>().unwrap()"), "{s}");
+    }
+
+    #[test]
+    fn negated_tryparse_and_continue_in_for() {
+        let src = "using System;\nclass P\n{\n    static void Main()\n    {\n        for (int i = 0; i < 3; i++)\n        {\n            if (!int.TryParse(\"x\", out int n))\n            {\n                continue;\n            }\n            Console.WriteLine(n);\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "t.cs", &mut rep);
+        let s = &out[0].1;
+        assert!(s.contains("{ i += 1; continue; }"), "{s}");
+        assert!(s.contains("let mut n: i32 = 0;") && s.contains("if !(match"), "{s}");
     }
 }
