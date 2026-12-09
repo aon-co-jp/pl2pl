@@ -6182,3 +6182,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust now handles one-line `defer` statements directly in a function body by moving them to the end of the function in reverse order (just before a final `return`). Before, `defer` became a TODO and never ran. Verified against `go run` (`working 4|cleanup 2|cleanup 1|8|main done`); 223 tests pass (one regression test added). Limits: defers do not run on early `return` or panic (an approximation); multi-line forms such as `defer func() { .. }()` and defers inside loops or `if` stay TODO; named results modified by a defer are unsupported.
 
+
+## 2026-12-09 go2rust: スライスを返す関数
+
+**日本語**: Go の `func squares(n int) []int` を `fn squares(n: i64) -> Vec<i64>` に変換し、`s := squares(4)` の `s` をスライスとして扱い(表示 `[1 4 9 16]`・`len(s)`・`sum(&s)`)、`sum(squares(3))` のように結果を直接スライス引数へ渡す場合は `&` を付ける。以前は戻り値の型 `[]int` を解釈できず、関数全体が対応外になって波括弧が崩れていた。実測: `go run` と出力一致(`[1 4 9 16] 4 30|14`)、試験224件成功(回帰試験1件追加)。制限: 戻り値は int・float64・bool のスライスだけ(文字列のスライスは未対応)、複数戻り値の中のスライスも未対応。
+
+**English**: go2rust converts `func squares(n int) []int` to `fn squares(n: i64) -> Vec<i64>`, treats `s := squares(4)` as a slice (printing `[1 4 9 16]`, `len(s)`, `sum(&s)`) and adds `&` when a call result is passed straight into a slice parameter, as in `sum(squares(3))`. Before, the return type `[]int` was not understood, the whole function became unsupported and the braces broke. Verified against `go run` (`[1 4 9 16] 4 30|14`); 224 tests pass (one regression test added). Limits: only slices of int, float64 and bool are returned (string slices are unsupported), and slices inside multiple return values are unsupported.
+
