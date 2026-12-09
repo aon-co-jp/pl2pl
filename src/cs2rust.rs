@@ -900,6 +900,39 @@ fn split_args_semi(body: &str) -> Vec<String> {
     crate::js2rust::split_args(body, ';').into_iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
 }
 
+/// 基底クラス型の変数・引数・リスト(`Shape x`・`List<Shape>`)が使われているとき、基底クラスの `virtual` メソッドから
+/// インターフェース `IShape` を作り、基底クラスと派生クラスにそれを実装させ、型の使用箇所を `IShape` に置き換える。
+/// (継承は別に平坦化されているので、ここでは平坦化後のソース `flat` を書き換える。)
+fn interfaceize_bases(pre: &str, flat: &str) -> String {
+    let derived = Regex::new(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*:\s*(\w+)\s*\{?\s*$").unwrap();
+    let virt = Regex::new(r"(?m)^\s*public\s+(?:virtual|abstract)\s+(\w+)\s+(\w+)\(([^()]*)\)").unwrap();
+    let mut out = flat.to_string();
+    let mut bases: Vec<String> = derived.captures_iter(pre).map(|c| c[2].to_string()).collect();
+    bases.sort();
+    bases.dedup();
+    for b in bases {
+        // 基底クラスの本体(次の `class` の手前まで)から virtual のシグネチャを集める
+        let Some(start) = Regex::new(&format!(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{}\b", regex::escape(&b))).unwrap().find(pre).map(|m| m.start()) else { continue };
+        let body_end = Regex::new(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+\w+").unwrap().find_at(pre, start + 6).map(|m| m.start()).unwrap_or(pre.len());
+        let sigs: Vec<String> = virt.captures_iter(&pre[start..body_end]).map(|c| format!("    {} {}({});", &c[1], &c[2], &c[3])).collect();
+        let used = Regex::new(&format!(r"List<{b}>|\(\s*{b}\s+\w+|,\s*{b}\s+\w+|^\s*{b}\s+\w+\s*=|foreach\s*\(\s*{b}\s+", b = regex::escape(&b))).unwrap();
+        if sigs.is_empty() || !used.is_match(&out) {
+            continue;
+        }
+        let iname = format!("I{b}");
+        let mut family: Vec<String> = derived.captures_iter(pre).filter(|c| c[2] == b).map(|c| c[1].to_string()).collect();
+        family.push(b.clone());
+        for cn in &family {
+            let head = Regex::new(&format!(r"(?m)^(\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{})([ \t]*\{{?)[ \t]*$", regex::escape(cn))).unwrap();
+            out = head.replace(&out, format!("${{1}} : {iname}${{2}}").as_str()).into_owned();
+        }
+        out = Regex::new(&format!(r"\bList<{}>", regex::escape(&b))).unwrap().replace_all(&out, format!("List<{iname}>").as_str()).into_owned();
+        out = Regex::new(&format!(r"(\(\s*|,\s*|foreach\s*\(\s*|(?m)^\s*){}(\s+\w+)", regex::escape(&b))).unwrap().replace_all(&out, format!("${{1}}{iname}${{2}}").as_str()).into_owned();
+        out = format!("{out}\ninterface {iname} {{\n{}\n}}\n", sigs.join("\n"));
+    }
+    out
+}
+
 /// 継承(`class D : B`)を、基底クラスのメンバーを派生クラスへ写して平らにする(`virtual`/`override` は外す)。
 /// 型を基底として扱う多態(`Animal a = new Dog()`)には対応しない。
 fn flatten_inheritance(src: &str) -> String {
@@ -1086,6 +1119,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
     let pre = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(src));
     let expanded = expand_one_line_members(&flatten_inheritance(&pre));
+    let expanded = interfaceize_bases(&pre, &expanded);
     if std::env::var("PL2PL_DEBUG_FLAT").is_ok() {
         eprintln!("--- pre ---\n{pre}\n--- flat ---\n{expanded}");
     }
@@ -1917,5 +1951,19 @@ mod dyn_list_tests {
         let out2 = convert(&src2, "p.cs", &mut Vec::new());
         assert!(out2[0].1.contains("vec![Box::new(Sq::new(1.0)), Box::new(Sq::new(2.0))]"), "{}", out2[0].1);
         assert!(s.contains("Vec<Box<dyn IShape>>") && s.contains("shapes.push(Box::new(Sq::new(3.0)));") && s.contains("for s in shapes.iter() {") && s.contains("let mut total: f64 = 0.0;"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod base_class_poly_tests {
+    use super::*;
+    #[test]
+    fn base_class_lists_and_parameters_become_interfaces() {
+        let src = "using System;\nusing System.Collections.Generic;\nclass Shape {\n    public virtual double Area() { return 0; }\n}\nclass Sq : Shape {\n    double s;\n    public Sq(double s) { this.s = s; }\n    public override double Area() { return s * s; }\n}\nclass Program {\n    static void Show(Shape x) {\n        Console.WriteLine(x.Area());\n    }\n    static void Main() {\n        List<Shape> shapes = new List<Shape>();\n        shapes.Add(new Sq(3));\n        foreach (Shape s in shapes) {\n            Show(s);\n        }\n    }\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "p.cs", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("trait IShape") && s.contains("Vec<Box<dyn IShape>>") && s.contains("x: &dyn IShape") && s.contains("impl IShape for Sq"), "{s}");
     }
 }
