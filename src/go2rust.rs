@@ -806,6 +806,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
         }
+        if let Some(c) = Regex::new(r"^(\w+)\s*:=\s*func\(([^()]*)\)\s*(\w*)\s*\{$").unwrap().captures(l) {
+            let ps: Option<Vec<String>> = split_args(&c[2]).iter().map(|x| { let q: Vec<&str> = x.split_whitespace().collect(); (q.len() == 2).then(|| ty(q[1])).flatten().map(|t| format!("{}: {t}", q[0])) }).collect();
+            let r = if c[3].is_empty() { Some(String::new()) } else { ty(&c[3]).map(|y| format!(" -> {}", if y == "&str" { "String" } else { y })) };
+            if let (Some(ps), Some(r)) = (ps, r) {
+                out.push_str(&format!("let mut {} = |{}|{r} {{\n", &c[1], ps.join(", ")));
+                stack.push("\u{4}closure".to_string());
+                continue;
+            }
+        }
         if let Some(c) = for3.captures(l) {
             out.push_str(&format!("{{ let mut {} = {}; while {} {{\n", &c[1], expr(&c[2]), expr(&c[3])));
             let op = if &c[5] == "++" { "+=" } else { "-=" };
@@ -923,6 +932,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let post = stack.pop().unwrap_or_default();
             if post == "\u{1}impl" {
                 out.push_str("}\n}\n");
+            } else if post == "\u{4}closure" {
+                out.push_str("};\n");
             } else {
                 out.push_str(&post);
                 out.push_str("}\n");
@@ -1435,5 +1446,19 @@ mod ret_slice_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn squares(n: i64) -> Vec<i64>") && (s.contains("sum(&squares(3))") || s.contains("sum(&mut squares(3))")) && s.contains("sum(&s)"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod closure_tests {
+    use super::*;
+    #[test]
+    fn multi_line_closures() {
+        let src = "package main\nimport \"fmt\"\nfunc main() {\n\tcount := 0\n\tadd := func(n int) int {\n\t\tcount += n\n\t\treturn count\n\t}\n\tadd(2)\n\tfmt.Println(add(5))\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("let mut add = |n: i64| -> i64 {") && s.contains("};"), "{s}");
     }
 }
