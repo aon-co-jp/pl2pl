@@ -6322,3 +6322,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: In go2rust and js2rust, C-style `for` loops emitted as `while` skipped the counter update on `continue` and looped forever (found during patrol). The update now lives in the condition (`while { if !__first { i += 1; } __first = false; i < n } { ... }`), so `continue` always advances and loops nested inside are unaffected. Verified against Go (`go run`) and JavaScript (RNode.js): both print `9`; 240 tests pass (one regression test added, three expectations updated). cs2rust was fixed earlier by emitting the update before `continue`.
 
+
+## 2026-12-09 go2rust: bufio.NewReader / ReadString
+
+**日本語**: Go の `r := bufio.NewReader(os.Stdin)` と `line, err := r.ReadString('\n')` を、標準入力の1行読み(改行を含む。`__read_line_nl`)に変換する。`err` は行が空のとき `Some("EOF")`。実測: `go run` と出力一致(`got: hello world 11`、`strings.TrimSpace` つき)、試験241件成功(回帰試験1件追加)。制限: 区切りは `'\n'` のみ、`ReadRune` などは未対応、最終行に改行がない場合の EOF エラーは Go と違う(入力があれば `err` は `None`)。
+
+**English**: go2rust converts `r := bufio.NewReader(os.Stdin)` and `line, err := r.ReadString('\n')` to a one-line stdin read that keeps the newline (`__read_line_nl`); `err` is `Some("EOF")` only when the line is empty. Verified against `go run` (`got: hello world 11` with `strings.TrimSpace`); 241 tests pass (one regression test added). Limits: only the `'\n'` delimiter, `ReadRune` and others unsupported, and the EOF error for a last line without a newline differs from Go (`err` stays `None` when there is input).
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は js2rust のジェネレーター、C# の基底クラス型の戻り値・フィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: js2rust generators, C# base-class return types and fields.
+
