@@ -244,6 +244,83 @@ fn strip_hints(src: &str) -> String {
         SPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), sl));
         FPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), fl));
     }
+    // 注釈がなくても、`Class("文字列")` の呼び出しで文字列リテラルを渡している `__init__` の引数は str とみなす
+    {
+        let (clsr, initr) = (Regex::new(r"^class\s+(\w+)").unwrap(), Regex::new(r"^\s+def\s+__init__\s*\(([^()]*)\)").unwrap());
+        let mut cur = String::new();
+        let mut inits: Vec<(String, Vec<String>)> = vec![];
+        for l in src.lines() {
+            if let Some(c) = clsr.captures(l) {
+                cur = c[1].to_string();
+            }
+            if let Some(c) = initr.captures(l) {
+                let names: Vec<String> = c[1].split(',').map(|p| p.split([':', '=']).next().unwrap_or("").trim().to_string()).filter(|p| !p.is_empty() && p != "self").collect();
+                inits.push((cur.clone(), names));
+            }
+        }
+        for (cn, names) in inits {
+            let key = format!("__init__:{}", names.join(","));
+            for c in Regex::new(&format!(r"\b{}\(([^()]*)\)", regex::escape(&cn))).unwrap().captures_iter(src) {
+                for (k, a) in split_args(&c[1]).iter().enumerate() {
+                    let a = a.trim();
+                    let quoted = a.len() >= 2 && ((a.starts_with('"') && a.ends_with('"')) || (a.starts_with('\'') && a.ends_with('\'')));
+                    if quoted {
+                        SPARAMS.with(|m| {
+                            let mut m = m.borrow_mut();
+                            let v = m.entry(key.clone()).or_default();
+                            if v.len() <= k {
+                                v.resize(k + 1, false);
+                            }
+                            v[k] = true;
+                        });
+                    }
+                }
+            }
+        }
+    }
+        // `super().__init__(name, 4)` へ str の引数をそのまま渡しているときは、親の `__init__` の対応する引数も str とみなす
+        {
+            let parents: Vec<(String, String)> = Regex::new(r"(?m)^class\s+(\w+)\s*\(\s*(\w+)\s*\)").unwrap().captures_iter(src).map(|c| (c[1].to_string(), c[2].to_string())).collect();
+            let init_names = |cn: &str| -> Option<Vec<String>> {
+                let mut cur = String::new();
+                for l in src.lines() {
+                    if let Some(c) = Regex::new(r"^class\s+(\w+)").unwrap().captures(l) {
+                        cur = c[1].to_string();
+                    }
+                    if cur == cn {
+                        if let Some(c) = Regex::new(r"^\s+def\s+__init__\s*\(([^()]*)\)").unwrap().captures(l) {
+                            return Some(c[1].split(',').map(|p| p.split([':', '=']).next().unwrap_or("").trim().to_string()).filter(|p| !p.is_empty() && p != "self").collect());
+                        }
+                    }
+                }
+                None
+            };
+            for (child, parent) in parents {
+                let (Some(cn), Some(pn)) = (init_names(&child), init_names(&parent)) else { continue };
+                let (ck, pk) = (format!("__init__:{}", cn.join(",")), format!("__init__:{}", pn.join(",")));
+                let mut in_child = false;
+                for l in src.lines() {
+                    if let Some(c) = Regex::new(r"^class\s+(\w+)").unwrap().captures(l) {
+                        in_child = c[1] == child;
+                    }
+                    let Some(s) = Regex::new(r"super\(\)\.__init__\((.*)\)").unwrap().captures(l).filter(|_| in_child) else { continue };
+                    for (k, a) in split_args(&s[1]).iter().enumerate() {
+                        let Some(ci) = cn.iter().position(|n| n == a.trim()) else { continue };
+                        let is_s = SPARAMS.with(|m| m.borrow().get(&ck).and_then(|v| v.get(ci).copied()).unwrap_or(false));
+                        if is_s {
+                            SPARAMS.with(|m| {
+                                let mut m = m.borrow_mut();
+                                let v = m.entry(pk.clone()).or_default();
+                                if v.len() <= k {
+                                    v.resize(k + 1, false);
+                                }
+                                v[k] = true;
+                            });
+                        }
+                    }
+                }
+            }
+        }
     let def = Regex::new(r"(?m)^([ \t]*def[ \t]+\w+[ \t]*\()([^()\n]*)\)[ \t]*(?:->[^:\n]+)?:[ \t]*$").unwrap();
     let hint = Regex::new(r"^(\s*\w+)\s*:[^=]+?(\s*=.*)?$").unwrap();
     let mut out = def
@@ -254,6 +331,65 @@ fn strip_hints(src: &str) -> String {
         .into_owned();
     if Regex::new(r"(?m)^def[ \t]+main[ \t]*\(").unwrap().is_match(&out) {
         out = Regex::new(r"(?m)^([ \t]*(?:def[ \t]+)?)main\(").unwrap().replace_all(&out, "${1}py_main(").into_owned();
+    }
+    out
+}
+
+/// 単引用符の文字列リテラル `'abc'` を二重引用符 `"abc"` にそろえる(コメント・三連引用符・二重引用符の中は触らない)。
+fn single_to_double(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    for line in src.lines() {
+        let cs: Vec<char> = line.chars().collect();
+        let mut i = 0;
+        let mut in_d = false;
+        while i < cs.len() {
+            let c = cs[i];
+            if in_d {
+                out.push(c);
+                if c == '\\' && i + 1 < cs.len() { out.push(cs[i + 1]); i += 2; continue; }
+                if c == '"' { in_d = false; }
+                i += 1;
+                continue;
+            }
+            if c == '#' { out.extend(&cs[i..]); i = cs.len(); break; }
+            if c == '"' { in_d = true; out.push(c); i += 1; continue; }
+            if c == '\'' {
+                if i + 2 < cs.len() && cs[i + 1] == '\'' && cs[i + 2] == '\'' { out.extend(&cs[i..]); i = cs.len(); break; }
+                // 対応する閉じ引用符を探す
+                let mut j = i + 1;
+                let mut body = String::new();
+                let mut closed = false;
+                while j < cs.len() {
+                    if cs[j] == '\\' && j + 1 < cs.len() { body.push(cs[j]); body.push(cs[j + 1]); j += 2; continue; }
+                    if cs[j] == '\'' { closed = true; break; }
+                    if cs[j] == '"' { body.push_str("\\\""); } else { body.push(cs[j]); }
+                    j += 1;
+                }
+                if closed { out.push('"'); out.push_str(&body); out.push('"'); i = j + 1; continue; }
+            }
+            out.push(c);
+            i += 1;
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// `super().__init__(a, b)` を、親の `__init__` の本体(引数を実引数で置き換えたもの)に展開する。
+fn inline_super_init(indent: &str, args: &str, parent_init: &[String]) -> Vec<String> {
+    let Some(defl) = parent_init.first() else { return vec![] };
+    let Some(pc) = Regex::new(r"def\s+__init__\s*\(([^)]*)\)").unwrap().captures(defl) else { return vec![] };
+    let params: Vec<String> = pc[1].split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty() && x != "self").collect();
+    let actual: Vec<String> = args.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+    let mut out = vec![];
+    for l in &parent_init[1..] {
+        if l.trim().is_empty() || l.trim() == "pass" { continue; }
+        let mut s = l.trim_start().to_string();
+        for (k, p) in params.iter().enumerate() {
+            let Some(a) = actual.get(k) else { continue };
+            s = Regex::new(&format!(r"(^|[^\w.]){}\b", regex::escape(p))).unwrap().replace_all(&s, |m: &regex::Captures| format!("{}{}", &m[1], a)).into_owned();
+        }
+        out.push(format!("{indent}{s}"));
     }
     out
 }
@@ -294,7 +430,14 @@ fn flatten_inheritance(src: &str) -> String {
                         own.push((n, m));
                     }
                 }
-                out.extend(body.iter().filter(|l| l.trim() != "pass").map(|l| l.to_string()));
+                let parent_init = c.get(2).and_then(|p| methods.get(p.as_str())).and_then(|ms| ms.iter().find(|m| m.0 == "__init__")).map(|m| m.1.clone());
+                let superre = Regex::new(r"^(\s*)super\(\)\.__init__\((.*)\)\s*$").unwrap();
+                for l in body.iter().filter(|l| l.trim() != "pass") {
+                    match (superre.captures(l), &parent_init) {
+                        (Some(s), Some(pi)) => out.extend(inline_super_init(&s[1], &s[2], pi)),
+                        _ => out.push(l.to_string()),
+                    }
+                }
             }
             None => out.extend(lines[i..j].iter().map(|l| l.to_string())),
         }
@@ -305,7 +448,7 @@ fn flatten_inheritance(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let src_owned = escape_kw(&flatten_inheritance(&strip_hints(src)));
+    let src_owned = escape_kw(&flatten_inheritance(&single_to_double(&strip_hints(src))));
     let lines: Vec<&str> = src_owned.lines().collect();
     for c in [&LISTS, &FLISTS, &SLISTS, &DICTS, &OBJS, &NORET, &RETLIST, &LPARAMS] { c.with(|v| v.borrow_mut().clear()); }
     TRIES.with(|v| v.borrow_mut().clear());
@@ -982,4 +1125,19 @@ fn escape_kw(src: &str) -> String {
         out.push_str(comment);
         out
     }).collect::<Vec<_>>().join("\n")
+}
+
+#[cfg(test)]
+mod super_tests {
+    use super::*;
+
+    #[test]
+    fn super_init_inlined_and_single_quotes() {
+        let src = "class Animal:\n    def __init__(self, name, legs):\n        self.name = name\n        self.legs = legs\n\n    def speak(self):\n        return self.name + ' makes a sound'\n\n\nclass Dog(Animal):\n    def __init__(self, name):\n        super().__init__(name, 4)\n\n    def speak(self):\n        return self.name + ' barks'\n\n\na = Dog('Rex')\nprint(a.speak())\nprint(a.legs)\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "a.py", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("struct Dog { name: String, legs: i64 }") && s.contains("legs: 4 }"), "{s}");
+        assert!(s.contains("struct Animal { name: String, legs: i64 }"), "{s}");
+    }
 }
