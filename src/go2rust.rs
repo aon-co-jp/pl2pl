@@ -39,6 +39,11 @@ thread_local! {
 }
 
 thread_local! {
+    /// `sc := bufio.NewScanner(os.Stdin)` の変数名(`for sc.Scan()` を標準入力の行ループにする)。
+    static SCANNERS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
     /// float64 の局所変数の名前。`f * 2` の整数リテラルを小数にする(Go の型なし定数の挙動)。
     static FVARS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -324,6 +329,11 @@ fn expr(e: &str) -> String {
         let r2 = Regex::new(&format!(r"(^|[^\w\.])(\d+)(\s*[*/+\-]\s*\w+\.{}\b)", regex::escape(&f))).unwrap();
         fixed_e = r2.replace_all(&fixed_e, "${1}${2}.0${3}").into_owned();
     }
+    fixed_e = Regex::new(r"\blen\(os\.Args\)").unwrap().replace_all(&fixed_e, "(std::env::args().count() as i64)").into_owned();
+    fixed_e = Regex::new(r"\bos\.Args\[(\d+)\]").unwrap().replace_all(&fixed_e, "std::env::args().nth($1).unwrap_or_default()").into_owned();
+    for s in SCANNERS.with(|s| s.borrow().clone()) {
+        fixed_e = fixed_e.replace(&format!("{s}.Text()"), "__line.as_str()");
+    }
     for b in BUILDERS.with(|b| b.borrow().clone()) {
         fixed_e = fixed_e.replace(&format!("{b}.WriteString("), &format!("{b}.push_str(")).replace(&format!("{b}.String()"), &format!("{b}.clone()")).replace(&format!("{b}.Len()"), &format!("({b}.len() as i64)"));
     }
@@ -586,6 +596,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut in_import = false;
     STRUCTS.with(|s| s.borrow_mut().clear());
     BUILDERS.with(|b| b.borrow_mut().clear());
+    SCANNERS.with(|b| b.borrow_mut().clear());
     FVARS.with(|b| b.borrow_mut().clear());
     FLOAT_PARAMS.with(|f| f.borrow_mut().clear());
     RET_SLICES.with(|f| f.borrow_mut().clear());
@@ -883,6 +894,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             stack.push(format!("{} {op} 1;\n}} ", &c[4]));
             continue;
         }
+        if Regex::new(r"^for\s+(\w+)\.Scan\(\)\s*\{$").unwrap().captures(l).is_some_and(|c| SCANNERS.with(|s| s.borrow().iter().any(|x| x == &c[1]))) {
+            out.push_str("for __line in std::io::stdin().lines().map(|l| l.unwrap_or_default()) {\n");
+            stack.push(String::new());
+            continue;
+        }
         if l == "for {" {
             out.push_str("loop {\n");
             stack.push(String::new());
@@ -1141,6 +1157,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = multi.captures(l) {
             let names: Vec<String> = c[1].split(',').map(|x| format!("mut {}", x.trim())).collect();
             out.push_str(&format!("let ({}) = {};\n", names.join(", "), expr(&c[2])));
+            continue;
+        }
+        if let Some(c) = Regex::new(r"^(\w+)\s*:=\s*bufio\.NewScanner\(os\.Stdin\)$").unwrap().captures(l) {
+            SCANNERS.with(|s| s.borrow_mut().push(c[1].to_string()));
             continue;
         }
         if let Some(c) = Regex::new(r"^var\s+(\w+)\s+strings\.Builder$").unwrap().captures(l) {
@@ -1617,5 +1637,19 @@ mod float_field_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("a.W = 4.0;") && s.contains("a.W * 2.0"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod stdin_args_tests {
+    use super::*;
+    #[test]
+    fn scanner_lines_and_os_args() {
+        let src = "package main\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n)\nfunc main() {\n\tfmt.Println(len(os.Args), os.Args[1])\n\tsc := bufio.NewScanner(os.Stdin)\n\tfor sc.Scan() {\n\t\tfmt.Println(sc.Text())\n\t}\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("for __line in std::io::stdin().lines()") && s.contains("__line.as_str()") && s.contains("std::env::args().nth(1)"), "{s}");
     }
 }
