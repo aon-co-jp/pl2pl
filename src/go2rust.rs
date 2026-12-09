@@ -760,6 +760,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         if let Some(c) = method.captures(l) {
+            FVARS.with(|v| v.borrow_mut().clear());
             let (recv, star, tname, mname) = (&c[1], &c[2], &c[3], &c[4]);
             let mut params = Vec::new();
             let mut ok = true;
@@ -789,6 +790,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         if let Some(c) = func.captures(l) {
+            FVARS.with(|v| v.borrow_mut().clear());
             let mut params = Vec::new();
             let mut bad = false;
             // `a, b int` のように型を共有する書き方も受ける
@@ -803,6 +805,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         None => bad = true,
                     }
                 } else if parts.len() == 2 {
+                    if parts[1] == "float64" {
+                        FVARS.with(|v| {
+                            let mut v = v.borrow_mut();
+                            v.extend(pending.iter().cloned());
+                            v.push(parts[0].to_string());
+                        });
+                    }
                     match pty(parts[1]) {
                         Some(t) => {
                             for n in pending.drain(..) {
@@ -1038,6 +1047,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         "&str" => "\"\"".into(),
                         _ => "0".into(),
                     });
+                    if t == "f64" {
+                        FVARS.with(|v| v.borrow_mut().push(c[1].to_string()));
+                    }
                     out.push_str(&format!("let mut {}: {t} = {init};\n", &c[1]));
                 }
                 None => todo(rep, &mut out, "対応外の型"),
@@ -1137,6 +1149,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if c[2].trim().starts_with('"') && c[2].trim().ends_with('"') {
                 GSTRS.with(|g| g.borrow_mut().push(c[1].to_string()));
             }
+            if Regex::new(r"^-?\d+\.\d+$|^float64\(").unwrap().is_match(c[2].trim()) {
+                FVARS.with(|v| v.borrow_mut().push(c[1].to_string()));
+            }
             out.push_str(&format!("let mut {} = {};\n", &c[1], expr(&c[2])));
             continue;
         }
@@ -1217,7 +1232,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         let assign = Regex::new(r"^([\w\.]+)\s*([+\-*/%]?=)\s*(.+)$").unwrap();
         if let Some(c) = assign.captures(l) {
-            out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
+            let rhs = expr(&c[3]);
+            // float64 変数への整数リテラルの代入は小数にする(`a = 3` → `a = 3.0`)
+            let rhs = if FVARS.with(|v| v.borrow().iter().any(|x| x == &c[1])) && !rhs.is_empty() && rhs.chars().all(|ch| ch.is_ascii_digit()) { format!("{rhs}.0") } else { rhs };
+            out.push_str(&format!("{} {} {};\n", &c[1], &c[2], rhs));
             continue;
         }
         let call = Regex::new(r"^[\w\.]+\(.*\)$").unwrap();
@@ -1563,5 +1581,19 @@ mod parsefloat_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains(".parse::<f64>()"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod float_var_tests {
+    use super::*;
+    #[test]
+    fn float_variables_get_float_literals() {
+        let src = "package main\nimport \"fmt\"\nfunc half(x float64) float64 {\n\treturn x / 2\n}\nfunc main() {\n\tvar a float64\n\ta = 3\n\tb := 1.5\n\tc := a*2 + b*4\n\tfmt.Println(c, half(9))\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("x / 2.0") && s.contains("a*2.0") && s.contains("b*4.0"), "{s}");
     }
 }
