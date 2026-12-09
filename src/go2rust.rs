@@ -1163,7 +1163,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("let ({}) = {};\n", names.join(", "), expr(&c[2])));
             continue;
         }
-        if let Some(c) = Regex::new(r"^fmt\.Scan\((.*)\)$").unwrap().captures(l) {
+        if let Some(c) = Regex::new(r"^fmt\.Scan(?:ln)?\((.*)\)$").unwrap().captures(l) {
             let names: Vec<String> = split_args(&c[1]).iter().map(|a| a.trim_start_matches('&').to_string()).collect();
             if names.iter().all(|n| !n.is_empty() && n.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '.')) {
                 for n in names {
@@ -1680,7 +1680,7 @@ mod fmt_scan_tests {
     use super::*;
     #[test]
     fn fmt_scan_reads_tokens() {
-        let src = "package main\nimport \"fmt\"\nfunc main() {\n\tvar n int\n\tvar x float64\n\tfmt.Scan(&n, &x)\n\tfmt.Println(n, x)\n}\n";
+        let src = "package main\nimport \"fmt\"\nfunc main() {\n\tvar n int\n\tvar x float64\n\tfmt.Scanln(&n, &x)\n\tfmt.Println(n, x)\n}\n";
         let mut rep = Vec::new();
         let out = convert(src, "m.go", &mut rep);
         let s = &out[0].1;
