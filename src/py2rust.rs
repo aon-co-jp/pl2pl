@@ -91,7 +91,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     }).into_owned();
     s = Regex::new(r"(-?[\w.]+|\([^()]*\))\s*%\s*(-?[\w.]+|\([^()]*\))").unwrap().replace_all(&s, if want == T::F { "__modf($1, $2)" } else { "__mod($1, $2)" }).into_owned();
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| if vars.get(&c[1]) == Some(&T::S) { format!("({}.chars().count() as i64)", &c[1]) } else { c[0].to_string() }).into_owned();
-    let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
+    let s = Regex::new(r"\blen\(([\w\.]+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
     str_ops(&str_args(&list_fix(&fill_defaults(&s))), vars)
 }
 
@@ -619,6 +619,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             classes.insert(c[1].to_string(), (params, fields));
         }
     }
+    // `self.items = []` のフィールドは、リストとして `self.items` の名前で扱う
+    for (_, (_, fields)) in classes.iter() {
+        for (f, e) in fields {
+            if let Some(inner) = e.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
+                LISTS.with(|l| l.borrow_mut().push(format!("self.{f}")));
+                if split_args(inner).iter().any(|x| Regex::new(r"\d\.\d").unwrap().is_match(x)) {
+                    FLISTS.with(|l| l.borrow_mut().push(format!("self.{f}")));
+                }
+            }
+        }
+    }
     let mut skip_ind: Option<usize> = None;
     let mut fn_out = String::new();
     let mut main_out = String::new();
@@ -669,7 +680,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = clsre.captures(t) {
             let (ps, fields) = &classes[&c[1].to_string()];
             let key = format!("{}::new", &c[1]);
-            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else if FFIELDS.with(|ff| ff.borrow().iter().any(|x| x == f)) { "f64" } else if e == "True" || e == "False" { "bool" } else { "i64" })).collect();
+            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else if FFIELDS.with(|ff| ff.borrow().iter().any(|x| x == f)) { "f64" } else if e == "True" || e == "False" { "bool" } else if e.starts_with('[') { if FLISTS.with(|l| l.borrow().contains(&format!("self.{f}"))) { "Vec<f64>" } else { "Vec<i64>" } } else { "i64" })).collect();
             fn_out.push_str(&format!("#[derive(Clone)]
 struct {} {{ {} }}
 impl {} {{
@@ -687,7 +698,7 @@ impl {} {{
                 let _ = cn;
                 let key = format!("{cn}::new");
                 let plist: Vec<String> = ps.iter().enumerate().map(|(k, p)| format!("{p}: {}", if is_sparam(&key, k) { "String" } else if is_fparam(&key, k) { "f64" } else { "i64" })).collect();
-                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else if e == "True" || e == "False" { format!("{f}: {}", e.to_lowercase()) } else { format!("{f}: {e}") }).collect();
+                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else if e == "True" || e == "False" { format!("{f}: {}", e.to_lowercase()) } else if e.starts_with('[') && e.ends_with(']') { let isf = FLISTS.with(|l| l.borrow().contains(&format!("self.{f}"))); let its: Vec<String> = split_args(&e[1..e.len() - 1]).iter().map(|x| conv_expr(x, if isf { T::F } else { T::I }, &HashMap::new())).collect(); format!("{f}: vec![{}]", its.join(", ")) } else { format!("{f}: {e}") }).collect();
                 fn_out.push_str(&format!("fn new({}) -> Self {{ Self {{ {} }} }}
 ", plist.join(", "), init.join(", ")));
                 skip_ind = Some(ind);
@@ -806,10 +817,10 @@ impl {} {{
             let inner = t.split_once('[').unwrap().1.trim_end_matches(']');
             let items: Vec<String> = split_args(inner).iter().map(|x| format!("\"{}\".to_string()", &x[1..x.len() - 1])).collect();
             sink.push_str(&format!("{pad}let mut {}: Vec<String> = vec![{}];\n", &c[1], items.join(", ")));
-        } else if let Some(c) = Regex::new(r"^(\w+)\.append\((.*)\)$").unwrap().captures(t) {
+        } else if let Some(c) = Regex::new(r"^([\w\.]+)\.append\((.*)\)$").unwrap().captures(t) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
             sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_expr(&c[2], if ft { T::F } else { T::I }, &vars)));
-        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+):$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+([\w\.]+):$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[2].to_string()));
             vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
             sink.push_str(&format!("{pad}for &{} in {}.iter() {{\n", &c[1], &c[2]));
@@ -1240,5 +1251,15 @@ mod super_tests {
         let o = convert(src, "d.py", &mut rep);
         let s = &o[0].1;
         assert!(s.contains("on: bool") && s.contains("on: false"), "{s}");
+    }
+
+    #[test]
+    fn list_fields_append_iterate_len() {
+        let src = "class Bag:\n    def __init__(self, name):\n        self.name = name\n        self.items = []\n\n    def add(self, x):\n        self.items.append(x)\n\n    def total(self):\n        t = 0\n        for v in self.items:\n            t += v\n        return t\n\n    def size(self):\n        return len(self.items)\n\n\nb = Bag('b1')\nb.add(3)\nprint(b.total())\nprint(b.size())\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "e.py", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("items: Vec<i64>") && s.contains("items: vec![]") && s.contains("self.items.push(x)") && s.contains("self.items.len()"), "{s}");
     }
 }
