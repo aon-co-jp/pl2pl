@@ -6403,3 +6403,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust converts `Console.ReadLine()` to `__read_line().unwrap_or_default()` (one stdin line without the trailing newline), `int.Parse(x)`, `long.Parse`, `double.Parse` and `float.Parse` to `(x).trim().parse::<i32>().unwrap()` and so on, `while ((line = Console.ReadLine()) != null)` to `while let Some(line) = __read_line()`, and the `args` of `static void Main(string[] args)` to `std::env::args().skip(1)`. `string line = Console.ReadLine();` is declared as `String`. The helper `__read_line` is appended only when used. Verified against `dotnet run` (net10.0): `0|42|3|first|second` with stdin redirected through `cmd /c`; 236 tests pass (one regression test added). Limits: `int.TryParse`, `Convert.ToInt32`, `Console.Read` and `Console.In` are unsupported, and an invalid number panics in Rust (C# throws).
 
+
+## 2026-12-09 cs2rust: int.TryParse と K&R 形式の else
+
+**日本語**: C# の `if (int.TryParse(s, out int n)) { .. } else { .. }` を `if let Ok(n) = (s).trim().parse::<i32>() { .. } else { .. }`(`long`・`double`・`float` も)に変換し、`n` の型(整数・小数)を覚える。あわせて、K&R 形式の `} else {`・`} else if (c) {` を `}`・`else`・`{` の3行に分けてから変換するようにした(以前は `} else {` の行が丸ごと TODO になっていた。Allman 形式のソースだけが動いていた)。実測: `dotnet run`(net10.0)と出力一致(`13|5|bad b`)、試験237件成功(回帰試験1件追加)。制限: `n` は `if let` の中でだけ使える(C# では if の後でも見える)、`!int.TryParse(..)`・`&&` との組み合わせ・`out var` は未対応。
+
+**English**: cs2rust converts C# `if (int.TryParse(s, out int n)) { .. } else { .. }` to `if let Ok(n) = (s).trim().parse::<i32>() { .. } else { .. }` (also `long`, `double`, `float`) and remembers the type of `n`. It also splits K&R `} else {` and `} else if (c) {` into `}`, `else` and `{` lines before converting (before, the whole `} else {` line became a TODO and only Allman-style sources worked). Verified against `dotnet run` (net10.0): `13|5|bad b`; 237 tests pass (one regression test added). Limits: `n` is usable only inside the `if let` (C# keeps it in scope after the `if`), and `!int.TryParse(..)`, combinations with `&&` and `out var` are unsupported.
+
