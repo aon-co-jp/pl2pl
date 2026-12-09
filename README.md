@@ -6196,3 +6196,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: C# `List<IShape> shapes = new List<IShape>();` becomes `Vec<Box<dyn IShape>>`, `shapes.Add(new Sq(3));` becomes `shapes.push(Box::new(Sq::new(3.0)));` and `foreach (IShape s in shapes)` becomes `for s in shapes.iter()` (trait-object polymorphism). Also `double total = 0;` is now `let mut total: f64 = 0.0;` (it was a type error). Verified against `dotnet run` (net10.0): `19|2`; 225 tests pass (one regression test added). Limits: interface-typed lists only (lists of a base class are unsupported because inheritance is flattened, not turned into interfaces), and list initialisers `{ new Sq(1), .. }` and element updates are unsupported.
 
+
+## 2026-12-09 cs2rust: インターフェースのリストの初期化子
+
+**日本語**: `new List<IShape> { new Sq(1), new Rect(1, 4) }` を `vec![Box::new(Sq::new(1.0)), Box::new(Rect::new(1.0, 4.0))]`(`Vec<Box<dyn IShape>>`)に変換する。実測: `dotnet run`(net10.0)と出力一致(`24|4`)、試験225件成功(回帰試験を拡張)。制限: 初期化子の要素が `new X(..)` のような式のときだけ。要素の更新・削除、基底クラスのリストは未対応。
+
+**English**: `new List<IShape> { new Sq(1), new Rect(1, 4) }` converts to `vec![Box::new(Sq::new(1.0)), Box::new(Rect::new(1.0, 4.0))]` (`Vec<Box<dyn IShape>>`). Verified against `dotnet run` (net10.0): `24|4`; 225 tests pass (regression test extended). Limits: elements must be expressions such as `new X(..)`; element updates and removals, and lists of a base class, are unsupported.
+
