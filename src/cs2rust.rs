@@ -420,7 +420,7 @@ fn expr(e: &str) -> String {
         e = c.replace_all(&e, format!("{n}.contains_key(&($1))").as_str()).into_owned();
     }
     let mut e = e.replace("Math.PI", "std::f64::consts::PI");
-    let math = Regex::new(r"Math\.(Sqrt|Abs|Floor|Ceiling|Pow|Max|Min)\(([^()]*)\)").unwrap();
+    let math = Regex::new(r"Math\.(Sqrt|Abs|Floor|Ceiling|Pow|Max|Min|Round|Truncate)\(([^()]*)\)").unwrap();
     for _ in 0..4 {
         let n = math.replace_all(&e, |m: &regex::Captures| {
             let a = split_args(&m[2]);
@@ -438,6 +438,8 @@ fn expr(e: &str) -> String {
                         format!("({t}).abs()")
                     }
                 }
+                ("Round", 1) => format!("(({}) as f64).round_ties_even()", a[0]),
+                ("Truncate", 1) => format!("(({}) as f64).trunc()", a[0]),
                 ("Pow", 2) => format!("(({}) as f64).powf(({}) as f64)", a[0], a[1]),
                 ("Max", 2) => format!("({}).max({})", a[0], a[1]),
                 ("Min", 2) => format!("({}).min({})", a[0], a[1]),
@@ -1806,6 +1808,8 @@ mod math_tests {
         assert_eq!(expr("Math.Max(a, b)"), "(a).max(b)");
         assert_eq!(expr("Math.Abs(-7.5)"), "(-7.5_f64).abs()");
         assert!(expr("Math.Pow(2, 10)").contains(".powf("));
+        assert!(expr("Math.Round(x)").contains("round_ties_even"));
+        assert!(expr("Math.Truncate(x)").contains(".trunc()"));
     }
 }
 
