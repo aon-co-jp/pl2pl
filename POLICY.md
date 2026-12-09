@@ -6242,3 +6242,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: `cargo update` (compatible range) moved the serde family to 1.0.230 (1.0.229 was yanked) and ureq to 3.6.0, clearing the yanked warning in `cargo audit` (serde_json stays at 1.0.157). `cargo test --locked`: 241 pass. No source changes.
 
+
+## 2026-12-09 cs2rust: 基底クラス型の戻り値(`static Animal Make()`)
+
+**日本語**: C# で基底クラス(`virtual` つき)を戻り値の型にするメソッドを、`-> Box<dyn IAnimal>` と `return Box::new(Dog::new(..))` に変換する。あわせてインターフェースの `string` 戻り値が `&str` のため `String` を返す実装と食い違い、ビルドできなかった不具合を修正(トレイトと実装の両方を `String` に)。さらに、基底型の使用の判定が行頭の複数行に効いていなかったので `(?m)` を付けた。実測: `dotnet run`(net10.0)と出力一致(`Rex barks` / `Cat makes a sound`)、試験242件成功(回帰試験1件追加)。制限: 基底型の変数経由のフィールド参照(`a.Legs`)は未対応(フィールドはトレイトに出ないためビルドエラーになる)。
+
+**English**: cs2rust converts methods whose return type is a base class with `virtual` members to `-> Box<dyn IAnimal>` with `return Box::new(Dog::new(..))`. It also fixes a build failure where interface `string` returns were `&str` in the trait but `String` in implementations (both now `String`), and adds `(?m)` so base-type usage is detected on any line. Verified against `dotnet run` (net10.0): `Rex barks` / `Cat makes a sound`; 242 tests pass (one regression test added). Limit: reading a field through a base-typed variable (`a.Legs`) is unsupported (fields are not in the trait, so it fails to build).
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の基底型経由のフィールド参照(トレイトにゲッターを足す)、js2rust のジェネレーター(状態機械に変換、まず `function*` + `yield` の単純形)。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: field access through base-typed variables (add getters to the trait) and js2rust generators (state machine, simple `function*` + `yield` first).
+
