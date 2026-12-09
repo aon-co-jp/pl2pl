@@ -28,6 +28,7 @@ fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> boo
     let s = Regex::new(r"\bint\([^()]*\)").unwrap().replace_all(&s, "0").into_owned();
     if s.contains("float(") { return true; }
     if s.contains("math.") { return true; }
+    if Regex::new(r"\bself\.(\w+)").unwrap().captures_iter(&s).any(|c| FFIELDS.with(|f| f.borrow().iter().any(|x| *x == c[1]))) { return true; }
     let s = Regex::new(r"\blen\(\w+\)").unwrap().replace_all(&s, "0").into_owned();
     if FLISTS.with(|l| l.borrow().iter().any(|n| Regex::new(&format!(r"\b{}\b", regex::escape(n))).unwrap().is_match(&s))) { return true; }
     let s = Regex::new(r"len(w+)").unwrap().replace_all(&s, "0").into_owned();
@@ -197,6 +198,8 @@ fn indent_of(l: &str) -> usize {
     l.len() - l.trim_start().len()
 }
 
+thread_local! { static FFIELDS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new()); }
+
 thread_local! { static FPARAMS: std::cell::RefCell<HashMap<String, Vec<bool>>> = std::cell::RefCell::new(HashMap::new()); }
 
 fn is_fparam(f: &str, k: usize) -> bool { FPARAMS.with(|m| m.borrow().get(f).and_then(|v| v.get(k).copied()).unwrap_or(false)) }
@@ -264,6 +267,17 @@ fn strip_hints(src: &str) -> String {
                 for (k, a) in split_args(&c[1]).iter().enumerate() {
                     let a = a.trim();
                     let quoted = a.len() >= 2 && ((a.starts_with('"') && a.ends_with('"')) || (a.starts_with('\'') && a.ends_with('\'')));
+                    let is_float_lit = Regex::new(r"^-?\d+\.\d*$|^-?\.\d+$").unwrap().is_match(a);
+                    if is_float_lit {
+                        FPARAMS.with(|m| {
+                            let mut m = m.borrow_mut();
+                            let v = m.entry(key.clone()).or_default();
+                            if v.len() <= k {
+                                v.resize(k + 1, false);
+                            }
+                            v[k] = true;
+                        });
+                    }
                     if quoted {
                         SPARAMS.with(|m| {
                             let mut m = m.borrow_mut();
@@ -308,8 +322,20 @@ fn strip_hints(src: &str) -> String {
                         let at = a.trim();
                         let quoted = at.len() >= 2 && ((at.starts_with('"') && at.ends_with('"')) || (at.starts_with('\'') && at.ends_with('\'')));
                         let ci = cn.iter().position(|n| n == at);
-                        if ci.is_none() && !quoted { continue; }
+                        let flit = Regex::new(r"^-?\d+\.\d*$|^-?\.\d+$").unwrap().is_match(at);
+                        if ci.is_none() && !quoted && !flit { continue; }
                         let is_s = quoted || SPARAMS.with(|m| m.borrow().get(&ck).and_then(|v| v.get(ci.unwrap_or(0)).copied()).unwrap_or(false));
+                        let is_f = Regex::new(r"^-?\d+\.\d*$|^-?\.\d+$").unwrap().is_match(at) || ci.is_some_and(|ci| FPARAMS.with(|m| m.borrow().get(&ck).and_then(|v| v.get(ci).copied()).unwrap_or(false)));
+                        if is_f {
+                            FPARAMS.with(|m| {
+                                let mut m = m.borrow_mut();
+                                let v = m.entry(pk.clone()).or_default();
+                                if v.len() <= k {
+                                    v.resize(k + 1, false);
+                                }
+                                v[k] = true;
+                            });
+                        }
                         if is_s {
                             SPARAMS.with(|m| {
                                 let mut m = m.borrow_mut();
@@ -324,6 +350,31 @@ fn strip_hints(src: &str) -> String {
                 }
             }
         }
+    // 小数の引数・小数リテラルを入れているクラスのフィールド名(`self.x` を小数として扱う)
+    FFIELDS.with(|f| f.borrow_mut().clear());
+    {
+        let (clsr, initr, asg) = (Regex::new(r"^class\s+(\w+)").unwrap(), Regex::new(r"^(\s+)def\s+__init__\s*\(([^()]*)\)").unwrap(), Regex::new(r"^\s+self\.(\w+)\s*=\s*(.+?)\s*$").unwrap());
+        let mut names: Vec<String> = vec![];
+        let mut key = String::new();
+        let mut in_init = false;
+        for l in src.lines() {
+            if clsr.is_match(l) { in_init = false; }
+            if let Some(c) = initr.captures(l) {
+                names = c[2].split(',').map(|p| p.split([':', '=']).next().unwrap_or("").trim().to_string()).filter(|p| !p.is_empty() && p != "self").collect();
+                key = format!("__init__:{}", names.join(","));
+                in_init = true;
+                continue;
+            }
+            if in_init {
+                if let Some(a) = asg.captures(l) {
+                    let e = a[2].trim();
+                    let lit = Regex::new(r"^-?\d+\.\d*$|^-?\.\d+$").unwrap().is_match(e);
+                    let par = names.iter().position(|n| n == e).is_some_and(|k| FPARAMS.with(|m| m.borrow().get(&key).and_then(|v| v.get(k).copied()).unwrap_or(false)));
+                    if lit || par { FFIELDS.with(|f| f.borrow_mut().push(a[1].to_string())); }
+                }
+            }
+        }
+    }
     let def = Regex::new(r"(?m)^([ \t]*def[ \t]+\w+[ \t]*\()([^()\n]*)\)[ \t]*(?:->[^:\n]+)?:[ \t]*$").unwrap();
     let hint = Regex::new(r"^(\s*\w+)\s*:[^=]+?(\s*=.*)?$").unwrap();
     let mut out = def
@@ -552,6 +603,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         let ik = format!("__init__:{}", params.join(","));
                         let sl: Vec<bool> = (0..params.len()).map(|k| is_sparam(&ik, k)).collect();
                         SPARAMS.with(|m| m.borrow_mut().insert(key.clone(), sl));
+                        let fl: Vec<bool> = (0..params.len()).map(|k| is_fparam(&ik, k)).collect();
+                        FPARAMS.with(|m| m.borrow_mut().insert(key.clone(), fl));
                         PNAMES.with(|m| m.borrow_mut().insert(key, names));
                         let ib = indent_of(l2);
                         let mut k = j + 1;
@@ -616,7 +669,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = clsre.captures(t) {
             let (ps, fields) = &classes[&c[1].to_string()];
             let key = format!("{}::new", &c[1]);
-            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else { "i64" })).collect();
+            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else if FFIELDS.with(|ff| ff.borrow().iter().any(|x| x == f)) { "f64" } else { "i64" })).collect();
             fn_out.push_str(&format!("#[derive(Clone)]
 struct {} {{ {} }}
 impl {} {{
@@ -633,7 +686,7 @@ impl {} {{
                 let (cn, (_, fields)) = classes.iter().find(|(_, (p, _))| *p == ps).map(|(k, v)| (k.clone(), v.clone())).unwrap();
                 let _ = cn;
                 let key = format!("{cn}::new");
-                let plist: Vec<String> = ps.iter().enumerate().map(|(k, p)| format!("{p}: {}", if is_sparam(&key, k) { "String" } else { "i64" })).collect();
+                let plist: Vec<String> = ps.iter().enumerate().map(|(k, p)| format!("{p}: {}", if is_sparam(&key, k) { "String" } else if is_fparam(&key, k) { "f64" } else { "i64" })).collect();
                 let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else { format!("{f}: {e}") }).collect();
                 fn_out.push_str(&format!("fn new({}) -> Self {{ Self {{ {} }} }}
 ", plist.join(", "), init.join(", ")));
@@ -1168,5 +1221,15 @@ mod super_tests {
         let o = convert(src, "c.py", &mut rep);
         let s = &o[0].1;
         assert!(s.contains("fn __sup_describe") && s.contains("self.__sup_describe()") && !s.contains("super()"), "{s}");
+    }
+
+    #[test]
+    fn float_fields_from_call_sites_and_super() {
+        let src = "class Shape:\n    def __init__(self, name, scale):\n        self.name = name\n        self.scale = scale\n\n    def area(self):\n        return self.scale * 2.0\n\n\nclass Square(Shape):\n    def __init__(self, side):\n        super().__init__('square', 1.5)\n        self.side = side\n\n    def area(self):\n        return self.side * self.side * self.scale\n\n\ns = Square(3.0)\nprint(s.area())\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "b.py", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("struct Shape { name: String, scale: f64 }") && s.contains("struct Square { name: String, scale: f64, side: f64 }"), "{s}");
+        assert!(s.contains("fn new(side: f64)") && s.contains("fn area(&mut self) -> f64"), "{s}");
     }
 }
