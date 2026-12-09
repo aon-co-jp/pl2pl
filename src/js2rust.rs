@@ -1009,8 +1009,31 @@ fn str_param(src: &str, fname: &str, pi: usize) -> bool {
     }
     false
 }
+/// `async function` / `async` メソッドと `await` を同期の呼び出しに直す(Promise を使わない単純な逐次の async だけ)。
+/// 注意: 本物の async では `await` のたびに他の処理へ制御が移るので、`await` の外の同期コードとの実行順が変わる場合がある。
+fn strip_async(src: &str, name: &str, rep: &mut Vec<String>) -> String {
+    let has_async = Regex::new(r"\basync\s+(function\b|\w+\s*\()").unwrap().is_match(src);
+    if !has_async {
+        return src.to_string();
+    }
+    if Regex::new(r"\b(new\s+Promise|Promise\.|\.then\()").unwrap().is_match(src) {
+        rep.push(format!("{name}: TODO(js2rust) Promise を使う async は対応外(async/await を同期に直す変換は行わない)"));
+        return src.to_string();
+    }
+    rep.push(format!("{name}: NOTE(js2rust) async/await を同期に直した(await の外の同期コードとの実行順が変わる場合がある)"));
+    let s = Regex::new(r"\basync\s+").unwrap().replace_all(src, "").into_owned();
+    Regex::new(r"\bawait\s+").unwrap().replace_all(&s, "").into_owned()
+}
+
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let desugared = desugar_arrows(src.trim_start_matches('\u{feff}'));
+    let sync_src = strip_async(src.trim_start_matches('\u{feff}'), name, rep);
+    // JS の関数名 `main` は Rust の `fn main` と衝突して自己再帰になるので `js_main` に改名する
+    let sync_src = if Regex::new(r"\bfunction\s+main\s*\(").unwrap().is_match(&sync_src) {
+        Regex::new(r"(^|[^\w\.])main\b").unwrap().replace_all(&sync_src, "${1}js_main").into_owned()
+    } else {
+        sync_src
+    };
+    let desugared = desugar_arrows(&sync_src);
     let expanded = expand_one_line_if(&expand_switch(&desugared));
     let (class_rust, expanded) = extract_js_classes(&expanded, name, rep);
     let class_names: Vec<String> = Regex::new(r"(?m)^struct (\w+) \{").unwrap().captures_iter(&class_rust).map(|c| c[1].to_string()).collect();
@@ -1755,5 +1778,22 @@ mod transitive_mut_tests {
         let out = convert(src, "s.js", &mut rep);
         let s = &out[0].1;
         assert!(s.contains("fn run(&mut self)") && s.contains("fn get(&self)"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod async_tests {
+    use super::*;
+    #[test]
+    fn sequential_async_becomes_sync() {
+        let src = "async function double(x) {\n  return x * 2;\n}\nasync function main() {\n  const a = await double(2);\n  console.log(a);\n}\nmain();\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "s.js", &mut rep);
+        let s = &out[0].1;
+        assert!(!s.contains("async") && !s.contains("await") && s.contains("fn double("), "{s}");
+        assert!(rep.iter().any(|r| r.contains("NOTE(js2rust) async")), "{rep:?}");
+        let mut rep2 = Vec::new();
+        let _ = convert("async function f() { return new Promise(r => r(1)); }\n", "s.js", &mut rep2);
+        assert!(rep2.iter().any(|r| r.contains("Promise")), "{rep2:?}");
     }
 }
