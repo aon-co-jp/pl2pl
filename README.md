@@ -6500,3 +6500,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust の文字列リスト、`pop(i)`・`insert`、bool の引数のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust string lists, `pop(i)`, `insert` and bool parameter fields.
 
+
+## 2026-12-09 py2rust: bool の引数から作るフィールド
+
+**日本語**: `Lamp('desk', True)` や `super().__init__('x', False)` のように `True` / `False` を渡している `__init__` の引数を `bool` とみなし(`super()` を通した親の引数にも伝える)、`self.on = on` のフィールドと `new` の引数を `bool` にする。実測: `python` と出力一致(`desk on` / `desk off` / `hall off`)、試験254件成功(回帰試験1件追加)。制限: 変数だけを渡す呼び出し、比較の結果(`x > 3`)を渡す呼び出し、bool のリストは未対応。
+
+**English**: `__init__` parameters that receive `True` / `False` at calls such as `Lamp('desk', True)` or `super().__init__('x', False)` are treated as `bool` (including parent parameters reached through `super()`), making the `self.on = on` field and the `new` parameter `bool`. Verified against `python`: `desk on` / `desk off` / `hall off`; 254 tests pass (one regression test added). Limits: calls that pass only variables, comparison results (`x > 3`) and lists of bools are unsupported.
+
+**再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust の文字列リスト、`pop(i)`・`insert`。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust string lists, `pop(i)` and `insert`.
+
