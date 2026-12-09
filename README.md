@@ -6428,3 +6428,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は 2RPoRea・2RFastAPI の見直し、C# の `zoo[0].Legs = 5`。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: review 2RPoRea and 2RFastAPI, and C# `zoo[0].Legs = 5`.
 
+
+## 2026-12-09 cs2rust: 基底型の List の要素への代入(`zoo[0].Legs = 5`)
+
+**日本語**: `zoo[0].Legs = 10;` を `zoo[(0) as usize].Set_Legs(10);` に、`zoo[1].Legs += 5;`(`+= -= *= /= %=`)を `Get_` で読んだ値を一時変数に入れてから `Set_` する2文に変換する(Rust の借用の衝突を避けるため)。あわせて、`zoo[0].Set_Legs(..);` のような添字つきの呼び出し文を文として受けるようにした。実測: `dotnet run`(net10.0)と出力一致(`6` / `17` / `B makes a sound`)、試験247件成功(既存の回帰試験に確認を追加)。制限: `zoo[0].Legs++`、添字の中に `[]` を含む式は未対応。
+
+**English**: `zoo[0].Legs = 10;` becomes `zoo[(0) as usize].Set_Legs(10);` and `zoo[1].Legs += 5;` (`+= -= *= /= %=`) becomes two statements that read through `Get_` into a temporary and then `Set_` (to avoid a Rust borrow conflict). Call statements with an index such as `zoo[0].Set_Legs(..);` are now accepted as statements. Verified against `dotnet run` (net10.0): `6` / `17` / `B makes a sound`; 247 tests pass (extra check added to the existing regression test). Limits: `zoo[0].Legs++` and index expressions that contain `[]` are unsupported.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は 2RFastAPI の `validate()`・リレーション、C# の `zoo[0].Legs++`。2RFastAPI の試験は WSL の手順で。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: 2RFastAPI `validate()` and relations, C# `zoo[0].Legs++`; run 2RFastAPI tests with the WSL recipe.
+
