@@ -6480,3 +6480,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust のリストのフィールド、bool の引数のフィールド、他言語の継承の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust list fields, bool parameter fields, inheritance in other languages.
 
+
+## 2026-12-09 py2rust: クラスのリストフィールド
+
+**日本語**: `self.items = []`(または `[1, 2]`)で初期化するフィールドを `Vec<i64>`(小数が入るなら `Vec<f64>`)にし、メソッド内の `self.items.append(x)` → `push`、`for v in self.items:` → `for &v in self.items.iter()`、`len(self.items)` → `(self.items.len() as i64)` に変換する。実測: `python` と出力一致(`7` / `2`)、試験252件成功(回帰試験1件追加)。制限: 文字列のリスト、リストを引数で受け取るフィールド、`self.items[i]` の代入、`self.items.pop()` などは未対応。
+
+**English**: Fields initialised with `self.items = []` (or `[1, 2]`) become `Vec<i64>` (`Vec<f64>` when floats are involved), and inside methods `self.items.append(x)` becomes `push`, `for v in self.items:` becomes `for &v in self.items.iter()` and `len(self.items)` becomes `(self.items.len() as i64)`. Verified against `python`: `7` / `2`; 252 tests pass (one regression test added). Limits: lists of strings, list fields received as parameters, assignment to `self.items[i]` and `self.items.pop()` and similar are unsupported.
+
+**再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust の `self.items[i]`・`pop`・文字列リスト、bool の引数のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust `self.items[i]`, `pop`, string lists and bool parameter fields.
+
