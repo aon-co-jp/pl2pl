@@ -78,6 +78,8 @@ fn wrap_ints(s: &str) -> String {
 thread_local! {
     /// 変換対象のクラス名(`new C(..)` を `C::new(..)` にする)。
     static CLASSES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// インターフェース型の要素を持つリスト(`List<IShape>`)の変数名。`Vec<Box<dyn I>>` にする。
+    static DYNLISTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     /// クラス・インターフェース型の引数を取る関数の名前と、その引数の位置(`new` を直接渡すとき `&mut` を付ける)。
     static REFFNS: std::cell::RefCell<Vec<(String, Vec<usize>)>> = const { std::cell::RefCell::new(Vec::new()) };
     /// double / float のフィールド名(メソッド内の整数リテラルを `2.0` にする判断に使う)。
@@ -1350,6 +1352,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\.(Keys|Values)\s*\)$").unwrap().captures(head).filter(|c| is_dict(&c[2])) {
             let m = if &c[3] == "Keys" { "keys" } else { "values" };
             header = Some((format!("for {} in {}.{m}().cloned() {{\n", &c[1], &c[2]), String::new()));
+        } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*\w+\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head).filter(|c| DYNLISTS.with(|d| d.borrow().iter().any(|x| x == &c[2]))) {
+            header = Some((format!("for {} in {}.iter() {{\n", &c[1], &c[2]), String::new()));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head) {
             if is_dict(&c[2]) {
                 header = Some((format!("for {} in {}.iter().map(|(a, b)| (a.clone(), b.clone())) {{\n", &c[1], &c[2]), String::new()));
@@ -1465,6 +1469,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         let listdecl = Regex::new(r"^(?:List<(\w+)>|var)\s+(\w+)\s*=\s*new\s+List<(\w+)>\s*(?:\(\)\s*)?(?:\{(.*)\})?;$").unwrap();
+        if let Some(c) = listdecl.captures(l).filter(|c| IFACES.with(|k| k.borrow().iter().any(|n| n == &c[3]))) {
+            DYNLISTS.with(|d| d.borrow_mut().push(c[2].to_string()));
+            note_vec(&c[2]);
+            out.push_str(&format!("let mut {}: Vec<Box<dyn {}>> = Vec::new();\n", &c[2], &c[3]));
+            continue;
+        }
         if let Some(c) = listdecl.captures(l) {
             let t = ty(&c[3]).unwrap_or("i32");
             note_vec(&c[2]);
@@ -1479,6 +1489,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         let add = Regex::new(r"^(\w+)\.Add\((.+)\);$").unwrap();
         if let Some(c) = add.captures(l).filter(|c| VECS.with(|v| v.borrow().iter().any(|x| x == &c[1]))) {
+            if DYNLISTS.with(|d| d.borrow().iter().any(|x| x == &c[1])) {
+                out.push_str(&format!("{}.push(Box::new({}));\n", &c[1], expr(&c[2])));
+                continue;
+            }
             out.push_str(&format!("{}.push({});\n", &c[1], expr(&c[2])));
             continue;
         }
@@ -1522,7 +1536,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             let init = c.get(3).map(|m| expr(m.as_str()));
             match (t, init) {
-                (Some(t), Some(i)) => out.push_str(&format!("let mut {}: {t} = {i};\n", &c[2])),
+                (Some(t), Some(i)) => {
+                    let i = if t == "f64" && !i.is_empty() && i.chars().all(|ch| ch.is_ascii_digit()) { format!("{i}.0") } else { i };
+                    out.push_str(&format!("let mut {}: {t} = {i};\n", &c[2]))
+                }
                 (Some(t), None) => {
                     let z = match t {
                         "f64" | "f32" => "0.0",
@@ -1877,5 +1894,19 @@ mod iface_poly_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("let mut a = Sq::new(3.0);") && s.contains("Show(&mut a);") && s.contains("Show(&mut Sq::new(2.0));"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod dyn_list_tests {
+    use super::*;
+    #[test]
+    fn list_of_interface_becomes_boxed_trait_objects() {
+        let src = "using System;\nusing System.Collections.Generic;\ninterface IShape {\n    double Area();\n}\nclass Sq : IShape {\n    double s;\n    public Sq(double s) { this.s = s; }\n    public double Area() { return s * s; }\n}\nclass Program {\n    static void Main() {\n        List<IShape> shapes = new List<IShape>();\n        shapes.Add(new Sq(3));\n        double total = 0;\n        foreach (IShape s in shapes) {\n            total += s.Area();\n        }\n        Console.WriteLine(total);\n    }\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "p.cs", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("Vec<Box<dyn IShape>>") && s.contains("shapes.push(Box::new(Sq::new(3.0)));") && s.contains("for s in shapes.iter() {") && s.contains("let mut total: f64 = 0.0;"), "{s}");
     }
 }
