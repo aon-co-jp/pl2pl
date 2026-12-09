@@ -93,6 +93,10 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     let s = Regex::new(r"\blen\((\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| if vars.get(&c[1]) == Some(&T::S) { format!("({}.chars().count() as i64)", &c[1]) } else { c[0].to_string() }).into_owned();
     let s = Regex::new(r"\blen\(([\w\.]+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
     let s = Regex::new(r"\b([\w\.]+)\.pop\(\)").unwrap().replace_all(&s, "$1.pop().unwrap()").into_owned();
+    let s = Regex::new(r"\b([\w\.]+)\.pop\(([^()]+)\)").unwrap().replace_all(&s, "$1.remove(($2) as usize)").into_owned();
+    let s = Regex::new(r"\b(\w+)\s+(not\s+)?in\s+([\w\.]+)\b").unwrap().replace_all(&s, |c: &regex::Captures| {
+        if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], &c[1]) } else { c[0].to_string() }
+    }).into_owned();
     str_ops(&str_args(&list_fix(&fill_defaults(&s))), vars)
 }
 
@@ -847,6 +851,18 @@ impl {} {{
             let inner = t.split_once('[').unwrap().1.trim_end_matches(']');
             let items: Vec<String> = split_args(inner).iter().map(|x| format!("\"{}\".to_string()", &x[1..x.len() - 1])).collect();
             sink.push_str(&format!("{pad}let mut {}: Vec<String> = vec![{}];\n", &c[1], items.join(", ")));
+        } else if let Some(c) = Regex::new(r"^([\w\.]+)\.(insert|remove|reverse|sort)\((.*)\)$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
+            let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
+            let wt = if ft { T::F } else { T::I };
+            let a = split_args(&c[3]);
+            match (&c[2], a.len()) {
+                ("insert", 2) => sink.push_str(&format!("{pad}{}.insert(({}) as usize, {});\n", &c[1], conv_expr(&a[0], T::I, &vars), conv_expr(&a[1], wt, &vars))),
+                ("remove", 1) => sink.push_str(&format!("{pad}if let Some(__p) = {}.iter().position(|&e| e == {}) {{ {}.remove(__p); }}\n", &c[1], conv_expr(&a[0], wt, &vars), &c[1])),
+                ("reverse", 0) => sink.push_str(&format!("{pad}{}.reverse();\n", &c[1])),
+                ("sort", 0) if ft => sink.push_str(&format!("{pad}{}.sort_by(|a, b| a.partial_cmp(b).unwrap());\n", &c[1])),
+                ("sort", 0) => sink.push_str(&format!("{pad}{}.sort();\n", &c[1])),
+                _ => sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n")),
+            }
         } else if let Some(c) = Regex::new(r"^([\w\.]+)\.append\((.*)\)$").unwrap().captures(t) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
             sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_expr(&c[2], if ft { T::F } else { T::I }, &vars)));
@@ -900,6 +916,10 @@ impl {} {{
                 if let Some(r) = list_repr(&x) {
                     f.push("{}".into());
                     a.push(r);
+                } else
+                if Regex::new(r"^\w+\s+(not\s+)?in\s+([\w\.]+)$").unwrap().captures(&x).is_some_and(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+                    f.push("{}".into());
+                    a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, T::I, &vars)));
                 } else
                 if is_str_bool(&x, &vars) {
                     f.push("{}".into());
@@ -1310,5 +1330,15 @@ mod super_tests {
         let o = convert(src, "g.py", &mut rep);
         let s = &o[0].1;
         assert!(s.contains("on: bool") && s.contains("fn new(name: String, on: bool)"), "{s}");
+    }
+
+    #[test]
+    fn list_methods_insert_remove_sort_pop_index_in() {
+        let src = "xs = [5, 6, 7]\nxs.insert(1, 9)\nv = xs.pop(0)\nxs.remove(7)\nxs.reverse()\nxs.sort()\nprint(v)\nprint(9 in xs)\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "h.py", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("xs.insert((1) as usize, 9);") && s.contains("xs.remove((0) as usize)") && s.contains("xs.reverse();") && s.contains("xs.sort();") && s.contains("xs.contains(&9)"), "{s}");
     }
 }
