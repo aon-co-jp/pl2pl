@@ -6560,3 +6560,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は 2RFastAPI の `validate()`・リレーション、C# の `zoo[0].Legs++`。2RFastAPI の試験は WSL の手順で。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: 2RFastAPI `validate()` and relations, C# `zoo[0].Legs++`; run 2RFastAPI tests with the WSL recipe.
 
+
+## 2026-12-09 cs2rust: 基底型の List の要素の ++ / --(`zoo[0].Legs++`)
+
+**日本語**: `zoo[0].Legs++;` / `zoo[1].Legs--;` を、`Get_` で読んだ値に1を足し引きして一時変数に入れ、`Set_` する2文に変換する。実測: `dotnet run`(net10.0)と出力一致(`6` / `18`)、試験247件成功(既存の回帰試験に確認を追加)。これで基底型の変数と `List` の要素のフィールドの読み・代入・複合代入・`++`/`--` がそろった。制限: 式の中の `x = zoo[0].Legs++` は未対応。
+
+**English**: `zoo[0].Legs++;` / `zoo[1].Legs--;` become two statements that read through `Get_`, add or subtract 1 into a temporary and `Set_` it. Verified against `dotnet run` (net10.0): `6` / `18`; 247 tests pass (extra check added to the existing regression test). Reading, assignment, compound assignment and `++`/`--` of fields through base-typed variables and `List` elements are now all covered. Limit: `x = zoo[0].Legs++` inside an expression is unsupported.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は 2RFastAPI の `validate()`・リレーション(試験は WSL の手順で)、他の言語(Java・Kotlin など)の継承と基底型の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: 2RFastAPI `validate()` and relations (tests via the WSL recipe) and inheritance in other languages (Java, Kotlin).
+
