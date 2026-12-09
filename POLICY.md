@@ -6121,3 +6121,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: go2rust moves a multi-line `defer func() { .. }()` directly in a function body to the end of the function as an `if true { .. }` block, in reverse order together with one-line defers. Verified against `go run` (`body|first-registered-last-run|bye|really`); 227 tests pass (one regression test added). Limits: `defer func(x int) { .. }(v)` with arguments and `recover()` are unsupported, and the approximation that defers do not run on early `return` or panic is unchanged.
 
+
+## 2026-12-09 js2rust: async / await(同期化)と関数名 main の衝突
+
+**日本語**: `async function` と `await` を同期の関数・呼び出しに直す(Promise を使わない単純な逐次の async だけ)。変換時に「実行順が変わる場合がある」旨を報告に出す。`new Promise`・`Promise.`・`.then(` を含むものは対応外として報告し、変換しない。あわせて、JS の関数名 `main` を `js_main` に改名する(以前は Rust の `fn main` と衝突して自己再帰し、スタックあふれで落ちた)。実測: RNode.js の出力と一致(`4 8`)、試験228件成功(回帰試験1件追加)。制限: 本物の async では `await` のたびに他の処理へ制御が移るので、`await` していない同期コードとの実行順が変わる場合がある(例: `main(); console.log("after")` の順序)。`Promise.all`・`setTimeout`・イベントループは未対応。
+
+**English**: js2rust turns `async function` and `await` into plain synchronous functions and calls (only simple sequential async code without Promises) and reports that execution order may change. Code using `new Promise`, `Promise.` or `.then(` is reported as unsupported and left unconverted. Also, a JS function named `main` is renamed `js_main` (it used to collide with Rust's `fn main`, recurse into itself and overflow the stack). Verified against RNode.js (`4 8`); 228 tests pass (one regression test added). Limits: in real async code every `await` yields to other work, so the order relative to synchronous code that does not await can differ (for example `main(); console.log("after")`). `Promise.all`, `setTimeout` and the event loop are unsupported.
+
