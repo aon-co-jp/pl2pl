@@ -305,8 +305,11 @@ fn strip_hints(src: &str) -> String {
                     }
                     let Some(s) = Regex::new(r"super\(\)\.__init__\((.*)\)").unwrap().captures(l).filter(|_| in_child) else { continue };
                     for (k, a) in split_args(&s[1]).iter().enumerate() {
-                        let Some(ci) = cn.iter().position(|n| n == a.trim()) else { continue };
-                        let is_s = SPARAMS.with(|m| m.borrow().get(&ck).and_then(|v| v.get(ci).copied()).unwrap_or(false));
+                        let at = a.trim();
+                        let quoted = at.len() >= 2 && ((at.starts_with('"') && at.ends_with('"')) || (at.starts_with('\'') && at.ends_with('\'')));
+                        let ci = cn.iter().position(|n| n == at);
+                        if ci.is_none() && !quoted { continue; }
+                        let is_s = quoted || SPARAMS.with(|m| m.borrow().get(&ck).and_then(|v| v.get(ci.unwrap_or(0)).copied()).unwrap_or(false));
                         if is_s {
                             SPARAMS.with(|m| {
                                 let mut m = m.borrow_mut();
@@ -432,10 +435,27 @@ fn flatten_inheritance(src: &str) -> String {
                 }
                 let parent_init = c.get(2).and_then(|p| methods.get(p.as_str())).and_then(|ms| ms.iter().find(|m| m.0 == "__init__")).map(|m| m.1.clone());
                 let superre = Regex::new(r"^(\s*)super\(\)\.__init__\((.*)\)\s*$").unwrap();
+                let supm = Regex::new(r"super\(\)\.(\w+)\(").unwrap();
+                let mut used: Vec<String> = vec![];
+                for l in body.iter() {
+                    for m in supm.captures_iter(l) {
+                        if &m[1] != "__init__" && !used.contains(&m[1].to_string()) { used.push(m[1].to_string()); }
+                    }
+                }
                 for l in body.iter().filter(|l| l.trim() != "pass") {
                     match (superre.captures(l), &parent_init) {
                         (Some(s), Some(pi)) => out.extend(inline_super_init(&s[1], &s[2], pi)),
-                        _ => out.push(l.to_string()),
+                        _ => out.push(supm.replace_all(l, |m: &regex::Captures| if &m[1] == "__init__" { m[0].to_string() } else { format!("self.__sup_{}(", &m[1]) }).into_owned()),
+                    }
+                }
+                // `super().m()` が呼ぶ親のメソッドは、別名 `__sup_m` で子に書き写す
+                if let Some(pm) = c.get(2).and_then(|p| methods.get(p.as_str())) {
+                    for u in &used {
+                        if let Some((_, lines_m)) = pm.iter().find(|m| &m.0 == u) {
+                            for (k, l) in lines_m.iter().enumerate() {
+                                out.push(if k == 0 { l.replacen(&format!("def {u}("), &format!("def __sup_{u}("), 1) } else { l.clone() });
+                            }
+                        }
                     }
                 }
             }
@@ -1139,5 +1159,14 @@ mod super_tests {
         let s = &o[0].1;
         assert!(s.contains("struct Dog { name: String, legs: i64 }") && s.contains("legs: 4 }"), "{s}");
         assert!(s.contains("struct Animal { name: String, legs: i64 }"), "{s}");
+    }
+
+    #[test]
+    fn super_method_call_uses_renamed_parent_copy() {
+        let src = "class Shape:\n    def __init__(self, name, tag):\n        self.name = name\n        self.tag = tag\n\n    def describe(self):\n        return self.name + ' scaled'\n\n\nclass Square(Shape):\n    def __init__(self, tag):\n        super().__init__('square', tag)\n\n    def describe(self):\n        return super().describe() + '!'\n\n\ns = Square('t1')\nprint(s.describe())\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "c.py", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("fn __sup_describe") && s.contains("self.__sup_describe()") && !s.contains("super()"), "{s}");
     }
 }
