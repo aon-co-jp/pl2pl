@@ -6326,3 +6326,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: `new List<IShape> { new Sq(1), new Rect(1, 4) }` converts to `vec![Box::new(Sq::new(1.0)), Box::new(Rect::new(1.0, 4.0))]` (`Vec<Box<dyn IShape>>`). Verified against `dotnet run` (net10.0): `24|4`; 225 tests pass (regression test extended). Limits: elements must be expressions such as `new X(..)`; element updates and removals, and lists of a base class, are unsupported.
 
+
+## 2026-12-09 go2rust: 複数行のクロージャ
+
+**日本語**: Go の `add := func(n int) int { .. }`(本体が複数行、`if` や `return` を含む)を `let mut add = |n: i64| -> i64 { .. };` に変換する。外の変数を書き換えるクロージャ(`count += n`)も動く(`let mut` にするため)。実測: `go run` と出力一致(`7|0 1 7`)、試験226件成功(回帰試験1件追加)。制限: 引数と戻り値が基本型のものだけ。複数行のクロージャの本体では整数リテラルを小数に直さない(`float64` を返すものは自分で `.0` を確認)。外の変数を書き換えるクロージャは `impl Fn` の引数には渡せない(`FnMut`)。`defer func() { .. }()` は未対応。
+
+**English**: go2rust converts Go `add := func(n int) int { .. }` with a multi-line body (including `if` and `return`) to `let mut add = |n: i64| -> i64 { .. };`. Closures that modify outer variables (`count += n`) work because the binding is `let mut`. Verified against `go run` (`7|0 1 7`); 226 tests pass (one regression test added). Limits: basic-type parameters and results only; integer literals in multi-line closure bodies are not turned into floats (check `.0` yourself for `float64` results); a closure that modifies outer variables cannot be passed to an `impl Fn` parameter (it is `FnMut`); `defer func() { .. }()` is unsupported.
+
