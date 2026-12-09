@@ -6410,3 +6410,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の基底型の `List` 要素のフィールド、他の変換器(rust2c・rust2f・vba)の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: fields of base-typed list elements and review of rust2c, rust2f and vba.
 
+
+## 2026-12-09 cs2rust: 基底型の `List` の要素のフィールド(確認と回帰試験)
+
+**日本語**: `List<Animal>` を `foreach (Animal z in zoo)` で回して `z.Legs` を読む書き方は、前の巡回のゲッター(`Get_Legs`)で既に変換できることを実測で確認した。`dotnet run`(net10.0)と出力一致(`A barks` / `B makes a sound` / `6`)。回帰試験を1件追加(試験247件)。制限: インデックスでの要素アクセス(`zoo[0].Legs`)は未確認。
+
+**English**: Reading `z.Legs` in `foreach (Animal z in zoo)` over a `List<Animal>` already converts through the earlier getters (`Get_Legs`); verified against `dotnet run` (net10.0): `A barks` / `B makes a sound` / `6`. One regression test added (247 tests). Limit: index access (`zoo[0].Legs`) is unverified.
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の `zoo[0].Legs`、2RPoRea・2RFastAPI の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: C# `zoo[0].Legs` and review of 2RPoRea and 2RFastAPI.
+
