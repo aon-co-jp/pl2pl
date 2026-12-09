@@ -317,6 +317,13 @@ fn expr(e: &str) -> String {
         let b = Regex::new(&format!(r"(^|[^\w\.])(\d+)(\s*[*/+\-]\s*){}\b", regex::escape(&v))).unwrap();
         fixed_e = b.replace_all(&fixed_e, format!("${{1}}${{2}}.0${{3}}{v}").as_str()).into_owned();
     }
+    let ffields: Vec<String> = SFIELDS.with(|s| s.borrow().iter().filter(|(_, _, t)| t == "float64").map(|(_, f, _)| f.clone()).collect());
+    for f in ffields {
+        let r1 = Regex::new(&format!(r"(\b\w+\.{}\s*[*/+\-]\s*)(\d+)\b([^\.\w]|$)", regex::escape(&f))).unwrap();
+        fixed_e = r1.replace_all(&fixed_e, "${1}${2}.0${3}").into_owned();
+        let r2 = Regex::new(&format!(r"(^|[^\w\.])(\d+)(\s*[*/+\-]\s*\w+\.{}\b)", regex::escape(&f))).unwrap();
+        fixed_e = r2.replace_all(&fixed_e, "${1}${2}.0${3}").into_owned();
+    }
     for b in BUILDERS.with(|b| b.borrow().clone()) {
         fixed_e = fixed_e.replace(&format!("{b}.WriteString("), &format!("{b}.push_str(")).replace(&format!("{b}.String()"), &format!("{b}.clone()")).replace(&format!("{b}.Len()"), &format!("({b}.len() as i64)"));
     }
@@ -1234,7 +1241,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = assign.captures(l) {
             let rhs = expr(&c[3]);
             // float64 変数への整数リテラルの代入は小数にする(`a = 3` → `a = 3.0`)
-            let rhs = if FVARS.with(|v| v.borrow().iter().any(|x| x == &c[1])) && !rhs.is_empty() && rhs.chars().all(|ch| ch.is_ascii_digit()) { format!("{rhs}.0") } else { rhs };
+            let is_ffield = c[1].rsplit_once('.').is_some_and(|(_, f)| SFIELDS.with(|s| s.borrow().iter().any(|(_, k, t)| k == f && t == "float64")));
+            let rhs = if (is_ffield || FVARS.with(|v| v.borrow().iter().any(|x| x == &c[1]))) && !rhs.is_empty() && rhs.chars().all(|ch| ch.is_ascii_digit()) { format!("{rhs}.0") } else { rhs };
             out.push_str(&format!("{} {} {};\n", &c[1], &c[2], rhs));
             continue;
         }
@@ -1595,5 +1603,19 @@ mod float_var_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("x / 2.0") && s.contains("a*2.0") && s.contains("b*4.0"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod float_field_tests {
+    use super::*;
+    #[test]
+    fn float64_struct_fields_get_float_literals() {
+        let src = "package main\nimport \"fmt\"\ntype Acc struct {\n\tW float64\n\tN int\n}\nfunc main() {\n\ta := Acc{W: 1.5, N: 2}\n\ta.W = 4\n\tb := a.W * 2\n\tfmt.Println(b)\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("a.W = 4.0;") && s.contains("a.W * 2.0"), "{s}");
     }
 }
