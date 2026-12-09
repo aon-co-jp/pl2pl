@@ -6455,3 +6455,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は py2rust の `super().method()`、フィールドの型(float・list)の推定、他言語の継承の見直し。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust `super().method()`, field type inference (float, list), inheritance in other languages.
 
+
+## 2026-12-09 py2rust: `super().method()`(親のメソッドの呼び出し)
+
+**日本語**: Python の `super().describe()` を、親の `describe` の写しを別名 `__sup_describe` で子に書き写し、`self.__sup_describe()` を呼ぶ形に変換する。`super().__init__('square', tag)` のように文字列リテラルを親へ直接渡す場合も、親の引数を str として扱う。実測: `python` と出力一致(`square scaled!` / `t1`)、試験249件成功(回帰試験1件追加)。制限: 親のメソッドが親のさらに親を `super()` で呼ぶ多段、フィールドが小数・リストの場合(クラスのフィールドの型は文字列と整数だけ)は未対応。
+
+**English**: Python `super().describe()` is converted by copying the parent's `describe` into the child under the alias `__sup_describe` and calling `self.__sup_describe()`. String literals passed straight to the parent in `super().__init__('square', tag)` also make the parent parameter a str. Verified against `python`: `square scaled!` / `t1`; 249 tests pass (one regression test added). Limits: multi-level chains where the parent's method calls `super()` again, and fields that are floats or lists (class field types are string and integer only) are unsupported.
+
+**再開メッセージ / Resume**: 前の巡回の続きです。PORTING.md 末尾を読み、次は py2rust のクラスのフィールドの型(小数・リスト・bool)の推定。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: py2rust class field types (float, list, bool).
+
