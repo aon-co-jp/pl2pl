@@ -39,6 +39,10 @@ thread_local! {
 }
 
 thread_local! {
+    /// スライス(`[]T`)を返す関数の名前。`x := f(..)` の `x` をスライスとして扱う。
+    static RET_SLICES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// スライスの引数を持つ関数: (関数名, 引数の位置)。呼び出し結果を直接渡すとき `&` を付ける。
+    static SLICE_PARAMS: std::cell::RefCell<Vec<(String, Vec<usize>)>> = const { std::cell::RefCell::new(Vec::new()) };
     /// float64 の引数を持つ関数: (関数名, 引数の位置)。整数リテラルの引数を小数にする。
     static FLOAT_PARAMS: std::cell::RefCell<Vec<(String, Vec<usize>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -279,6 +283,22 @@ fn expr(e: &str) -> String {
             })
             .into_owned();
     }
+    for (fnm, idxs) in SLICE_PARAMS.with(|f| f.borrow().clone()) {
+        let r = Regex::new(&format!(r"\b{}\(((?:[^()]|\([^()]*\))*)\)", regex::escape(&fnm))).unwrap();
+        fixed_e = r
+            .replace_all(&fixed_e, |m: &regex::Captures| {
+                let args: Vec<String> = split_args(&m[1])
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, a)| {
+                        let is_ret_call = RET_SLICES.with(|r| r.borrow().iter().any(|f| a.starts_with(&format!("{f}("))));
+                        if idxs.contains(&i) && is_ret_call { format!("&{a}") } else { a }
+                    })
+                    .collect();
+                format!("{fnm}({})", args.join(", "))
+            })
+            .into_owned();
+    }
     let e = &fixed_e;
     let e = &go_strings(&go_errors(&go_literals(&go_ptrs(e))));
     let lit = Regex::new(r"\[\](int|int64|float64|string|bool)\{([^{}]*)\}").unwrap();
@@ -503,7 +523,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     GSTRS.with(|g| g.borrow_mut().clear());
     let expanded = expand_defers(&expand_go_switch(src));
     let src = expanded.as_str();
-    let func = Regex::new(r"^func\s+(\w+)\((.*?)\)\s*(\([^)]*\)|[\w\.]*)\s*\{$").unwrap();
+    let func = Regex::new(r"^func\s+(\w+)\((.*?)\)\s*(\([^)]*\)|[\w\.\[\]]*)\s*\{$").unwrap();
     let method = Regex::new(r"^func\s+\((\w+)\s+(\*?)(\w+)\)\s+(\w+)\((.*?)\)\s*([\w\.]*)\s*\{$").unwrap();
     let define = Regex::new(r"^(\w+)\s*:=\s*(.+)$").unwrap();
     let var = Regex::new(r"^var\s+(\w+)\s+(\w+)(?:\s*=\s*(.+))?$").unwrap();
@@ -515,7 +535,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut in_import = false;
     STRUCTS.with(|s| s.borrow_mut().clear());
     FLOAT_PARAMS.with(|f| f.borrow_mut().clear());
-    for c in Regex::new(r"(?m)^func\s+(\w+)\((.*?)\)\s*(?:\([^)]*\)|[\w\.\[\]\*]*)\s*\{$").unwrap().captures_iter(src) {
+    RET_SLICES.with(|f| f.borrow_mut().clear());
+    SLICE_PARAMS.with(|f| f.borrow_mut().clear());
+    for c in Regex::new(r"(?m)^func\s+(\w+)\((.*?)\)\s*(\([^)]*\)|[\w\.\[\]\*]*)\s*\{$").unwrap().captures_iter(src) {
+        if c[3].strip_prefix("[]").is_some_and(|e| ty(e).is_some_and(|x| x != "&str")) {
+            RET_SLICES.with(|f| f.borrow_mut().push(c[1].to_string()));
+        }
+        let sidx: Vec<usize> = split_args(&c[2]).iter().enumerate().filter(|(_, p)| p.split_whitespace().nth(1).is_some_and(|t| t.starts_with("[]"))).map(|(i, _)| i).collect();
+        if !sidx.is_empty() {
+            SLICE_PARAMS.with(|f| f.borrow_mut().push((c[1].to_string(), sidx)));
+        }
         let fidx: Vec<usize> = split_args(&c[2]).iter().enumerate().filter(|(_, p)| p.split_whitespace().nth(1) == Some("float64")).map(|(i, _)| i).collect();
         if !fidx.is_empty() {
             FLOAT_PARAMS.with(|f| f.borrow_mut().push((c[1].to_string(), fidx)));
@@ -751,6 +780,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 } else {
                     None
                 }
+            } else if let Some(el) = ret.strip_prefix("[]").and_then(|e| ty(e)).filter(|x| *x != "&str") {
+                Some(format!("Vec<{el}>"))
             } else {
                 pty(ret)
             };
@@ -1028,7 +1059,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         if let Some(c) = define.captures(l) {
-            if c[2].starts_with("[]") {
+            if c[2].starts_with("[]") || RET_SLICES.with(|r| r.borrow().iter().any(|f| c[2].trim().starts_with(&format!("{f}(")))) {
                 note_slice(&c[1]);
             }
             if c[2].trim().starts_with('"') && c[2].trim().ends_with('"') {
@@ -1390,5 +1421,19 @@ mod defer_tests {
         assert!(rep.is_empty(), "{rep:?}");
         let (body, b, a) = (s.find("\"body\"").unwrap(), s.find("\"b\"").unwrap(), s.find("\"a\"").unwrap());
         assert!(body < b && b < a, "{s}");
+    }
+}
+
+#[cfg(test)]
+mod ret_slice_tests {
+    use super::*;
+    #[test]
+    fn functions_returning_slices() {
+        let src = "package main\nimport \"fmt\"\nfunc squares(n int) []int {\n\tout := []int{}\n\tfor i := 1; i <= n; i++ {\n\t\tout = append(out, i*i)\n\t}\n\treturn out\n}\nfunc sum(xs []int) int {\n\tt := 0\n\tfor _, x := range xs {\n\t\tt += x\n\t}\n\treturn t\n}\nfunc main() {\n\ts := squares(4)\n\tfmt.Println(s, sum(s), sum(squares(3)))\n}\n";
+        let mut rep = Vec::new();
+        let out = convert(src, "m.go", &mut rep);
+        let s = &out[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("fn squares(n: i64) -> Vec<i64>") && (s.contains("sum(&squares(3))") || s.contains("sum(&mut squares(3))")) && s.contains("sum(&s)"), "{s}");
     }
 }
