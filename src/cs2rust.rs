@@ -713,7 +713,8 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                         .collect();
                     let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {}", if t == "&str" { "String" } else { t })).unwrap_or_default() };
                     let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
-                    rust.push_str(&format!("fn {m}(&self{sep}){r};\n"));
+                    let recv = if m.starts_with("Set_") { "&mut self" } else { "&self" };
+                    rust.push_str(&format!("fn {m}({recv}{sep}){r};\n"));
                 }
                 rust.push_str("}\n");
                 i = end + 1;
@@ -893,7 +894,8 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                 let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {}", if t == "&str" { "String" } else { t })).unwrap_or_default() };
                 let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
                 let args = if an.is_empty() { String::new() } else { format!(", {}", an.join(", ")) };
-                rust.push_str(&format!("fn {m}(&self{sep}){r} {{ {cname}::{m}(self{args}) }}\n"));
+                let recv = if m.starts_with("Set_") { "&mut self" } else { "&self" };
+                rust.push_str(&format!("fn {m}({recv}{sep}){r} {{ {cname}::{m}(self{args}) }}\n"));
             }
             rust.push_str("}\n");
         }
@@ -957,6 +959,7 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
         let mut sigs = sigs;
         for (ft, fnm) in &fields {
             sigs.push(format!("    {ft} Get_{fnm}();"));
+            sigs.push(format!("    void Set_{fnm}({ft} v);"));
         }
         let mut family: Vec<String> = derived.captures_iter(pre).filter(|c| c[2] == b).map(|c| c[1].to_string()).collect();
         family.push(b.clone());
@@ -971,7 +974,7 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
             if let Some(m) = head.find(&out) {
                 if m.as_str().contains('{') {
                     let at = m.end() - 1;
-                    let getters: String = fields.iter().map(|(ft, fnm)| format!("\n    public {ft} Get_{fnm}()\n    {{\n        return {fnm};\n    }}")).collect();
+                    let getters: String = fields.iter().map(|(ft, fnm)| format!("\n    public {ft} Get_{fnm}()\n    {{\n        return {fnm};\n    }}\n    public void Set_{fnm}({ft} v)\n    {{\n        {fnm} = v;\n    }}")).collect();
                     out.insert_str(at, &getters);
                     continue;
                 }
@@ -979,7 +982,7 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
                 if let Some(off) = rest.find('{') {
                     if rest[..off].trim().is_empty() {
                         let at = m.end() + off + 1;
-                        let getters: String = fields.iter().map(|(ft, fnm)| format!("\n    public {ft} Get_{fnm}()\n    {{\n        return {fnm};\n    }}")).collect();
+                        let getters: String = fields.iter().map(|(ft, fnm)| format!("\n    public {ft} Get_{fnm}()\n    {{\n        return {fnm};\n    }}\n    public void Set_{fnm}({ft} v)\n    {{\n        {fnm} = v;\n    }}")).collect();
                         out.insert_str(at, &getters);
                     }
                 }
@@ -989,6 +992,7 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
             let vars: Vec<String> = Regex::new(&format!(r"\b{}\s+(\w+)\b", regex::escape(&iname))).unwrap().captures_iter(&out).map(|c| c[1].to_string()).collect();
             for v in vars {
                 for (_, fnm) in &fields {
+                    out = Regex::new(&format!(r"\b{}\.{}\s*=\s*([^=;][^;]*);", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Set_{fnm}($1);").as_str()).into_owned();
                     out = Regex::new(&format!(r"\b{}\.{}\b", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Get_{fnm}()").as_str()).into_owned();
                 }
             }
@@ -1755,7 +1759,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         if let Some(c) = assign.captures(l) {
-            out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
+            let rhs = c[3].trim();
+            // フィールド(String)へ文字列の引数・変数を入れるときは所有する文字列にする
+            if &c[2] == "=" && c[1].starts_with("self.") && is_str(rhs) {
+                out.push_str(&format!("{} = {}.to_string();\n", &c[1], rhs));
+            } else {
+                out.push_str(&format!("{} {} {};\n", &c[1], &c[2], expr(&c[3])));
+            }
             continue;
         }
         let call = Regex::new(r"^[\w\.]+\(.*\);$").unwrap();
@@ -2172,5 +2182,15 @@ mod convert_class_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("fn Get_Legs(&self) -> i32;") && s.contains("a.Get_Legs()"), "{s}");
+    }
+
+    #[test]
+    fn base_field_write_through_base_variable() {
+        let src = "using System;\nclass Animal\n{\n    public int Legs;\n    public Animal(int legs)\n    {\n        Legs = legs;\n    }\n    public virtual string Speak()\n    {\n        return \"a\";\n    }\n}\nclass Dog : Animal\n{\n    public Dog() : base(4)\n    {\n    }\n    public override string Speak()\n    {\n        return \"b\";\n    }\n}\nclass P\n{\n    static void Main()\n    {\n        Animal a = new Dog();\n        a.Legs = 7;\n        Console.WriteLine(a.Legs);\n    }\n}\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "t.cs", &mut rep);
+        let s = &o[0].1;
+        assert!(rep.is_empty(), "{rep:?}");
+        assert!(s.contains("fn Set_Legs(&mut self, v: i32);") && s.contains("a.Set_Legs(7);"), "{s}");
     }
 }
