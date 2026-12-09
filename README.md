@@ -6313,3 +6313,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: cs2rust converts `if (!int.TryParse(s, out int n)) { ...; continue; }` by declaring `n` first and using `if !(match parse { Ok(v) => { n = v; true } Err(_) => false })`, so `n` is usable afterwards. It also fixes an existing bug: in `for` loops emitted as `while`, `continue` skipped the counter update and looped forever; it now emits `{ i += 1; continue; }` (`continue` in inner `while` / `foreach` is unchanged). Verified against `dotnet run` (net10.0): `bad x` / `19`; 239 tests pass (one regression test added). Limits: `!TryParse` with `else` and `out var` are unsupported.
 
+
+## 2026-12-09 go2rust / js2rust: for 内の continue の無限ループ修正
+
+**日本語**: Go と JavaScript の C 形式 `for`(`for i := 0; i < n; i++`)を `while` にした出力では、`continue` がカウンターの更新を飛ばして無限ループになっていた(巡回で発見)。更新を条件の評価の側(`while { if !__first { i += 1; } __first = false; i < n } { ... }`)に移し、`continue` でも必ず進むようにした。内側の別のループの `continue` にも影響しない。実測: Go(`go run`)・JavaScript(RNode.js)と出力一致(どちらも `9`)、試験240件成功(回帰試験1件追加、既存3件の期待値を更新)。cs2rust は前の巡回で `continue` の前に更新を入れる方式で修正済み。
+
+**English**: In go2rust and js2rust, C-style `for` loops emitted as `while` skipped the counter update on `continue` and looped forever (found during patrol). The update now lives in the condition (`while { if !__first { i += 1; } __first = false; i < n } { ... }`), so `continue` always advances and loops nested inside are unaffected. Verified against Go (`go run`) and JavaScript (RNode.js): both print `9`; 240 tests pass (one regression test added, three expectations updated). cs2rust was fixed earlier by emitting the update before `continue`.
+
