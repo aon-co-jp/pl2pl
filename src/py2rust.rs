@@ -669,7 +669,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if let Some(c) = clsre.captures(t) {
             let (ps, fields) = &classes[&c[1].to_string()];
             let key = format!("{}::new", &c[1]);
-            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else if FFIELDS.with(|ff| ff.borrow().iter().any(|x| x == f)) { "f64" } else { "i64" })).collect();
+            let fl: Vec<String> = fields.iter().map(|(f, e)| format!("{}: {}", f, if e.starts_with('"') || e.starts_with('\'') || ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { "String" } else if FFIELDS.with(|ff| ff.borrow().iter().any(|x| x == f)) { "f64" } else if e == "True" || e == "False" { "bool" } else { "i64" })).collect();
             fn_out.push_str(&format!("#[derive(Clone)]
 struct {} {{ {} }}
 impl {} {{
@@ -687,7 +687,7 @@ impl {} {{
                 let _ = cn;
                 let key = format!("{cn}::new");
                 let plist: Vec<String> = ps.iter().enumerate().map(|(k, p)| format!("{p}: {}", if is_sparam(&key, k) { "String" } else if is_fparam(&key, k) { "f64" } else { "i64" })).collect();
-                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else { format!("{f}: {e}") }).collect();
+                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else if e == "True" || e == "False" { format!("{f}: {}", e.to_lowercase()) } else { format!("{f}: {e}") }).collect();
                 fn_out.push_str(&format!("fn new({}) -> Self {{ Self {{ {} }} }}
 ", plist.join(", "), init.join(", ")));
                 skip_ind = Some(ind);
@@ -1231,5 +1231,14 @@ mod super_tests {
         let s = &o[0].1;
         assert!(s.contains("struct Shape { name: String, scale: f64 }") && s.contains("struct Square { name: String, scale: f64, side: f64 }"), "{s}");
         assert!(s.contains("fn new(side: f64)") && s.contains("fn area(&mut self) -> f64"), "{s}");
+    }
+
+    #[test]
+    fn bool_fields_use_rust_bool() {
+        let src = "class Lamp:\n    def __init__(self, name):\n        self.name = name\n        self.on = False\n\n    def toggle(self):\n        self.on = not self.on\n\n    def state(self):\n        if self.on:\n            return self.name + ' on'\n        return self.name + ' off'\n\n\nl = Lamp('desk')\nl.toggle()\nprint(l.state())\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "d.py", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("on: bool") && s.contains("on: false"), "{s}");
     }
 }
