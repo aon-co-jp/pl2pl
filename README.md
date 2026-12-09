@@ -6383,3 +6383,12 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は js2rust の `[...g()]`、C# の `a.Legs++` と基底型の `List` 要素のフィールド。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: js2rust `[...g()]`, C# `a.Legs++` and fields of base-typed list elements.
 
+
+## 2026-12-09 js2rust: `[...g()]`(ジェネレーターの展開)
+
+**日本語**: `const a = [...g()];` を、ジェネレーターを集めた `Vec<f64>` をそのまま受ける `let mut a: Vec<f64> = g();` に変換する。実測: RNode.js と出力一致(`10 3`)、試験245件成功(既存の回帰試験に確認を追加)。制限: 展開できるのは引数つきを含む `function*` の呼び出し1つだけ(`[...a, ...b]` や配列の展開は未対応)。
+
+**English**: `const a = [...g()];` becomes `let mut a: Vec<f64> = g();` using the collected generator values. Verified against RNode.js (`10 3`); 245 tests pass (extra check added to the existing regression test). Limit: only a single `function*` call can be spread (`[...a, ...b]` and spreading plain arrays are unsupported).
+
+**再開メッセージ / Resume**: 前の続きです。PORTING.md 末尾を読み、次は C# の `a.Legs++` と基底型の `List` 要素のフィールド、js2rust の `[...a, ...b]`。実測してから完了、秘密なし、新RESTなし、日本語のみ。 / Continuing: C# `a.Legs++`, fields of base-typed list elements, js2rust `[...a, ...b]`.
+
