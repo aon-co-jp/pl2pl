@@ -41,6 +41,8 @@ thread_local! {
 thread_local! {
     /// `sc := bufio.NewScanner(os.Stdin)` の変数名(`for sc.Scan()` を標準入力の行ループにする)。
     static SCANNERS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// `r := bufio.NewReader(os.Stdin)` の変数名(`r.ReadString('\n')` を標準入力の1行読みにする)。
+    static READERS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 thread_local! {
@@ -598,6 +600,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     STRUCTS.with(|s| s.borrow_mut().clear());
     BUILDERS.with(|b| b.borrow_mut().clear());
     SCANNERS.with(|b| b.borrow_mut().clear());
+        READERS.with(|b| b.borrow_mut().clear());
     FVARS.with(|b| b.borrow_mut().clear());
     FLOAT_PARAMS.with(|f| f.borrow_mut().clear());
     RET_SLICES.with(|f| f.borrow_mut().clear());
@@ -1155,6 +1158,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("let (mut {}, mut {}) = match {}.parse::<f64>() {{ Ok(v) => (v, None), Err(e) => (0.0, Some(e.to_string())) }};\n", &c[1], &c[2], expr(&c[3])));
             continue;
         }
+        if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*:?=\s*(\w+)\.ReadString\(.\\n.\)$").unwrap().captures(l).filter(|c| READERS.with(|s| s.borrow().iter().any(|x| x == &c[3]))) {
+            let (v, e) = (c[1].to_string(), c[2].to_string());
+            out.push_str(&format!("let mut {v}: &str = Box::leak(__read_line_nl().into_boxed_str());\n"));
+            if e != "_" {
+                out.push_str(&format!("let mut {e}: Option<String> = if {v}.is_empty() {{ Some(\"EOF\".to_string()) }} else {{ None }};\n"));
+            }
+            continue;
+        }
         if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*:=\s*strconv\.Atoi\((.+)\)$").unwrap().captures(l) {
             out.push_str(&format!("let ({}, {}) = match {}.parse::<i64>() {{ Ok(v) => (v, None), Err(e) => (0, Some(e.to_string())) }};\n", format_args!("mut {}", &c[1]), format_args!("mut {}", &c[2]), expr(&c[3])));
             continue;
@@ -1177,6 +1188,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 }
                 continue;
             }
+        }
+        if let Some(c) = Regex::new(r"^(\w+)\s*:=\s*bufio\.NewReader\(os\.Stdin\)$").unwrap().captures(l) {
+            READERS.with(|s| s.borrow_mut().push(c[1].to_string()));
+            continue;
         }
         if let Some(c) = Regex::new(r"^(\w+)\s*:=\s*bufio\.NewScanner\(os\.Stdin\)$").unwrap().captures(l) {
             SCANNERS.with(|s| s.borrow_mut().push(c[1].to_string()));
@@ -1320,6 +1335,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     let rname = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".go").to_string() + ".rs";
+    if out.contains("__read_line_nl(") {
+        out.push_str("fn __read_line_nl() -> String {\n    let mut s = String::new();\n    std::io::stdin().read_line(&mut s).unwrap_or_default();\n    s\n}\n");
+    }
     if out.contains("__scan(") {
         out.push_str("fn __scan<T: std::str::FromStr>() -> T\nwhere\n    T::Err: std::fmt::Debug,\n{\n    use std::io::Read;\n    thread_local! {\n        static TOK: std::cell::RefCell<Option<std::collections::VecDeque<String>>> = const { std::cell::RefCell::new(None) };\n    }\n    TOK.with(|t| {\n        let mut t = t.borrow_mut();\n        if t.is_none() {\n            let mut s = String::new();\n            std::io::stdin().read_to_string(&mut s).unwrap_or_default();\n            *t = Some(s.split_whitespace().map(|x| x.to_string()).collect());\n        }\n        t.as_mut().and_then(|q| q.pop_front()).unwrap_or_default().parse().expect(\"scan\")\n    })\n}\n");
     }
@@ -1687,5 +1705,18 @@ mod fmt_scan_tests {
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("n = __scan();") && s.contains("x = __scan();") && s.contains("fn __scan<T"), "{s}");
+    }
+
+    #[cfg(test)]
+    mod reader_tests {
+        use super::*;
+        #[test]
+        fn bufio_reader_readstring() {
+            let src = "package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc main() {\n\tr := bufio.NewReader(os.Stdin)\n\tline, _ := r.ReadString(\x27\\n\x27)\n\tfmt.Println(line)\n}\n";
+            let mut rep = Vec::new();
+            let o = convert(src, "a.go", &mut rep);
+            let s = &o[0].1;
+            assert!(s.contains("let mut line: &str = Box::leak(__read_line_nl()") && s.contains("fn __read_line_nl()"), "{s}");
+        }
     }
 }
