@@ -6306,3 +6306,10 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 **English**: `fmt.Scanln(&a, &b)` is converted like `fmt.Scan` (whitespace-separated `__scan`). Verified against `go run` (`6 2`). Limit: Scanln's strict end-of-line behaviour (errors on missing input) is not reproduced, and return values (`n, err := fmt.Scanln`) are unsupported.
 
+
+## 2026-12-09 cs2rust: !int.TryParse と for 内の continue
+
+**日本語**: C# の `if (!int.TryParse(s, out int n)) { ...; continue; }` を、`n` を先に宣言して `if !(match parse { Ok(v) => { n = v; true } Err(_) => false })` に変換する(以降のコードで `n` を使える)。あわせて既存の不具合を修正: `for` を `while` にした出力で `continue` がカウンターの更新を飛ばし、無限ループになっていた。`continue` の前に `i += 1` を入れる(`{ i += 1; continue; }`、内側の `while` / `foreach` の `continue` はそのまま)。実測: `dotnet run`(net10.0)と出力一致(`bad x` / `19`)、試験239件成功(回帰試験1件追加)。制限: `else` つきの `!TryParse`、`out var` は未対応。
+
+**English**: cs2rust converts `if (!int.TryParse(s, out int n)) { ...; continue; }` by declaring `n` first and using `if !(match parse { Ok(v) => { n = v; true } Err(_) => false })`, so `n` is usable afterwards. It also fixes an existing bug: in `for` loops emitted as `while`, `continue` skipped the counter update and looped forever; it now emits `{ i += 1; continue; }` (`continue` in inner `while` / `foreach` is unchanged). Verified against `dotnet run` (net10.0): `bad x` / `19`; 239 tests pass (one regression test added). Limits: `!TryParse` with `else` and `out var` are unsupported.
+
