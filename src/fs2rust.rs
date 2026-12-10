@@ -165,7 +165,14 @@ fn expr(s: &str, cx: &Ctx) -> String {
     let mut depth = 0i32;
     let mut cuts = vec![];
     let b = s.as_bytes();
+    let mut in_str = false;
     for i in 0..b.len() {
+        if b[i] == b'"' {
+            in_str = !in_str;
+        }
+        if in_str {
+            continue;
+        }
         match b[i] {
             b'(' => depth += 1,
             b')' => depth -= 1,
@@ -173,7 +180,7 @@ fn expr(s: &str, cx: &Ctx) -> String {
             _ => {}
         }
     }
-    if !cuts.is_empty() && !s.contains('"') {
+    if !cuts.is_empty() {
         let mut segs = vec![];
         let mut st = 0;
         for c in cuts {
@@ -194,6 +201,24 @@ fn expr(s: &str, cx: &Ctx) -> String {
     while i < t.len() {
         let w = &t[i];
         // List.map / List.filter: 関数(名前か `(fun x -> 式)`)とリスト
+        // List.iter f xs / List.fold (fun acc x -> 式) 初期値 xs
+        if w == "List.iter" && i + 2 < t.len() {
+            let (v, body) = lambda(&t[i + 1], cx);
+            let xs = atom(&t[i + 2], cx);
+            let body = body.trim_end_matches(';');
+            out.push(format!("{xs}.iter().for_each(|&{v}| {{ {body}; }})"));
+            i += 3;
+            continue;
+        }
+        if w == "List.fold" && i + 3 < t.len() {
+            let (v, body) = lambda(&t[i + 1], cx);
+            let init = atom(&t[i + 2], cx);
+            let xs = atom(&t[i + 3], cx);
+            let (acc, x) = v.split_once(' ').map(|(a, b)| (a.trim().to_string(), b.trim().to_string())).unwrap_or(("acc".into(), "x".into()));
+            out.push(format!("{xs}.iter().fold({init}, |{acc}, &{x}| {body})"));
+            i += 4;
+            continue;
+        }
         if (w == "List.map" || w == "List.filter") && i + 2 < t.len() {
             let (v, body) = lambda(&t[i + 1], cx);
             let xs = atom(&t[i + 2], cx);
@@ -246,7 +271,16 @@ fn lambda(t: &str, cx: &Ctx) -> (String, String) {
     let inner = t.trim().trim_start_matches('(').trim_end_matches(')').trim();
     if let Some(r) = inner.strip_prefix("fun ") {
         if let Some((v, b)) = r.split_once("->") {
-            return (v.trim().to_string(), expr(b, cx));
+            let b = b.trim();
+            let mut rep = vec![];
+            let body = if let Some(p) = b.strip_prefix("printfn ") {
+                printf(p, true, cx, &mut rep)
+            } else if let Some(p) = b.strip_prefix("printf ") {
+                printf(p, false, cx, &mut rep)
+            } else {
+                expr(b, cx)
+            };
+            return (v.trim().to_string(), body);
         }
     }
     ("x".to_string(), format!("{inner}(x)"))
