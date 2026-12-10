@@ -23,8 +23,22 @@ pub fn normalize(src: &str, rep: &mut Vec<String>) -> String {
         let mut s = main.replace_all(l, "int main()").to_string();
         s = t.replace_all(&s, "$1").to_string();
         s = s.replace("printf_s(", "printf(").replace("_tprintf(", "printf(").replace("wprintf(", "printf(");
-        if s.contains("_TCHAR") || s.contains("TCHAR") || s.contains("L\"") {
-            rep.push(format!("TODO(vcpp): ワイド文字・TCHAR は未対応: {}", l.trim()));
+        // ワイド文字: 中身が ASCII だけなら普通の文字列として扱う(出力は同じ)
+        let wide = Regex::new(r#"\bL("(?:[^"\\]|\\.)*")"#).unwrap();
+        let mut non_ascii = false;
+        s = wide
+            .replace_all(&s, |c: &regex::Captures| {
+                if !c[1].is_ascii() {
+                    non_ascii = true;
+                }
+                c[1].to_string()
+            })
+            .to_string();
+        let tw = Regex::new(r"\b(?:_TCHAR|TCHAR|wchar_t)\b").unwrap();
+        s = tw.replace_all(&s, "char").to_string();
+        s = s.replace("std::wcout", "std::cout").replace("wcout", "cout").replace("wcslen(", "strlen(").replace("_tcslen(", "strlen(").replace("wcscmp(", "strcmp(").replace("_tcscmp(", "strcmp(");
+        if non_ascii {
+            rep.push(format!("TODO(vcpp): ASCII 以外のワイド文字列は未対応(UTF-16 と UTF-8 の違い): {}", l.trim()));
         }
         out.push_str(&s);
         out.push('\n');
