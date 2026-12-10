@@ -236,6 +236,22 @@ fn c_fgets(buf: *mut u8, n: i32, f: *mut CFile) -> *mut u8 {
 "#;
 
 /// C の文字列リテラル(引用符なし)の中身のバイト数(エスケープは1バイト)
+/// バイト文字列リテラル(`b"..."`)は ASCII だけなので、ASCII 以外は UTF-8 のバイトを `\xNN` にする
+fn bytes_lit(s: &str) -> String {
+    let mut o = String::new();
+    for c in s.chars() {
+        if c.is_ascii() {
+            o.push(c);
+        } else {
+            let mut b = [0u8; 4];
+            for x in c.encode_utf8(&mut b).bytes() {
+                o.push_str(&format!("\\x{x:02x}"));
+            }
+        }
+    }
+    o
+}
+
 fn unescape_len(s: &str) -> usize {
     let mut n = 0;
     let mut it = s.chars();
@@ -670,7 +686,7 @@ impl Px {
             return Some((tk, ty));
         }
         if let Some(body) = tk.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
-            return Some((format!("(b\"{body}\\0\".as_ptr() as *mut u8)"), T::Raw(Box::new(T::Char))));
+            return Some((format!("(b\"{}\\0\".as_ptr() as *mut u8)", bytes_lit(body)), T::Raw(Box::new(T::Char))));
         }
         if tk.starts_with('\'') {
             return Some((format!("b{tk}"), T::Char));
@@ -909,7 +925,7 @@ fn init(text: &str, t: &T) -> Option<String> {
             if len > *n {
                 return None;
             }
-            Some(format!("{{ let mut b = [0u8; {n}]; b[..{len}].copy_from_slice(b\"{body}\"); b }}"))
+            Some(format!("{{ let mut b = [0u8; {n}]; b[..{len}].copy_from_slice(b\"{}\"); b }}", bytes_lit(body)))
         }
         T::Arr(el, n) if s.starts_with('{') => {
             let inner = s.strip_prefix('{')?.strip_suffix('}')?;

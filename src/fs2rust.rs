@@ -107,15 +107,35 @@ fn is_atom(t: &str) -> bool {
     f == '(' || f == '{' || f == '"' || f.is_alphanumeric() || f == '_'
 }
 
+/// 括弧・波括弧・文字列の外にある区切りだけで分ける
+fn split_top(s: &str, sep: char) -> Vec<&str> {
+    let (mut v, mut d, mut q, mut st) = (vec![], 0i32, false, 0);
+    for (i, c) in s.char_indices() {
+        match c {
+            '"' => q = !q,
+            '(' | '{' | '[' if !q => d += 1,
+            ')' | '}' | ']' if !q => d -= 1,
+            _ if c == sep && d == 0 && !q => {
+                v.push(&s[st..i]);
+                st = i + c.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    v.push(&s[st..]);
+    v
+}
+
 /// `{ X = 1; Y = 2 }` の欄の組から、どのレコード型かを決める。
 fn rec_of(s: &str, cx: &Ctx) -> Option<String> {
     let s = s.trim();
     let inner = s.strip_prefix('{')?.strip_suffix('}')?;
     let body = inner.split_once(" with ").map(|(_, b)| b).unwrap_or(inner);
-    let names: Vec<&str> = body.split(';').filter_map(|f| f.split_once('=')).map(|(a, _)| a.trim()).collect();
+    let names: Vec<&str> = split_top(body, ';').into_iter().filter_map(|f| f.split_once('=')).map(|(a, _)| a.trim()).collect();
     if inner.contains(" with ") {
         // 更新式: 欄を持つ最初の型
-        return cx.recs.iter().find(|(_, fs)| names.iter().all(|n| fs.iter().any(|(f, _)| f == n))).map(|(n, _)| n.clone());
+        // 入れ子の更新 `{ p with Pos.X = 1 }` は先頭の欄名で判定
+        return cx.recs.iter().find(|(_, fs)| names.iter().all(|n| fs.iter().any(|(f, _)| f == n.split('.').next().unwrap_or(n)))).map(|(n, _)| n.clone());
     }
     cx.recs.iter().find(|(_, fs)| fs.len() == names.len() && names.iter().all(|n| fs.iter().any(|(f, _)| f == n))).map(|(n, _)| n.clone())
 }
@@ -129,7 +149,30 @@ fn expr(s: &str, cx: &Ctx) -> String {
             Some((b, r)) => (Some(b.trim()), r),
             None => (None, inner),
         };
-        let fields: Vec<String> = body.split(';').filter_map(|f| f.split_once('=')).map(|(a, v)| format!("{}: {}", a.trim(), expr(v, cx))).collect();
+        // 入れ子の欄 `Pos.X = 1` は欄ごとにまとめ、内側のレコードも更新式にする
+        let mut fields: Vec<String> = vec![];
+        let mut nested: Vec<(String, Vec<String>)> = vec![];
+        for (a, v) in split_top(body, ';').into_iter().filter_map(|f| f.split_once('=')) {
+            let a = a.trim();
+            match (a.split_once('.'), base) {
+                (Some((outer, inner_f)), Some(_)) => {
+                    let e = format!("{}: {}", inner_f.trim(), expr(v, cx));
+                    match nested.iter_mut().find(|(o, _)| o == outer) {
+                        Some((_, l)) => l.push(e),
+                        None => nested.push((outer.to_string(), vec![e])),
+                    }
+                }
+                _ => {
+                    let is_s = cx.recs.iter().find(|(n, _)| *n == name).map(|(_, fs)| fs.iter().any(|(f, t)| f == a && t == "String")).unwrap_or(false);
+                    let e = expr(v, cx);
+                    fields.push(if is_s && e.starts_with('"') { format!("{a}: {e}.to_string()") } else { format!("{a}: {e}") })
+                }
+            }
+        }
+        for (outer, l) in nested {
+            let ty = cx.recs.iter().find(|(n, _)| *n == name).and_then(|(_, fs)| fs.iter().find(|(f, _)| *f == outer)).map(|(_, t)| t.clone()).unwrap_or_default();
+            fields.push(format!("{outer}: {ty} {{ {}, ..{}.{outer}.clone() }}", l.join(", "), base.unwrap_or("")));
+        }
         return match base {
             Some(b) => format!("{name} {{ {}, ..{b}.clone() }}", fields.join(", ")),
             None => format!("{name} {{ {} }}", fields.join(", ")),
@@ -362,7 +405,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let fields: Vec<(String, String)> = c[2]
                 .split(';')
                 .filter_map(|f| f.split_once(':'))
-                .map(|(a, b)| (a.trim().to_string(), ty(b.trim()).replace("&str", "String")))
+                .map(|(a, b)| {
+                    // 先に定義したレコード型の欄はその型のまま
+                    let b = b.trim();
+                    let t = if cx.recs.iter().any(|(n, _)| n == b) { b.to_string() } else { ty(b).replace("&str", "String") };
+                    (a.trim().to_string(), t)
+                })
                 .collect();
             cx.recs.push((c[1].to_string(), fields));
         }
@@ -467,7 +515,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         let l = raw.trim();
         let is_else = l == "else" || l.starts_with("elif ") || l.starts_with("else ");
         // else/elif は if と同じ深さ: その if 本体だけ閉じる
-        let is_arm = l.starts_with("| ") && st.last().map(|(i, _)| *i == ind).unwrap_or(false);
+        let is_arm = l.starts_with("| ") && st.last().map(|(i, _)| *i == ind || *i == ind + 1).unwrap_or(false);
         close(&mut st, &mut out, if is_else || is_arm { ind + 1 } else { ind });
         if is_else {
             // if 本体を閉じる
@@ -620,6 +668,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 })
                 .collect();
             let body = body.trim();
+            if body.is_empty() {
+                // 複数行の腕: 次の行から字下げされた本体
+                // 腕の塊は match より1つ深い印にし、次の腕で閉じ、match は残す
+                out.push(format!("{}{} => {{", pats.join(" | "), guard));
+                st.push((ind + 1, Kind::Plain));
+                continue;
+            }
             let b = if let Some(r) = body.strip_prefix("printfn ") {
                 printf(r, true, &cx, rep)
             } else if let Some(r) = body.strip_prefix("printf ") {
