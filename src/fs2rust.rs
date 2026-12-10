@@ -210,6 +210,32 @@ fn expr(s: &str, cx: &Ctx) -> String {
             i += 3;
             continue;
         }
+        // List.foldBack (fun x acc -> 式) xs 初期値: 右から畳む
+        if w == "List.foldBack" && i + 3 < t.len() {
+            let (v, body) = lambda(&t[i + 1], cx);
+            let xs = atom(&t[i + 2], cx);
+            let init = atom(&t[i + 3], cx);
+            let (x, acc) = v.split_once(' ').map(|(a, b)| (a.trim().to_string(), b.trim().to_string())).unwrap_or(("x".into(), "acc".into()));
+            out.push(format!("{xs}.iter().rev().fold({init}, |{acc}, &{x}| {body})"));
+            i += 4;
+            continue;
+        }
+        // Option.map f o / Option.defaultValue d o
+        if w == "Option.map" && i + 2 < t.len() {
+            let (v, body) = lambda(&t[i + 1], cx);
+            let o = atom(&t[i + 2], cx);
+            out.push(format!("{o}.map(|{v}| {body})"));
+            i += 3;
+            continue;
+        }
+        if w == "Option.defaultValue" && i + 2 < t.len() {
+            // 負の数 `-1` は `-` と `1` に分かれるのでまとめる
+            let (d, k) = if t[i + 1] == "-" && i + 3 < t.len() { (format!("-{}", atom(&t[i + 2], cx)), 2) } else { (atom(&t[i + 1], cx), 1) };
+            let o = atom(&t[i + 1 + k], cx);
+            out.push(format!("{o}.unwrap_or({d})"));
+            i += 2 + k;
+            continue;
+        }
         if w == "List.fold" && i + 3 < t.len() {
             let (v, body) = lambda(&t[i + 1], cx);
             let init = atom(&t[i + 2], cx);
