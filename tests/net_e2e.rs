@@ -61,5 +61,7 @@ fn vcpp_matches_gpp() {
         eprintln!("未確認 / unverified: g++ か rustc が無いので VC++ の通し試験を飛ばす");
         return;
     }
-    check("vcpp2rust", &samples().join("hello_vc.cpp"), &tmp("vcpp"));
+    let t = tmp("vcpp");
+    check("vcpp2rust", &samples().join("hello_vc.cpp"), &t);
+    check("vcpp2rust", &samples().join("wide_vc.cpp"), &t);
 }
