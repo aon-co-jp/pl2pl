@@ -13,6 +13,8 @@ enum Kind {
 
 struct Ctx {
     fns: Vec<(String, usize)>,
+    /// レコード型: (名前, [(欄名, Rust の型)])
+    recs: Vec<(String, Vec<(String, String)>)>,
 }
 
 fn ty(t: &str) -> &'static str {
@@ -40,6 +42,23 @@ fn tokens(s: &str) -> Vec<String> {
             while i < c.len() && c[i] != '"' {
                 if c[i] == '\\' {
                     i += 1;
+                }
+                i += 1;
+            }
+            i += 1;
+            v.push(c[st..i.min(c.len())].iter().collect());
+        } else if ch == '{' {
+            // レコード式 `{ .. }` は1つのまとまり
+            let st = i;
+            let mut d = 0;
+            while i < c.len() {
+                if c[i] == '{' {
+                    d += 1;
+                } else if c[i] == '}' {
+                    d -= 1;
+                    if d == 0 {
+                        break;
+                    }
                 }
                 i += 1;
             }
@@ -83,11 +102,37 @@ fn tokens(s: &str) -> Vec<String> {
 
 fn is_atom(t: &str) -> bool {
     let f = t.chars().next().unwrap_or(' ');
-    f == '(' || f == '"' || f.is_alphanumeric() || f == '_'
+    f == '(' || f == '{' || f == '"' || f.is_alphanumeric() || f == '_'
+}
+
+/// `{ X = 1; Y = 2 }` の欄の組から、どのレコード型かを決める。
+fn rec_of(s: &str, cx: &Ctx) -> Option<String> {
+    let s = s.trim();
+    let inner = s.strip_prefix('{')?.strip_suffix('}')?;
+    let body = inner.split_once(" with ").map(|(_, b)| b).unwrap_or(inner);
+    let names: Vec<&str> = body.split(';').filter_map(|f| f.split_once('=')).map(|(a, _)| a.trim()).collect();
+    if inner.contains(" with ") {
+        // 更新式: 欄を持つ最初の型
+        return cx.recs.iter().find(|(_, fs)| names.iter().all(|n| fs.iter().any(|(f, _)| f == n))).map(|(n, _)| n.clone());
+    }
+    cx.recs.iter().find(|(_, fs)| fs.len() == names.len() && names.iter().all(|n| fs.iter().any(|(f, _)| f == n))).map(|(n, _)| n.clone())
 }
 
 fn expr(s: &str, cx: &Ctx) -> String {
     let s = s.trim();
+    // レコードの作成 `{ X = 1; Y = 2 }` と更新 `{ p with X = 3 }`
+    if let Some(name) = rec_of(s, cx) {
+        let inner = &s[1..s.len() - 1];
+        let (base, body) = match inner.split_once(" with ") {
+            Some((b, r)) => (Some(b.trim()), r),
+            None => (None, inner),
+        };
+        let fields: Vec<String> = body.split(';').filter_map(|f| f.split_once('=')).map(|(a, v)| format!("{}: {}", a.trim(), expr(v, cx))).collect();
+        return match base {
+            Some(b) => format!("{name} {{ {}, ..{b}.clone() }}", fields.join(", ")),
+            None => format!("{name} {{ {} }}", fields.join(", ")),
+        };
+    }
     // リスト `[1; 2; 3]` は Vec に
     if s.starts_with('[') && s.ends_with(']') && !s.contains("..") {
         let items: Vec<String> = s[1..s.len() - 1].split(';').map(str::trim).filter(|x| !x.is_empty()).map(|x| expr(x, cx)).collect();
@@ -181,6 +226,10 @@ fn is_kw(t: &str) -> bool {
 }
 
 fn atom(t: &str, cx: &Ctx) -> String {
+    if t.starts_with('{') && t.ends_with('}') {
+        // if の条件などで構造体式を使えるよう括弧で包む
+        return format!("({})", expr(t, cx));
+    }
     if t.starts_with('(') && t.ends_with(')') {
         let inner = &t[1..t.len() - 1];
         return format!("({})", expr(inner, cx));
@@ -214,7 +263,19 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let fdef = Regex::new(r"^let\s+(?:rec\s+)?([A-Za-z_]\w*)\s+(.+?)\s*(?::\s*(\w+))?\s*=\s*(.*)$").unwrap();
     let param = Regex::new(r"\(\s*(\w+)\s*:\s*(\w+)\s*\)|(\w+)").unwrap();
     let lines: Vec<&str> = src.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//")).collect();
-    let mut cx = Ctx { fns: vec![] };
+    let mut cx = Ctx { fns: vec![], recs: vec![] };
+    // レコード `type P = { X: int; Y: int }`(1行)
+    let rec_re = Regex::new(r"^type\s+(\w+)\s*=\s*\{(.*)\}\s*$").unwrap();
+    for l in &lines {
+        if let Some(c) = rec_re.captures(l.trim()) {
+            let fields: Vec<(String, String)> = c[2]
+                .split(';')
+                .filter_map(|f| f.split_once(':'))
+                .map(|(a, b)| (a.trim().to_string(), ty(b.trim()).replace("&str", "String")))
+                .collect();
+            cx.recs.push((c[1].to_string(), fields));
+        }
+    }
     // 先に関数名と引数の数を集める
     for l in &lines {
         if indent(l) == 0 {
@@ -226,6 +287,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     let mut out: Vec<String> = vec!["#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_snake_case)]".into()];
+    for (n, fs) in &cx.recs {
+        // F# のレコードは不変・構造的な等価。数値だけなら Copy も付ける
+        let copy = if fs.iter().all(|(_, t)| t != "String") { ", Copy" } else { "" };
+        out.push(format!("#[derive(Clone{copy}, Debug, PartialEq)]"));
+        out.push(format!("struct {n} {{ {} }}", fs.iter().map(|(a, t)| format!("{a}: {t}")).collect::<Vec<_>>().join(", ")));
+    }
     // (インデント, 種類)
     let mut st: Vec<(usize, Kind)> = vec![];
     let mut entry = false;
@@ -293,12 +360,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let params: Vec<String> = param
                 .captures_iter(ps)
                 .map(|p| match (p.get(1), p.get(2), p.get(3)) {
-                    (Some(a), Some(t), _) => format!("{}: {}", a.as_str(), ty(t.as_str())),
+                    (Some(a), Some(t), _) => {
+                        let t = t.as_str();
+                        if cx.recs.iter().any(|(n, _)| n == t) { format!("{}: {t}", a.as_str()) } else { format!("{}: {}", a.as_str(), ty(t)) }
+                    }
                     (_, _, Some(a)) => format!("{}: i32", a.as_str()),
                     _ => String::new(),
                 })
                 .collect();
-            let ret = ty(rt.unwrap_or("int"));
+            let rec_ret = rt.filter(|t| cx.recs.iter().any(|(n, _)| n == t)).map(str::to_string).or_else(|| rec_of(body, &cx));
+            let ret: String = rec_ret.unwrap_or_else(|| ty(rt.unwrap_or("int")).to_string());
             out.push(format!("fn {fname}({}) -> {ret} {{", params.join(", ")));
             if body.is_empty() {
                 st.push((ind, Kind::Fn));
@@ -375,6 +446,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 format!("{};", expr(body, &cx))
             };
             out.push(format!("{}{} => {{ {b} }}", pats.join(" | "), guard));
+        } else if rec_re.is_match(l) {
+            // レコード型は先頭で struct にした
         } else if l.starts_with("type ") || l.starts_with('|') {
             rep.push(format!("TODO(fs2rust): {name}: 未対応: {l}"));
             out.push(format!("// TODO: {l}"));
