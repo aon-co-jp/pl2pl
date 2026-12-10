@@ -12,6 +12,37 @@ pub fn normalize(src: &str, rep: &mut Vec<String>) -> String {
     let inc = Regex::new(r#"^\s*#include\s*[<"](stdafx\.h|pch\.h|tchar\.h|targetver\.h)[>"]"#).unwrap();
     let main = Regex::new(r"\b(?:int\s+)?(?:_tmain|wmain)\s*\([^)]*\)").unwrap();
     let t = Regex::new(r#"\b_T\s*\(\s*("(?:[^"\\]|\\.)*")\s*\)"#).unwrap();
+    // wcslen は UTF-16 の単位数を返すので、UTF-8 にする前に数を確定させる:
+    // (1) `wcslen(L"..")` の直書き、(2) 一度だけ文字列で初期化されて書き換えられない変数
+    let u16len = |lit: &str| -> usize {
+        let mut n = 0;
+        let mut it = lit.chars();
+        while let Some(c) = it.next() {
+            if c == '\\' {
+                it.next();
+                n += 1;
+            } else {
+                n += c.len_utf16();
+            }
+        }
+        n
+    };
+    let lit_len = Regex::new(r#"\b(?:wcslen|_tcslen)\s*\(\s*(?:L|_T\s*\()?\s*"((?:[^"\\]|\\.)*)"\s*\)?\s*\)"#).unwrap();
+    let decl = Regex::new(r#"\b(?:const\s+)?(?:wchar_t|_TCHAR|TCHAR)\s*\*\s*(?:const\s+)?(\w+)\s*=\s*L"((?:[^"\\]|\\.)*)"\s*;"#).unwrap();
+    let mut known: Vec<(String, usize)> = vec![];
+    for c in decl.captures_iter(src) {
+        let v = &c[1];
+        let assigns = Regex::new(&format!(r"\b{v}\s*=[^=]")).unwrap().find_iter(src).count();
+        if assigns == 1 {
+            known.push((v.to_string(), u16len(&c[2])));
+        }
+    }
+    let src = lit_len.replace_all(src, |c: &regex::Captures| u16len(&c[1]).to_string()).to_string();
+    let mut src = src;
+    for (v, n) in &known {
+        src = Regex::new(&format!(r"\b(?:wcslen|_tcslen)\s*\(\s*{v}\s*\)")).unwrap().replace_all(&src, n.to_string().as_str()).to_string();
+    }
+    let src = src.as_str();
     let mut out = String::new();
     for l in src.lines() {
         if inc.is_match(l) {
@@ -41,6 +72,8 @@ pub fn normalize(src: &str, rep: &mut Vec<String>) -> String {
             .to_string();
         let tw = Regex::new(r"\b(?:_TCHAR|TCHAR|wchar_t)\b").unwrap();
         s = tw.replace_all(&s, "char").to_string();
+        // `char* name` は c2rust が読める `char *name` の形にそろえる
+        s = Regex::new(r"\bchar\s*\*\s*(\w)").unwrap().replace_all(&s, "char *$1").to_string();
         s = s.replace("std::wcout", "std::cout").replace("wcout", "cout").replace("wcslen(", "strlen(").replace("_tcslen(", "strlen(").replace("wcscmp(", "strcmp(").replace("_tcscmp(", "strcmp(");
         // 書式の %ls(ワイド文字列)は狭い文字列になったので %s
         s = s.replace("%ls", "%s");
@@ -62,6 +95,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn wcslen_counts_utf16_units() {
+        // VC++ の wchar_t は UTF-16: BMP 外の文字(𝄞)は 2 単位(Linux の g++ は UTF-32 で 1)
+        let mut r = vec![];
+        let n = super::normalize("int main() {\n const wchar_t* s = L\"日本\";\n int a = wcslen(s);\n int b = wcslen(L\"a𝄞\");\n}\n", &mut r);
+        assert!(n.contains("int a = 2;"), "{n}");
+        assert!(n.contains("int b = 3;"), "{n}");
+    }
     #[test]
     fn vc_specific_parts_become_standard() {
         let mut r = vec![];
