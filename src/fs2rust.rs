@@ -15,6 +15,8 @@ struct Ctx {
     fns: Vec<(String, usize)>,
     /// レコード型: (名前, [(欄名, Rust の型)])
     recs: Vec<(String, Vec<(String, String)>)>,
+    /// 判別共用体の場合: (場合名, 値の数)
+    cases: Vec<(String, usize)>,
 }
 
 fn ty(t: &str) -> &'static str {
@@ -198,7 +200,13 @@ fn expr(s: &str, cx: &Ctx) -> String {
                 args.push(atom(&t[j], cx));
                 j += 1;
             }
-            out.push(format!("{w}({})", args.join(", ")));
+            // 値が複数の場合 `Rect (3, 4)` は括弧をそのまま使う
+            let multi = cx.cases.iter().any(|(c, k)| c == w && *k > 1);
+            if multi && args.len() == 1 && args[0].starts_with('(') {
+                out.push(format!("{w}{}", args[0].replace(" , ", ", ")));
+            } else {
+                out.push(format!("{w}({})", args.join(", ")));
+            }
             i = j;
             continue;
         }
@@ -263,7 +271,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let fdef = Regex::new(r"^let\s+(?:rec\s+)?([A-Za-z_]\w*)\s+(.+?)\s*(?::\s*(\w+))?\s*=\s*(.*)$").unwrap();
     let param = Regex::new(r"\(\s*(\w+)\s*:\s*(\w+)\s*\)|(\w+)").unwrap();
     let lines: Vec<&str> = src.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//")).collect();
-    let mut cx = Ctx { fns: vec![], recs: vec![] };
+    let mut cx = Ctx { fns: vec![], recs: vec![], cases: vec![] };
     // レコード `type P = { X: int; Y: int }`(1行)
     let rec_re = Regex::new(r"^type\s+(\w+)\s*=\s*\{(.*)\}\s*$").unwrap();
     for l in &lines {
@@ -287,6 +295,45 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     let mut out: Vec<String> = vec!["#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_snake_case)]".into()];
+    // 判別共用体(複数行): `type S =` の次の行から `| Case of int * int` / `| Case`
+    let mut skip: Vec<usize> = vec![];
+    let mut unions: Vec<(String, Vec<(String, Vec<String>)>)> = vec![];
+    let uhead = Regex::new(r"^type\s+(\w+)\s*=\s*$").unwrap();
+    let ucase = Regex::new(r"^\|\s*(\w+)(?:\s+of\s+(.+))?$").unwrap();
+    for (i, l) in lines.iter().enumerate() {
+        if let Some(c) = uhead.captures(l.trim()) {
+            let mut cs = vec![];
+            let mut j = i + 1;
+            while j < lines.len() && indent(lines[j]) > indent(l) {
+                match ucase.captures(lines[j].trim()) {
+                    Some(k) => {
+                        let tys: Vec<String> = k.get(2).map(|t| t.as_str().split('*').map(|x| ty(x.trim()).replace("&str", "String")).collect()).unwrap_or_default();
+                        cs.push((k[1].to_string(), tys));
+                        skip.push(j);
+                    }
+                    None => break,
+                }
+                j += 1;
+            }
+            if !cs.is_empty() {
+                skip.push(i);
+                unions.push((c[1].to_string(), cs));
+            }
+        }
+    }
+    for (n, cs) in &unions {
+        let copy = if cs.iter().all(|(_, t)| t.iter().all(|x| x != "String")) { ", Copy" } else { "" };
+        out.push(format!("#[derive(Clone{copy}, Debug, PartialEq)]"));
+        let body: Vec<String> = cs.iter().map(|(c, t)| if t.is_empty() { c.clone() } else { format!("{c}({})", t.join(", ")) }).collect();
+        out.push(format!("enum {n} {{ {} }}", body.join(", ")));
+        out.push(format!("use {n}::*;"));
+        for (c, t) in cs {
+            cx.cases.push((c.clone(), t.len()));
+            if !t.is_empty() {
+                cx.fns.push((c.clone(), 1));
+            }
+        }
+    }
     for (n, fs) in &cx.recs {
         // F# のレコードは不変・構造的な等価。数値だけなら Copy も付ける
         let copy = if fs.iter().all(|(_, t)| t != "String") { ", Copy" } else { "" };
@@ -310,7 +357,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     }
                 }
                 // 値を返さない(最後が文・ブロック)なら戻り値の型を外す(F# の unit)
-                let unit = out.last().map(|x| x.ends_with(';') || x.ends_with('}')).unwrap_or(true);
+                // 最後が値を返す match(腕が `,` で終わる)なら値を返す
+                let n = out.len();
+                let value_match = n >= 2 && out[n - 1] == "}" && out[n - 2].ends_with(',');
+                let unit = !value_match && out.last().map(|x| x.ends_with(';') || x.ends_with('}')).unwrap_or(true);
                 if unit {
                     if let Some(h) = out.iter_mut().rev().find(|x| x.starts_with("fn ")) {
                         if let Some(p) = h.rfind(" -> ") {
@@ -323,6 +373,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     };
     for (n, raw) in lines.iter().enumerate() {
+        if skip.contains(&n) {
+            continue;
+        }
         let ind = indent(raw);
         let l = raw.trim();
         let is_else = l == "else" || l.starts_with("elif ") || l.starts_with("else ");
@@ -364,7 +417,24 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         let t = t.as_str();
                         if cx.recs.iter().any(|(n, _)| n == t) { format!("{}: {t}", a.as_str()) } else { format!("{}: {}", a.as_str(), ty(t)) }
                     }
-                    (_, _, Some(a)) => format!("{}: i32", a.as_str()),
+                    (_, _, Some(a)) => {
+                        // 本体で `match a with` の腕が共用体の場合なら、その型にする
+                        let a = a.as_str();
+                        let mut t = "i32".to_string();
+                        let mut j = n + 1;
+                        while j < lines.len() && indent(lines[j]) > ind {
+                            if lines[j].trim() == format!("match {a} with") {
+                                if let Some(arm) = lines.get(j + 1).and_then(|x| x.trim().strip_prefix("| ")) {
+                                    let c = arm.split(|ch: char| !ch.is_alphanumeric() && ch != '_').next().unwrap_or("");
+                                    if let Some((u, _)) = unions.iter().find(|(_, cs)| cs.iter().any(|(k, _)| k == c)) {
+                                        t = u.clone();
+                                    }
+                                }
+                            }
+                            j += 1;
+                        }
+                        format!("{a}: {t}")
+                    }
                     _ => String::new(),
                 })
                 .collect();
@@ -434,7 +504,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 Some((p, g)) => (p, format!(" if {}", expr(g, &cx))),
                 None => (pat, String::new()),
             };
-            let pats: Vec<&str> = pat.split('|').map(str::trim).collect();
+            // `Circle r` → `Circle(r)`、`Rect (w, h)` → `Rect(w, h)`
+            let pats: Vec<String> = pat
+                .split('|')
+                .map(str::trim)
+                .map(|p| match p.split_once(' ') {
+                    Some((c, rest)) if cx.cases.iter().any(|(n, _)| n == c) => {
+                        let rest = rest.trim();
+                        if rest.starts_with('(') { format!("{c}{rest}") } else { format!("{c}({rest})") }
+                    }
+                    _ => p.to_string(),
+                })
+                .collect();
             let body = body.trim();
             let b = if let Some(r) = body.strip_prefix("printfn ") {
                 printf(r, true, &cx, rep)
@@ -443,7 +524,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             } else if body == "()" {
                 "{}".to_string()
             } else {
-                format!("{};", expr(body, &cx))
+                // 値を返す腕
+                out.push(format!("{}{} => {},", pats.join(" | "), guard, expr(body, &cx)));
+                continue;
             };
             out.push(format!("{}{} => {{ {b} }}", pats.join(" | "), guard));
         } else if rec_re.is_match(l) {
