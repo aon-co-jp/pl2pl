@@ -378,6 +378,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
         }
     }
+    // F# の Option は Rust の Option(Some は1引数の構築)
+    cx.cases.push(("Some".into(), 1));
+    cx.cases.push(("None".into(), 0));
+    cx.fns.push(("Some".into(), 1));
     for (n, cs) in &unions {
         let copy = if cs.iter().all(|(_, t)| t.iter().all(|x| x != "String")) { ", Copy" } else { "" };
         out.push(format!("#[derive(Clone{copy}, Debug, PartialEq)]"));
@@ -486,6 +490,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                                     if let Some((u, _)) = unions.iter().find(|(_, cs)| cs.iter().any(|(k, _)| k == c)) {
                                         t = u.clone();
                                     }
+                                    if c == "Some" || c == "None" {
+                                        t = "Option<i32>".into();
+                                    }
                                 }
                             }
                             j += 1;
@@ -496,7 +503,20 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 })
                 .collect();
             let rec_ret = rt.filter(|t| cx.recs.iter().any(|(n, _)| n == t)).map(str::to_string).or_else(|| rec_of(body, &cx));
-            let ret: String = rec_ret.unwrap_or_else(|| ty(rt.unwrap_or("int")).to_string());
+            let mut ret: String = rec_ret.unwrap_or_else(|| ty(rt.unwrap_or("int")).to_string());
+            // 本体が Some / None を返すなら Option<i32>
+            let mut j = n + 1;
+            while j < lines.len() && indent(lines[j]) > ind {
+                let b = lines[j].trim();
+                let tail = b.rsplit_once("->").map(|(_, x)| x.trim()).unwrap_or(b);
+                if tail == "None" || tail.starts_with("Some ") || tail.starts_with("Some(") {
+                    ret = "Option<i32>".into();
+                }
+                j += 1;
+            }
+            if body.trim() == "None" || body.trim().starts_with("Some ") {
+                ret = "Option<i32>".into();
+            }
             out.push(format!("fn {fname}({}) -> {ret} {{", params.join(", ")));
             if body.is_empty() {
                 st.push((ind, Kind::Fn));
