@@ -56,6 +56,7 @@ fn csharp_and_fsharp_match_dotnet() {
     check("fs2rust", &samples().join("list.fs"), &t);
     check("fs2rust", &samples().join("record.fs"), &t);
     check("fs2rust", &samples().join("union.fs"), &t);
+    check("fs2rust", &samples().join("listfn.fs"), &t);
 }
 
 #[test]

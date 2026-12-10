@@ -193,6 +193,18 @@ fn expr(s: &str, cx: &Ctx) -> String {
     let mut i = 0;
     while i < t.len() {
         let w = &t[i];
+        // List.map / List.filter: 関数(名前か `(fun x -> 式)`)とリスト
+        if (w == "List.map" || w == "List.filter") && i + 2 < t.len() {
+            let (v, body) = lambda(&t[i + 1], cx);
+            let xs = atom(&t[i + 2], cx);
+            out.push(if w == "List.map" {
+                format!("{xs}.iter().map(|&{v}| {body}).collect::<Vec<_>>()")
+            } else {
+                format!("{xs}.iter().copied().filter(|&{v}| {body}).collect::<Vec<_>>()")
+            });
+            i += 3;
+            continue;
+        }
         if let Some((_, ar)) = cx.fns.iter().find(|(n, _)| n == w) {
             let mut args = vec![];
             let mut j = i + 1;
@@ -227,6 +239,17 @@ fn expr(s: &str, cx: &Ctx) -> String {
         r.push_str(p);
     }
     r
+}
+
+/// `(fun x -> 式)` か関数名を (変数名, Rust の式) にする。
+fn lambda(t: &str, cx: &Ctx) -> (String, String) {
+    let inner = t.trim().trim_start_matches('(').trim_end_matches(')').trim();
+    if let Some(r) = inner.strip_prefix("fun ") {
+        if let Some((v, b)) = r.split_once("->") {
+            return (v.trim().to_string(), expr(b, cx));
+        }
+    }
+    ("x".to_string(), format!("{inner}(x)"))
 }
 
 fn is_kw(t: &str) -> bool {
