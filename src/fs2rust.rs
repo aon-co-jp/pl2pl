@@ -87,6 +87,32 @@ fn is_atom(t: &str) -> bool {
 }
 
 fn expr(s: &str, cx: &Ctx) -> String {
+    let s = s.trim();
+    // リスト `[1; 2; 3]` は Vec に
+    if s.starts_with('[') && s.ends_with(']') && !s.contains("..") {
+        let items: Vec<String> = s[1..s.len() - 1].split(';').map(str::trim).filter(|x| !x.is_empty()).map(|x| expr(x, cx)).collect();
+        return format!("vec![{}]", items.join(", "));
+    }
+    // List.sum xs / List.length xs
+    let lst = Regex::new(r"\bList\.(sum|length|max|min)\s+(\w+)").unwrap();
+    if lst.is_match(s) {
+        let r = lst.replace_all(s, |c: &regex::Captures| match &c[1] {
+            "sum" => format!("LSUM_{}", &c[2]),
+            "length" => format!("LLEN_{}", &c[2]),
+            "max" => format!("LMAX_{}", &c[2]),
+            _ => format!("LMIN_{}", &c[2]),
+        });
+        let e = expr(&r, cx);
+        let back = Regex::new(r"\bL(SUM|LEN|MAX|MIN)_(\w+)").unwrap();
+        return back
+            .replace_all(&e, |c: &regex::Captures| match &c[1] {
+                "SUM" => format!("{}.iter().sum::<i32>()", &c[2]),
+                "LEN" => format!("({}.len() as i32)", &c[2]),
+                "MAX" => format!("(*{}.iter().max().unwrap())", &c[2]),
+                _ => format!("(*{}.iter().min().unwrap())", &c[2]),
+            })
+            .to_string();
+    }
     // `x |> f a` は `f a (x)`(左から順に)
     // 括弧の外にある `|>` だけで分ける(括弧の中は atom → expr で処理される)
     let mut depth = 0i32;
@@ -299,6 +325,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let re2 = Regex::new(r"^(\w+)\s*=\s*(.+?)\s+to\s+(.+)$").unwrap();
             match re.captures(r).or_else(|| re2.captures(r)) {
                 Some(c) => opens(format!("for {} in ({})..=({}) {{", &c[1], expr(&c[2], &cx), expr(&c[3], &cx)), &mut out),
+                None if Regex::new(r"^\w+\s+in\s+\w+$").unwrap().is_match(r) => {
+                    // リストの走査: `for x in xs do`
+                    let (v, xs) = r.split_once(" in ").unwrap();
+                    opens(format!("for {} in {}.iter().copied() {{", v.trim(), xs.trim()), &mut out)
+                }
                 None => {
                     rep.push(format!("TODO(fs2rust): {name}: for の形が未対応: {l}"));
                     opens(format!("{{ // TODO: {l}"), &mut out);
