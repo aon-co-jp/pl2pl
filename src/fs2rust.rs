@@ -1,0 +1,314 @@
+//! `pl2pl fs2rust`: 単純な F#(`let` 関数・`let mutable`・`<-`・`for .. in a .. b do`・`while .. do`・
+//! `if/elif/else`・`printfn`/`printf`・`[<EntryPoint>] let main`)を Rust へ変換する最初の一歩。
+//! インデントでブロックを判断する。判別共用体・レコード・パターンマッチ・リスト・パイプ `|>` は TODO で報告。
+//! 注意: 型の書いていない引数・戻り値は `i32`(F# の int)とみなす。
+use regex::Regex;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Fn,
+    Main,
+    Plain,
+}
+
+struct Ctx {
+    fns: Vec<(String, usize)>,
+}
+
+fn ty(t: &str) -> &'static str {
+    match t.trim() {
+        "int64" | "long" => "i64",
+        "float" | "double" => "f64",
+        "bool" => "bool",
+        "string" => "&str",
+        _ => "i32",
+    }
+}
+
+/// 式を字句に分ける(識別子・数・文字列・括弧のまとまり・演算子)。
+fn tokens(s: &str) -> Vec<String> {
+    let c: Vec<char> = s.chars().collect();
+    let mut v = vec![];
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i];
+        if ch.is_whitespace() {
+            i += 1;
+        } else if ch == '"' {
+            let st = i;
+            i += 1;
+            while i < c.len() && c[i] != '"' {
+                if c[i] == '\\' {
+                    i += 1;
+                }
+                i += 1;
+            }
+            i += 1;
+            v.push(c[st..i.min(c.len())].iter().collect());
+        } else if ch == '(' {
+            let st = i;
+            let mut d = 0;
+            while i < c.len() {
+                if c[i] == '(' {
+                    d += 1;
+                } else if c[i] == ')' {
+                    d -= 1;
+                    if d == 0 {
+                        break;
+                    }
+                }
+                i += 1;
+            }
+            i += 1;
+            v.push(c[st..i.min(c.len())].iter().collect());
+        } else if ch.is_alphanumeric() || ch == '_' || ch == '.' && i + 1 < c.len() && c[i + 1].is_ascii_digit() {
+            let st = i;
+            while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '.' && i + 1 < c.len() && c[i + 1] != '.') {
+                i += 1;
+            }
+            v.push(c[st..i].iter().collect());
+        } else {
+            let two: String = c[i..(i + 2).min(c.len())].iter().collect();
+            if ["<>", "<=", ">=", "&&", "||", "<-", ".."].contains(&two.as_str()) {
+                v.push(two);
+                i += 2;
+            } else {
+                v.push(ch.to_string());
+                i += 1;
+            }
+        }
+    }
+    v
+}
+
+fn is_atom(t: &str) -> bool {
+    let f = t.chars().next().unwrap_or(' ');
+    f == '(' || f == '"' || f.is_alphanumeric() || f == '_'
+}
+
+fn expr(s: &str, cx: &Ctx) -> String {
+    let t = tokens(s);
+    let mut out: Vec<String> = vec![];
+    let mut i = 0;
+    while i < t.len() {
+        let w = &t[i];
+        if let Some((_, ar)) = cx.fns.iter().find(|(n, _)| n == w) {
+            let mut args = vec![];
+            let mut j = i + 1;
+            while args.len() < *ar && j < t.len() && is_atom(&t[j]) && !is_kw(&t[j]) {
+                args.push(atom(&t[j], cx));
+                j += 1;
+            }
+            out.push(format!("{w}({})", args.join(", ")));
+            i = j;
+            continue;
+        }
+        out.push(match w.as_str() {
+            "=" => "==".into(),
+            "<>" => "!=".into(),
+            "not" => "!".into(),
+            "true" | "false" => w.clone(),
+            _ => atom(w, cx),
+        });
+        i += 1;
+    }
+    let mut r = String::new();
+    for (k, p) in out.iter().enumerate() {
+        if k > 0 && p != "!" && !(out[k - 1] == "!") {
+            r.push(' ');
+        }
+        r.push_str(p);
+    }
+    r
+}
+
+fn is_kw(t: &str) -> bool {
+    matches!(t, "then" | "do" | "else" | "elif" | "not" | "and" | "or")
+}
+
+fn atom(t: &str, cx: &Ctx) -> String {
+    if t.starts_with('(') && t.ends_with(')') {
+        let inner = &t[1..t.len() - 1];
+        return format!("({})", expr(inner, cx));
+    }
+    t.to_string()
+}
+
+/// `printfn "fmt" a b` を `println!` に。
+fn printf(rest: &str, nl: bool, cx: &Ctx, rep: &mut Vec<String>) -> String {
+    let t = tokens(rest);
+    let mac = if nl { "println!" } else { "print!" };
+    let Some(fmt) = t.first().filter(|f| f.starts_with('"')) else {
+        rep.push(format!("TODO(fs2rust): printf の書式が文字列ではない: {rest}"));
+        return format!("// TODO: printf {rest}");
+    };
+    let re = Regex::new(r"%(\.\d+)?[disfgAOb]").unwrap();
+    let f = re.replace_all(fmt, |c: &regex::Captures| match c.get(1) {
+        Some(p) => format!("{{:{}}}", p.as_str()),
+        None => "{}".into(),
+    });
+    let f = f.replace("%%", "%");
+    let args: Vec<String> = t[1..].iter().map(|a| atom(a, cx)).collect();
+    if args.is_empty() { format!("{mac}({f});") } else { format!("{mac}({f}, {});", args.join(", ")) }
+}
+
+fn indent(l: &str) -> usize {
+    l.len() - l.trim_start().len()
+}
+
+pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let fdef = Regex::new(r"^let\s+(?:rec\s+)?([A-Za-z_]\w*)\s+(.+?)\s*(?::\s*(\w+))?\s*=\s*(.*)$").unwrap();
+    let param = Regex::new(r"\(\s*(\w+)\s*:\s*(\w+)\s*\)|(\w+)").unwrap();
+    let lines: Vec<&str> = src.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//")).collect();
+    let mut cx = Ctx { fns: vec![] };
+    // 先に関数名と引数の数を集める
+    for l in &lines {
+        if indent(l) == 0 {
+            if let Some(c) = fdef.captures(l.trim()) {
+                if &c[1] != "main" {
+                    cx.fns.push((c[1].to_string(), param.find_iter(&c[2]).count()));
+                }
+            }
+        }
+    }
+    let mut out: Vec<String> = vec!["#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_snake_case)]".into()];
+    // (インデント, 種類)
+    let mut st: Vec<(usize, Kind)> = vec![];
+    let mut entry = false;
+    let close = |st: &mut Vec<(usize, Kind)>, out: &mut Vec<String>, ind: usize| {
+        while let Some(&(i, k)) = st.last() {
+            if i < ind {
+                break;
+            }
+            st.pop();
+            if k == Kind::Fn {
+                // 最後の式を戻り値にする
+                if let Some(last) = out.last_mut() {
+                    if last.ends_with(';') && !last.starts_with("let ") && !last.contains("println!") && !last.contains(" = ") {
+                        last.pop();
+                    }
+                }
+            }
+            out.push("}".into());
+        }
+    };
+    for (n, raw) in lines.iter().enumerate() {
+        let ind = indent(raw);
+        let l = raw.trim();
+        let is_else = l == "else" || l.starts_with("elif ") || l.starts_with("else ");
+        // else/elif は if と同じ深さ: その if 本体だけ閉じる
+        close(&mut st, &mut out, if is_else { ind + 1 } else { ind });
+        if is_else {
+            // if 本体を閉じる
+            if let Some(&(i, _)) = st.last() {
+                if i >= ind {
+                    st.pop();
+                }
+            }
+            let last_close = out.last().map(|x| x == "}").unwrap_or(false);
+            if last_close {
+                out.pop();
+            }
+        }
+        let next_ind = lines.get(n + 1).map(|x| indent(x)).unwrap_or(0);
+        if l == "[<EntryPoint>]" {
+            entry = true;
+            continue;
+        }
+        if l.starts_with("open ") || l.starts_with("module ") || l.starts_with("namespace ") {
+            continue;
+        }
+        if let Some(c) = fdef.captures(l).filter(|_| ind == 0) {
+            let (fname, ps, rt, body) = (&c[1], &c[2], c.get(3).map(|x| x.as_str()), c[4].trim());
+            if fname == "main" || entry {
+                entry = false;
+                out.push("fn main() {".into());
+                st.push((ind, Kind::Main));
+                continue;
+            }
+            let params: Vec<String> = param
+                .captures_iter(ps)
+                .map(|p| match (p.get(1), p.get(2), p.get(3)) {
+                    (Some(a), Some(t), _) => format!("{}: {}", a.as_str(), ty(t.as_str())),
+                    (_, _, Some(a)) => format!("{}: i32", a.as_str()),
+                    _ => String::new(),
+                })
+                .collect();
+            let ret = ty(rt.unwrap_or("int"));
+            out.push(format!("fn {fname}({}) -> {ret} {{", params.join(", ")));
+            if body.is_empty() {
+                st.push((ind, Kind::Fn));
+            } else {
+                out.push(expr(body, &cx));
+                out.push("}".into());
+            }
+            continue;
+        }
+        let in_main = st.iter().any(|(_, k)| *k == Kind::Main);
+        let mut opens = |s: String, out: &mut Vec<String>| {
+            out.push(s);
+            st.push((ind, Kind::Plain));
+        };
+        if let Some(r) = l.strip_prefix("let mutable ") {
+            let (a, b) = r.split_once('=').unwrap_or((r, "0"));
+            out.push(format!("let mut {} = {};", a.trim().replace(':', ": ").replace("int", "i32"), expr(b, &cx)));
+        } else if let Some(r) = l.strip_prefix("let ") {
+            let (a, b) = r.split_once('=').unwrap_or((r, "0"));
+            out.push(format!("let {} = {};", a.trim(), expr(b, &cx)));
+        } else if let Some(r) = l.strip_prefix("for ").and_then(|r| r.strip_suffix(" do")) {
+            let re = Regex::new(r"^(\w+)\s+in\s+(.+?)\s*\.\.\s*(.+)$").unwrap();
+            let re2 = Regex::new(r"^(\w+)\s*=\s*(.+?)\s+to\s+(.+)$").unwrap();
+            match re.captures(r).or_else(|| re2.captures(r)) {
+                Some(c) => opens(format!("for {} in ({})..=({}) {{", &c[1], expr(&c[2], &cx), expr(&c[3], &cx)), &mut out),
+                None => {
+                    rep.push(format!("TODO(fs2rust): {name}: for の形が未対応: {l}"));
+                    opens(format!("{{ // TODO: {l}"), &mut out);
+                }
+            }
+        } else if let Some(r) = l.strip_prefix("while ").and_then(|r| r.strip_suffix(" do")) {
+            opens(format!("while {} {{", expr(r, &cx)), &mut out);
+        } else if let Some(r) = l.strip_prefix("if ").and_then(|r| r.strip_suffix(" then")) {
+            opens(format!("if {} {{", expr(r, &cx)), &mut out);
+        } else if let Some(r) = l.strip_prefix("elif ").and_then(|r| r.strip_suffix(" then")) {
+            opens(format!("}} else if {} {{", expr(r, &cx)), &mut out);
+        } else if l == "else" {
+            opens("} else {".into(), &mut out);
+        } else if let Some(r) = l.strip_prefix("printfn ") {
+            out.push(printf(r, true, &cx, rep));
+        } else if let Some(r) = l.strip_prefix("printf ") {
+            out.push(printf(r, false, &cx, rep));
+        } else if l.contains("<-") {
+            let (a, b) = l.split_once("<-").unwrap();
+            out.push(format!("{} = {};", a.trim(), expr(b, &cx)));
+        } else if in_main && st.len() == 1 && next_ind <= st[0].0 && l.chars().all(|c| c.is_ascii_digit()) {
+            // main の最後の終了コード
+            if l != "0" {
+                out.push(format!("std::process::exit({l});"));
+            }
+        } else if l.contains("|>") || l.starts_with("match ") || l.starts_with("type ") || l.starts_with('|') {
+            rep.push(format!("TODO(fs2rust): {name}: 未対応: {l}"));
+            out.push(format!("// TODO: {l}"));
+        } else {
+            out.push(format!("{};", expr(l, &cx)));
+        }
+    }
+    close(&mut st, &mut out, 0);
+    let stem = std::path::Path::new(name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or("main".into());
+    vec![(format!("{stem}.rs"), out.join("\n") + "\n")]
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn simple_fsharp_becomes_rust() {
+        let mut r = vec![];
+        let src = "let square x = x * x\n[<EntryPoint>]\nlet main argv =\n    let mutable t = 0\n    for i in 1 .. 3 do\n        t <- t + square i\n    if t = 14 then\n        printfn \"ok %d\" t\n    else\n        printfn \"ng\"\n    0\n";
+        let o = &super::convert(src, "a.fs", &mut r)[0].1;
+        assert!(o.contains("fn square(x: i32) -> i32 {\nx * x\n}"), "{o}");
+        assert!(o.contains("for i in (1)..=(3) {"), "{o}");
+        assert!(o.contains("t = t + square(i);"), "{o}");
+        assert!(o.contains("if t == 14 {"), "{o}");
+        assert!(o.contains("} else {\nprintln!(\"ng\");\n}"), "{o}");
+        assert!(r.is_empty(), "{r:?}");
+    }
+}
