@@ -17,6 +17,11 @@ pub fn normalize(src: &str, rep: &mut Vec<String>) -> String {
         if inc.is_match(l) {
             continue;
         }
+        // 画面の文字コード設定(setlocale・_setmode)は、変換後の Rust が常に UTF-8 で出すので不要
+        let lt = l.trim_start();
+        if lt.starts_with("setlocale(") || lt.starts_with("_setmode(") || lt.starts_with("#include <clocale>") || lt.starts_with("#include <locale.h>") || lt.starts_with("#include <io.h>") || lt.starts_with("#include <fcntl.h>") {
+            continue;
+        }
         if l.trim_start().starts_with("#pragma once") {
             continue;
         }
@@ -37,8 +42,12 @@ pub fn normalize(src: &str, rep: &mut Vec<String>) -> String {
         let tw = Regex::new(r"\b(?:_TCHAR|TCHAR|wchar_t)\b").unwrap();
         s = tw.replace_all(&s, "char").to_string();
         s = s.replace("std::wcout", "std::cout").replace("wcout", "cout").replace("wcslen(", "strlen(").replace("_tcslen(", "strlen(").replace("wcscmp(", "strcmp(").replace("_tcscmp(", "strcmp(");
-        if non_ascii {
-            rep.push(format!("TODO(vcpp): ASCII 以外のワイド文字列は未対応(UTF-16 と UTF-8 の違い): {}", l.trim()));
+        // 書式の %ls(ワイド文字列)は狭い文字列になったので %s
+        s = s.replace("%ls", "%s");
+        // ASCII 以外のワイド文字列は UTF-8 の文字列にする。表示は同じだが、長さ(wcslen)や添字は
+        // UTF-16 の文字数と UTF-8 のバイト数で違うので、それらを使う行は報告する
+        if non_ascii && (l.contains("wcslen") || l.contains("_tcslen") || l.contains('[')) {
+            rep.push(format!("TODO(vcpp): ASCII 以外のワイド文字列の長さ・添字は UTF-16 と UTF-8 で違う: {}", l.trim()));
         }
         out.push_str(&s);
         out.push('\n');
