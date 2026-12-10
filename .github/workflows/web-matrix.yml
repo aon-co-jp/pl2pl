@@ -46,7 +46,7 @@ jobs:
           path: ~/.m2/repository
           key: m2-${{ runner.os }}-${{ hashFiles('pl2pl/src/templates/javaweb/pom.xml', 'src/templates/javaweb/pom.xml', 'src/db.rs', 'pl2pl/src/db.rs') }}
           restore-keys: m2-${{ runner.os }}-
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with: { go-version: stable, cache: false }
       - name: 依存(GUI のヘッダー、gfortran、Python の実行環境)
         run: |
