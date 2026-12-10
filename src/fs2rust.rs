@@ -271,6 +271,22 @@ fn expr(s: &str, cx: &Ctx) -> String {
             i += 3;
             continue;
         }
+        // Option.bind (fun v -> Some/None を返す式) o / Option.iter (fun v -> 文) o
+        if w == "Option.bind" && i + 2 < t.len() {
+            let (v, body) = lambda(&t[i + 1], cx);
+            let o = atom(&t[i + 2], cx);
+            out.push(format!("{o}.and_then(|{v}| {body})"));
+            i += 3;
+            continue;
+        }
+        if w == "Option.iter" && i + 2 < t.len() {
+            let (v, body) = lambda(&t[i + 1], cx);
+            let o = atom(&t[i + 2], cx);
+            let body = body.trim_end_matches(';');
+            out.push(format!("if let Some({v}) = {o} {{ {body}; }}"));
+            i += 3;
+            continue;
+        }
         if w == "Option.defaultValue" && i + 2 < t.len() {
             // 負の数 `-1` は `-` と `1` に分かれるのでまとめる
             let (d, k) = if t[i + 1] == "-" && i + 3 < t.len() { (format!("-{}", atom(&t[i + 2], cx)), 2) } else { (atom(&t[i + 1], cx), 1) };
@@ -346,6 +362,17 @@ fn lambda(t: &str, cx: &Ctx) -> (String, String) {
                 printf(p, true, cx, &mut rep)
             } else if let Some(p) = b.strip_prefix("printf ") {
                 printf(p, false, cx, &mut rep)
+            } else if b.starts_with("let ") && b.contains(" in ") {
+                // `let a = 式 in 残り` → `{ let a = 式; 残り }`
+                let mut rest = b;
+                let mut st = vec![];
+                while let Some(r) = rest.strip_prefix("let ") {
+                    let Some((d, more)) = r.split_once(" in ") else { break };
+                    let (a, e) = d.split_once('=').unwrap_or((d, "0"));
+                    st.push(format!("let {} = {};", a.trim(), expr(e, cx)));
+                    rest = more.trim();
+                }
+                format!("{{ {} {} }}", st.join(" "), expr(rest, cx))
             } else {
                 expr(b, cx)
             };
@@ -396,7 +423,39 @@ fn indent(l: &str) -> usize {
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let fdef = Regex::new(r"^let\s+(?:rec\s+)?([A-Za-z_]\w*)\s+(.+?)\s*(?::\s*(\w+))?\s*=\s*(.*)$").unwrap();
     let param = Regex::new(r"\(\s*(\w+)\s*:\s*(\w+)\s*\)|(\w+)").unwrap();
-    let lines: Vec<&str> = src.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//")).collect();
+    let raw: Vec<&str> = src.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//")).collect();
+    // 括弧が閉じないまま次の行へ続く式(複数行のラムダ)は1行にまとめる。
+    // `let` の行の後ろは F# の `let ... in` と同じ意味なので ` in ` でつなぐ
+    let depth = |l: &str| {
+        let (mut d, mut q) = (0i32, false);
+        for c in l.chars() {
+            match c {
+                '"' => q = !q,
+                '(' if !q => d += 1,
+                ')' if !q => d -= 1,
+                _ => {}
+            }
+        }
+        d
+    };
+    let mut joined: Vec<String> = vec![];
+    let mut k = 0;
+    while k < raw.len() {
+        let mut cur = raw[k].to_string();
+        let mut d = depth(raw[k]);
+        while d > 0 && k + 1 < raw.len() {
+            k += 1;
+            let nx = raw[k].trim();
+            let prev_let = cur.rsplit("->").next().map(|x| x.trim().rsplit(" in ").next().unwrap_or("").trim_start().starts_with("let ")).unwrap_or(false)
+                || cur.rsplit(" in ").next().map(|x| x.trim_start().starts_with("let ")).unwrap_or(false) && !cur.trim_end().ends_with("->");
+            cur.push_str(if prev_let && !cur.trim_end().ends_with("->") { " in " } else { " " });
+            cur.push_str(nx);
+            d += depth(nx);
+        }
+        joined.push(cur);
+        k += 1;
+    }
+    let lines: Vec<&str> = joined.iter().map(|x| x.as_str()).collect();
     let mut cx = Ctx { fns: vec![], recs: vec![], cases: vec![] };
     // レコード `type P = { X: int; Y: int }`(1行)
     let rec_re = Regex::new(r"^type\s+(\w+)\s*=\s*\{(.*)\}\s*$").unwrap();
