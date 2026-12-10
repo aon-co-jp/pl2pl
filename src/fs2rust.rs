@@ -216,6 +216,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         last.pop();
                     }
                 }
+                // 値を返さない(最後が文・ブロック)なら戻り値の型を外す(F# の unit)
+                let unit = out.last().map(|x| x.ends_with(';') || x.ends_with('}')).unwrap_or(true);
+                if unit {
+                    if let Some(h) = out.iter_mut().rev().find(|x| x.starts_with("fn ")) {
+                        if let Some(p) = h.rfind(" -> ") {
+                            *h = format!("{} {{", &h[..p]);
+                        }
+                    }
+                }
             }
             out.push("}".into());
         }
@@ -225,7 +234,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         let l = raw.trim();
         let is_else = l == "else" || l.starts_with("elif ") || l.starts_with("else ");
         // else/elif は if と同じ深さ: その if 本体だけ閉じる
-        close(&mut st, &mut out, if is_else { ind + 1 } else { ind });
+        let is_arm = l.starts_with("| ") && st.last().map(|(i, _)| *i == ind).unwrap_or(false);
+        close(&mut st, &mut out, if is_else || is_arm { ind + 1 } else { ind });
         if is_else {
             // if 本体を閉じる
             if let Some(&(i, _)) = st.last() {
@@ -273,6 +283,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         let in_main = st.iter().any(|(_, k)| *k == Kind::Main);
+        let (st_len, st0) = (st.len(), st.first().map(|x| x.0).unwrap_or(0));
         let mut opens = |s: String, out: &mut Vec<String>| {
             out.push(s);
             st.push((ind, Kind::Plain));
@@ -308,12 +319,32 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if l.contains("<-") {
             let (a, b) = l.split_once("<-").unwrap();
             out.push(format!("{} = {};", a.trim(), expr(b, &cx)));
-        } else if in_main && st.len() == 1 && next_ind <= st[0].0 && l.chars().all(|c| c.is_ascii_digit()) {
+        } else if in_main && st_len == 1 && next_ind <= st0 && l.chars().all(|c| c.is_ascii_digit()) {
             // main の最後の終了コード
             if l != "0" {
                 out.push(format!("std::process::exit({l});"));
             }
-        } else if l.starts_with("match ") || l.starts_with("type ") || l.starts_with('|') {
+        } else if let Some(r) = l.strip_prefix("match ").and_then(|r| r.strip_suffix(" with")) {
+            opens(format!("match {} {{", expr(r, &cx)), &mut out);
+        } else if let Some((pat, body)) = l.strip_prefix("| ").and_then(|r| r.split_once("->")) {
+            // 腕: `| 1 | 2 -> 文`、`| x when x > 5 -> 文`
+            let (pat, guard) = match pat.split_once(" when ") {
+                Some((p, g)) => (p, format!(" if {}", expr(g, &cx))),
+                None => (pat, String::new()),
+            };
+            let pats: Vec<&str> = pat.split('|').map(str::trim).collect();
+            let body = body.trim();
+            let b = if let Some(r) = body.strip_prefix("printfn ") {
+                printf(r, true, &cx, rep)
+            } else if let Some(r) = body.strip_prefix("printf ") {
+                printf(r, false, &cx, rep)
+            } else if body == "()" {
+                "{}".to_string()
+            } else {
+                format!("{};", expr(body, &cx))
+            };
+            out.push(format!("{}{} => {{ {b} }}", pats.join(" | "), guard));
+        } else if l.starts_with("type ") || l.starts_with('|') {
             rep.push(format!("TODO(fs2rust): {name}: 未対応: {l}"));
             out.push(format!("// TODO: {l}"));
         } else {
