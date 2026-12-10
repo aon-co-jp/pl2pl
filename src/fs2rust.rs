@@ -87,6 +87,34 @@ fn is_atom(t: &str) -> bool {
 }
 
 fn expr(s: &str, cx: &Ctx) -> String {
+    // `x |> f a` は `f a (x)`(左から順に)
+    // 括弧の外にある `|>` だけで分ける(括弧の中は atom → expr で処理される)
+    let mut depth = 0i32;
+    let mut cuts = vec![];
+    let b = s.as_bytes();
+    for i in 0..b.len() {
+        match b[i] {
+            b'(' => depth += 1,
+            b')' => depth -= 1,
+            b'|' if depth == 0 && b.get(i + 1) == Some(&b'>') => cuts.push(i),
+            _ => {}
+        }
+    }
+    if !cuts.is_empty() && !s.contains('"') {
+        let mut segs = vec![];
+        let mut st = 0;
+        for c in cuts {
+            segs.push(&s[st..c]);
+            st = c + 2;
+        }
+        segs.push(&s[st..]);
+        let mut parts = segs.into_iter();
+        let mut acc = parts.next().unwrap_or("").trim().to_string();
+        for p in parts {
+            acc = format!("{} ({acc})", p.trim());
+        }
+        return expr(&acc, cx);
+    }
     let t = tokens(s);
     let mut out: Vec<String> = vec![];
     let mut i = 0;
@@ -285,7 +313,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if l != "0" {
                 out.push(format!("std::process::exit({l});"));
             }
-        } else if l.contains("|>") || l.starts_with("match ") || l.starts_with("type ") || l.starts_with('|') {
+        } else if l.starts_with("match ") || l.starts_with("type ") || l.starts_with('|') {
             rep.push(format!("TODO(fs2rust): {name}: 未対応: {l}"));
             out.push(format!("// TODO: {l}"));
         } else {
