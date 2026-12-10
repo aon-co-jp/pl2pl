@@ -1,5 +1,8 @@
 mod js2rust;
 mod cs2rust;
+mod fs2rust;
+mod vcpp;
+mod netrun;
 mod go2rust;
 mod py2rust;
 mod c2rust;
@@ -78,6 +81,9 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl kokkos <dir|file> --out <dir>        C++ の独立ループを Kokkos へ
   pl2pl py2rust <dir|file> --out <dir>       (最初の一歩)単純な Python 3(int/float/str・算術・print・if/while/for range・def)→ Rust。わからない行は TODO で残す
   pl2pl go2rust <dir|file> --out <dir>       (最初の一歩)単純な Go(func・:=・var・for・if・fmt.Println/Printf・int/float64/string/bool)→ Rust。わからない行は TODO で残す
+  pl2pl fs2rust <dir|file> --out <dir>       (最初の一歩)単純な F#(let 関数・let mutable・for/while/if・printfn)→ Rust
+  pl2pl vcpp2rust <dir|file> --out <dir>     VC++ 固有部分(stdafx.h・_tmain・_T・printf_s)を直して c2rust へ
+  pl2pl net-run <file.cs|file.fs|file.cpp>   元の C#/F# を dotnet で、VC++ を g++(互換ヘッダー付き)で実行し標準出力を出す
   pl2pl cs2rust <dir|file> --out <dir>       (最初の一歩)単純な C#(static メソッド・int/long/double/bool/string・for/while/if・Console.WriteLine・補間文字列)→ Rust。わからない行は TODO で残す
   pl2pl js2rust <dir|file> --out <dir>       (最初の一歩)単純な JavaScript(let/const・function・for/while/if・console.log・テンプレート文字列・数値は f64)→ Rust。わからない行は TODO で残す
   pl2pl pyai   <dir|file> --out <dir>  Python 2/3 の判定と 2→3 変換、AI ライブラリ(numpy・torch 等)の Rust 側の対応先
@@ -114,6 +120,24 @@ fn main() {
     if cmd == "--version" || cmd == "-V" {
         println!("pl2pl {}", env!("CARGO_PKG_VERSION"));
         return;
+    }
+    if cmd == "net-run" {
+        let Some(f) = a.get(2) else {
+            eprintln!("使い方 / usage: pl2pl net-run <file.cs|file.fs|file.cpp> [--work <dir>]");
+            std::process::exit(2);
+        };
+        let work = arg(&a, "--work").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join(format!("pl2pl-net-run-{}", std::process::id())));
+        match netrun::run_original(Path::new(f), &work) {
+            Ok(o) => {
+                use std::io::Write;
+                let _ = std::io::stdout().write_all(&o.stdout);
+                return;
+            }
+            Err(e) => {
+                eprintln!("pl2pl net-run: {e}");
+                std::process::exit(1);
+            }
+        }
     }
     if cmd == "doctor" {
         println!("{}", open_cpu::runtime_report());
@@ -536,6 +560,8 @@ fn main() {
         "py2rust" => run(&input, &out, &["py"], &mut rep, py2rust::convert),
         "go2rust" => run(&input, &out, &["go"], &mut rep, go2rust::convert),
         "cs2rust" => run(&input, &out, &["cs"], &mut rep, cs2rust::convert),
+        "fs2rust" => run(&input, &out, &["fs", "fsx"], &mut rep, fs2rust::convert),
+        "vcpp2rust" => run(&input, &out, &["cpp", "cc", "cxx"], &mut rep, vcpp::convert),
         "js2rust" => run(&input, &out, &["js"], &mut rep, js2rust::convert),
         "pyai" => run(&input, &out, &["py"], &mut rep, pyai::convert),
         "pyhpc" => {

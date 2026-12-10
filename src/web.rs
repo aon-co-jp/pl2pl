@@ -80,8 +80,35 @@ pub fn plan(dir: &Path, out: &Path, target: &str) -> Vec<Job> {
         }
         v.push(Job { label: format!("Python/{fw}"), program: "2fastapi".into(), args: vec!["convert".into(), "--kind".into(), fw.into(), "--path".into(), d.clone(), "-o".into(), o(&format!("python-{fw}")), "--target".into(), target.into()], note: "https://github.com/aon-co-jp/2FastAPI".into() });
     }
+    v.extend(net_jobs(dir, out));
     if target == "rpoem" {
         add_rpoem_path(&mut v, std::env::var("RPOEM_DIR").ok());
+    }
+    v
+}
+
+/// C#(`.cs`)・F#(`.fs`)・VC++(`stdafx.h`/`_tmain` を含む `.cpp`)を見つけたら、
+/// pl2pl 自身の Rust 変換と、元を `dotnet` / g++ で動かす `net-run` を組む。
+pub fn net_jobs(dir: &Path, out: &Path) -> Vec<Job> {
+    let mut v = vec![];
+    let d = dir.to_string_lossy().to_string();
+    let files = crate::util::files(dir, &["cs", "fs", "cpp"]);
+    for (ext, sub, label, conv) in [("cs", "csharp", "C#(.NET)", "cs2rust"), ("fs", "fsharp", "F#(.NET)", "fs2rust"), ("cpp", "vcpp", "VC++", "vcpp2rust")] {
+        let hits: Vec<&PathBuf> = files
+            .iter()
+            .map(|(p, _)| p)
+            .filter(|p| p.extension().map(|x| x.to_string_lossy().to_lowercase() == ext).unwrap_or(false))
+            .filter(|p| ext != "cpp" || { let t = crate::util::read(p); t.contains("stdafx.h") || t.contains("_tmain") || t.contains("pch.h") || t.contains("printf_s") })
+            .collect();
+        if hits.is_empty() {
+            continue;
+        }
+        let o = out.join(sub).to_string_lossy().to_string();
+        v.push(Job { label: format!("{label} {} ファイル → Rust", hits.len()), program: "pl2pl".into(), args: vec![conv.into(), d.clone(), "--out".into(), o.clone()], note: "pl2pl 自身".into() });
+        for (i, p) in hits.iter().enumerate() {
+            let tool = if ext == "cpp" { "g++" } else { "dotnet" };
+            v.push(Job { label: format!("{label} 元を {tool} で実行"), program: "pl2pl".into(), args: vec!["net-run".into(), p.to_string_lossy().to_string(), "--work".into(), out.join(format!("{sub}-orig{i}")).to_string_lossy().to_string()], note: format!("{tool} が必要 / needs {tool}") });
+        }
     }
     v
 }
@@ -158,7 +185,7 @@ fn uvicorn_entry(report: &str, dir: &Path) -> String {
 pub fn run(dir: &Path, out: &Path, target: &str, dry: bool) -> i32 {
     let jobs = plan(dir, out, target);
     if jobs.is_empty() {
-        println!("pl2pl web: 変換できるもの(Java / COBOL / PHP / Flask・Django)が見つかりませんでした: {}", dir.display());
+        println!("pl2pl web: 変換できるもの(Java / COBOL / PHP / Flask・Django / C# / F# / VC++)が見つかりませんでした: {}", dir.display());
         return 1;
     }
     let mut fail = 0;
@@ -190,6 +217,20 @@ pub fn run(dir: &Path, out: &Path, target: &str, dry: bool) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn net_sources_get_convert_and_run_jobs() {
+        let d = std::env::temp_dir().join(format!("pl2pl_net_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("a.cs"), "class P { static void Main() {} }").unwrap();
+        std::fs::write(d.join("b.fs"), "printfn \"x\"").unwrap();
+        std::fs::write(d.join("c.cpp"), "#include \"stdafx.h\"
+int _tmain() { return 0; }").unwrap();
+        std::fs::write(d.join("plain.cpp"), "int main() { return 0; }").unwrap();
+        let j = net_jobs(&d, Path::new("o"));
+        let a: Vec<String> = j.iter().map(|x| x.args[0].clone()).collect();
+        assert_eq!(a, ["cs2rust", "net-run", "fs2rust", "net-run", "vcpp2rust", "net-run"], "{a:?}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
     #[test]
     fn bundled_converter_is_preferred() {
         let d = std::env::temp_dir().join(format!("pl2pl_res_{}", std::process::id()));
