@@ -51,6 +51,7 @@ fn csharp_and_fsharp_match_dotnet() {
     let t = tmp("dotnet");
     check("cs2rust", &samples().join("hello.cs"), &t);
     check("fs2rust", &samples().join("hello.fs"), &t);
+    check("fs2rust", &samples().join("pipe.fs"), &t);
 }
 
 #[test]
