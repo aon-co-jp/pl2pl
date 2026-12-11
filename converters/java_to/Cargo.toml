@@ -6,4 +6,4 @@ license = "MIT"
 description = "Java (Servlet/Struts/Spring/JAX-RS/Micronaut/Quarkus/Javalin/Spark...) to FastAPI / RFastAPI / Poem / RPoem converter with framework auto-detection (2000-2026)"
 
 [dependencies]
-walkdir = "2"
+walkdir = { package = "rstd-walk", git = "https://github.com/aon-co-jp/RStd" }  # rstd (2)

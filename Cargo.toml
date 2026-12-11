@@ -8,7 +8,7 @@ license = "MIT"
 [dependencies]
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
-walkdir = "2"
+walkdir = { package = "rstd-walk", git = "https://github.com/aon-co-jp/RStd" }  # rstd (2)
 sha2 = "0.11"
 encoding_rs = "0.8"
 flate2 = "1"
