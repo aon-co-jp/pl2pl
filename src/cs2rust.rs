@@ -262,7 +262,7 @@ fn linq(e: &str) -> String {
                 let before = text[..i].chars().last();
                 let after = &text[i + pat.len()..];
                 !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
-                    && ["Where(", "Select(", "Sum(", "Count(", "Max(", "Min(", "Any(", "All("].iter().any(|m| after.starts_with(m))
+                    && ["Where(", "Select(", "Sum(", "Count(", "Max(", "Min(", "Any(", "All(", "OrderBy(", "OrderByDescending(", "Take(", "Skip(", "First(", "ToList(", "ToArray("].iter().any(|m| after.starts_with(m))
             }) else {
                 break;
             };
@@ -274,7 +274,7 @@ fn linq(e: &str) -> String {
             let mut result: Option<String> = None;
             while !done {
                 let rest: String = chars[k..].iter().collect();
-                let Some(m) = ["Where", "Select", "Sum", "Count", "Max", "Min", "Any", "All"].iter().find(|m| rest.starts_with(&format!("{m}("))) else {
+                let Some(m) = ["Where", "Select", "Sum", "Count", "Max", "Min", "Any", "All", "OrderByDescending", "OrderBy", "Take", "Skip", "First", "ToList", "ToArray"].iter().find(|m| rest.starts_with(&format!("{m}("))) else {
                     break;
                 };
                 let open = k + m.chars().count();
@@ -287,6 +287,24 @@ fn linq(e: &str) -> String {
                 match (*m, lam, arg.trim().is_empty()) {
                     ("Where", Some((p, b)), _) => iter = format!("{iter}.filter(|&{p}| {b})"),
                     ("Select", Some((p, b)), _) => iter = format!("{iter}.map(|{p}| {b})"),
+                    // OrderBy は安定な並べ替え(LINQ と同じく同じ値の順序を保つ)
+                    ("OrderBy", Some((p, b)), _) => iter = format!("{{ let mut v: Vec<i32> = {iter}.collect(); v.sort_by_key(|&{p}| {b}); v }}.into_iter()"),
+                    ("OrderByDescending", Some((p, b)), _) => iter = format!("{{ let mut v: Vec<i32> = {iter}.collect(); v.sort_by_key(|&{p}| std::cmp::Reverse({b})); v }}.into_iter()"),
+                    ("Take", None, false) => iter = format!("{iter}.take(({}) as usize)", expr(&arg)),
+                    ("Skip", None, false) => iter = format!("{iter}.skip(({}) as usize)", expr(&arg)),
+                    ("ToList", None, true) | ("ToArray", None, true) => {
+                        result = Some(format!("{iter}.collect::<Vec<i32>>()"));
+                        done = true;
+                    }
+                    // First は無いと例外(C#)→ Rust では停止(panic)
+                    ("First", None, true) => {
+                        result = Some(format!("{iter}.next().unwrap()"));
+                        done = true;
+                    }
+                    ("First", Some((p, b)), _) => {
+                        result = Some(format!("{iter}.find(|&{p}| {b}).unwrap()"));
+                        done = true;
+                    }
                     ("Count", None, true) => {
                         result = Some(format!("({iter}.count() as i32)"));
                         done = true;
@@ -339,6 +357,9 @@ fn linq(e: &str) -> String {
 
 fn expr(e: &str) -> String {
     let mut e = linq(e);
+    // string.Join("区切り", リスト) → 要素を文字列にしてつなぐ
+    e = Regex::new(r#"\b[sS]tring\.Join\(\s*("(?:[^"\\]|\\.)*")\s*,\s*(\w+)\s*\)"#).unwrap()
+        .replace_all(&e, "$2.iter().map(|x| x.to_string()).collect::<Vec<String>>().join($1)").to_string();
     e = e.replace("Console.ReadLine()", "__read_line().unwrap_or_default()");
     // Convert.ToInt32 / ToDouble / ToString(文字列は解析、小数は偶数丸め、それ以外は変換)
     let conv = Regex::new(r"\bConvert\.(ToInt32|ToInt64|ToDouble|ToString)\(((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*)\)").unwrap();
@@ -1626,6 +1647,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             note_vec(&c[2]);
             out.push_str(&format!("let mut {}: Vec<{t}> = vec![{z}; ({}) as usize];\n", &c[2], expr(&c[3])));
             continue;
+        }
+        // LINQ の結果を受け取るリスト `List<int> s = xs.OrderBy(..).ToList();`
+        if let Some(c) = Regex::new(r"^(?:List<(int|long|double)>|(int|long|double)\[\])\s+(\w+)\s*=\s*(\w+\..*\.To(?:List|Array)\(\s*\));$").unwrap().captures(l) {
+            let e = linq(&c[4]);
+            if e.contains(".collect::<Vec<") {
+                let t = ty(c.get(1).or(c.get(2)).map(|m| m.as_str()).unwrap_or("int")).unwrap_or("i32");
+                note_vec(&c[3]);
+                out.push_str(&format!("let mut {}: Vec<{t}> = {};\n", &c[3], e.replace("Vec<i32>", &format!("Vec<{t}>"))));
+                continue;
+            }
         }
         let listdecl = Regex::new(r"^(?:List<(\w+)>|var)\s+(\w+)\s*=\s*new\s+List<(\w+)>\s*(?:\(\)\s*)?(?:\{(.*)\})?;$").unwrap();
         if let Some(c) = listdecl.captures(l).filter(|c| IFACES.with(|k| k.borrow().iter().any(|n| n == &c[3]))) {

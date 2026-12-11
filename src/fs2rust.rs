@@ -156,13 +156,20 @@ fn expr(s: &str, cx: &Ctx) -> String {
             }
         }
     }
+    // `式.Split('c')` / `式.Split("区切り")` は文字リテラルが字句に分かれる前に処理する
+    if let Some(c) = Regex::new(r#"^(.+?)\.Split\s*\(\s*('.'|"[^"]*")\s*\)$"#).unwrap().captures(s) {
+        return format!("{}.split({}).collect::<Vec<&str>>()", expr0(&c[1], cx), &c[2]);
+    }
     strfn(&expr0(s, cx))
 }
 
 /// F# の文字列関数・.NET の文字列メソッドを Rust へ(長さは .NET と同じ UTF-16 の単位数)
 fn strfn(s: &str) -> String {
     let mut s = s.to_string();
-    let rules: [(&str, &str); 9] = [
+    let rules: [(&str, &str); 12] = [
+        (r#"String\.concat\s+("[^"]*"|\w+)\s+(\w+)"#, "$2.join($1)"),
+        (r"Array\.length\s+(\w+)", "($1.len() as i32)"),
+        (r"List\.length\s+(\w+)", "($1.len() as i32)"),
         (r"String\.length\s+(\w+)", "($1.encode_utf16().count() as i32)"),
         (r#"String\.replicate\s+(\w+)\s+("[^"]*"|\w+)"#, "$2.repeat($1 as usize)"),
         (r"\.ToUpper\s*\(\s*\)", ".to_uppercase()"),

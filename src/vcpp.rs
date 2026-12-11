@@ -43,6 +43,39 @@ pub fn normalize(src: &str, rep: &mut Vec<String>) -> String {
             src_s = Regex::new(&format!(r"\b{v}\.(?:size|length)\s*\(\s*\)")).unwrap().replace_all(&src_s, n.to_string().as_str()).to_string();
             let lit = format!("L\"{}\"", &c[2]);
             src_s = Regex::new(&format!(r"\b{v}\b")).unwrap().replace_all(&src_s, regex::NoExpand(&lit)).to_string();
+            continue;
+        }
+        // `s += L"..";` だけで書き換え、使う行がすべて宣言と同じ深さ(分岐・繰り返しの外)なら、
+        // 上から順に今の値を文字列として置いていく
+        let add = Regex::new(&format!(r#"^\s*{v}\s*\+=\s*L"((?:[^"\\]|\\.)*)"\s*;\s*$"#)).unwrap();
+        let uses = Regex::new(&format!(r"\b{v}\b")).unwrap();
+        let ind = |l: &str| l.len() - l.trim_start().len();
+        let decl_line = src_s.lines().find(|l| l.contains(&c[0])).map(|l| l.to_string()).unwrap_or_default();
+        let lines_v: Vec<&str> = src_s.lines().filter(|l| uses.is_match(l)).collect();
+        let only_add = lines_v.iter().filter(|l| !l.contains(&c[0]) && !add.is_match(l)).all(|l| !Regex::new(&format!(r"\b{v}\s*(?:\+=|=[^=]|\[|\.(?:append|push_back|insert|erase|replace|c_str))")).unwrap().is_match(l));
+        let same_depth = lines_v.iter().all(|l| ind(l) == ind(&decl_line));
+        if only_add && same_depth && !decl_line.is_empty() {
+            let mut cur = c[2].to_string();
+            let mut o = String::new();
+            for l in src_s.lines() {
+                if l.contains(&c[0]) {
+                    continue;
+                } else if let Some(a) = add.captures(l) {
+                    cur.push_str(&a[1]);
+                    continue;
+                } else if uses.is_match(l) {
+                    let n = u16len(&cur);
+                    let l2 = Regex::new(&format!(r"\b{v}\.(?:size|length)\s*\(\s*\)")).unwrap().replace_all(l, n.to_string().as_str()).to_string();
+                    let lit = format!("L\"{cur}\"");
+                    o.push_str(&uses.replace_all(&l2, regex::NoExpand(&lit)));
+                } else {
+                    o.push_str(l);
+                }
+                o.push('\n');
+            }
+            src_s = o;
+        } else {
+            rep.push(format!("TODO(vcpp): 書き換える wstring `{v}` は未対応(分岐・繰り返しの中、または += 以外の変更)"));
         }
     }
     let src = src_s.as_str();
