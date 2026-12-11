@@ -64,6 +64,7 @@ fn csharp_and_fsharp_match_dotnet() {
     check("fs2rust", &samples().join("nested.fs"), &t);
     check("fs2rust", &samples().join("optbind.fs"), &t);
     check("fs2rust", &samples().join("foldml.fs"), &t);
+    check("fs2rust", &samples().join("unionret.fs"), &t);
 }
 
 #[test]
@@ -77,4 +78,5 @@ fn vcpp_matches_gpp() {
     check("vcpp2rust", &samples().join("wide_vc.cpp"), &t);
     check("vcpp2rust", &samples().join("wide_jp_vc.cpp"), &t);
     check("vcpp2rust", &samples().join("wlen_vc.cpp"), &t);
+    check("vcpp2rust", &samples().join("wstring_vc.cpp"), &t);
 }
