@@ -262,7 +262,7 @@ fn linq(e: &str) -> String {
                 let before = text[..i].chars().last();
                 let after = &text[i + pat.len()..];
                 !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
-                    && ["Where(", "Select(", "Sum(", "Count(", "Max(", "Min(", "Any(", "All(", "OrderBy(", "OrderByDescending(", "Take(", "Skip(", "First(", "ToList(", "ToArray("].iter().any(|m| after.starts_with(m))
+                    && ["Where(", "Select(", "Sum(", "Count(", "Max(", "Min(", "Any(", "All(", "OrderBy(", "OrderByDescending(", "Distinct(", "Take(", "Skip(", "First(", "ToList(", "ToArray("].iter().any(|m| after.starts_with(m))
             }) else {
                 break;
             };
@@ -270,11 +270,26 @@ fn linq(e: &str) -> String {
             let start = text[..pos].chars().count();
             let mut k = start + pat.chars().count();
             let mut iter = format!("{n}.iter().copied()");
+            let mut keys: Vec<(String, String, bool)> = vec![];
+            let flush = |iter: &mut String, keys: &mut Vec<(String, String, bool)>| {
+                if keys.is_empty() {
+                    return;
+                }
+                let cmp: Vec<String> = keys
+                    .iter()
+                    .map(|(p, b, d)| {
+                        let k = format!("(|{p}: i32| {b})");
+                        if *d { format!("{k}(*y).cmp(&{k}(*x))") } else { format!("{k}(*x).cmp(&{k}(*y))") }
+                    })
+                    .collect();
+                *iter = format!("{{ let mut v: Vec<i32> = {iter}.collect(); v.sort_by(|x, y| {}); v }}.into_iter()", cmp.join(".then_with(|| ") + &")".repeat(cmp.len() - 1));
+                keys.clear();
+            };
             let mut done = false;
             let mut result: Option<String> = None;
             while !done {
                 let rest: String = chars[k..].iter().collect();
-                let Some(m) = ["Where", "Select", "Sum", "Count", "Max", "Min", "Any", "All", "OrderByDescending", "OrderBy", "Take", "Skip", "First", "ToList", "ToArray"].iter().find(|m| rest.starts_with(&format!("{m}("))) else {
+                let Some(m) = ["Where", "Select", "Sum", "Count", "Max", "Min", "Any", "All", "OrderByDescending", "OrderBy", "ThenByDescending", "ThenBy", "Distinct", "Take", "Skip", "First", "ToList", "ToArray"].iter().find(|m| rest.starts_with(&format!("{m}("))) else {
                     break;
                 };
                 let open = k + m.chars().count();
@@ -284,12 +299,22 @@ fn linq(e: &str) -> String {
                 let arg: String = chars[open + 1..close].iter().collect();
                 let lam = Regex::new(r"^\s*(\w+)\s*=>\s*(.+)$").unwrap().captures(&arg).map(|c| (c[1].to_string(), expr(&c[2])));
                 k = close + 1;
+                if !m.starts_with("ThenBy") && !m.starts_with("OrderBy") {
+                    flush(&mut iter, &mut keys);
+                }
                 match (*m, lam, arg.trim().is_empty()) {
                     ("Where", Some((p, b)), _) => iter = format!("{iter}.filter(|&{p}| {b})"),
                     ("Select", Some((p, b)), _) => iter = format!("{iter}.map(|{p}| {b})"),
                     // OrderBy は安定な並べ替え(LINQ と同じく同じ値の順序を保つ)
-                    ("OrderBy", Some((p, b)), _) => iter = format!("{{ let mut v: Vec<i32> = {iter}.collect(); v.sort_by_key(|&{p}| {b}); v }}.into_iter()"),
-                    ("OrderByDescending", Some((p, b)), _) => iter = format!("{{ let mut v: Vec<i32> = {iter}.collect(); v.sort_by_key(|&{p}| std::cmp::Reverse({b})); v }}.into_iter()"),
+                    // OrderBy・ThenBy はキーをためて、次の別の呼び出しの前に1回だけ安定に並べ替える
+                    ("OrderBy" | "OrderByDescending" | "ThenBy" | "ThenByDescending", Some((p, b)), _) => {
+                        if m.starts_with("Order") {
+                            flush(&mut iter, &mut keys);
+                        }
+                        keys.push((p, b, m.ends_with("Descending")));
+                    }
+                    // Distinct は最初に出た順を保つ(LINQ と同じ)
+                    ("Distinct", None, true) => iter = format!("{{ let mut s = std::collections::HashSet::new(); {iter}.filter(|x| s.insert(*x)).collect::<Vec<i32>>() }}.into_iter()"),
                     ("Take", None, false) => iter = format!("{iter}.take(({}) as usize)", expr(&arg)),
                     ("Skip", None, false) => iter = format!("{iter}.skip(({}) as usize)", expr(&arg)),
                     ("ToList", None, true) | ("ToArray", None, true) => {
