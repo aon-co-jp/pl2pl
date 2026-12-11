@@ -25,5 +25,12 @@ class Program
         List<int> top = xs.OrderByDescending(x => x).Take(3).ToList();
         Console.WriteLine(string.Join(",", top));
         Console.WriteLine(xs.First(x => x > 6));
+        int[] ys = { 7, 2, 7, 4, 2, 9, 4, 1 };
+        List<int> uniq = ys.Distinct().ToList();
+        Console.WriteLine(string.Join(" ", uniq));
+        List<int> by = ys.OrderBy(y => y % 3).ThenByDescending(y => y).ToList();
+        Console.WriteLine(string.Join(" ", by));
+        int dsum = ys.Distinct().Where(y => y > 2).Sum();
+        Console.WriteLine("dsum=" + dsum);
     }
 }

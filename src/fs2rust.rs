@@ -317,6 +317,25 @@ fn expr0(s: &str, cx: &Ctx) -> String {
             i += 3;
             continue;
         }
+        // List.sortBy (fun x -> キー) xs(安定)/ List.sort / List.distinct(最初に出た順)/ List.rev
+        if (w == "List.sortBy" || w == "List.sortByDescending") && i + 2 < t.len() {
+            let (v, body) = lambda(&t[i + 1], cx);
+            let xs = atom(&t[i + 2], cx);
+            let key = if w == "List.sortBy" { body } else { format!("std::cmp::Reverse({body})") };
+            out.push(format!("{{ let mut v = {xs}.clone(); v.sort_by_key(|&{v}| {key}); v }}"));
+            i += 3;
+            continue;
+        }
+        if (w == "List.sort" || w == "List.distinct" || w == "List.rev") && i + 1 < t.len() {
+            let xs = atom(&t[i + 1], cx);
+            out.push(match w.as_str() {
+                "List.sort" => format!("{{ let mut v = {xs}.clone(); v.sort(); v }}"),
+                "List.rev" => format!("{xs}.iter().rev().copied().collect::<Vec<_>>()"),
+                _ => format!("{{ let mut s = std::collections::HashSet::new(); {xs}.iter().copied().filter(|x| s.insert(*x)).collect::<Vec<_>>() }}"),
+            });
+            i += 2;
+            continue;
+        }
         // Option.bind (fun v -> Some/None を返す式) o / Option.iter (fun v -> 文) o
         if w == "Option.bind" && i + 2 < t.len() {
             let (v, body) = lambda(&t[i + 1], cx);
