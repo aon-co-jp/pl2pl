@@ -305,7 +305,9 @@ fn linq(e: &str) -> String {
                         // 小数も比べられるよう partial_cmp(NaN の扱いは C# と違うが未対応)
                         let kx = format!("{{ let {p}: {et} = *x; {b} }}");
                         let ky = format!("{{ let {p}: {et} = *y; {b} }}");
-                        if *d { format!("({ky}).partial_cmp(&({kx})).unwrap()") } else { format!("({kx}).partial_cmp(&({ky})).unwrap()") }
+                        // 比べられない(NaN)ときは C# と同じく NaN を最小とする: NaN は自分自身と等しくない
+                        let ord = |a: &str, b: &str| format!("{{ let (a, b) = ({a}, {b}); a.partial_cmp(&b).unwrap_or_else(|| (b != b).cmp(&(a != a))) }}");
+                        if *d { ord(&ky, &kx) } else { ord(&kx, &ky) }
                     })
                     .collect();
                 *iter = format!("{{ let mut v: Vec<{et}> = {iter}.collect(); v.sort_by(|x, y| {}); v }}.into_iter()", cmp.join(".then_with(|| ") + &")".repeat(cmp.len() - 1));
@@ -500,7 +502,7 @@ fn expr(e: &str) -> String {
         let c = Regex::new(&format!(r#"\b{}\.ContainsKey\(([^()]+)\)"#, regex::escape(&n))).unwrap();
         e = c.replace_all(&e, format!("{n}.contains_key(&($1))").as_str()).into_owned();
     }
-    let mut e = e.replace("Math.PI", "std::f64::consts::PI");
+    let mut e = e.replace("Math.PI", "std::f64::consts::PI").replace("double.NaN", "f64::NAN");
     let math = Regex::new(r"Math\.(Sqrt|Abs|Floor|Ceiling|Pow|Max|Min|Round|Truncate)\(([^()]*)\)").unwrap();
     for _ in 0..4 {
         let n = math.replace_all(&e, |m: &regex::Captures| {
