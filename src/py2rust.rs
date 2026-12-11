@@ -843,6 +843,13 @@ impl {} {{
             let src = if c[2].starts_with('"') { c[2].to_string() } else { conv_expr(&c[2], T::S, &vars) };
             let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
             sink.push_str(&format!("{pad}let mut {}: Vec<String> = {src}.{call}.map(String::from).collect();\n", &c[1]));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\.pop\(([^()]*)\)$").unwrap().captures(t).filter(|c| SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+            let idx = if c[3].trim().is_empty() { format!("{}.len() - 1", &c[2]) } else { format!("({}) as usize", conv_expr(&c[3], T::I, &vars)) };
+            let decl = if vars.contains_key(&c[1].to_string()) { "" } else { "let mut " };
+            let ty = if decl.is_empty() { "" } else { ": String" };
+            vars.insert(c[1].to_string(), T::S);
+            let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
+            sink.push_str(&format!("{pad}{decl}{}{ty} = {}.remove({idx});\n", &c[1], &c[2]));
         } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*\[\s*["'](.*)\]$"#).unwrap().captures(t) {
             LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
             SLISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
@@ -1339,6 +1346,15 @@ mod super_tests {
         let mut rep = vec![]; let s = convert("names = ['a', 'b']\nnames.insert(0, 'z')\nnames.remove('a')\nprint('b' in names)\n", "n.py", &mut rep)[0].1.clone();
         assert!(s.contains("names.insert((0) as usize, \"z\".to_string());") && s.contains("names.contains(&\"b\".to_string())") && s.contains("*e == __v"), "{s}");
     }
+    #[test]
+    fn string_list_pop_assignment_is_string() {
+        let src = "names = [\"a\", \"b\", \"c\"]\nx = names.pop(0)\ny = names.pop()\nprint(x + y)\n";
+        let mut rep = Vec::new();
+        let o = convert(src, "h.py", &mut rep);
+        let s = &o[0].1;
+        assert!(s.contains("let mut x: String = names.remove((0) as usize);") && s.contains("let mut y: String = names.remove(names.len() - 1);"), "{s}");
+    }
+
     #[test]
     fn list_methods_insert_remove_sort_pop_index_in() {
         let src = "xs = [5, 6, 7]\nxs.insert(1, 9)\nv = xs.pop(0)\nxs.remove(7)\nxs.reverse()\nxs.sort()\nprint(v)\nprint(9 in xs)\n";
