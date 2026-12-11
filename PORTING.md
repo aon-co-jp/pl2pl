@@ -5964,3 +5964,22 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 - **2026-12-11 py2rust: 文字列リストの残り / string lists completed**: 前回「途中」だった `print('b' in names)`・`names.insert(0, 'z')`・`names.remove('a')`・`', '.join(names)` を含む見本が Rust でビルドでき、Windows の python と出力が一致。`cargo test` 全件成功(Windows)。未対応: 文字列リストの `pop(i)` の戻り値を使う形などは未確認。*The previously unfinished string-list sample (`'b' in names` in print, insert, remove, join) now builds as Rust and matches python on Windows; `cargo test` passes. Unverified: forms such as using the value of `pop(i)` on string lists.*
 - **2026-12-11 cs2rust: LINQ の並べ替えで NaN を最小に**: `OrderBy`・`ThenBy` 等の小数キーで NaN があると停止(unwrap)していたのを、C# の `Double.CompareTo` と同じく NaN を全ての値より小さいとして並べるようにした(降順では最後)。`double.NaN` は `f64::NAN` に変換。見本 `linqty.cs` に `{3, NaN, -1, 2, NaN}` を加え、昇順 `NaN,NaN,-1,2,3`・降順 `3,2,-1,NaN,NaN` が dotnet と一致。出典: https://learn.microsoft.com/dotnet/api/system.double.compareto (NaN は他のどの値よりも小さい)。採用: partial_cmp が None のときだけ NaN 判定で補う(Rust の total_cmp は -0.0<0.0 や NaN の符号で C# と順が変わるので不採用)。Windows・WSL で cargo test・net_e2e 成功。*LINQ float sorting no longer panics on NaN: NaN sorts smallest like C# Double.CompareTo (last when descending); `double.NaN` → `f64::NAN`; linqty.cs matches dotnet. total_cmp rejected (differs from C# for -0.0 and NaN sign). Tests pass on Windows and WSL.*
+
+
+## 2026-12-12 追記: Mojo から Reaxt のページ(rporea_page) / Reaxt SSR pages from Mojo
+
+**日本語**
+- RMojo の試験を最新の `origin/main`(別の作業コピー)で再実行: Rust 16件成功、変換器 `test_py2mojo.py` は WSL で13件(1件は飛ばし)成功。F:\RMojo 本体は別セッションが編集中のため触っていません。
+- RPoRea の C ABI に `rporea_page(builder, path, tree_json)` を追加。Mojo・Python・C から、Reaxt のサーバー側描画のページを登録できる。木は文字列=テキスト、`["tag",{属性},子…]`=要素。テキストと属性値はエスケープされ、`on*` 属性と不正な名前は出力しない。JSON は RJSON の軽量版(serde_json 不使用、1MiB・深さ64・重複キー拒否)。不正な入力は `RPOREA_E_ARG`(-5)。
+- 実測(WSL Ubuntu-24.04、Mojo 1.2.0): `rporea-ffi` の Rust 試験3件成功。Mojo の `test_page.mojo`(`<Mojo>` が `&lt;Mojo&gt;` で返り200)、`test_rporea.mojo`、`test_callback.mojo` すべて ALL OK。
+- 未了: RMojo(Python 構文)から `rporea_page` を呼ぶ見本、状態を持つ部品、COBOL・C・C#・F#・Perl・PHP・Ruby などとの相互変換の拡充(各変換器の PORTING.md の「次」を参照)。
+
+**English**
+- Re-ran RMojo's tests on a fresh copy of `origin/main`: 16 Rust tests pass and the converter's `test_py2mojo.py` passes 13 tests on WSL (1 skipped). F:\RMojo itself is being edited by another session and was not touched.
+- RPoRea's C ABI gained `rporea_page(builder, path, tree_json)`: Mojo, Python and C can register Reaxt server-side-rendered pages. A tree is a string (text) or `["tag",{attrs},children…]` (element). Text and attribute values are escaped; `on*` attributes and invalid names are not emitted. JSON is read with RJSON's light parser (no serde_json; 1 MiB, depth 64, duplicate keys rejected). Bad input returns `RPOREA_E_ARG` (-5).
+- Measured (WSL Ubuntu-24.04, Mojo 1.2.0): 3 Rust tests of `rporea-ffi` pass; Mojo `test_page.mojo` (`<Mojo>` comes back as `&lt;Mojo&gt;`, 200), `test_rporea.mojo` and `test_callback.mojo` all print ALL OK.
+- Open: a sample calling `rporea_page` from RMojo (Python syntax), stateful components, and wider conversions among COBOL, C, C#, F#, Perl, PHP, Ruby and others (see the "next" items in each converter's PORTING.md).
+
+**引っ越し可能な再開メッセージ / Portable resume message**
+- 日本語: 前の続きです。`F:\runo\PORTING.md` 末尾「Mojo から Reaxt のページ」を読み、RMojo から `rporea_page` を呼ぶ見本と、各変換器(RMojo・pl2pl・2RPoRea・2RFastAPI・RKintone)の「次」を確認なしで進めてください。F:\RMojo は別セッションが編集中なので、`git status` が汚れていれば触らず別の作業コピーで。実測してから完了、秘密は書かない、新RESTなし、返答は日本語のみ。
+- English: Continuing. Read "Reaxt SSR pages from Mojo" at the end of `F:\runo\PORTING.md`; do a sample calling `rporea_page` from RMojo and the "next" items of each converter without asking. F:\RMojo may be edited by another session: if `git status` is dirty, use a separate working copy. Verify before done, no secrets, no new REST, reply in Japanese.
