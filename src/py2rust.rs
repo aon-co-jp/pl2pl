@@ -856,6 +856,8 @@ impl {} {{
             let wt = if ft { T::F } else { T::I };
             let a = split_args(&c[3]);
             match (&c[2], a.len()) {
+                ("insert", 2) if SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) => sink.push_str(&format!("{pad}{}.insert(({}) as usize, {});\n", &c[1], conv_expr(&a[0], T::I, &vars), conv_str(&a[1], &vars))),
+                ("remove", 1) if SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) => sink.push_str(&format!("{pad}{{ let __v = {}; if let Some(__p) = {}.iter().position(|e| *e == __v) {{ {}.remove(__p); }} }}\n", conv_str(&a[0], &vars), &c[1], &c[1])),
                 ("insert", 2) => sink.push_str(&format!("{pad}{}.insert(({}) as usize, {});\n", &c[1], conv_expr(&a[0], T::I, &vars), conv_expr(&a[1], wt, &vars))),
                 ("remove", 1) => sink.push_str(&format!("{pad}if let Some(__p) = {}.iter().position(|&e| e == {}) {{ {}.remove(__p); }}\n", &c[1], conv_expr(&a[0], wt, &vars), &c[1])),
                 ("reverse", 0) => sink.push_str(&format!("{pad}{}.reverse();\n", &c[1])),
@@ -917,7 +919,7 @@ impl {} {{
                     f.push("{}".into());
                     a.push(r);
                 } else
-                if Regex::new(r"^\w+\s+(not\s+)?in\s+([\w\.]+)$").unwrap().captures(&x).is_some_and(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+                if Regex::new(r#"^(?:"[^"]*"|\w+)\s+(not\s+)?in\s+([\w\.]+)$"#).unwrap().captures(&x).is_some_and(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, T::I, &vars)));
                 } else
@@ -1332,6 +1334,11 @@ mod super_tests {
         assert!(s.contains("on: bool") && s.contains("fn new(name: String, on: bool)"), "{s}");
     }
 
+    #[test]
+    fn string_list_insert_remove_and_print_in() {
+        let mut rep = vec![]; let s = convert("names = ['a', 'b']\nnames.insert(0, 'z')\nnames.remove('a')\nprint('b' in names)\n", "n.py", &mut rep)[0].1.clone();
+        assert!(s.contains("names.insert((0) as usize, \"z\".to_string());") && s.contains("names.contains(&\"b\".to_string())") && s.contains("*e == __v"), "{s}");
+    }
     #[test]
     fn list_methods_insert_remove_sort_pop_index_in() {
         let src = "xs = [5, 6, 7]\nxs.insert(1, 9)\nv = xs.pop(0)\nxs.remove(7)\nxs.reverse()\nxs.sort()\nprint(v)\nprint(9 in xs)\n";
