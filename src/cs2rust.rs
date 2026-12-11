@@ -17,6 +17,28 @@ fn ty(t: &str) -> Option<&'static str> {
 }
 
 thread_local! {
+    /// `foreach (var g in xs.GroupBy(..))` のグループ変数(名前, 要素型)
+    static GROUPS: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// 変換中の C# ソース全体(LINQ の要素型を宣言から決めるため)
+    static SRC: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// 配列・List 変数の要素型を宣言(`double[] ds`・`List<string> xs`)から決める。分からなければ i32
+fn elem_of(n: &str) -> &'static str {
+    SRC.with(|s| {
+        let s = s.borrow();
+        let re = Regex::new(&format!(r"\b(?:(\w+)\[\]|List<(\w+)>)\s+{}\b", regex::escape(n))).unwrap();
+        match re.captures(&s).and_then(|c| c.get(1).or(c.get(2)).map(|m| m.as_str().to_string())).as_deref() {
+            Some("double") | Some("float") => "f64",
+            Some("long") => "i64",
+            Some("string") => "&str",
+            Some("bool") => "bool",
+            _ => "i32",
+        }
+    })
+}
+
+thread_local! {
     /// string 型の変数名(`.Length` を `.len()` にするため)。
     static STRS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -270,6 +292,7 @@ fn linq(e: &str) -> String {
             let start = text[..pos].chars().count();
             let mut k = start + pat.chars().count();
             let mut iter = format!("{n}.iter().copied()");
+            let et = elem_of(&n);
             let mut keys: Vec<(String, String, bool)> = vec![];
             let flush = |iter: &mut String, keys: &mut Vec<(String, String, bool)>| {
                 if keys.is_empty() {
@@ -278,11 +301,14 @@ fn linq(e: &str) -> String {
                 let cmp: Vec<String> = keys
                     .iter()
                     .map(|(p, b, d)| {
-                        let k = format!("(|{p}: i32| {b})");
-                        if *d { format!("{k}(*y).cmp(&{k}(*x))") } else { format!("{k}(*x).cmp(&{k}(*y))") }
+                        // キーはブロックで求める(&str を返す閉包は寿命の推論が通らないため)。
+                        // 小数も比べられるよう partial_cmp(NaN の扱いは C# と違うが未対応)
+                        let kx = format!("{{ let {p}: {et} = *x; {b} }}");
+                        let ky = format!("{{ let {p}: {et} = *y; {b} }}");
+                        if *d { format!("({ky}).partial_cmp(&({kx})).unwrap()") } else { format!("({kx}).partial_cmp(&({ky})).unwrap()") }
                     })
                     .collect();
-                *iter = format!("{{ let mut v: Vec<i32> = {iter}.collect(); v.sort_by(|x, y| {}); v }}.into_iter()", cmp.join(".then_with(|| ") + &")".repeat(cmp.len() - 1));
+                *iter = format!("{{ let mut v: Vec<{et}> = {iter}.collect(); v.sort_by(|x, y| {}); v }}.into_iter()", cmp.join(".then_with(|| ") + &")".repeat(cmp.len() - 1));
                 keys.clear();
             };
             let mut done = false;
@@ -314,11 +340,11 @@ fn linq(e: &str) -> String {
                         keys.push((p, b, m.ends_with("Descending")));
                     }
                     // Distinct は最初に出た順を保つ(LINQ と同じ)
-                    ("Distinct", None, true) => iter = format!("{{ let mut s = std::collections::HashSet::new(); {iter}.filter(|x| s.insert(*x)).collect::<Vec<i32>>() }}.into_iter()"),
+                    ("Distinct", None, true) => iter = format!("{{ let mut s: Vec<{et}> = vec![]; {iter}.filter(|x| if s.contains(x) {{ false }} else {{ s.push(*x); true }}).collect::<Vec<{et}>>() }}.into_iter()"),
                     ("Take", None, false) => iter = format!("{iter}.take(({}) as usize)", expr(&arg)),
                     ("Skip", None, false) => iter = format!("{iter}.skip(({}) as usize)", expr(&arg)),
                     ("ToList", None, true) | ("ToArray", None, true) => {
-                        result = Some(format!("{iter}.collect::<Vec<i32>>()"));
+                        result = Some(format!("{iter}.collect::<Vec<{et}>>()"));
                         done = true;
                     }
                     // First は無いと例外(C#)→ Rust では停止(panic)
@@ -382,6 +408,15 @@ fn linq(e: &str) -> String {
 
 fn expr(e: &str) -> String {
     let mut e = linq(e);
+    // グループ変数: g.Key → g.0、g.Count() → 要素数、g.Sum()/Max()/Min() → 要素の集計
+    for (g, et) in GROUPS.with(|v| v.borrow().clone()) {
+        let gq = regex::escape(&g);
+        e = Regex::new(&format!(r"\b{gq}\.Key\b")).unwrap().replace_all(&e, format!("{g}.0")).to_string();
+        e = Regex::new(&format!(r"\b{gq}\.Count\(\s*\)")).unwrap().replace_all(&e, format!("({g}.1.len() as i32)")).to_string();
+        e = Regex::new(&format!(r"\b{gq}\.Sum\(\s*\)")).unwrap().replace_all(&e, format!("{g}.1.iter().copied().sum::<{et}>()")).to_string();
+        e = Regex::new(&format!(r"\b{gq}\.Max\(\s*\)")).unwrap().replace_all(&e, format!("{g}.1.iter().copied().fold({g}.1[0], |a, b| if b > a {{ b }} else {{ a }})")).to_string();
+        e = Regex::new(&format!(r"\b{gq}\.Min\(\s*\)")).unwrap().replace_all(&e, format!("{g}.1.iter().copied().fold({g}.1[0], |a, b| if b < a {{ b }} else {{ a }})")).to_string();
+    }
     // string.Join("区切り", リスト) → 要素を文字列にしてつなぐ
     e = Regex::new(r#"\b[sS]tring\.Join\(\s*("(?:[^"\\]|\\.)*")\s*,\s*(\w+)\s*\)"#).unwrap()
         .replace_all(&e, "$2.iter().map(|x| x.to_string()).collect::<Vec<String>>().join($1)").to_string();
@@ -1258,6 +1293,8 @@ fn split_k_and_r_else(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    SRC.with(|s| *s.borrow_mut() = src.to_string());
+    GROUPS.with(|v| v.borrow_mut().clear());
     let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
     let pre = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(&split_k_and_r_else(src)));
     let expanded = expand_one_line_members(&flatten_inheritance(&pre));
@@ -1537,6 +1574,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\.(Keys|Values)\s*\)$").unwrap().captures(head).filter(|c| is_dict(&c[2])) {
             let m = if &c[3] == "Keys" { "keys" } else { "values" };
             header = Some((format!("for {} in {}.{m}().cloned() {{\n", &c[1], &c[2]), "\u{2}loop".to_string()));
+        } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*var\s+(\w+)\s+in\s+(\w+)\.GroupBy\(\s*(\w+)\s*=>\s*(.+)\)\s*\)$").unwrap().captures(head) {
+            // GroupBy: キーが最初に出た順のグループ(LINQ と同じ順)を (キー, 要素の Vec) の列で作る
+            let (g, xs, p, key) = (&c[1], &c[2], &c[3], expr(&c[4]));
+            let et = elem_of(xs);
+            GROUPS.with(|v| v.borrow_mut().push((g.to_string(), et.to_string())));
+            header = Some((
+                format!("for {g} in {{ let mut gs: Vec<(_, Vec<{et}>)> = vec![]; for {p} in {xs}.iter().copied() {{ let k = {key}; match gs.iter_mut().find(|(a, _)| *a == k) {{ Some((_, v)) => v.push({p}), None => gs.push((k, vec![{p}])) }} }} gs }} {{\n"),
+                "\u{2}loop".to_string(),
+            ));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*\w+\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head).filter(|c| DYNLISTS.with(|d| d.borrow().iter().any(|x| x == &c[2]))) {
             header = Some((format!("for {} in {}.iter() {{\n", &c[1], &c[2]), "\u{2}loop".to_string()));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head) {
@@ -1674,12 +1720,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             continue;
         }
         // LINQ の結果を受け取るリスト `List<int> s = xs.OrderBy(..).ToList();`
-        if let Some(c) = Regex::new(r"^(?:List<(int|long|double)>|(int|long|double)\[\])\s+(\w+)\s*=\s*(\w+\..*\.To(?:List|Array)\(\s*\));$").unwrap().captures(l) {
+        if let Some(c) = Regex::new(r"^(?:List<(int|long|double|string)>|(int|long|double|string)\[\])\s+(\w+)\s*=\s*(\w+\..*\.To(?:List|Array)\(\s*\));$").unwrap().captures(l) {
             let e = linq(&c[4]);
             if e.contains(".collect::<Vec<") {
-                let t = ty(c.get(1).or(c.get(2)).map(|m| m.as_str()).unwrap_or("int")).unwrap_or("i32");
+                let tn = c.get(1).or(c.get(2)).map(|m| m.as_str()).unwrap_or("int");
+                let t = if tn == "string" { "&str" } else { ty(tn).unwrap_or("i32") };
                 note_vec(&c[3]);
-                out.push_str(&format!("let mut {}: Vec<{t}> = {};\n", &c[3], e.replace("Vec<i32>", &format!("Vec<{t}>"))));
+                out.push_str(&format!("let mut {}: Vec<{t}> = {};\n", &c[3], e));
                 continue;
             }
         }
