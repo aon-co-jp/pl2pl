@@ -29,6 +29,23 @@ pub fn normalize(src: &str, rep: &mut Vec<String>) -> String {
     };
     let lit_len = Regex::new(r#"\b(?:wcslen|_tcslen)\s*\(\s*(?:L|_T\s*\()?\s*"((?:[^"\\]|\\.)*)"\s*\)?\s*\)"#).unwrap();
     let decl = Regex::new(r#"\b(?:const\s+)?(?:wchar_t|_TCHAR|TCHAR)\s*\*\s*(?:const\s+)?(\w+)\s*=\s*L"((?:[^"\\]|\\.)*)"\s*;"#).unwrap();
+    // 読むだけの `std::wstring s = L"..";` は `const wchar_t* s` と同じ扱いにし、
+    // `s.size()`/`s.length()` は UTF-16 の単位数(VC++ の wstring の長さ)に置き換える
+    let wsdecl = Regex::new(r#"(?:std::)?wstring\s+(\w+)\s*=\s*L"((?:[^"\\]|\\.)*)"\s*;"#).unwrap();
+    let mut src_s = src.to_string();
+    for c in wsdecl.captures_iter(src) {
+        let v = &c[1];
+        let other = Regex::new(&format!(r"\b{v}\s*(?:\+=|=[^=]|\[|\.(?:append|push_back|insert|erase|replace|c_str))")).unwrap().find_iter(src).count();
+        if other == 1 {
+            let n = u16len(&c[2]);
+            // 読むだけなので、宣言を消して使う所へ文字列をそのまま置く(c2rust が cout で表示できる形)
+            src_s = src_s.replace(&c[0], "");
+            src_s = Regex::new(&format!(r"\b{v}\.(?:size|length)\s*\(\s*\)")).unwrap().replace_all(&src_s, n.to_string().as_str()).to_string();
+            let lit = format!("L\"{}\"", &c[2]);
+            src_s = Regex::new(&format!(r"\b{v}\b")).unwrap().replace_all(&src_s, regex::NoExpand(&lit)).to_string();
+        }
+    }
+    let src = src_s.as_str();
     let mut known: Vec<(String, usize)> = vec![];
     for c in decl.captures_iter(src) {
         let v = &c[1];
@@ -50,7 +67,7 @@ pub fn normalize(src: &str, rep: &mut Vec<String>) -> String {
         }
         // 画面の文字コード設定(setlocale・_setmode)は、変換後の Rust が常に UTF-8 で出すので不要
         let lt = l.trim_start();
-        if lt.starts_with("setlocale(") || lt.starts_with("_setmode(") || lt.starts_with("#include <clocale>") || lt.starts_with("#include <locale.h>") || lt.starts_with("#include <io.h>") || lt.starts_with("#include <fcntl.h>") {
+        if lt.starts_with("setlocale(") || lt.starts_with("_setmode(") || lt.starts_with("std::locale::global(") || lt.contains(".imbue(") || lt.starts_with("#include <clocale>") || lt.starts_with("#include <locale.h>") || lt.starts_with("#include <io.h>") || lt.starts_with("#include <fcntl.h>") {
             continue;
         }
         if l.trim_start().starts_with("#pragma once") {

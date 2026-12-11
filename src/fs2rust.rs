@@ -142,6 +142,45 @@ fn rec_of(s: &str, cx: &Ctx) -> Option<String> {
 
 fn expr(s: &str, cx: &Ctx) -> String {
     let s = s.trim();
+    // 1行の `if 条件 then 値 else 値` は Rust の if 式に
+    if let Some(r) = s.strip_prefix("if ") {
+        let parts = split_top(r, ' ');
+        let ti = parts.iter().position(|w| *w == "then");
+        let ei = parts.iter().position(|w| *w == "else");
+        if let (Some(ti), Some(ei)) = (ti, ei) {
+            if ti < ei {
+                let c = parts[..ti].join(" ");
+                let a = parts[ti + 1..ei].join(" ");
+                let b = parts[ei + 1..].join(" ");
+                return format!("if {} {{ {} }} else {{ {} }}", expr0(&c, cx), expr(&a, cx), expr(&b, cx));
+            }
+        }
+    }
+    strfn(&expr0(s, cx))
+}
+
+/// F# の文字列関数・.NET の文字列メソッドを Rust へ(長さは .NET と同じ UTF-16 の単位数)
+fn strfn(s: &str) -> String {
+    let mut s = s.to_string();
+    let rules: [(&str, &str); 9] = [
+        (r"String\.length\s+(\w+)", "($1.encode_utf16().count() as i32)"),
+        (r#"String\.replicate\s+(\w+)\s+("[^"]*"|\w+)"#, "$2.repeat($1 as usize)"),
+        (r"\.ToUpper\s*\(\s*\)", ".to_uppercase()"),
+        (r"\.ToLower\s*\(\s*\)", ".to_lowercase()"),
+        (r"\.Trim\s*\(\s*\)", ".trim()"),
+        (r"\.Length\b", ".encode_utf16().count() as i32"),
+        (r"\.Contains\s*\(", ".contains("),
+        (r"\.StartsWith\s*\(", ".starts_with("),
+        (r"\.Substring\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)", ".chars().skip(($1) as usize).take(($2) as usize).collect::<String>()"),
+    ];
+    for (a, b) in rules {
+        s = Regex::new(a).unwrap().replace_all(&s, b).to_string();
+    }
+    s
+}
+
+fn expr0(s: &str, cx: &Ctx) -> String {
+    let s = s.trim();
     // レコードの作成 `{ X = 1; Y = 2 }` と更新 `{ p with X = 3 }`
     if let Some(name) = rec_of(s, cx) {
         let inner = &s[1..s.len() - 1];
@@ -452,6 +491,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             cur.push_str(nx);
             d += depth(nx);
         }
+        // `if 条件 then 値` の次の行が同じ深さの `else 値` なら、1行の if 式にまとめる
+        let tl = cur.trim_start();
+        if tl.starts_with("if ") && tl.contains(" then ") && !tl.trim_end().ends_with("then") && k + 1 < raw.len() {
+            let nx = raw[k + 1].trim();
+            if nx.starts_with("else ") && indent(raw[k + 1]) == indent(raw[k]) {
+                cur.push(' ');
+                cur.push_str(nx);
+                k += 1;
+            }
+        }
         joined.push(cur);
         k += 1;
     }
@@ -554,6 +603,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 // 最後が値を返す match(腕が `,` で終わる)なら値を返す
                 let n = out.len();
                 let value_match = n >= 2 && out[n - 1] == "}" && out[n - 2].ends_with(',');
+                // 1行の if 式(`if c { a } else { b }`)も値を返す
+                let value_if = out.last().map(|x| x.starts_with("if ") && x.contains("} else {") && !x.contains(';')).unwrap_or(false);
+                let value_match = value_match || value_if;
                 let unit = !value_match && out.last().map(|x| x.ends_with(';') || x.ends_with('}')).unwrap_or(true);
                 if unit {
                     if let Some(h) = out.iter_mut().rev().find(|x| x.starts_with("fn ")) {
@@ -644,6 +696,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 let tail = b.rsplit_once("->").map(|(_, x)| x.trim()).unwrap_or(b);
                 if tail == "None" || tail.starts_with("Some ") || tail.starts_with("Some(") {
                     ret = "Option<i32>".into();
+                }
+                // 本体の値が判別共用体の場合(`then Rect (..)`・`else Circle n` を含む)なら、その型を返す
+                let tail = tail.rsplit_once(" then ").map(|(_, x)| x).unwrap_or(tail);
+                let tail = tail.strip_prefix("else ").unwrap_or(tail).trim();
+                let head = tail.split(|c: char| c == ' ' || c == '(').next().unwrap_or("");
+                if let Some((u, _)) = unions.iter().find(|(_, cs)| cs.iter().any(|(k, _)| k == head)) {
+                    ret = u.clone();
                 }
                 j += 1;
             }
