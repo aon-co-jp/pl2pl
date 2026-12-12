@@ -6006,3 +6006,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 数値の変数へ文字列リテラルを代入する向きも `TODO(py2rust)` にしてレポートに載せる。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 関数の戻り値や文字列式で型が変わる形。
 **English**: Assigning a string literal to a numeric variable now also leaves `TODO(py2rust)` and is reported. Verified: 1 report item on the sample; all `cargo test` pass. Unverified: type changes via return values or string expressions.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 文字列を返す関数の代入も報告 / Also report string-returning calls
+**日本語**: 数値の変数へ、文字列を返す関数の戻り値を代入する形も `TODO(py2rust)` にしてレポートに載せる(以前はレポート0件でビルド不可)。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 文字列の変数へ数値を返す関数を代入する向き、文字列式で型が変わる形。
+**English**: Assigning a string-returning function result to a numeric variable now leaves `TODO(py2rust)` and is reported (before: 0 items, would not compile). Verified: 1 report item on the sample; all `cargo test` pass. Unverified: number-returning calls into string variables, and string expressions.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
