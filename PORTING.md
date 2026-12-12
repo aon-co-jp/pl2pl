@@ -6021,3 +6021,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 数値の変数へ `s.upper()` や `s + "x"` を代入する形も `TODO(py2rust)` にしてレポートに載せる(以前はレポート0件でビルド不可)。実測: 見本でレポート2件、`cargo test` 全件成功。型が変わる代入の主な形はこれで対応。未確認: リストや辞書へ型が変わる代入。
 **English**: Assigning `s.upper()` or `s + "x"` to a numeric variable now leaves `TODO(py2rust)` and is reported (before: 0 items, would not compile). Verified: 2 report items on the sample; all `cargo test` pass. Unverified: type changes involving lists or dicts.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 数値リストへの文字列追加を報告 / Report string append to numeric list
+**日本語**: 数値リストへ文字列を `append` する形は `TODO(py2rust)` にしてレポートに載せる(以前はレポート0件でビルド不可)。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 文字列リストへ数値を追加する向き、`insert`・辞書の型違い。
+**English**: Appending a string to a numeric list now leaves `TODO(py2rust)` and is reported (before: 0 items, would not compile). Verified: 1 report item on the sample; all `cargo test` pass. Unverified: numbers into string lists, `insert`, and dict type mismatches.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
