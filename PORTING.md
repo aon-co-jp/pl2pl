@@ -6016,3 +6016,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: この向きも `TODO(py2rust)` にしてレポートに載せる。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 文字列式やメソッド呼び出しで型が変わる形。
 **English**: This direction also leaves `TODO(py2rust)` and is reported. Verified: 1 report item on the sample; all `cargo test` pass. Unverified: type changes via string expressions or method calls.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 文字列式・文字列メソッドの代入も報告 / Also report string expressions and methods
+**日本語**: 数値の変数へ `s.upper()` や `s + "x"` を代入する形も `TODO(py2rust)` にしてレポートに載せる(以前はレポート0件でビルド不可)。実測: 見本でレポート2件、`cargo test` 全件成功。型が変わる代入の主な形はこれで対応。未確認: リストや辞書へ型が変わる代入。
+**English**: Assigning `s.upper()` or `s + "x"` to a numeric variable now leaves `TODO(py2rust)` and is reported (before: 0 items, would not compile). Verified: 2 report items on the sample; all `cargo test` pass. Unverified: type changes involving lists or dicts.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
