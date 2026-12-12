@@ -875,6 +875,7 @@ impl {} {{
             match (&c[2], a.len()) {
                 ("insert", 2) if SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) => sink.push_str(&format!("{pad}{}.insert(({}) as usize, {});\n", &c[1], conv_expr(&a[0], T::I, &vars), conv_str(&a[1], &vars))),
                 ("remove", 1) if SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) => sink.push_str(&format!("{pad}{{ let __v = {}; if let Some(__p) = {}.iter().position(|e| *e == __v) {{ {}.remove(__p); }} }}\n", conv_str(&a[0], &vars), &c[1], &c[1])),
+                ("insert", 2) if a[1].trim().starts_with('"') || a[1].trim().starts_with('\'') || is_strexpr(a[1].trim(), &vars) => { sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n")); rep.push(format!("{name}: 型が違う挿入 / mismatched insert: {t}")); }
                 ("insert", 2) => sink.push_str(&format!("{pad}{}.insert(({}) as usize, {});\n", &c[1], conv_expr(&a[0], T::I, &vars), conv_expr(&a[1], wt, &vars))),
                 ("remove", 1) => sink.push_str(&format!("{pad}if let Some(__p) = {}.iter().position(|&e| e == {}) {{ {}.remove(__p); }}\n", &c[1], conv_expr(&a[0], wt, &vars), &c[1])),
                 ("reverse", 0) => sink.push_str(&format!("{pad}{}.reverse();\n", &c[1])),
