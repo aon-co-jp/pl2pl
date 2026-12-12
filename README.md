@@ -6597,3 +6597,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 文字列の変数へ数値(または数値リストの `pop`)を代入すると、レポート0件のままビルドできない Rust を出していた。`TODO(py2rust)` を残してレポートに載せるようにした。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 数値の変数へ文字列を代入する向き、関数呼び出しの戻り値で型が変わる形。
 **English**: Assigning a number (or a numeric-list `pop`) to a string variable emitted non-compiling Rust with 0 report items. It now leaves `TODO(py2rust)` and reports it. Verified: 1 report item on the sample; all `cargo test` pass. Unverified: string into a numeric variable, and type changes via function return values.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 数値変数への文字列代入も報告 / Also report string into numeric variable
+**日本語**: 数値の変数へ文字列リテラルを代入する向きも `TODO(py2rust)` にしてレポートに載せる。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 関数の戻り値や文字列式で型が変わる形。
+**English**: Assigning a string literal to a numeric variable now also leaves `TODO(py2rust)` and is reported. Verified: 1 report item on the sample; all `cargo test` pass. Unverified: type changes via return values or string expressions.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
