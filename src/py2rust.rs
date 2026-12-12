@@ -873,6 +873,7 @@ impl {} {{
             let wt = if ft { T::F } else { T::I };
             let a = split_args(&c[3]);
             match (&c[2], a.len()) {
+                ("insert", 2) if SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) && (a[1].trim().parse::<f64>().is_ok() || matches!(vars.get(a[1].trim()), Some(&T::I) | Some(&T::F))) => { sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n")); rep.push(format!("{name}: 型が違う挿入 / mismatched insert: {t}")); }
                 ("insert", 2) if SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) => sink.push_str(&format!("{pad}{}.insert(({}) as usize, {});\n", &c[1], conv_expr(&a[0], T::I, &vars), conv_str(&a[1], &vars))),
                 ("remove", 1) if SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) => sink.push_str(&format!("{pad}{{ let __v = {}; if let Some(__p) = {}.iter().position(|e| *e == __v) {{ {}.remove(__p); }} }}\n", conv_str(&a[0], &vars), &c[1], &c[1])),
                 ("insert", 2) if a[1].trim().starts_with('"') || a[1].trim().starts_with('\'') || is_strexpr(a[1].trim(), &vars) => { sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n")); rep.push(format!("{name}: 型が違う挿入 / mismatched insert: {t}")); }
