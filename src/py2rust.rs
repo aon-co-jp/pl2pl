@@ -835,7 +835,13 @@ impl {} {{
             }
             sink.push_str(&format!("{pad}let mut {}: Vec<(String, i64)> = vec![{}];\n", &c[1], items.join(", ")));
         } else if let Some(c) = Regex::new(r#"^(\w+)\[(.+)\]\s*=\s*(.+)$"#).unwrap().captures(t).filter(|c| DICTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
+            if c[3].starts_with('"') || c[3].starts_with('\'') || is_strexpr(&c[3], &vars) {
+                // 値が整数の辞書へ文字列は入れられないので報告する。
+                sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n"));
+                rep.push(format!("{name}: 型が違う辞書の値 / mismatched dict value: {t}"));
+            } else {
             sink.push_str(&format!("{pad}{{ let __v = {}; __dset(&mut {}, ({}).to_string(), __v); }}\n", conv_expr(&c[3], T::I, &vars), &c[1], &c[2]));
+            }
         } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+):$").unwrap().captures(t).filter(|c| DICTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             vars.insert(c[1].to_string(), T::S);
             sink.push_str(&format!("{pad}for {} in {}.iter().map(|p| p.0.clone()) {{\n", &c[1], &c[2]));
