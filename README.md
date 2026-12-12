@@ -6590,3 +6590,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 前回未確認だった、宣言済みの変数へ数値リストの `pop(0)`・`pop()` を代入する形を実測。python と変換後の Rust(rustc)の出力はともに `11`・`0` で一致し、修正は不要。型が違う値を入れ直す場合(文字列変数へ数値の pop など)は未確認。
 **English**: Checked the previously unverified case: assigning numeric-list `pop(0)`/`pop()` to an already declared variable. python and the converted Rust (rustc) both print `11` and `0`; no fix needed. Reassigning a value of a different type is still unverified.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 型が変わる代入を報告 / Report type-changing assignment
+**日本語**: 文字列の変数へ数値(または数値リストの `pop`)を代入すると、レポート0件のままビルドできない Rust を出していた。`TODO(py2rust)` を残してレポートに載せるようにした。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 数値の変数へ文字列を代入する向き、関数呼び出しの戻り値で型が変わる形。
+**English**: Assigning a number (or a numeric-list `pop`) to a string variable emitted non-compiling Rust with 0 report items. It now leaves `TODO(py2rust)` and reports it. Verified: 1 report item on the sample; all `cargo test` pass. Unverified: string into a numeric variable, and type changes via function return values.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.

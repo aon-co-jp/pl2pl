@@ -1002,6 +1002,10 @@ impl {} {{
             } else if vars.get(&n).is_none() && is_strexpr(rhs, &vars) {
                 vars.insert(n.clone(), T::S);
                 sink.push_str(&format!("{pad}let mut {n}: String = {};\n", conv_str(rhs, &vars)));
+            } else if vars.get(&n) == Some(&T::S) && (rhs.parse::<f64>().is_ok() || rhs.split_once(".pop(").is_some_and(|(l, _)| LISTS.with(|m| m.borrow().contains(&l.to_string())) && !SLISTS.with(|m| m.borrow().contains(&l.to_string())))) {
+                // 型が変わる代入は Rust で書けないので、黙って壊れたコードを出さず報告する。
+                sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n"));
+                rep.push(format!("{name}: 型が変わる代入 / type-changing assignment: {t}"));
             } else if vars.get(&n) == Some(&T::S) {
                 sink.push_str(&format!("{pad}{n} = {};\n", conv_str(rhs, &vars)));
             } else
