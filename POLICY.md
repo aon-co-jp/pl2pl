@@ -6535,3 +6535,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 値が整数の辞書へ文字列を代入する形は `TODO(py2rust)` にしてレポートに載せる。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: `insert` の型違い、数値を返す関数や変数を使う形の一部。
 **English**: Assigning a string into an integer-valued dict now leaves `TODO(py2rust)` and is reported. Verified: 1 report item on the sample; all `cargo test` pass. Unverified: `insert` type mismatches and some variable or call forms.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 数値リストへの文字列の insert を報告 / Report string insert into numeric list
+**日本語**: 数値リストへ文字列を `insert` する形も `TODO(py2rust)` にしてレポートに載せる。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 文字列リストへの数値の `insert`。
+**English**: Inserting a string into a numeric list now leaves `TODO(py2rust)` and is reported. Verified: 1 report item on the sample; all `cargo test` pass. Unverified: inserting numbers into a string list.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
