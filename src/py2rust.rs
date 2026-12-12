@@ -814,6 +814,10 @@ impl {} {{
         } else if let Some(c) = Regex::new(r#"^raise\s+\w+\((.*)\)$"#).unwrap().captures(t) {
             let m = c[1].trim();
             if m.is_empty() { sink.push_str(&format!("{pad}panic!(\"error\");\n")); } else { sink.push_str(&format!("{pad}panic!(\"{{}}\", {});\n", conv_str(m, &vars))); }
+        } else if let Some(c) = Regex::new(r"^(\w+)\.append\((.*)\)$").unwrap().captures(t).filter(|c| SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) && (c[2].parse::<f64>().is_ok() || matches!(vars.get(&c[2]), Some(&T::I) | Some(&T::F)))) {
+            // 文字列リストへの数値の追加は Rust で書けないので報告する。
+            sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n"));
+            rep.push(format!("{name}: 型が違う追加 / mismatched append: {}", &c[0]));
         } else if let Some(c) = Regex::new(r"^(\w+)\.append\((.*)\)$").unwrap().captures(t).filter(|c| SLISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
             sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_str(&c[2], &vars)));
         } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+):$").unwrap().captures(t).filter(|c| SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {

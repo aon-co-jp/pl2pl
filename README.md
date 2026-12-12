@@ -6620,3 +6620,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 数値リストへ文字列を `append` する形は `TODO(py2rust)` にしてレポートに載せる(以前はレポート0件でビルド不可)。実測: 見本でレポート1件、`cargo test` 全件成功。未確認: 文字列リストへ数値を追加する向き、`insert`・辞書の型違い。
 **English**: Appending a string to a numeric list now leaves `TODO(py2rust)` and is reported (before: 0 items, would not compile). Verified: 1 report item on the sample; all `cargo test` pass. Unverified: numbers into string lists, `insert`, and dict type mismatches.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 文字列リストへの数値追加を報告 / Report numeric append to string list
+**日本語**: 文字列リストへ数値(リテラル・数値変数)を `append` する形も `TODO(py2rust)` にしてレポートに載せる。実測: 見本でレポート2件、`cargo test` 全件成功。未確認: 数値を返す関数の追加、`insert`・辞書の型違い。
+**English**: Appending a number (literal or numeric variable) to a string list now leaves `TODO(py2rust)` and is reported. Verified: 2 report items on the sample; all `cargo test` pass. Unverified: appending number-returning calls, `insert`, dict mismatches.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
