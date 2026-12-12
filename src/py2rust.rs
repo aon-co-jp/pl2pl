@@ -872,6 +872,10 @@ impl {} {{
                 ("sort", 0) => sink.push_str(&format!("{pad}{}.sort();\n", &c[1])),
                 _ => sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n")),
             }
+        } else if let Some(c) = Regex::new(r"^([\w\.]+)\.append\((.*)\)$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[1].to_string())) && (c[2].starts_with('"') || c[2].starts_with('\'') || is_strexpr(&c[2], &vars))) {
+            // 数値リストへの文字列の追加は Rust で書けないので報告する。
+            sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n"));
+            rep.push(format!("{name}: 型が違う追加 / mismatched append: {t}"));
         } else if let Some(c) = Regex::new(r"^([\w\.]+)\.append\((.*)\)$").unwrap().captures(t) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
             sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_expr(&c[2], if ft { T::F } else { T::I }, &vars)));
