@@ -56,6 +56,17 @@ fn gen_aggs(e: &str) -> String {
         if c[2] != c[5] || !ints(&c[6]) { return c[0].to_string(); }
         format!("{}.iter().{}(|{v}| *{v} {} {})", &c[6], &c[1], &c[3], &c[4], v = &c[5])
     }).into_owned();
+    // 文字列リスト: any/all(w == "x")、sum/max/min(len(w))(長さは文字数)。
+    let strs = |n: &str| SLISTS.with(|l| l.borrow().contains(&n.to_string()));
+    let e = Regex::new(r#"\b(any|all)\((\w+) (==|!=) ("[^"]*"|'[^']*') for (\w+) in (\w+)\)"#).unwrap().replace_all(&e, |c: &regex::Captures| {
+        if c[2] != c[5] || !strs(&c[6]) { return c[0].to_string(); }
+        format!("{}.iter().{}(|{v}| {v}.as_str() {} \"{}\")", &c[6], &c[1], &c[3], &c[4][1..c[4].len() - 1], v = &c[5])
+    }).into_owned();
+    let e = Regex::new(r"\b(sum|max|min)\(len\((\w+)\) for (\w+) in (\w+)\)").unwrap().replace_all(&e, |c: &regex::Captures| {
+        if c[2] != c[3] || !strs(&c[4]) { return c[0].to_string(); }
+        let tail = if &c[1] == "sum" { "sum::<i64>()".to_string() } else { format!("{}().unwrap()", &c[1]) };
+        format!("{}.iter().map(|{v}| {v}.chars().count() as i64).{tail}", &c[4], v = &c[3])
+    }).into_owned();
     Regex::new(r"\b(sum|max|min)\((1|\w+(?: [*+-] \w+)?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?\)").unwrap().replace_all(&e, |c: &regex::Captures| {
         let (f, x, v, src) = (&c[1], &c[2], &c[3], &c[4]);
         let known = |w: &str| w == v || w.parse::<i64>().is_ok();
