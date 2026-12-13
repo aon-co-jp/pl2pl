@@ -1461,10 +1461,11 @@ fn int_comp(n: &str) -> Option<String> {
 
 /// 文字列リストの `[w.upper()/lower()/strip() for w in ws]` を `Vec<String>` を作る式にする。
 fn str_comp(n: &str) -> Option<String> {
-    let c = Regex::new(r"^\[(\w+)\.(upper|lower|strip)\(\) for (\w+) in (\w+)\]$").unwrap().captures(n)?;
-    if c[1] != c[3] || !SLISTS.with(|l| l.borrow().contains(&c[4].to_string())) { return None; }
-    let m = match &c[2] { "upper" => "to_uppercase()", "lower" => "to_lowercase()", _ => "trim().to_string()" };
-    Some(format!("{}.iter().map(|w| w.{m}).collect::<Vec<String>>()", &c[4]))
+    let c = Regex::new(r"^\[(\w+)(?:\.(upper|lower|strip)\(\))? for (\w+) in (\w+)(?: if len\((\w+)\) (==|!=|<=|>=|<|>) (\d+))?\]$").unwrap().captures(n)?;
+    if c[1] != c[3] || c.get(5).is_some_and(|m| m.as_str() != &c[1]) || !SLISTS.with(|l| l.borrow().contains(&c[4].to_string())) { return None; }
+    let m = match c.get(2).map(|m| m.as_str()) { Some("upper") => "to_uppercase()", Some("lower") => "to_lowercase()", Some(_) => "trim().to_string()", None => "clone()" };
+    let filter = c.get(6).map(|op| format!(".filter(|w| (w.chars().count() as i64) {} {})", op.as_str(), &c[7])).unwrap_or_default();
+    Some(format!("{}.iter(){filter}.map(|w| w.{m}).collect::<Vec<String>>()", &c[4]))
 }
 
 /// print(a) でリストそのものを Python の形式 `[1, 2]`・`['a', 'b']` で出す式(リストでなければ None)。
