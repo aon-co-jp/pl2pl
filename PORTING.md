@@ -6296,3 +6296,9 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `'AB' in [w.upper() for w in ws]`・`not in` を使えるようにした。実測: python と変換後の Rust の出力は一致。`cargo test` 全件成功。未対応: 左辺が文字列リテラル以外のもの。
 **English**: `'AB' in [...]` and `not in` over string comprehensions now work. Verified: Rust output matches python; all `cargo test` pass. Not covered: non-literal left operands.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+
+## 2026-12-13 py2rust: 文字列内包表記の max / min
+**日本語**: `max([w.upper() for w in ws])`・条件つきの `min(...)` を表示と代入で使えるようにした。実測: python と変換後の Rust の出力は一致。`cargo test` 全件成功。未対応: 生成器式(角括弧なし)。別件の未対応(以前から): `print("x=" + x)` の文字列連結は壊れた Rust を出す。
+**English**: `max()` / `min()` of string comprehensions now work in print and assignment. Verified: Rust output matches python; all `cargo test` pass. Not covered: generator form without brackets. Pre-existing gap: `print("x=" + x)` emits broken Rust.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。次の候補は `print("x=" + x)` の修正。/ Read the end of PORTING.md and continue; next candidate is the `print("x=" + x)` fix.
