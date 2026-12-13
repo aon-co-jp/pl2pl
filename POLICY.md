@@ -6650,3 +6650,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: スライスの中の有無(`in`・`not in`、0 以上の整数のみ、数値・文字列リスト)に対応した。実測: python と変換後の Rust の出力は4行すべて一致。`cargo test` 全件成功。
 **English**: Added membership tests on list slices (`in` / `not in`, non-negative integer bounds, numeric and string lists). Verified: all 4 output lines match python; all `cargo test` pass.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 負のスライス添字 / Negative slice bounds
+**日本語**: `xs[-1:]`・`xs[:-1]`・`xs[1:-1]` のような負の整数の添字に、表示・代入・ループ・`len`/`sum`/`min`/`max`・`in` で対応した。実測: python と変換後の Rust の出力は10行すべて一致。`cargo test` 全件成功。未対応: 変数の添字、ステップ指定。
+**English**: Negative integer slice bounds (`xs[-1:]`, `xs[:-1]`, `xs[1:-1]`) now work for print, assignment, loops, `len`/`sum`/`min`/`max` and `in`. Verified: all 10 output lines match python; all `cargo test` pass. Not covered: variable bounds, steps.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
