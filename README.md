@@ -6882,3 +6882,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `len([w for w in ws if len(w) > 1])` を表示と代入で使えるようにした。実測: python と変換後の Rust の出力は一致。`cargo test` 全件成功。未対応: 文字列内包表記の sum / max / min。
 **English**: `len()` of a filtered string comprehension now works in print and assignment. Verified: Rust output matches python; all `cargo test` pass. Not covered: sum / max / min of string comprehensions.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 文字列内包表記の join / join of string comprehensions
+**日本語**: `'-'.join([w.upper() for w in ws])`・条件つきの join を表示と代入で使えるようにした。実測: python と変換後の Rust の出力は一致。`cargo test` 全件成功。未対応: 区切りに `\` や波括弧を含むもの。
+**English**: `join` of string comprehensions (with filters) now works in print and assignment. Verified: Rust output matches python; all `cargo test` pass. Not covered: separators containing backslashes or braces.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
