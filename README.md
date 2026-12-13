@@ -6835,3 +6835,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `[i * i for i in range(5)]`・`range(2, 9) if i > 4` を、代入・print・for・sum で使えるようにした(範囲は整数の定数のみ)。実測: python と変換後の Rust の出力は6行すべて一致。`cargo test` 全件成功。未対応: 変数の範囲、刻み。
 **English**: Simple comprehensions over `range` with integer literals now work in assignment, print, for and sum. Verified: all 6 output lines match python; all `cargo test` pass. Not covered: variable bounds, steps.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: range の変数の範囲 / Variable bounds in range comprehensions
+**日本語**: 内包表記の `range(n)`・`range(1, n)` に対応した。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。未対応: 刻み、式の範囲(`n+1` など)。
+**English**: `range(n)` and `range(1, n)` with variable bounds now work in comprehensions. Verified: all 3 output lines match python; all `cargo test` pass. Not covered: steps, expression bounds such as `n+1`.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
