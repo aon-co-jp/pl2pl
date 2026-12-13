@@ -1186,10 +1186,13 @@ fn list_fix(s: &str) -> String {
         let ty = if FLISTS.with(|l| l.borrow().contains(&n)) { "f64" } else { "i64" };
         o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<{ty}>()"));
         // len(xs[a:b])・sum(xs[a:b])(0 以上の整数のみ)
-        o = Regex::new(&format!(r"\b(len|sum)\({}\[(\d*)(?:\.0)?:(\d*)(?:\.0)?\]\)", regex::escape(&n))).unwrap().replace_all(&o, |c: &regex::Captures| {
+        o = Regex::new(&format!(r"\b(len|sum|min|max)\({}\[(\d*)(?:\.0)?:(\d*)(?:\.0)?\]\)", regex::escape(&n))).unwrap().replace_all(&o, |c: &regex::Captures| {
             let lo: usize = c[2].parse().unwrap_or(0);
             let take = c[3].parse::<usize>().map(|hi| format!(".take({})", hi.saturating_sub(lo))).unwrap_or_default();
-            if &c[1] == "len" { format!("({n}.iter().skip({lo}){take}.count() as i64)") } else { format!("{n}.iter().skip({lo}){take}.sum::<{ty}>()") }
+            if &c[1] == "len" { format!("({n}.iter().skip({lo}){take}.count() as i64)") } else if &c[1] == "min" || &c[1] == "max" {
+                let f = &c[1];
+                if ty == "f64" { format!("({n}.iter().skip({lo}){take}.copied().reduce(f64::{f}).unwrap())") } else { format!("(*{n}.iter().skip({lo}){take}.{f}().unwrap())") }
+            } else { format!("{n}.iter().skip({lo}){take}.sum::<{ty}>()") }
         }).into_owned();
         let re = Regex::new(&format!(r"\b{}\[([^\]]+)\]", regex::escape(&n))).unwrap();
         o = re.replace_all(&o, |c: &regex::Captures| match c[1].trim().strip_prefix('-').filter(|k| !k.is_empty() && k.chars().all(|d| d.is_ascii_digit())) {
