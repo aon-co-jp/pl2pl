@@ -6685,3 +6685,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `ys = sorted(xs)`、`ys = xs.copy()`、`xs.clear()` に対応した(数値・文字列リスト)。実測: python と変換後の Rust の出力は7行すべて一致。`cargo test` 全件成功。未対応: `sorted` の `reverse=`/`key=`、式の中の `sorted(..)`。
 **English**: Added `ys = sorted(xs)`, `ys = xs.copy()` and `xs.clear()` for numeric and string lists. Verified: all 7 output lines match python; all `cargo test` pass. Not covered: `reverse=`/`key=` and `sorted(..)` inside expressions.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: `sorted(xs, reverse=True)`
+**日本語**: `ys = sorted(xs, reverse=True)` に対応した(数値・文字列リスト)。実測: python と変換後の Rust の出力はともに `3`・`1`・`b`。`cargo test` 全件成功。未対応: `key=`、式の中の `sorted(..)`。
+**English**: Added `ys = sorted(xs, reverse=True)` for numeric and string lists. Verified: python and the converted Rust both print `3`, `1`, `b`; all `cargo test` pass. Not covered: `key=` and `sorted(..)` inside expressions.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
