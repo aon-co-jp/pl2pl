@@ -6847,3 +6847,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 内包表記の `range(a, b, k)`(k は正の整数定数)に対応した。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。未対応: 負や変数の刻み。
 **English**: `range(a, b, k)` with a positive literal step now works in comprehensions. Verified: all 3 output lines match python; all `cargo test` pass. Not covered: negative or variable steps.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 大文字・小文字の内包表記 / upper and lower comprehensions
+**日本語**: 文字列リストの `print([w.upper() for w in ws])`・`lower()` に対応した。実測: python と変換後の Rust の出力は2行とも一致。`cargo test` 全件成功。未対応: 代入や for での利用、引用符を含む文字列の表示。
+**English**: Printing `[w.upper() for w in ws]` and `lower()` over string lists now works. Verified: both output lines match python; all `cargo test` pass. Not covered: assignment or for loops, strings containing quotes.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
