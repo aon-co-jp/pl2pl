@@ -1052,6 +1052,10 @@ impl {} {{
             let m = if sort.is_empty() && c.get(5).is_none() && c.get(6).is_none() { "" } else { "mut " };
             let rev = if c.get(3).is_some() || c.get(5).is_some() || c.get(6).is_some() { " __v.reverse();" } else { "" };
             sink.push_str(&format!("{pad}{kw}{dst} = {{ let {m}__v = {src}.clone();{sort}{rev} __v }};\n"));
+        } else if let Some((dst, v)) = Regex::new(r"^(\w+)\s*=\s*(.+)$").unwrap().captures(t).and_then(|c| int_comp(&c[2]).map(|v| (c[1].to_string(), v))) {
+            let kw = if LISTS.with(|l| l.borrow().contains(&dst)) { "" } else { "let mut " };
+            LISTS.with(|l| l.borrow_mut().push(dst.clone()));
+            sink.push_str(&format!("{pad}{kw}{dst} = {v};\n"));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*\[(.*)\]$").unwrap().captures(t) {
             LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
             let isf = split_args(&c[2]).iter().any(|x| is_float(x, &vars, &fns));
@@ -1417,23 +1421,28 @@ fn slice_ops(src: &str, lo: &str, hi: &str) -> String {
     }
 }
 
+/// 整数リストの単純な内包表記(sorted も可)を `Vec<i64>` を作る式にする。
+fn int_comp(n: &str) -> Option<String> {
+    let c = Regex::new(r"^(?:(sorted)\(\[?|\[)(\w+(?: [*+-] \w+)?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?(?:\]?\)|\])$").unwrap().captures(n)?;
+    let (x, v, src) = (&c[2], &c[3], c[4].to_string());
+    let ints = LISTS.with(|l| l.borrow().contains(&src)) && !FLISTS.with(|l| l.borrow().contains(&src)) && !SLISTS.with(|l| l.borrow().contains(&src));
+    let known = |w: &str| w == v || w.parse::<i64>().is_ok();
+    let parts: Vec<&str> = x.split(' ').collect();
+    if !ints || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(5).is_some_and(|m| m.as_str() != v) { return None; }
+    let filter = c.get(6).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[7])).unwrap_or_default();
+    let sort = if c.get(1).is_some() { "__v.sort(); " } else { "" };
+    let m = if sort.is_empty() { "" } else { "mut " };
+    Some(format!("{{ let {m}__v: Vec<i64> = {src}.iter(){filter}.map(|&{v}| {x}).collect(); {sort}__v }}"))
+}
+
 /// print(a) でリストそのものを Python の形式 `[1, 2]`・`['a', 'b']` で出す式(リストでなければ None)。
 fn list_repr(x: &str) -> Option<String> {
     let n = x.trim();
     if DICTS.with(|l| l.borrow().contains(&n.to_string())) {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
     }
-    // print([n * 2 for n in ns if n > 1])・print(sorted(n * n for n in ns))(整数リストのみ)
-    if let Some(c) = Regex::new(r"^(?:(sorted)\(\[?|\[)(\w+(?: [*+-] \w+)?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?(?:\]?\)|\])$").unwrap().captures(n) {
-        let (x, v, src) = (&c[2], &c[3], c[4].to_string());
-        let ints = LISTS.with(|l| l.borrow().contains(&src)) && !FLISTS.with(|l| l.borrow().contains(&src)) && !SLISTS.with(|l| l.borrow().contains(&src));
-        let known = |w: &str| w == v || w.parse::<i64>().is_ok();
-        let parts: Vec<&str> = x.split(' ').collect();
-        if !ints || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(5).is_some_and(|m| m.as_str() != v) { return None; }
-        let filter = c.get(6).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[7])).unwrap_or_default();
-        let sort = if c.get(1).is_some() { "__v.sort(); " } else { "" };
-        return Some(format!("{{ let mut __v: Vec<i64> = {src}.iter(){filter}.map(|&{v}| {x}).collect(); {sort}format!(\"{{:?}}\", __v) }}"));
-    }
+    // print([n * 2 for n in ns if n > 1])・print(sorted(n * n for n in ns))
+    if let Some(v) = int_comp(n) { return Some(format!("{{ let __c = {v}; format!(\"{{:?}}\", __c) }}")); }
     // print(xs[::2])(正の整数の刻みのみ)
     if let Some(c) = Regex::new(r"^(\w+)\[(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:([1-9]\d*)\]$").unwrap().captures(n) {
         let src = &c[1];
