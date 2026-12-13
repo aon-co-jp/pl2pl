@@ -69,7 +69,13 @@ fn gen_aggs(e: &str) -> String {
     }).into_owned();
     // len/sum/max/min([内包表記])
     let e = Regex::new(r"\b(len|sum|max|min)\((\[[^\[\]]* for [^\[\]]*\])\)").unwrap().replace_all(&e, |c: &regex::Captures| {
-        if let Some(v) = str_comp(&c[2]).filter(|_| &c[1] == "len") { return format!("(({v}).len() as i64)"); }
+        if let Some(v) = str_comp(&c[2]) {
+            return match &c[1] {
+                "len" => format!("(({v}).len() as i64)"),
+                f @ ("max" | "min") => format!("({v}).into_iter().{f}().unwrap()"),
+                _ => c[0].to_string(),
+            };
+        }
         let Some(v) = int_comp(&c[2]) else { return c[0].to_string() };
         match &c[1] {
             "len" => format!("({v}.len() as i64)"),
@@ -1371,6 +1377,7 @@ fn str_ternary(e: &str, vars: &HashMap<String, T>) -> Option<String> {
 /// 文字列式か(引用符つきリテラル・文字列変数・str() を含む)。
 fn is_strexpr(e: &str, vars: &HashMap<String, T>) -> bool {
     let t = e.trim();
+    if str_extreme(t) { return true; }
     if str_ternary(t, vars).is_some() || t.starts_with('"') || t.starts_with('\'') || t.starts_with("str(") || is_str_op(t, vars) { return true; }
     split_plus(t).iter().any(|p| { let p = p.trim(); p.starts_with('"') || p.starts_with('\'') || p.starts_with("str(") || vars.get(p) == Some(&T::S) })
 }
@@ -1391,9 +1398,14 @@ fn split_plus(s: &str) -> Vec<String> {
     v
 }
 
+/// max/min([文字列内包表記]) か。
+fn str_extreme(t: &str) -> bool {
+    t.strip_prefix("max(").or_else(|| t.strip_prefix("min(")).and_then(|r| r.strip_suffix(')')).and_then(str_comp).is_some()
+}
+
 fn conv_str(e: &str, vars: &HashMap<String, T>) -> String {
     if let Some(t) = str_ternary(e, vars) { return format!("{t}.to_string()"); }
-    if is_str_op(e, vars) { return conv_expr(e, T::S, vars); }
+    if is_str_op(e, vars) || str_extreme(e.trim()) { return conv_expr(e, T::S, vars); }
     let parts = split_plus(e);
     let one = |p: &str, first: bool| -> String {
         let lit = |s: &str| format!("\"{}\"", &s[1..s.len() - 1]);
