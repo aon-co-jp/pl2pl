@@ -1205,6 +1205,17 @@ fn list_fix(s: &str) -> String {
         o = o.replace(&format!("len({n})"), &format!("({n}.len() as i64)"));
         let ty = if FLISTS.with(|l| l.borrow().contains(&n)) { "f64" } else { "i64" };
         o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<{ty}>()"));
+        // len(xs[::N])・sum/min/max(xs[::N])
+        o = Regex::new(&format!(r"\b(len|sum|min|max)\({}\[::([1-9]\d*)(?:\.0)?\]\)", regex::escape(&n))).unwrap().replace_all(&o, |c: &regex::Captures| {
+            let ops = format!(".step_by({})", &c[2]);
+            let ty = if FLISTS.with(|l| l.borrow().contains(&n)) { "f64" } else { "i64" };
+            match &c[1] {
+                "len" => format!("({n}.iter(){ops}.count() as i64)"),
+                "sum" => format!("{n}.iter(){ops}.sum::<{ty}>()"),
+                f if ty == "f64" => format!("({n}.iter(){ops}.copied().reduce(f64::{f}).unwrap())"),
+                f => format!("(*{n}.iter(){ops}.{f}().unwrap())"),
+            }
+        }).into_owned();
         // len(xs[a:b])・sum(xs[a:b])(整数のみ、負も可)
         o = Regex::new(&format!(r"\b(len|sum|min|max)\({}\[(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?\]\)", regex::escape(&n))).unwrap().replace_all(&o, |c: &regex::Captures| {
             let ops = slice_ops(&n, &c[2], &c[3]);
