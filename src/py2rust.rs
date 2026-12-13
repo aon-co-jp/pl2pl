@@ -112,6 +112,15 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         let v = if FLISTS.with(|l| l.borrow().contains(&n)) { format!("(({}) as f64)", &c[3]) } else { c[3].to_string() };
         if &c[2] == "count" { format!("({n}.iter().filter(|e| **e == {v}).count() as i64)") } else { format!("({n}.iter().position(|e| *e == {v}).unwrap() as i64)") }
     }).into_owned();
+    // x in xs[a:b]・x not in xs[a:b](0 以上の整数のみ)
+    let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(!\s*|not\s+)?in\s+(\w+)\[(\d*)(?:\.0)?:(\d*)(?:\.0)?\]"#).unwrap().replace_all(&s, |c: &regex::Captures| {
+        let n = c[3].to_string();
+        if !LISTS.with(|l| l.borrow().contains(&n)) { return c[0].to_string(); }
+        let lo: usize = c[4].parse().unwrap_or(0);
+        let take = c[5].parse::<usize>().map(|hi| format!(".take({})", hi.saturating_sub(lo))).unwrap_or_default();
+        let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else if FLISTS.with(|l| l.borrow().contains(&n)) { format!("(({}) as f64)", &c[1]) } else { c[1].to_string() };
+        format!("{}{n}.iter().skip({lo}){take}.any(|e| *e == {lhs})", if c.get(2).is_some() { "!" } else { "" })
+    }).into_owned();
     let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(not\s+)?in\s+([\w\.]+)\b"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else { c[1].to_string() }; format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], lhs) } else { c[0].to_string() }
     }).into_owned();
