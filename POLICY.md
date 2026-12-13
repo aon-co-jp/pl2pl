@@ -6660,3 +6660,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `xs[k:]`・`xs[:k]`・`sum(xs[i:])` のような変数の添字に対応した(負の値は実行時に末尾から数える)。実測: python と変換後の Rust の出力は6行すべて一致。`cargo test` 全件成功。未対応: 式の添字(`xs[k+1:]`)、ステップ指定。
 **English**: Variable slice bounds (`xs[k:]`, `xs[:k]`, `sum(xs[i:])`) now work; negative values are resolved from the end at run time. Verified: all 6 output lines match python; all `cargo test` pass. Not covered: expression bounds (`xs[k+1:]`), steps.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: `xs[k+1:]` 形のスライス添字 / `k+1` slice bounds
+**日本語**: `xs[k+1:]`・`xs[:k + 1]`・`xs[k-1:]` のような「変数±整数」の添字に対応した。実測: python と変換後の Rust の出力は5行すべて一致。`cargo test` 全件成功。未対応: それより複雑な式の添字、ステップ指定。
+**English**: Bounds of the form variable ± integer (`xs[k+1:]`, `xs[:k + 1]`, `xs[k-1:]`) now work. Verified: all 5 output lines match python; all `cargo test` pass. Not covered: more complex bound expressions, steps.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
