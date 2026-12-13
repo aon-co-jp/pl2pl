@@ -6231,3 +6231,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 整数リストの `len([...])`・`sum([...])`・`max`/`min([...])` に対応した。実測: `len` と `sum` の見本で python と変換後の Rust の出力3行が一致(`max`/`min` の見本は未実測)。`cargo test` 全件成功。
 **English**: `len`, `sum`, `max` and `min` over simple list comprehensions of integer lists now work. Verified: the 3 output lines of the `len`/`sum` sample match python (`max`/`min` not sampled); all `cargo test` pass.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 内包表記の max / min を実測 / max and min of comprehensions measured
+**日本語**: 前項で未実測だった `max([n * 2 for n in ns])`・`m = min([n for n in ns if n > 1])` を実測し、python と変換後の Rust の出力(6, 2)が一致した。コードの変更なし。
+**English**: The previously unmeasured `max([...])` and `m = min([...])` were measured: the Rust output (6, 2) matches python. No code change.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
