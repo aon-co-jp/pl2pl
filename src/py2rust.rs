@@ -932,6 +932,13 @@ impl {} {{
             let it = if sl { "into_iter" } else { "iter" };
             sink.push_str(&format!("{pad}for {amp}{} in {{ let mut __v = {}.clone(); {op} __v }}.{it}() {{\n", &c[1], &c[3]));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+)\[::([1-9]\d*)(?:\.0)?\]:$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+            let src = c[2].to_string();
+            let sl = SLISTS.with(|l| l.borrow().contains(&src));
+            let ft = FLISTS.with(|l| l.borrow().contains(&src));
+            vars.insert(c[1].to_string(), if sl { T::S } else if ft { T::F } else { T::I });
+            sink.push_str(&format!("{pad}for {} in {src}.clone().into_iter().step_by({}) {{\n", &c[1], &c[3]));
+            stack.push((ind, false));
         } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+)\[(-?\w*(?:\s*[-+]\s*\d+)?):(-?\w*(?:\s*[-+]\s*\d+)?)\]:$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let src = c[2].to_string();
             let sl = SLISTS.with(|l| l.borrow().contains(&src));
@@ -945,6 +952,13 @@ impl {} {{
             vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
             sink.push_str(&format!("{pad}for &{} in {}.iter() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\[::([1-9]\d*)(?:\.0)?\]$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+            let (dst, src) = (c[1].to_string(), c[2].to_string());
+            let kw = if LISTS.with(|l| l.borrow().contains(&dst)) || SLISTS.with(|l| l.borrow().contains(&dst)) { "" } else { "let mut " };
+            if SLISTS.with(|l| l.borrow().contains(&src)) { SLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
+            if LISTS.with(|l| l.borrow().contains(&src)) { LISTS.with(|l| l.borrow_mut().push(dst.clone())); }
+            if FLISTS.with(|l| l.borrow().contains(&src)) { FLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
+            sink.push_str(&format!("{pad}{kw}{dst} = {src}.iter().step_by({}).cloned().collect::<Vec<_>>();\n", &c[3]));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\[(-?\w*(?:\s*[-+]\s*\d+)?):(-?\w*(?:\s*[-+]\s*\d+)?)\]$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let (dst, src) = (c[1].to_string(), c[2].to_string());
             let kw = if LISTS.with(|l| l.borrow().contains(&dst)) || SLISTS.with(|l| l.borrow().contains(&dst)) { "" } else { "let mut " };
@@ -1324,6 +1338,12 @@ fn list_repr(x: &str) -> Option<String> {
     let n = x.trim();
     if DICTS.with(|l| l.borrow().contains(&n.to_string())) {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
+    }
+    // print(xs[::2])(正の整数の刻みのみ)
+    if let Some(c) = Regex::new(r"^(\w+)\[::([1-9]\d*)\]$").unwrap().captures(n) {
+        let src = &c[1];
+        let inner = list_repr(src)?;
+        return Some(inner.replace(&format!("{src}.iter()"), &format!("{src}.iter().step_by({})", &c[2])));
     }
     // print(xs[1:])・print(xs[:2])・print(xs[1:3])(整数のみ。負は末尾から、範囲外は切り詰め)
     if let Some(c) = Regex::new(r"^(\w+)\[(-?\w*(?:\s*[-+]\s*\d+)?):(-?\w*(?:\s*[-+]\s*\d+)?)\]$").unwrap().captures(n) {
