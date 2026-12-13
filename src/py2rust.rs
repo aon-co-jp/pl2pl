@@ -1436,9 +1436,11 @@ fn slice_ops(src: &str, lo: &str, hi: &str) -> String {
 
 /// 整数リストの単純な内包表記(sorted も可)を `Vec<i64>` を作る式にする。
 fn int_comp(n: &str) -> Option<String> {
-    let c = Regex::new(r"^(?:(sorted)\(\[?|\[)(\w+(?: [*+-] \w+)?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?(?:\]?\)|\])$").unwrap().captures(n)?;
-    let (x, v, src) = (&c[2], &c[3], c[4].to_string());
-    let ints = LISTS.with(|l| l.borrow().contains(&src)) && !FLISTS.with(|l| l.borrow().contains(&src)) && !SLISTS.with(|l| l.borrow().contains(&src));
+    let c = Regex::new(r"^(?:(sorted)\(\[?|\[)(\w+(?: [*+-] \w+)?) for (\w+) in (\w+|range\(-?\d+(?:, -?\d+)?\))(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?(?:\]?\)|\])$").unwrap().captures(n)?;
+    let (x, v, mut src) = (&c[2], &c[3], c[4].to_string());
+    let range = src.strip_prefix("range(").and_then(|r| r.strip_suffix(')')).map(|r| { let (a, b) = r.split_once(", ").unwrap_or(("0", r)); format!("({a}_i64..{b}).collect::<Vec<i64>>()") });
+    let ints = range.is_some() || LISTS.with(|l| l.borrow().contains(&src)) && !FLISTS.with(|l| l.borrow().contains(&src)) && !SLISTS.with(|l| l.borrow().contains(&src));
+    if let Some(r) = range { src = r; }
     let known = |w: &str| w == v || w.parse::<i64>().is_ok();
     let parts: Vec<&str> = x.split(' ').collect();
     if !ints || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(5).is_some_and(|m| m.as_str() != v) { return None; }

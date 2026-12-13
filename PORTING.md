@@ -6236,3 +6236,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 前項で未実測だった `max([n * 2 for n in ns])`・`m = min([n for n in ns if n > 1])` を実測し、python と変換後の Rust の出力(6, 2)が一致した。コードの変更なし。
 **English**: The previously unmeasured `max([...])` and `m = min([...])` were measured: the Rust output (6, 2) matches python. No code change.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: range の内包表記 / Comprehensions over range
+**日本語**: `[i * i for i in range(5)]`・`range(2, 9) if i > 4` を、代入・print・for・sum で使えるようにした(範囲は整数の定数のみ)。実測: python と変換後の Rust の出力は6行すべて一致。`cargo test` 全件成功。未対応: 変数の範囲、刻み。
+**English**: Simple comprehensions over `range` with integer literals now work in assignment, print, for and sum. Verified: all 6 output lines match python; all `cargo test` pass. Not covered: variable bounds, steps.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
