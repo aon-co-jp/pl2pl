@@ -6817,3 +6817,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 整数リストの `ms = [n * 2 for n in ns if n > 1]`・`ss = sorted(n * n for n in ns)` に対応した。実測: python と変換後の Rust の出力は2行とも一致。`cargo test` 全件成功。未対応: 小数・文字列のリスト、複雑な要素式。
 **English**: Assigning simple comprehensions over integer lists (and `sorted(...)` of them) now works. Verified: both output lines match python; all `cargo test` pass. Not covered: float or string lists, complex elements.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 内包表記の for / Looping over comprehensions
+**日本語**: 整数リストの `for x in [n * 2 for n in ns]:` に対応した。実測: python の結果(6, 2, 4)と変換後の Rust の出力が一致。`cargo test` 全件成功。未対応: 小数・文字列のリスト、複雑な要素式。
+**English**: `for x in <simple comprehension>` over integer lists now works. Verified: the Rust output (6, 2, 4) matches python's result; all `cargo test` pass. Not covered: float or string lists, complex elements.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
