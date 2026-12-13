@@ -26,6 +26,8 @@ fn tname(t: T) -> &'static str {
 fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> bool {
     let s = e.replace("//", "  ");
     let s = Regex::new(r"\bint\([^()]*\)").unwrap().replace_all(&s, "0").into_owned();
+    // count() は要素の型によらず整数。
+    let s = Regex::new(r"\b\w+\.count\([^()]*\)").unwrap().replace_all(&s, "0").into_owned();
     if s.contains("float(") { return true; }
     if s.contains("math.") { return true; }
     if Regex::new(r"\bself\.(\w+)").unwrap().captures_iter(&s).any(|c| FFIELDS.with(|f| f.borrow().iter().any(|x| *x == c[1]))) { return true; }
@@ -95,7 +97,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     let s = Regex::new(r"\b([\w\.]+)\.pop\(\)").unwrap().replace_all(&s, "$1.pop().unwrap()").into_owned();
     let s = Regex::new(r"\b([\w\.]+)\.pop\(([^()]+)\)").unwrap().replace_all(&s, "$1.remove(($2) as usize)").into_owned();
     // 数値リストの count(x)(文字列の count は別の所で扱う)。
-    let s = Regex::new(r"\b(\w+)\.count\((-?\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| { let n = c[1].to_string(); if LISTS.with(|l| l.borrow().contains(&n)) && !SLISTS.with(|l| l.borrow().contains(&n)) { format!("({n}.iter().filter(|&&e| e == {}).count() as i64)", &c[2]) } else { c[0].to_string() } }).into_owned();
+    let s = Regex::new(r"\b(\w+)\.count\((-?[\w.]+)\)").unwrap().replace_all(&s, |c: &regex::Captures| { let n = c[1].to_string(); if LISTS.with(|l| l.borrow().contains(&n)) && !SLISTS.with(|l| l.borrow().contains(&n)) { let v = if FLISTS.with(|l| l.borrow().contains(&n)) { format!("(({}) as f64)", &c[2]) } else { c[2].to_string() }; format!("({n}.iter().filter(|&&e| e == {v}).count() as i64)") } else { c[0].to_string() } }).into_owned();
     let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(not\s+)?in\s+([\w\.]+)\b"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else { c[1].to_string() }; format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], lhs) } else { c[0].to_string() }
     }).into_owned();

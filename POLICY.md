@@ -6555,3 +6555,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 同じ型の別の数値リストを渡す `xs.extend(ys)` に対応した。実測: python と変換後の Rust の出力はともに `4`・`2`。`cargo test` 全件成功。未対応: 自分自身の `extend`、文字列リスト。
 **English**: Added `xs.extend(ys)` for another numeric list of the same type. Verified: python and the converted Rust both print `4` and `2`; all `cargo test` pass. Not covered: self-extend, string lists.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 浮動小数リストの `count` / `count` on float lists
+**日本語**: `xs.count(1.5)`・`xs.count(2)` に対応し、`count` の結果は整数として出力する。実測: python と変換後の Rust の出力はともに `2`・`1`。`cargo test` 全件成功。
+**English**: Added `xs.count(1.5)` / `xs.count(2)` for float lists; the result is printed as an integer. Verified: python and the converted Rust both print `2` and `1`; all `cargo test` pass.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
