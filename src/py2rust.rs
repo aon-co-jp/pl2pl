@@ -58,6 +58,7 @@ fn gen_aggs(e: &str) -> String {
     }).into_owned();
     // len/sum/max/min([内包表記])
     let e = Regex::new(r"\b(len|sum|max|min)\((\[[^\[\]]* for [^\[\]]*\])\)").unwrap().replace_all(&e, |c: &regex::Captures| {
+        if let Some(v) = str_comp(&c[2]).filter(|_| &c[1] == "len") { return format!("(({v}).len() as i64)"); }
         let Some(v) = int_comp(&c[2]) else { return c[0].to_string() };
         match &c[1] {
             "len" => format!("({v}.len() as i64)"),
