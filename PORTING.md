@@ -6081,3 +6081,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `xs.index(x)`(数値・文字列リスト)と文字列リストの `count` に対応した(どちらもこれまでは通らない Rust を出していた)。実測: python と変換後の Rust の出力はともに `2`・`1`・`1`。`cargo test` 全件成功。注意: `index` で値が無い時は Python の ValueError の代わりに panic。
 **English**: Added `xs.index(x)` for numeric and string lists and `count` on string lists (both previously produced Rust that did not compile). Verified: python and the converted Rust both print `2`, `1`, `1`; all `cargo test` pass. Note: a missing value panics instead of Python's ValueError.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: リストの `min(xs)`・`max(xs)` / `min(xs)` and `max(xs)` of a list
+**日本語**: リスト1個を渡す `min`・`max`(整数・浮動小数・文字列)に対応した(これまでは通らない Rust を出していた)。実測: python と変換後の Rust の出力は8行すべて一致。`cargo test` 全件成功。注意: 空リストは ValueError の代わりに panic。
+**English**: Added `min`/`max` of a single list (int, float, string); previously the output did not compile. Verified: all 8 output lines match python; all `cargo test` pass. Note: an empty list panics instead of raising ValueError.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
