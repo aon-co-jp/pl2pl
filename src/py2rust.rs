@@ -1277,6 +1277,12 @@ fn list_repr(x: &str) -> Option<String> {
     if DICTS.with(|l| l.borrow().contains(&n.to_string())) {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
     }
+    // print(xs[::-1])・print(list(reversed(xs)))
+    if let Some(c) = Regex::new(r"^(?:(\w+)\[::-1\]|list\(reversed\((\w+)\)\))$").unwrap().captures(n) {
+        let src = c.get(1).or(c.get(2)).unwrap().as_str();
+        let inner = list_repr(src)?;
+        return Some(inner.replace(&format!("{src}.iter()"), &format!("{src}.iter().rev()")));
+    }
     // print(sorted(xs))・print(sorted(xs, reverse=True))
     if let Some(c) = Regex::new(r"^sorted\((\w+)(\s*,\s*reverse\s*=\s*[Tt]rue)?\)$").unwrap().captures(n) {
         let src = &c[1];
