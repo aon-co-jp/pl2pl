@@ -6690,3 +6690,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `sep.join(sorted(ws))`・`sep.join(ws[1:])`・`s = sep.join(ws[::-1])` に対応した。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。未対応: 内包表記の結合。
 **English**: `sep.join(sorted(ws))`, `sep.join(ws[1:])` and `s = sep.join(ws[::-1])` with a string variable separator now work. Verified: all 3 output lines match python; all `cargo test` pass. Not covered: joins over comprehensions.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 内包表記の join / join over comprehensions
+**日本語**: `','.join([w.upper() for w in ws])`・`'+'.join(str(n) for n in ns)`・`'-'.join([str(n) for n in ns if n > 1])` に対応した。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。未対応: それ以外の要素式・条件、小数のリスト。
+**English**: Joins over simple comprehensions now work (`w.upper()`, `str(n)`, optional `if n > 1`). Verified: all 3 output lines match python; all `cargo test` pass. Not covered: other element expressions or conditions, float lists.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
