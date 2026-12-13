@@ -1277,6 +1277,14 @@ fn list_repr(x: &str) -> Option<String> {
     if DICTS.with(|l| l.borrow().contains(&n.to_string())) {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
     }
+    // print(sorted(xs))・print(sorted(xs, reverse=True))
+    if let Some(c) = Regex::new(r"^sorted\((\w+)(\s*,\s*reverse\s*=\s*[Tt]rue)?\)$").unwrap().captures(n) {
+        let src = &c[1];
+        let inner = list_repr(src)?;
+        let sort = if FLISTS.with(|l| l.borrow().contains(&src.to_string())) { "__v.sort_by(|a, b| a.partial_cmp(b).unwrap());" } else { "__v.sort();" };
+        let rev = if c.get(2).is_some() { " __v.reverse();" } else { "" };
+        return Some(inner.replace(&format!("{src}.iter()"), &format!("{{ let mut __v = {src}.clone(); {sort}{rev} __v }}.iter()")));
+    }
     if !LISTS.with(|l| l.borrow().contains(&n.to_string())) { return None; }
     if SLISTS.with(|l| l.borrow().contains(&n.to_string())) {
         Some(format!("format!(\"[{{}}]\", {n}.iter().map(|v| format!(\"'{{}}'\", v)).collect::<Vec<_>>().join(\", \"))"))

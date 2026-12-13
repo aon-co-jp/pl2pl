@@ -6605,3 +6605,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 文字列リストでも `for x in sorted(xs):`・`reversed(xs)` に対応した。実測: python と変換後の Rust の出力は6行すべて一致。`cargo test` 全件成功。
 **English**: `for x in sorted(xs):` and `reversed(xs)` now also work on string lists. Verified: all 6 output lines match python; all `cargo test` pass.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: `print(sorted(xs))`
+**日本語**: `print(sorted(xs))`・`print(sorted(xs, reverse=True))` に対応した(数値・文字列リスト)。実測: python と変換後の Rust の出力は4行すべて一致。`cargo test` 全件成功。
+**English**: Added `print(sorted(xs))` and `print(sorted(xs, reverse=True))` for numeric and string lists. Verified: all 4 output lines match python; all `cargo test` pass.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
