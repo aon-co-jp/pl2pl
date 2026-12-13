@@ -1423,6 +1423,17 @@ fn list_repr(x: &str) -> Option<String> {
     if DICTS.with(|l| l.borrow().contains(&n.to_string())) {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
     }
+    // print([n * 2 for n in ns if n > 1])・print(sorted(n * n for n in ns))(整数リストのみ)
+    if let Some(c) = Regex::new(r"^(?:(sorted)\(\[?|\[)(\w+(?: [*+-] \w+)?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?(?:\]?\)|\])$").unwrap().captures(n) {
+        let (x, v, src) = (&c[2], &c[3], c[4].to_string());
+        let ints = LISTS.with(|l| l.borrow().contains(&src)) && !FLISTS.with(|l| l.borrow().contains(&src)) && !SLISTS.with(|l| l.borrow().contains(&src));
+        let known = |w: &str| w == v || w.parse::<i64>().is_ok();
+        let parts: Vec<&str> = x.split(' ').collect();
+        if !ints || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(5).is_some_and(|m| m.as_str() != v) { return None; }
+        let filter = c.get(6).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[7])).unwrap_or_default();
+        let sort = if c.get(1).is_some() { "__v.sort(); " } else { "" };
+        return Some(format!("{{ let mut __v: Vec<i64> = {src}.iter(){filter}.map(|&{v}| {x}).collect(); {sort}format!(\"{{:?}}\", __v) }}"));
+    }
     // print(xs[::2])(正の整数の刻みのみ)
     if let Some(c) = Regex::new(r"^(\w+)\[(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:([1-9]\d*)\]$").unwrap().captures(n) {
         let src = &c[1];
