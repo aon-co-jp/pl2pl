@@ -6762,3 +6762,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `xs[k+1:]`・`xs[:k + 1]`・`xs[k-1:]` のような「変数±整数」の添字に対応した。実測: python と変換後の Rust の出力は5行すべて一致。`cargo test` 全件成功。未対応: それより複雑な式の添字、ステップ指定。
 **English**: Bounds of the form variable ± integer (`xs[k+1:]`, `xs[:k + 1]`, `xs[k-1:]`) now work. Verified: all 5 output lines match python; all `cargo test` pass. Not covered: more complex bound expressions, steps.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: `xs[::N]`
+**日本語**: 正の整数の刻み `xs[::N]`(範囲指定なし)に、表示・代入・ループで対応した。実測: python と変換後の Rust の出力は4行すべて一致。`cargo test` 全件成功。未対応: 範囲と刻みの併用(`xs[1:5:2]`)、負や変数の刻み。
+**English**: Added positive steps `xs[::N]` (no bounds) for print, assignment and loops. Verified: all 4 output lines match python; all `cargo test` pass. Not covered: bounds with a step (`xs[1:5:2]`), negative or variable steps.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
