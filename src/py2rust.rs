@@ -923,6 +923,10 @@ impl {} {{
             vars.insert(c[1].to_string(), T::S);
             sink.push_str(&format!("{pad}for {} in {}.iter().cloned() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
+        } else if let Some((v, it)) = Regex::new(r"^for\s+(\w+)\s+in\s+(.+):$").unwrap().captures(t).and_then(|c| int_comp(&c[2]).map(|it| (c[1].to_string(), it))) {
+            vars.insert(v.clone(), T::I);
+            sink.push_str(&format!("{pad}for {v} in {it} {{\n"));
+            stack.push((ind, false));
         } else if let Some(c) = Regex::new(r#"^(\w+)\s*=\s*\{(.*)\}$"#).unwrap().captures(t) {
             DICTS.with(|l| l.borrow_mut().push(c[1].to_string()));
             let mut items = vec![];
