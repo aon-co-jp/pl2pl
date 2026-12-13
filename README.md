@@ -6777,3 +6777,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `xs[1:5:2]`・`xs[1::2]`・`xs[:4:2]` のように範囲と正の刻みを併用できるようにした(表示・代入・ループ・len/sum/min/max)。実測: python と変換後の Rust の出力は4行すべて一致。`cargo test` 全件成功。未対応: 負や変数の刻み。
 **English**: Bounds can now be combined with a positive step (`xs[1:5:2]`, `xs[1::2]`, `xs[:4:2]`) for print, assignment, loops and len/sum/min/max. Verified: all 4 sample lines match python; all `cargo test` pass. Not covered: negative or variable steps.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 並べ替え・スライスした文字列リストの結合 / join over sorted or sliced string lists
+**日本語**: `','.join(ws[1:])`・`join(sorted(ws))`・`join(ws[::-1])`・`join(ws[::2])` が壊れた Rust になっていたのを直した(区切りが文字列リテラルの場合)。実測: python と変換後の Rust の出力は4行すべて一致。`cargo test` 全件成功。未対応: 区切りが変数の場合、内包表記の結合。
+**English**: `','.join(ws[1:])`, `join(sorted(ws))`, `join(ws[::-1])` and `join(ws[::2])` used to produce broken Rust; fixed for literal separators. Verified: all 4 output lines match python; all `cargo test` pass. Not covered: variable separators, joins over comprehensions.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
