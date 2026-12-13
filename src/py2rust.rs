@@ -56,6 +56,15 @@ fn gen_aggs(e: &str) -> String {
         if c[2] != c[5] || !ints(&c[6]) { return c[0].to_string(); }
         format!("{}.iter().{}(|{v}| *{v} {} {})", &c[6], &c[1], &c[3], &c[4], v = &c[5])
     }).into_owned();
+    // len/sum/max/min([内包表記])
+    let e = Regex::new(r"\b(len|sum|max|min)\((\[[^\[\]]* for [^\[\]]*\])\)").unwrap().replace_all(&e, |c: &regex::Captures| {
+        let Some(v) = int_comp(&c[2]) else { return c[0].to_string() };
+        match &c[1] {
+            "len" => format!("({v}.len() as i64)"),
+            "sum" => format!("{v}.iter().sum::<i64>()"),
+            f => format!("{v}.into_iter().{f}().unwrap()"),
+        }
+    }).into_owned();
     // 文字列リスト: any/all(w == "x")、sum/max/min(len(w))(長さは文字数)。
     let strs = |n: &str| SLISTS.with(|l| l.borrow().contains(&n.to_string()));
     let e = Regex::new(r#"\b(any|all)\((\w+) (==|!=) ("[^"]*"|'[^']*') for (\w+) in (\w+)\)"#).unwrap().replace_all(&e, |c: &regex::Captures| {
