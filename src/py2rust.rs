@@ -924,6 +924,15 @@ impl {} {{
             let it = if sl { "into_iter" } else { "iter" };
             sink.push_str(&format!("{pad}for {amp}{} in {{ let mut __v = {}.clone(); {op} __v }}.{it}() {{\n", &c[1], &c[3]));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+)\[(\d*):(\d*)\]:$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+            let src = c[2].to_string();
+            let sl = SLISTS.with(|l| l.borrow().contains(&src));
+            let ft = FLISTS.with(|l| l.borrow().contains(&src));
+            vars.insert(c[1].to_string(), if sl { T::S } else if ft { T::F } else { T::I });
+            let lo: usize = c[3].parse().unwrap_or(0);
+            let take = c[4].parse::<usize>().map(|hi| format!(".take({})", hi.saturating_sub(lo))).unwrap_or_default();
+            sink.push_str(&format!("{pad}for {} in {src}.clone().into_iter().skip({lo}){take} {{\n", &c[1]));
+            stack.push((ind, false));
         } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+([\w\.]+):$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[2].to_string()));
             vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
