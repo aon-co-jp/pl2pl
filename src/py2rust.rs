@@ -123,13 +123,13 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(not\s+)?in\s+([\w\.]+)\b"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else { c[1].to_string() }; format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], lhs) } else { c[0].to_string() }
     }).into_owned();
-    str_ops(&str_args(&list_fix(&join_lists(&fill_defaults(&s)))), vars)
+    str_ops(&str_args(&list_fix(&join_lists(&fill_defaults(&s), vars))), vars)
 }
 
 /// 文字列リストの結合のうち、並べ替え・逆順・スライスを先に Vec にする(添字の書き換えより前に行う)。
-fn join_lists(e: &str) -> String {
+fn join_lists(e: &str, vars: &HashMap<String, T>) -> String {
     // sep.join(sorted(ws))・join(ws[::-1])・join(ws[a:b]) は先に Vec を作る。
-    Regex::new(r#"("[^"]*"|'[^']*')\.join\((?:sorted\((\w+)\)|(\w+)\[::-1\]|(\w+)\[(-?\w*):(-?\w*)(?::([1-9]\d*))?\])\)"#).unwrap().replace_all(e, |c: &regex::Captures| {
+    Regex::new(r#"("[^"]*"|'[^']*'|\b\w+)\.join\((?:sorted\((\w+)\)|(\w+)\[::-1\]|(\w+)\[(-?\w*):(-?\w*)(?::([1-9]\d*))?\])\)"#).unwrap().replace_all(e, |c: &regex::Captures| {
         let src = c.get(2).or(c.get(3)).or(c.get(4)).unwrap().as_str();
         if !SLISTS.with(|l| l.borrow().contains(&src.to_string())) { return c[0].to_string(); }
         let v = if c.get(2).is_some() {
@@ -140,7 +140,9 @@ fn join_lists(e: &str) -> String {
             let step = c.get(7).map(|k| format!(".step_by({})", k.as_str())).unwrap_or_default();
             format!("{src}.iter(){}{step}.cloned().collect::<Vec<_>>()", slice_ops(src, &c[5], &c[6]))
         };
-        format!("{v}.join(\"{}\")", &c[1][1..c[1].len() - 1])
+        if c[1].starts_with('"') || c[1].starts_with('\'') { format!("{v}.join(\"{}\")", &c[1][1..c[1].len() - 1]) }
+        else if vars.get(&c[1]) == Some(&T::S) { format!("{v}.join(&{}[..])", &c[1]) }
+        else { c[0].to_string() }
     }).into_owned()
 }
 
@@ -215,7 +217,7 @@ fn is_str_bool(e: &str, vars: &HashMap<String, T>) -> bool {
 fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
     if Regex::new(r"^(\w+)\[[^\[\]]*\]\s*\*\s*\d+$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
     if Regex::new(r#"^("[^"]*"|'[^']*')\.join\((\w+|sorted\(\w+\)|\w+\[[^\[\]]*\])\)$"#).unwrap().is_match(e.trim()) { return true; }
-    if Regex::new(r"^(\w+)\.join\(\w+\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
+    if Regex::new(r"^(\w+)\.join\((?:\w+|sorted\(\w+\)|\w+\[[^\[\]]*\])\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
     Regex::new(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title|swapcase)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^\w+\s*\*\s*\d+$")
         .unwrap()
         .captures(e.trim())
