@@ -54,7 +54,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         let cf = if Regex::new(r"\d\.\d|/").unwrap().is_match(&c[2]) { T::F } else { T::I };
         return format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&c[2], cf, vars), conv_expr(&c[1], want, vars), conv_expr(&c[3], want, vars));
     }
-    let mut s = e.trim().to_string();
+    let mut s = join_lists(e.trim(), vars);
     // max / min は引数が3つ以上でも順に畳む
     s = Regex::new(r"\b(max|min)\(([^()]*,[^()]*)\)").unwrap().replace_all(&s, |c: &regex::Captures| {
         let ty = if want == T::F { "f64" } else { "i64" };
@@ -123,11 +123,32 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(not\s+)?in\s+([\w\.]+)\b"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else { c[1].to_string() }; format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], lhs) } else { c[0].to_string() }
     }).into_owned();
-    str_ops(&str_args(&list_fix(&join_lists(&fill_defaults(&s), vars))), vars)
+    str_ops(&str_args(&list_fix(&fill_defaults(&s))), vars)
 }
 
 /// 文字列リストの結合のうち、並べ替え・逆順・スライスを先に Vec にする(添字の書き換えより前に行う)。
 fn join_lists(e: &str, vars: &HashMap<String, T>) -> String {
+    // sep.join(内包表記): 要素は v・str(v)・v.upper() など、条件は「v 比較 整数」まで。
+    let e = Regex::new(r#"("[^"]*"|'[^']*'|\b\w+)\.join\(\[?(str\((\w+)\)|(\w+)(?:\.(upper|lower|strip)\(\))?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?\]?\)"#).unwrap().replace_all(e, |c: &regex::Captures| {
+        let (v, src) = (&c[6], c[7].to_string());
+        let strs = SLISTS.with(|l| l.borrow().contains(&src));
+        let ints = !strs && LISTS.with(|l| l.borrow().contains(&src)) && !FLISTS.with(|l| l.borrow().contains(&src));
+        let lit = c[1].starts_with('"') || c[1].starts_with('\'');
+        let same = c.get(3).or(c.get(4)).map(|m| m.as_str()) == Some(v) && c.get(8).is_none_or(|m| m.as_str() == v);
+        let map = match (c.get(3).is_some(), c.get(5).map(|m| m.as_str())) {
+            (true, _) if strs || ints => "to_string()",
+            (false, Some("upper")) if strs => "to_uppercase()",
+            (false, Some("lower")) if strs => "to_lowercase()",
+            (false, Some("strip")) if strs => "trim().to_string()",
+            (false, None) if strs => "clone()",
+            _ => return c[0].to_string(),
+        };
+        if !same || (c.get(8).is_some() && !ints) || !(lit || vars.get(&c[1]) == Some(&T::S)) { return c[0].to_string(); }
+        let filter = c.get(9).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[10])).unwrap_or_default();
+        let sep = if lit { format!("\"{}\"", &c[1][1..c[1].len() - 1]) } else { format!("&{}[..]", &c[1]) };
+        format!("{src}.iter(){filter}.map(|{v}| {v}.{map}).collect::<Vec<String>>().join({sep})")
+    }).into_owned();
+    let e: &str = &e;
     // sep.join(sorted(ws))・join(ws[::-1])・join(ws[a:b]) は先に Vec を作る。
     Regex::new(r#"("[^"]*"|'[^']*'|\b\w+)\.join\((?:sorted\((\w+)\)|(\w+)\[::-1\]|(\w+)\[(-?\w*):(-?\w*)(?::([1-9]\d*))?\])\)"#).unwrap().replace_all(e, |c: &regex::Captures| {
         let src = c.get(2).or(c.get(3)).or(c.get(4)).unwrap().as_str();
@@ -215,6 +236,7 @@ fn is_str_bool(e: &str, vars: &HashMap<String, T>) -> bool {
 
 /// 添字・スライス・文字列を返すメソッドの式かどうか。
 fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
+    if Regex::new(r#"^("[^"]*"|'[^']*')\.join\(\[?[^\[\]]* for \w+ in \w+[^\[\]]*\]?\)$"#).unwrap().is_match(e.trim()) { return true; }
     if Regex::new(r"^(\w+)\[[^\[\]]*\]\s*\*\s*\d+$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
     if Regex::new(r#"^("[^"]*"|'[^']*')\.join\((\w+|sorted\(\w+\)|\w+\[[^\[\]]*\])\)$"#).unwrap().is_match(e.trim()) { return true; }
     if Regex::new(r"^(\w+)\.join\((?:\w+|sorted\(\w+\)|\w+\[[^\[\]]*\])\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
