@@ -113,7 +113,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         if &c[2] == "count" { format!("({n}.iter().filter(|e| **e == {v}).count() as i64)") } else { format!("({n}.iter().position(|e| *e == {v}).unwrap() as i64)") }
     }).into_owned();
     // x in xs[a:b]・x not in xs[a:b](整数のみ、負も可)
-    let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(!\s*|not\s+)?in\s+(\w+)\[(-?\d*)(?:\.0)?:(-?\d*)(?:\.0)?\]"#).unwrap().replace_all(&s, |c: &regex::Captures| {
+    let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(!\s*|not\s+)?in\s+(\w+)\[(-?\w*)(?:\.0)?:(-?\w*)(?:\.0)?\]"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         let n = c[3].to_string();
         if !LISTS.with(|l| l.borrow().contains(&n)) { return c[0].to_string(); }
         let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else if FLISTS.with(|l| l.borrow().contains(&n)) { format!("(({}) as f64)", &c[1]) } else { c[1].to_string() };
@@ -932,7 +932,7 @@ impl {} {{
             let it = if sl { "into_iter" } else { "iter" };
             sink.push_str(&format!("{pad}for {amp}{} in {{ let mut __v = {}.clone(); {op} __v }}.{it}() {{\n", &c[1], &c[3]));
             stack.push((ind, false));
-        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+)\[(-?\d*):(-?\d*)\]:$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+)\[(-?\w*):(-?\w*)\]:$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let src = c[2].to_string();
             let sl = SLISTS.with(|l| l.borrow().contains(&src));
             let ft = FLISTS.with(|l| l.borrow().contains(&src));
@@ -945,7 +945,7 @@ impl {} {{
             vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
             sink.push_str(&format!("{pad}for &{} in {}.iter() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
-        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\[(-?\d*):(-?\d*)\]$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\[(-?\w*):(-?\w*)\]$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let (dst, src) = (c[1].to_string(), c[2].to_string());
             let kw = if LISTS.with(|l| l.borrow().contains(&dst)) || SLISTS.with(|l| l.borrow().contains(&dst)) { "" } else { "let mut " };
             if SLISTS.with(|l| l.borrow().contains(&src)) { SLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
@@ -1192,7 +1192,7 @@ fn list_fix(s: &str) -> String {
         let ty = if FLISTS.with(|l| l.borrow().contains(&n)) { "f64" } else { "i64" };
         o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<{ty}>()"));
         // len(xs[a:b])・sum(xs[a:b])(整数のみ、負も可)
-        o = Regex::new(&format!(r"\b(len|sum|min|max)\({}\[(-?\d*)(?:\.0)?:(-?\d*)(?:\.0)?\]\)", regex::escape(&n))).unwrap().replace_all(&o, |c: &regex::Captures| {
+        o = Regex::new(&format!(r"\b(len|sum|min|max)\({}\[(-?\w*)(?:\.0)?:(-?\w*)(?:\.0)?\]\)", regex::escape(&n))).unwrap().replace_all(&o, |c: &regex::Captures| {
             let ops = slice_ops(&n, &c[2], &c[3]);
             if &c[1] == "len" { format!("({n}.iter(){ops}.count() as i64)") } else if &c[1] == "min" || &c[1] == "max" {
                 let f = &c[1];
@@ -1305,7 +1305,13 @@ thread_local! { static SLISTS: std::cell::RefCell<Vec<String>> = std::cell::RefC
 
 /// xs[lo:hi] の切り出し(.skip().take())。負の値は末尾から、範囲外は Python と同じく切り詰め。
 fn slice_ops(src: &str, lo: &str, hi: &str) -> String {
-    let at = |v: &str| v.parse::<i64>().ok().map(|k| if k < 0 { format!("{src}.len().saturating_sub({})", -k) } else { k.to_string() });
+    let at = |v: &str| match v.parse::<i64>() {
+        Ok(k) if k < 0 => Some(format!("{src}.len().saturating_sub({})", -k)),
+        Ok(k) => Some(k.to_string()),
+        // 変数の添字は実行時に符号を見る。
+        Err(_) if !v.is_empty() => Some(format!("{{ let k = {v} as i64; if k < 0 {{ {src}.len().saturating_sub((-k) as usize) }} else {{ k as usize }} }}")),
+        Err(_) => None,
+    };
     let lo = at(lo).unwrap_or_else(|| "0".to_string());
     match at(hi) {
         Some(h) => format!(".skip({lo}).take(({h} as usize).saturating_sub({lo}))"),
@@ -1320,7 +1326,7 @@ fn list_repr(x: &str) -> Option<String> {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
     }
     // print(xs[1:])・print(xs[:2])・print(xs[1:3])(整数のみ。負は末尾から、範囲外は切り詰め)
-    if let Some(c) = Regex::new(r"^(\w+)\[(-?\d*):(-?\d*)\]$").unwrap().captures(n) {
+    if let Some(c) = Regex::new(r"^(\w+)\[(-?\w*):(-?\w*)\]$").unwrap().captures(n) {
         let src = &c[1];
         let inner = list_repr(src)?;
         let it = format!("{src}.iter(){}", slice_ops(src, &c[2], &c[3]));
