@@ -932,6 +932,15 @@ impl {} {{
             vars.insert(c[1].to_string(), T::S);
             sink.push_str(&format!("{pad}for {} in {}.iter().cloned() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
+        } else if let Some((dst, v)) = Regex::new(r"^(\w+)\s*=\s*(\[.+\])$").unwrap().captures(t).and_then(|c| str_comp(&c[2]).map(|v| (c[1].to_string(), v))) {
+            let kw = if SLISTS.with(|l| l.borrow().contains(&dst)) { "" } else { "let mut " };
+            LISTS.with(|l| l.borrow_mut().push(dst.clone()));
+            SLISTS.with(|l| l.borrow_mut().push(dst.clone()));
+            sink.push_str(&format!("{pad}{kw}{dst} = {v};\n"));
+        } else if let Some((v, it)) = Regex::new(r"^for\s+(\w+)\s+in\s+(\[.+\]):$").unwrap().captures(t).and_then(|c| str_comp(&c[2]).map(|it| (c[1].to_string(), it))) {
+            vars.insert(v.clone(), T::S);
+            sink.push_str(&format!("{pad}for {v} in {it} {{\n"));
+            stack.push((ind, false));
         } else if let Some((v, it)) = Regex::new(r"^for\s+(\w+)\s+in\s+(.+):$").unwrap().captures(t).and_then(|c| int_comp(&c[2]).map(|it| (c[1].to_string(), it))) {
             vars.insert(v.clone(), T::I);
             sink.push_str(&format!("{pad}for {v} in {it} {{\n"));
@@ -1448,6 +1457,14 @@ fn int_comp(n: &str) -> Option<String> {
     let sort = if c.get(1).is_some() { "__v.sort(); " } else { "" };
     let m = if sort.is_empty() { "" } else { "mut " };
     Some(format!("{{ let {m}__v: Vec<i64> = {src}.iter(){filter}.map(|&{v}| {x}).collect(); {sort}__v }}"))
+}
+
+/// 文字列リストの `[w.upper()/lower()/strip() for w in ws]` を `Vec<String>` を作る式にする。
+fn str_comp(n: &str) -> Option<String> {
+    let c = Regex::new(r"^\[(\w+)\.(upper|lower|strip)\(\) for (\w+) in (\w+)\]$").unwrap().captures(n)?;
+    if c[1] != c[3] || !SLISTS.with(|l| l.borrow().contains(&c[4].to_string())) { return None; }
+    let m = match &c[2] { "upper" => "to_uppercase()", "lower" => "to_lowercase()", _ => "trim().to_string()" };
+    Some(format!("{}.iter().map(|w| w.{m}).collect::<Vec<String>>()", &c[4]))
 }
 
 /// print(a) でリストそのものを Python の形式 `[1, 2]`・`['a', 'b']` で出す式(リストでなければ None)。

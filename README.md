@@ -6855,3 +6855,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 文字列リストの `print([len(w) for w in ws])` に対応した。実測: python と変換後の Rust の出力が一致。`cargo test` 全件成功。未対応: 代入や for での利用。
 **English**: `print([len(w) for w in ws])` over string lists now works. Verified: output matches python; all `cargo test` pass. Not covered: assignment or for loops.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 文字列の内包表記の代入と for / Assigning and looping string comprehensions
+**日本語**: `us = [w.upper() for w in ws]`(lower / strip も)と `for w in [w.strip() for w in ws]:` に対応した。実測: python と変換後の Rust の出力は一致。`cargo test` 全件成功。未対応: それ以外の要素式や条件。
+**English**: Assigning and looping over `[w.upper()/lower()/strip() for w in ws]` now works. Verified: Rust output matches python; all `cargo test` pass. Not covered: other elements or conditions.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
