@@ -6667,3 +6667,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `xs.extend(ys)`(両方が文字列リスト)に対応した。実測: python と変換後の Rust の出力はともに `3`・`2`・`b`。`cargo test` 全件成功。未対応: 自分自身の `extend`。
 **English**: Added `xs.extend(ys)` when both are string lists. Verified: python and the converted Rust both print `3`, `2`, `b`; all `cargo test` pass. Not covered: self-extend.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: リストの自分自身の `extend` / List self-extend
+**日本語**: `xs.extend(xs)` を `extend_from_within(..)` にした(数値・文字列)。実測: python と変換後の Rust の出力はともに `4`・`4`・`b`。`cargo test` 全件成功。これで `extend` は、数値/文字列のリテラル・別のリスト・自分自身に対応。
+**English**: `xs.extend(xs)` now becomes `extend_from_within(..)` (numeric and string lists). Verified: python and the converted Rust both print `4`, `4`, `b`; all `cargo test` pass. `extend` now covers numeric/string literals, another list and self.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
