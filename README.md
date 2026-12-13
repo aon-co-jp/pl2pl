@@ -6645,3 +6645,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 数値リストの `xs.extend([3, 1])`(数値リテラルのみ)と `xs.count(x)` に対応した。実測: python と変換後の Rust の出力はともに `2`・`4`。`cargo test` 全件成功。未確認/未対応: 別のリストを渡す `extend`、文字列リスト、浮動小数の `count`。
 **English**: Added `xs.extend([3, 1])` (numeric literals only) and `xs.count(x)` for numeric lists. Verified: python and the converted Rust both print `2` and `4`; all `cargo test` pass. Not covered: `extend` with another list, string lists, float `count`.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 別の数値リストの `extend` / `extend` with another numeric list
+**日本語**: 同じ型の別の数値リストを渡す `xs.extend(ys)` に対応した。実測: python と変換後の Rust の出力はともに `4`・`2`。`cargo test` 全件成功。未対応: 自分自身の `extend`、文字列リスト。
+**English**: Added `xs.extend(ys)` for another numeric list of the same type. Verified: python and the converted Rust both print `4` and `2`; all `cargo test` pass. Not covered: self-extend, string lists.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
