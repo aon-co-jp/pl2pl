@@ -49,12 +49,31 @@ fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> boo
     false
 }
 
+/// 整数リストの any / all / sum を生成式のまま書いた形(条件は「v 比較 整数」まで)を反復子にする。
+fn gen_aggs(e: &str) -> String {
+    let ints = |n: &str| LISTS.with(|l| l.borrow().contains(&n.to_string())) && !FLISTS.with(|l| l.borrow().contains(&n.to_string())) && !SLISTS.with(|l| l.borrow().contains(&n.to_string()));
+    let e = Regex::new(r"\b(any|all)\((\w+) (==|!=|<=|>=|<|>) (-?\d+) for (\w+) in (\w+)\)").unwrap().replace_all(e, |c: &regex::Captures| {
+        if c[2] != c[5] || !ints(&c[6]) { return c[0].to_string(); }
+        format!("{}.iter().{}(|{v}| *{v} {} {})", &c[6], &c[1], &c[3], &c[4], v = &c[5])
+    }).into_owned();
+    Regex::new(r"\bsum\((1|\w+(?: [*+-] \w+)?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?\)").unwrap().replace_all(&e, |c: &regex::Captures| {
+        let (x, v, src) = (&c[1], &c[2], &c[3]);
+        let known = |w: &str| w == v || w.parse::<i64>().is_ok();
+        let parts: Vec<&str> = x.split(' ').collect();
+        if !ints(src) || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(4).is_some_and(|m| m.as_str() != v) { return c[0].to_string(); }
+        let filter = c.get(5).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[6])).unwrap_or_default();
+        if x == "1" { return format!("({src}.iter(){filter}.count() as i64)"); }
+        let map = if x == v { String::from(".copied()") } else { format!(".map(|&{v}| {x})") };
+        format!("{src}.iter(){filter}{map}.sum::<i64>()")
+    }).into_owned()
+}
+
 fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     if let Some(c) = Regex::new(r"^(.+?)\s+if\s+(.+?)\s+else\s+(.+)$").unwrap().captures(e.trim()) {
         let cf = if Regex::new(r"\d\.\d|/").unwrap().is_match(&c[2]) { T::F } else { T::I };
         return format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&c[2], cf, vars), conv_expr(&c[1], want, vars), conv_expr(&c[3], want, vars));
     }
-    let mut s = join_lists(e.trim(), vars);
+    let mut s = gen_aggs(&join_lists(e.trim(), vars));
     // max / min は引数が3つ以上でも順に畳む
     s = Regex::new(r"\b(max|min)\(([^()]*,[^()]*)\)").unwrap().replace_all(&s, |c: &regex::Captures| {
         let ty = if want == T::F { "f64" } else { "i64" };
