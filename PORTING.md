@@ -6141,3 +6141,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: スライスの長さと合計(0 以上の整数のみ)に対応した。実測: python と変換後の Rust の出力は4行すべて一致。`cargo test` 全件成功。未対応: スライスの min / max。
 **English**: Added length and sum of list slices (non-negative integer bounds). Verified: all 4 output lines match python; all `cargo test` pass. Not covered: min/max of slices.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: `min(xs[a:b])`・`max(xs[a:b])`
+**日本語**: スライスの最小・最大(0 以上の整数のみ、数値リスト)に対応した。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。
+**English**: Added min and max of list slices (non-negative integer bounds, numeric lists). Verified: all 3 output lines match python; all `cargo test` pass.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
