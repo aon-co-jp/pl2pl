@@ -6700,3 +6700,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 整数リストの `any(n == 0 for n in ns)`・`all(n > 0 for n in ns)`・`sum(1 for n in ns if n > 0)`・`sum(n * n for n in ns)` に対応した(以前は壊れた Rust になっていた)。実測: python と変換後の Rust の出力は4行すべて一致。`cargo test` 全件成功。未対応: 小数・文字列のリスト、複雑な要素式や条件。
 **English**: `any`, `all` and `sum` over simple generators on integer lists now work (they produced broken Rust before). Verified: all 4 output lines match python; all `cargo test` pass. Not covered: float or string lists, complex elements or conditions.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 生成式の max / min / max and min over generators
+**日本語**: 整数リストの `max(n * n for n in ns)`・`min(n + 1 for n in ns)`・`max(n for n in ns if n < 3)` に対応した。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。未対応: 小数・文字列のリスト、複雑な要素式。
+**English**: `max` and `min` over simple generators on integer lists now work. Verified: all 3 output lines match python; all `cargo test` pass. Not covered: float or string lists, complex element expressions.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
