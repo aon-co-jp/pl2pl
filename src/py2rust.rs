@@ -94,6 +94,8 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     let s = Regex::new(r"\blen\(([\w\.]+)\)").unwrap().replace_all(&s, "($1.len() as i64)").into_owned();
     let s = Regex::new(r"\b([\w\.]+)\.pop\(\)").unwrap().replace_all(&s, "$1.pop().unwrap()").into_owned();
     let s = Regex::new(r"\b([\w\.]+)\.pop\(([^()]+)\)").unwrap().replace_all(&s, "$1.remove(($2) as usize)").into_owned();
+    // 数値リストの count(x)(文字列の count は別の所で扱う)。
+    let s = Regex::new(r"\b(\w+)\.count\((-?\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| { let n = c[1].to_string(); if LISTS.with(|l| l.borrow().contains(&n)) && !SLISTS.with(|l| l.borrow().contains(&n)) { format!("({n}.iter().filter(|&&e| e == {}).count() as i64)", &c[2]) } else { c[0].to_string() } }).into_owned();
     let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(not\s+)?in\s+([\w\.]+)\b"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else { c[1].to_string() }; format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], lhs) } else { c[0].to_string() }
     }).into_owned();
@@ -868,7 +870,7 @@ impl {} {{
             let inner = t.split_once('[').unwrap().1.trim_end_matches(']');
             let items: Vec<String> = split_args(inner).iter().map(|x| format!("\"{}\".to_string()", &x[1..x.len() - 1])).collect();
             sink.push_str(&format!("{pad}let mut {}: Vec<String> = vec![{}];\n", &c[1], items.join(", ")));
-        } else if let Some(c) = Regex::new(r"^([\w\.]+)\.(insert|remove|reverse|sort)\((.*)\)$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
+        } else if let Some(c) = Regex::new(r"^([\w\.]+)\.(insert|remove|reverse|sort|extend)\((.*)\)$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
             let wt = if ft { T::F } else { T::I };
             let a = split_args(&c[3]);
@@ -879,6 +881,7 @@ impl {} {{
                 ("insert", 2) if a[1].trim().starts_with('"') || a[1].trim().starts_with('\'') || is_strexpr(a[1].trim(), &vars) => { sink.push_str(&format!("{pad}// TODO(py2rust): {t}\n")); rep.push(format!("{name}: 型が違う挿入 / mismatched insert: {t}")); }
                 ("insert", 2) => sink.push_str(&format!("{pad}{}.insert(({}) as usize, {});\n", &c[1], conv_expr(&a[0], T::I, &vars), conv_expr(&a[1], wt, &vars))),
                 ("remove", 1) => sink.push_str(&format!("{pad}if let Some(__p) = {}.iter().position(|&e| e == {}) {{ {}.remove(__p); }}\n", &c[1], conv_expr(&a[0], wt, &vars), &c[1])),
+                ("extend", 1) if !SLISTS.with(|l| l.borrow().contains(&c[1].to_string())) && a[0].trim().starts_with('[') && a[0].trim().ends_with(']') && a[0].trim()[1..a[0].trim().len() - 1].split(',').all(|x| x.trim().parse::<f64>().is_ok()) => sink.push_str(&format!("{pad}{}.extend_from_slice(&{});\n", &c[1], a[0].trim())),
                 ("reverse", 0) => sink.push_str(&format!("{pad}{}.reverse();\n", &c[1])),
                 ("sort", 0) if ft => sink.push_str(&format!("{pad}{}.sort_by(|a, b| a.partial_cmp(b).unwrap());\n", &c[1])),
                 ("sort", 0) => sink.push_str(&format!("{pad}{}.sort();\n", &c[1])),
