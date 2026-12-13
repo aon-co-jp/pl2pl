@@ -929,17 +929,17 @@ impl {} {{
             vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
             sink.push_str(&format!("{pad}for &{} in {}.iter() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
-        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(?:sorted\((\w+)(\s*,\s*reverse\s*=\s*True)?\)|(\w+)\.copy\(\))$").unwrap().captures(t).filter(|c| { let src = c.get(2).or(c.get(4)).unwrap().as_str().to_string(); LISTS.with(|l| l.borrow().contains(&src)) || SLISTS.with(|l| l.borrow().contains(&src)) }) {
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(?:sorted\((\w+)(\s*,\s*reverse\s*=\s*True)?\)|(\w+)\.copy\(\)|list\(reversed\((\w+)\)\)|(\w+)\[::-1\])$").unwrap().captures(t).filter(|c| { let src = c.get(2).or(c.get(4)).or(c.get(5)).or(c.get(6)).unwrap().as_str().to_string(); LISTS.with(|l| l.borrow().contains(&src)) || SLISTS.with(|l| l.borrow().contains(&src)) }) {
             let dst = c[1].to_string();
-            let src = c.get(2).or(c.get(4)).unwrap().as_str().to_string();
+            let src = c.get(2).or(c.get(4)).or(c.get(5)).or(c.get(6)).unwrap().as_str().to_string();
             let (sl, fl) = (SLISTS.with(|l| l.borrow().contains(&src)), FLISTS.with(|l| l.borrow().contains(&src)));
             let kw = if LISTS.with(|l| l.borrow().contains(&dst)) || SLISTS.with(|l| l.borrow().contains(&dst)) { "" } else { "let mut " };
             if sl { SLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
             if LISTS.with(|l| l.borrow().contains(&src)) { LISTS.with(|l| l.borrow_mut().push(dst.clone())); }
             if fl { FLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
             let sort = if c.get(2).is_none() { "" } else if fl { " __v.sort_by(|a, b| a.partial_cmp(b).unwrap());" } else { " __v.sort();" };
-            let m = if sort.is_empty() { "" } else { "mut " };
-            let rev = if c.get(3).is_some() { " __v.reverse();" } else { "" };
+            let m = if sort.is_empty() && c.get(5).is_none() && c.get(6).is_none() { "" } else { "mut " };
+            let rev = if c.get(3).is_some() || c.get(5).is_some() || c.get(6).is_some() { " __v.reverse();" } else { "" };
             sink.push_str(&format!("{pad}{kw}{dst} = {{ let {m}__v = {src}.clone();{sort}{rev} __v }};\n"));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*\[(.*)\]$").unwrap().captures(t) {
             LISTS.with(|l| l.borrow_mut().push(c[1].to_string()));
