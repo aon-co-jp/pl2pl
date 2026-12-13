@@ -1478,8 +1478,8 @@ fn list_repr(x: &str) -> Option<String> {
     }
     // print([n * 2 for n in ns if n > 1])・print(sorted(n * n for n in ns))
     // print([w.upper() for w in ws])(文字列リスト。引用符を含む文字列は未対応)
-    if let Some(c) = Regex::new(r"^\[(\w+)\.(upper|lower)\(\) for (\w+) in (\w+)\]$").unwrap().captures(n).filter(|c| c[1] == c[3] && SLISTS.with(|l| l.borrow().contains(&c[4].to_string()))) {
-        return Some(format!("format!(\"[{{}}]\", {}.iter().map(|w| format!(\"'{{}}'\", w.to_{}case())).collect::<Vec<_>>().join(\", \"))", &c[4], &c[2]));
+    if let Some(v) = str_comp(n) {
+        return Some(format!("format!(\"[{{}}]\", ({v}).iter().map(|w| format!(\"'{{}}'\", w)).collect::<Vec<_>>().join(\", \"))"));
     }
     // print([len(w) for w in ws])(長さは文字数)
     if let Some(c) = Regex::new(r"^\[len\((\w+)\) for (\w+) in (\w+)\]$").unwrap().captures(n).filter(|c| c[1] == c[2] && SLISTS.with(|l| l.borrow().contains(&c[3].to_string()))) {
