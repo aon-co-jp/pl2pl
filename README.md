@@ -6655,3 +6655,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `xs.count(1.5)`・`xs.count(2)` に対応し、`count` の結果は整数として出力する。実測: python と変換後の Rust の出力はともに `2`・`1`。`cargo test` 全件成功。
 **English**: Added `xs.count(1.5)` / `xs.count(2)` for float lists; the result is printed as an integer. Verified: python and the converted Rust both print `2` and `1`; all `cargo test` pass.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 文字列リストの `extend` / `extend` on string lists
+**日本語**: `xs.extend(["b", "c"])`(エスケープなしの文字列リテラル)に対応した。実測: python と変換後の Rust の出力はともに `3`・`c`。`cargo test` 全件成功。未対応: 別の文字列リストを渡す形、エスケープや単引用符のリテラル。
+**English**: Added `xs.extend(["b", "c"])` (string literals without escapes). Verified: python and the converted Rust both print `3` and `c`; all `cargo test` pass. Not covered: another string list as argument, escaped or single-quoted literals.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
