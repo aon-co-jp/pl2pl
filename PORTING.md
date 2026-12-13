@@ -6186,3 +6186,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `','.join(ws[1:])`・`join(sorted(ws))`・`join(ws[::-1])`・`join(ws[::2])` が壊れた Rust になっていたのを直した(区切りが文字列リテラルの場合)。実測: python と変換後の Rust の出力は4行すべて一致。`cargo test` 全件成功。未対応: 区切りが変数の場合、内包表記の結合。
 **English**: `','.join(ws[1:])`, `join(sorted(ws))`, `join(ws[::-1])` and `join(ws[::2])` used to produce broken Rust; fixed for literal separators. Verified: all 4 output lines match python; all `cargo test` pass. Not covered: variable separators, joins over comprehensions.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 区切りが変数の join / join with a variable separator
+**日本語**: `sep.join(sorted(ws))`・`sep.join(ws[1:])`・`s = sep.join(ws[::-1])` に対応した。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。未対応: 内包表記の結合。
+**English**: `sep.join(sorted(ws))`, `sep.join(ws[1:])` and `s = sep.join(ws[::-1])` with a string variable separator now work. Verified: all 3 output lines match python; all `cargo test` pass. Not covered: joins over comprehensions.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
