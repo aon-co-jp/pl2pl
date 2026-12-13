@@ -1457,6 +1457,10 @@ fn list_repr(x: &str) -> Option<String> {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
     }
     // print([n * 2 for n in ns if n > 1])・print(sorted(n * n for n in ns))
+    // print([w.upper() for w in ws])(文字列リスト。引用符を含む文字列は未対応)
+    if let Some(c) = Regex::new(r"^\[(\w+)\.(upper|lower)\(\) for (\w+) in (\w+)\]$").unwrap().captures(n).filter(|c| c[1] == c[3] && SLISTS.with(|l| l.borrow().contains(&c[4].to_string()))) {
+        return Some(format!("format!(\"[{{}}]\", {}.iter().map(|w| format!(\"'{{}}'\", w.to_{}case())).collect::<Vec<_>>().join(\", \"))", &c[4], &c[2]));
+    }
     if let Some(v) = int_comp(n) { return Some(format!("{{ let __c = {v}; format!(\"{{:?}}\", __c) }}")); }
     // print(xs[::2])(正の整数の刻みのみ)
     if let Some(c) = Regex::new(r"^(\w+)\[(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:([1-9]\d*)\]$").unwrap().captures(n) {
