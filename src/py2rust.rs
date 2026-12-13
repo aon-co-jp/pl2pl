@@ -915,6 +915,12 @@ impl {} {{
         } else if let Some(c) = Regex::new(r"^([\w\.]+)\.append\((.*)\)$").unwrap().captures(t) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
             sink.push_str(&format!("{pad}{}.push({});\n", &c[1], conv_expr(&c[2], if ft { T::F } else { T::I }, &vars)));
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(sorted|reversed)\((\w+)\):$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[3].to_string())) && !SLISTS.with(|l| l.borrow().contains(&c[3].to_string()))) {
+            let ft = FLISTS.with(|l| l.borrow().contains(&c[3].to_string()));
+            vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
+            let op = if &c[2] == "reversed" { "__v.reverse();" } else if ft { "__v.sort_by(|a, b| a.partial_cmp(b).unwrap());" } else { "__v.sort();" };
+            sink.push_str(&format!("{pad}for &{} in {{ let mut __v = {}.clone(); {op} __v }}.iter() {{\n", &c[1], &c[3]));
+            stack.push((ind, false));
         } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+([\w\.]+):$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[2].to_string()));
             vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
