@@ -1461,6 +1461,10 @@ fn list_repr(x: &str) -> Option<String> {
     if let Some(c) = Regex::new(r"^\[(\w+)\.(upper|lower)\(\) for (\w+) in (\w+)\]$").unwrap().captures(n).filter(|c| c[1] == c[3] && SLISTS.with(|l| l.borrow().contains(&c[4].to_string()))) {
         return Some(format!("format!(\"[{{}}]\", {}.iter().map(|w| format!(\"'{{}}'\", w.to_{}case())).collect::<Vec<_>>().join(\", \"))", &c[4], &c[2]));
     }
+    // print([len(w) for w in ws])(長さは文字数)
+    if let Some(c) = Regex::new(r"^\[len\((\w+)\) for (\w+) in (\w+)\]$").unwrap().captures(n).filter(|c| c[1] == c[2] && SLISTS.with(|l| l.borrow().contains(&c[3].to_string()))) {
+        return Some(format!("format!(\"{{:?}}\", {}.iter().map(|w| w.chars().count()).collect::<Vec<_>>())", &c[3]));
+    }
     if let Some(v) = int_comp(n) { return Some(format!("{{ let __c = {v}; format!(\"{{:?}}\", __c) }}")); }
     // print(xs[::2])(正の整数の刻みのみ)
     if let Some(c) = Regex::new(r"^(\w+)\[(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:(-?\w*(?:\s*[-+]\s*\d+)?)(?:\.0)?:([1-9]\d*)\]$").unwrap().captures(n) {
