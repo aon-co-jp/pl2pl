@@ -112,14 +112,13 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         let v = if FLISTS.with(|l| l.borrow().contains(&n)) { format!("(({}) as f64)", &c[3]) } else { c[3].to_string() };
         if &c[2] == "count" { format!("({n}.iter().filter(|e| **e == {v}).count() as i64)") } else { format!("({n}.iter().position(|e| *e == {v}).unwrap() as i64)") }
     }).into_owned();
-    // x in xs[a:b]・x not in xs[a:b](0 以上の整数のみ)
-    let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(!\s*|not\s+)?in\s+(\w+)\[(\d*)(?:\.0)?:(\d*)(?:\.0)?\]"#).unwrap().replace_all(&s, |c: &regex::Captures| {
+    // x in xs[a:b]・x not in xs[a:b](整数のみ、負も可)
+    let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(!\s*|not\s+)?in\s+(\w+)\[(-?\d*)(?:\.0)?:(-?\d*)(?:\.0)?\]"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         let n = c[3].to_string();
         if !LISTS.with(|l| l.borrow().contains(&n)) { return c[0].to_string(); }
-        let lo: usize = c[4].parse().unwrap_or(0);
-        let take = c[5].parse::<usize>().map(|hi| format!(".take({})", hi.saturating_sub(lo))).unwrap_or_default();
         let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else if FLISTS.with(|l| l.borrow().contains(&n)) { format!("(({}) as f64)", &c[1]) } else { c[1].to_string() };
-        format!("{}{n}.iter().skip({lo}){take}.any(|e| *e == {lhs})", if c.get(2).is_some() { "!" } else { "" })
+        let ops = slice_ops(&n, &c[4], &c[5]);
+        format!("{}{n}.iter(){ops}.any(|e| *e == {lhs})", if c.get(2).is_some() { "!" } else { "" })
     }).into_owned();
     let s = Regex::new(r#"("[^"]*"|\b\w+)\s+(not\s+)?in\s+([\w\.]+)\b"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         if LISTS.with(|l| l.borrow().contains(&c[3].to_string())) { let lhs = if c[1].starts_with('"') { format!("{}.to_string()", &c[1]) } else { c[1].to_string() }; format!("{}{}.contains(&{})", if c.get(2).is_some() { "!" } else { "" }, &c[3], lhs) } else { c[0].to_string() }
@@ -933,29 +932,27 @@ impl {} {{
             let it = if sl { "into_iter" } else { "iter" };
             sink.push_str(&format!("{pad}for {amp}{} in {{ let mut __v = {}.clone(); {op} __v }}.{it}() {{\n", &c[1], &c[3]));
             stack.push((ind, false));
-        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+)\[(\d*):(\d*)\]:$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+        } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+(\w+)\[(-?\d*):(-?\d*)\]:$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let src = c[2].to_string();
             let sl = SLISTS.with(|l| l.borrow().contains(&src));
             let ft = FLISTS.with(|l| l.borrow().contains(&src));
             vars.insert(c[1].to_string(), if sl { T::S } else if ft { T::F } else { T::I });
-            let lo: usize = c[3].parse().unwrap_or(0);
-            let take = c[4].parse::<usize>().map(|hi| format!(".take({})", hi.saturating_sub(lo))).unwrap_or_default();
-            sink.push_str(&format!("{pad}for {} in {src}.clone().into_iter().skip({lo}){take} {{\n", &c[1]));
+            let ops = slice_ops(&src, &c[3], &c[4]);
+            sink.push_str(&format!("{pad}for {} in {src}.clone().into_iter(){ops} {{\n", &c[1]));
             stack.push((ind, false));
         } else if let Some(c) = Regex::new(r"^for\s+(\w+)\s+in\s+([\w\.]+):$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[2].to_string()));
             vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
             sink.push_str(&format!("{pad}for &{} in {}.iter() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
-        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\[(\d*):(\d*)\]$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\[(-?\d*):(-?\d*)\]$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
             let (dst, src) = (c[1].to_string(), c[2].to_string());
             let kw = if LISTS.with(|l| l.borrow().contains(&dst)) || SLISTS.with(|l| l.borrow().contains(&dst)) { "" } else { "let mut " };
             if SLISTS.with(|l| l.borrow().contains(&src)) { SLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
             if LISTS.with(|l| l.borrow().contains(&src)) { LISTS.with(|l| l.borrow_mut().push(dst.clone())); }
             if FLISTS.with(|l| l.borrow().contains(&src)) { FLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
-            let lo: usize = c[3].parse().unwrap_or(0);
-            let take = c[4].parse::<usize>().map(|hi| format!(".take({})", hi.saturating_sub(lo))).unwrap_or_default();
-            sink.push_str(&format!("{pad}{kw}{dst} = {src}.iter().skip({lo}){take}.cloned().collect::<Vec<_>>();\n"));
+            let ops = slice_ops(&src, &c[3], &c[4]);
+            sink.push_str(&format!("{pad}{kw}{dst} = {src}.iter(){ops}.cloned().collect::<Vec<_>>();\n"));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(?:sorted\((\w+)(\s*,\s*reverse\s*=\s*True)?\)|(\w+)\.copy\(\)|list\(reversed\((\w+)\)\)|(\w+)\[::-1\])$").unwrap().captures(t).filter(|c| { let src = c.get(2).or(c.get(4)).or(c.get(5)).or(c.get(6)).unwrap().as_str().to_string(); LISTS.with(|l| l.borrow().contains(&src)) || SLISTS.with(|l| l.borrow().contains(&src)) }) {
             let dst = c[1].to_string();
             let src = c.get(2).or(c.get(4)).or(c.get(5)).or(c.get(6)).unwrap().as_str().to_string();
@@ -1194,14 +1191,13 @@ fn list_fix(s: &str) -> String {
         o = o.replace(&format!("len({n})"), &format!("({n}.len() as i64)"));
         let ty = if FLISTS.with(|l| l.borrow().contains(&n)) { "f64" } else { "i64" };
         o = o.replace(&format!("sum({n})"), &format!("{n}.iter().sum::<{ty}>()"));
-        // len(xs[a:b])・sum(xs[a:b])(0 以上の整数のみ)
-        o = Regex::new(&format!(r"\b(len|sum|min|max)\({}\[(\d*)(?:\.0)?:(\d*)(?:\.0)?\]\)", regex::escape(&n))).unwrap().replace_all(&o, |c: &regex::Captures| {
-            let lo: usize = c[2].parse().unwrap_or(0);
-            let take = c[3].parse::<usize>().map(|hi| format!(".take({})", hi.saturating_sub(lo))).unwrap_or_default();
-            if &c[1] == "len" { format!("({n}.iter().skip({lo}){take}.count() as i64)") } else if &c[1] == "min" || &c[1] == "max" {
+        // len(xs[a:b])・sum(xs[a:b])(整数のみ、負も可)
+        o = Regex::new(&format!(r"\b(len|sum|min|max)\({}\[(-?\d*)(?:\.0)?:(-?\d*)(?:\.0)?\]\)", regex::escape(&n))).unwrap().replace_all(&o, |c: &regex::Captures| {
+            let ops = slice_ops(&n, &c[2], &c[3]);
+            if &c[1] == "len" { format!("({n}.iter(){ops}.count() as i64)") } else if &c[1] == "min" || &c[1] == "max" {
                 let f = &c[1];
-                if ty == "f64" { format!("({n}.iter().skip({lo}){take}.copied().reduce(f64::{f}).unwrap())") } else { format!("(*{n}.iter().skip({lo}){take}.{f}().unwrap())") }
-            } else { format!("{n}.iter().skip({lo}){take}.sum::<{ty}>()") }
+                if ty == "f64" { format!("({n}.iter(){ops}.copied().reduce(f64::{f}).unwrap())") } else { format!("(*{n}.iter(){ops}.{f}().unwrap())") }
+            } else { format!("{n}.iter(){ops}.sum::<{ty}>()") }
         }).into_owned();
         let re = Regex::new(&format!(r"\b{}\[([^\]]+)\]", regex::escape(&n))).unwrap();
         o = re.replace_all(&o, |c: &regex::Captures| match c[1].trim().strip_prefix('-').filter(|k| !k.is_empty() && k.chars().all(|d| d.is_ascii_digit())) {
@@ -1307,21 +1303,27 @@ fn fill_defaults(s: &str) -> String {
 
 thread_local! { static SLISTS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]); }
 
+/// xs[lo:hi] の切り出し(.skip().take())。負の値は末尾から、範囲外は Python と同じく切り詰め。
+fn slice_ops(src: &str, lo: &str, hi: &str) -> String {
+    let at = |v: &str| v.parse::<i64>().ok().map(|k| if k < 0 { format!("{src}.len().saturating_sub({})", -k) } else { k.to_string() });
+    let lo = at(lo).unwrap_or_else(|| "0".to_string());
+    match at(hi) {
+        Some(h) => format!(".skip({lo}).take(({h} as usize).saturating_sub({lo}))"),
+        None => format!(".skip({lo})"),
+    }
+}
+
 /// print(a) でリストそのものを Python の形式 `[1, 2]`・`['a', 'b']` で出す式(リストでなければ None)。
 fn list_repr(x: &str) -> Option<String> {
     let n = x.trim();
     if DICTS.with(|l| l.borrow().contains(&n.to_string())) {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
     }
-    // print(xs[1:])・print(xs[:2])・print(xs[1:3])(0 以上の整数のみ。範囲外は Python と同じく切り詰め)
-    if let Some(c) = Regex::new(r"^(\w+)\[(\d*):(\d*)\]$").unwrap().captures(n) {
+    // print(xs[1:])・print(xs[:2])・print(xs[1:3])(整数のみ。負は末尾から、範囲外は切り詰め)
+    if let Some(c) = Regex::new(r"^(\w+)\[(-?\d*):(-?\d*)\]$").unwrap().captures(n) {
         let src = &c[1];
         let inner = list_repr(src)?;
-        let lo: usize = c[2].parse().unwrap_or(0);
-        let mut it = format!("{src}.iter().skip({lo})");
-        if let Ok(hi) = c[3].parse::<usize>() {
-            it.push_str(&format!(".take({})", hi.saturating_sub(lo)));
-        }
+        let it = format!("{src}.iter(){}", slice_ops(src, &c[2], &c[3]));
         return Some(inner.replace(&format!("{src}.iter()"), &it));
     }
     // print(xs[::-1])・print(list(reversed(xs)))
