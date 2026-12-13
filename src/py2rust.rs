@@ -929,6 +929,15 @@ impl {} {{
             vars.insert(c[1].to_string(), if ft { T::F } else { T::I });
             sink.push_str(&format!("{pad}for &{} in {}.iter() {{\n", &c[1], &c[2]));
             stack.push((ind, false));
+        } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(\w+)\[(\d*):(\d*)\]$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[2].to_string())) || SLISTS.with(|l| l.borrow().contains(&c[2].to_string()))) {
+            let (dst, src) = (c[1].to_string(), c[2].to_string());
+            let kw = if LISTS.with(|l| l.borrow().contains(&dst)) || SLISTS.with(|l| l.borrow().contains(&dst)) { "" } else { "let mut " };
+            if SLISTS.with(|l| l.borrow().contains(&src)) { SLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
+            if LISTS.with(|l| l.borrow().contains(&src)) { LISTS.with(|l| l.borrow_mut().push(dst.clone())); }
+            if FLISTS.with(|l| l.borrow().contains(&src)) { FLISTS.with(|l| l.borrow_mut().push(dst.clone())); }
+            let lo: usize = c[3].parse().unwrap_or(0);
+            let take = c[4].parse::<usize>().map(|hi| format!(".take({})", hi.saturating_sub(lo))).unwrap_or_default();
+            sink.push_str(&format!("{pad}{kw}{dst} = {src}.iter().skip({lo}){take}.cloned().collect::<Vec<_>>();\n"));
         } else if let Some(c) = Regex::new(r"^(\w+)\s*=\s*(?:sorted\((\w+)(\s*,\s*reverse\s*=\s*True)?\)|(\w+)\.copy\(\)|list\(reversed\((\w+)\)\)|(\w+)\[::-1\])$").unwrap().captures(t).filter(|c| { let src = c.get(2).or(c.get(4)).or(c.get(5)).or(c.get(6)).unwrap().as_str().to_string(); LISTS.with(|l| l.borrow().contains(&src)) || SLISTS.with(|l| l.borrow().contains(&src)) }) {
             let dst = c[1].to_string();
             let src = c.get(2).or(c.get(4)).or(c.get(5)).or(c.get(6)).unwrap().as_str().to_string();
