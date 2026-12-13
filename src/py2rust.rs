@@ -1277,6 +1277,17 @@ fn list_repr(x: &str) -> Option<String> {
     if DICTS.with(|l| l.borrow().contains(&n.to_string())) {
         return Some(format!("format!(\"{{{{{{}}}}}}\", {n}.iter().map(|(k, v)| format!(\"'{{}}': {{}}\", k, v)).collect::<Vec<_>>().join(\", \"))"));
     }
+    // print(xs[1:])・print(xs[:2])・print(xs[1:3])(0 以上の整数のみ。範囲外は Python と同じく切り詰め)
+    if let Some(c) = Regex::new(r"^(\w+)\[(\d*):(\d*)\]$").unwrap().captures(n) {
+        let src = &c[1];
+        let inner = list_repr(src)?;
+        let lo: usize = c[2].parse().unwrap_or(0);
+        let mut it = format!("{src}.iter().skip({lo})");
+        if let Ok(hi) = c[3].parse::<usize>() {
+            it.push_str(&format!(".take({})", hi.saturating_sub(lo)));
+        }
+        return Some(inner.replace(&format!("{src}.iter()"), &it));
+    }
     // print(xs[::-1])・print(list(reversed(xs)))
     if let Some(c) = Regex::new(r"^(?:(\w+)\[::-1\]|list\(reversed\((\w+)\)\))$").unwrap().captures(n) {
         let src = c.get(1).or(c.get(2)).unwrap().as_str();
