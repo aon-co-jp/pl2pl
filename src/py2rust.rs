@@ -56,14 +56,15 @@ fn gen_aggs(e: &str) -> String {
         if c[2] != c[5] || !ints(&c[6]) { return c[0].to_string(); }
         format!("{}.iter().{}(|{v}| *{v} {} {})", &c[6], &c[1], &c[3], &c[4], v = &c[5])
     }).into_owned();
-    Regex::new(r"\bsum\((1|\w+(?: [*+-] \w+)?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?\)").unwrap().replace_all(&e, |c: &regex::Captures| {
-        let (x, v, src) = (&c[1], &c[2], &c[3]);
+    Regex::new(r"\b(sum|max|min)\((1|\w+(?: [*+-] \w+)?) for (\w+) in (\w+)(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?\)").unwrap().replace_all(&e, |c: &regex::Captures| {
+        let (f, x, v, src) = (&c[1], &c[2], &c[3], &c[4]);
         let known = |w: &str| w == v || w.parse::<i64>().is_ok();
         let parts: Vec<&str> = x.split(' ').collect();
-        if !ints(src) || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(4).is_some_and(|m| m.as_str() != v) { return c[0].to_string(); }
-        let filter = c.get(5).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[6])).unwrap_or_default();
-        if x == "1" { return format!("({src}.iter(){filter}.count() as i64)"); }
-        let map = if x == v { String::from(".copied()") } else { format!(".map(|&{v}| {x})") };
+        if !ints(src) || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(5).is_some_and(|m| m.as_str() != v) { return c[0].to_string(); }
+        let filter = c.get(6).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[7])).unwrap_or_default();
+        if f == "sum" && x == "1" { return format!("({src}.iter(){filter}.count() as i64)"); }
+        let map = if x == v { String::from(".copied()") } else if x == "1" { return c[0].to_string() } else { format!(".map(|&{v}| {x})") };
+        if f != "sum" { return format!("{src}.iter(){filter}{map}.{f}().unwrap()"); }
         format!("{src}.iter(){filter}{map}.sum::<i64>()")
     }).into_owned()
 }
