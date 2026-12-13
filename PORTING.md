@@ -6211,3 +6211,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `any(w == 'c' for w in ws)`・`sum(len(w) for w in ws)`・`max(len(w) for w in ws)` に対応した(長さは文字数)。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。未対応: それ以外の要素式・条件。
 **English**: `any`/`all` with `w == "x"` and `sum`/`max`/`min` of `len(w)` over string lists now work (length counts characters). Verified: all 3 output lines match python; all `cargo test` pass. Not covered: other elements or conditions.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 内包表記の表示 / Printing comprehensions
+**日本語**: 整数リストの `print([n * 2 for n in ns])`・`print([n for n in ns if n > 1])`・`print(sorted(n * n for n in ns))` に対応した。実測: python と変換後の Rust の出力は3行すべて一致。`cargo test` 全件成功。未対応: 小数・文字列のリスト、複雑な要素式。
+**English**: Printing simple comprehensions over integer lists (and `sorted(...)` of them) now works. Verified: all 3 output lines match python; all `cargo test` pass. Not covered: float or string lists, complex elements.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
