@@ -6725,3 +6725,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: 整数リストの `for x in [n * 2 for n in ns]:` に対応した。実測: python の結果(6, 2, 4)と変換後の Rust の出力が一致。`cargo test` 全件成功。未対応: 小数・文字列のリスト、複雑な要素式。
 **English**: `for x in <simple comprehension>` over integer lists now works. Verified: the Rust output (6, 2, 4) matches python's result; all `cargo test` pass. Not covered: float or string lists, complex elements.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: 内包表記の len / sum / len and sum of comprehensions
+**日本語**: 整数リストの `len([...])`・`sum([...])`・`max`/`min([...])` に対応した。実測: `len` と `sum` の見本で python と変換後の Rust の出力3行が一致(`max`/`min` の見本は未実測)。`cargo test` 全件成功。
+**English**: `len`, `sum`, `max` and `min` over simple list comprehensions of integer lists now work. Verified: the 3 output lines of the `len`/`sum` sample match python (`max`/`min` not sampled); all `cargo test` pass.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
