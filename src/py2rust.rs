@@ -97,6 +97,15 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     let s = Regex::new(r"\b([\w\.]+)\.pop\(\)").unwrap().replace_all(&s, "$1.pop().unwrap()").into_owned();
     let s = Regex::new(r"\b([\w\.]+)\.pop\(([^()]+)\)").unwrap().replace_all(&s, "$1.remove(($2) as usize)").into_owned();
     // 数値リストの count(x)(文字列の count は別の所で扱う)。
+    // リスト 1 個を渡す min(xs)・max(xs)。
+    let s = Regex::new(r"(^|[^.\w])(min|max)\((\w+)\)").unwrap().replace_all(&s, |c: &regex::Captures| {
+        let n = c[3].to_string();
+        let (pre, f) = (&c[1], &c[2]);
+        if FLISTS.with(|l| l.borrow().contains(&n)) { format!("{pre}({n}.iter().copied().reduce(f64::{f}).unwrap())") }
+        else if SLISTS.with(|l| l.borrow().contains(&n)) { format!("{pre}({n}.iter().{f}().unwrap().clone())") }
+        else if LISTS.with(|l| l.borrow().contains(&n)) { format!("{pre}(*{n}.iter().{f}().unwrap())") }
+        else { c[0].to_string() }
+    }).into_owned();
     let s = Regex::new(r#"\b(\w+)\.(count|index)\(("[^"\\]*"|-?[\w.]+)\)"#).unwrap().replace_all(&s, |c: &regex::Captures| {
         let n = c[1].to_string();
         if !LISTS.with(|l| l.borrow().contains(&n)) && !SLISTS.with(|l| l.borrow().contains(&n)) { return c[0].to_string(); }
