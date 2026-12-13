@@ -6865,3 +6865,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `[w for w in ws if len(w) > 1]`・`[w.upper() for w in ws if len(w) < 3]` を代入と for で使えるようにした。実測: python と変換後の Rust の出力は一致。`cargo test` 全件成功。未対応: それ以外の条件。
 **English**: String comprehensions filtered by `len(w)` now work in assignment and for. Verified: Rust output matches python; all `cargo test` pass. Not covered: other conditions.
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
+
+## 2026-12-13 py2rust: ==/!= の条件つき文字列内包表記 / String comprehensions filtered by ==/!=
+**日本語**: `[w for w in ws if w != "c"]`・`[w.upper() for w in ws if w == "c"]` を代入と for で使えるようにした。実測: python と変換後の Rust の出力は一致。`cargo test` 全件成功。未対応: 要素や条件のその他の式。
+**English**: String comprehensions filtered by `==` / `!=` against a literal now work in assignment and for. Verified: Rust output matches python; all `cargo test` pass. Not covered: other expressions.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
