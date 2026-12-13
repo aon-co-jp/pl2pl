@@ -6545,3 +6545,8 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: この向きも `TODO(py2rust)` にしてレポートに載せる。実測: 見本でレポート1件、`cargo test` 全件成功。型が違う代入・追加・挿入の一連の確認はここまで。
 **English**: This direction also leaves `TODO(py2rust)` and is reported. Verified: 1 report item on the sample; all `cargo test` pass. This closes the series of type-mismatch checks (assignment, append, insert).
 **再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。次は別の未了を選ぶ。/ Read the end of `F:\pl2pl\PORTING.md` and continue with a different open item.
+
+## 2026-12-13 py2rust: 数値リストの `extend` と `count` / Numeric list `extend` and `count`
+**日本語**: 数値リストの `xs.extend([3, 1])`(数値リテラルのみ)と `xs.count(x)` に対応した。実測: python と変換後の Rust の出力はともに `2`・`4`。`cargo test` 全件成功。未確認/未対応: 別のリストを渡す `extend`、文字列リスト、浮動小数の `count`。
+**English**: Added `xs.extend([3, 1])` (numeric literals only) and `xs.count(x)` for numeric lists. Verified: python and the converted Rust both print `2` and `4`; all `cargo test` pass. Not covered: `extend` with another list, string lists, float `count`.
+**再開メッセージ / Resume message**: `F:\pl2pl\PORTING.md` の末尾を読んで続きを進める。/ Read the end of `F:\pl2pl\PORTING.md` and continue.
