@@ -56,6 +56,12 @@ fn gen_aggs(e: &str) -> String {
         if c[2] != c[5] || !ints(&c[6]) { return c[0].to_string(); }
         format!("{}.iter().{}(|{v}| *{v} {} {})", &c[6], &c[1], &c[3], &c[4], v = &c[5])
     }).into_owned();
+    // "AB" in [文字列内包表記]・not in
+    let e = Regex::new(r#"(?:"([^"'\\{}]*)"|'([^"'\\{}]*)')( not)? in (\[[^\[\]]+\])"#).unwrap().replace_all(&e, |c: &regex::Captures| {
+        let Some(v) = str_comp(&c[4]) else { return c[0].to_string() };
+        let neg = if c.get(3).is_some() { "!" } else { "" };
+        format!("{neg}({v}).contains(&\"{}\".to_string())", c.get(1).or(c.get(2)).unwrap().as_str())
+    }).into_owned();
     // "-".join([文字列内包表記])
     let e = Regex::new(r#"(?:"([^"'\\{}]*)"|'([^"'\\{}]*)')\.join\((\[[^\[\]]+\])\)"#).unwrap().replace_all(&e, |c: &regex::Captures| {
         let Some(v) = str_comp(&c[3]) else { return c[0].to_string() };
