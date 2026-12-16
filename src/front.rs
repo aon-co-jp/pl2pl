@@ -50,6 +50,22 @@ pub fn apply(out: &Path, front: &Front) -> (usize, Vec<String>) {
     (pages.len(), notes)
 }
 
+fn html_classes(html: &str) -> Vec<String> {
+    let mut sink = rhtml5::CollectingSink::default();
+    rhtml5::tokenize(html, &mut sink);
+    let mut classes = Vec::new();
+    for token in sink.tokens {
+        if let rhtml5::Token::StartTag { attrs, .. } = token {
+            if let Some(attr) = attrs.iter().find(|a| a.name.eq_ignore_ascii_case("class")) {
+                classes.extend(attr.value.split_ascii_whitespace().map(str::to_owned));
+            }
+        }
+    }
+    classes.sort();
+    classes.dedup();
+    classes
+}
+
 fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
     let read = |name: &str| std::fs::read_to_string(web.join(name)).unwrap_or_default();
     let write = |name: &str, text: &str| {
@@ -58,10 +74,7 @@ fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
     let mut html = read("index.html");
     let mut css = read("style.css");
     if front.rbootstrap {
-        let attribute = regex::Regex::new(r#"class="([^"]*)""#).unwrap();
-        let mut classes: Vec<String> = attribute.captures_iter(&html).flat_map(|c| c[1].split_whitespace().map(str::to_string).collect::<Vec<_>>()).collect();
-        classes.sort();
-        classes.dedup();
+        let classes = html_classes(&html);
         let (known, unknown): (Vec<&str>, Vec<&str>) = classes.iter().map(String::as_str).partition(|c| rbootstrap::resolve_class(c).is_some());
         css.push_str("\n/* RBootStrap */\n");
         css.push_str(&rcss3::stylesheet_to_string(&rbootstrap::generate_stylesheet(&known)));
@@ -108,6 +121,13 @@ fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bootstrap_only_uses_real_class_attributes() {
+        let html = r#"<!-- class="ignored" --><div data-class="skip" CLASS = 'btn d-flex'>
+            <i class=active></i><b class="btn"></b></div>"#;
+        assert_eq!(html_classes(html), ["active", "btn", "d-flex"]);
+    }
 
     #[test]
     fn choices() {

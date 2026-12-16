@@ -513,7 +513,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 [[package]]
 name = "rhtml5"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RHTML#3c3ab229658adb082387796cdf898d299743cf16"
+source = "git+https://github.com/aon-co-jp/RHTML#7670e0560a1b65bf36b4389359e6d2e8ca6f56bf"
 
 [[package]]
 name = "ring"
