@@ -6806,3 +6806,35 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `var gs = xs.GroupBy(x => key);` と `foreach (var g in gs)`、グループ内の `g.Where(...)`・`g.Select(...)`、`from x in xs where c orderby k [descending] select s` を変換できるようにした。採用: クエリ構文はメソッド形へ書き換えてから既存の LINQ 変換に通す(変換経路が一つで済む)。不採用: クエリ構文専用の Rust 生成(同じ処理が二重になる)。根拠: https://learn.microsoft.com/dotnet/api/system.linq.enumerable.groupby と https://learn.microsoft.com/en-us/dotnet/csharp/linq/group-query-results 。キーが最初に現れた順で並ぶことは今回の検索では文書で確認できていない(サンプルの実行では dotnet と一致)。未対応: join・let・group 節・複数の from / where / orderby キー。引数なしの `g.Count()` などは以前の書き換えのまま。期限 2026-12-11 19:00 は過ぎてからの完了。
 **English**: `var gs = xs.GroupBy(x => key);` with `foreach (var g in gs)`, `g.Where(...)` / `g.Select(...)` inside a group, and `from x in xs where c orderby k [descending] select s` now convert. Adopted: query syntax is rewritten to method syntax and goes through the existing LINQ path (one code path). Rejected: separate Rust generation for query syntax (duplicate logic). Sources: the two Microsoft Learn URLs above. First-appearance key order was not confirmed from those docs by this search (the sample run matched dotnet). Not covered: join, let, group clause, multiple from / where / orderby keys. No-argument group calls such as `g.Count()` still use the older rewrite. Finished after the 2026-12-11 19:00 deadline.
 **再開メッセージ / Resume message**: `F:\_work_fresh\pl2pl-net\PORTING.md` の末尾を読んで続きを進める。次の候補はクエリ構文の group 節と複数キーの orderby。/ Read the end of PORTING.md and continue; next candidates are the query `group` clause and multi-key orderby.
+
+## 2026-12-16 / Compatibility checks / 互換性検証
+
+**Local preview / ローカル検証版**
+
+The following results and commands describe the local development build. This documentation update does not publish the implementation or installers.
+
+以下の検証結果とコマンドは手元の開発版を対象としています。今回の文書更新には実装とインストーラーの公開は含みません。
+
+Reject unsupported instructions and additional field metadata. Keep conversion offline. Report source round trips, compilation and runtime tests separately.
+
+未対応の命令と追加の項目メタデータは拒否します。変換はオフラインで行い、往復変換、コンパイル、実行の結果を分けて報告します。
+
+~~~sh
+printf 'x = 40\nx += 2\nprint(x)\n' > example.py
+pl2pl portable python elixir example.py
+printf '<h1>Calendar</h1>\n' > heading.html
+pl2pl portable html phoenix heading.html > heading.ex
+pl2pl portable phoenix rporea heading.ex
+printf '{"fields":[{"code":"day","label":"Day","type":"date","required":true}]}' > fields.json
+pl2pl fields raccess kintone fields.json
+sh installer/build-portable.sh
+bash tests/portable-matrix.sh "$HOME/.local/bin/pl2pl-portable"
+rustup target add aarch64-linux-android
+pwsh -File installer/build-android.ps1
+~~~
+
+## 2026-12-16 / Work paused / 作業停止時点の記録
+
+Rebuild the Windows installer from the tested source and check field order and both README files after installation. Linux x64 ran the lightweight converter. Android ARM64 reached binary generation. IBM Z Linux, POWER Linux, ARM64 Linux and FreeBSD reached object generation only.
+
+検証済みソースで Windows インストーラーを再作成し、インストール後に項目順と英日 README を確認します。軽量版は Linux x64 で実行済み、Android ARM64 はバイナリ生成まで、IBM Z Linux・POWER Linux・ARM64 Linux・FreeBSD はオブジェクト生成までです。

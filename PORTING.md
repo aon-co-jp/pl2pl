@@ -6308,3 +6308,51 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**: `var gs = xs.GroupBy(x => key);` と `foreach (var g in gs)`、グループ内の `g.Where(...)`・`g.Select(...)`、`from x in xs where c orderby k [descending] select s` を変換できるようにした。採用: クエリ構文はメソッド形へ書き換えてから既存の LINQ 変換に通す(変換経路が一つで済む)。不採用: クエリ構文専用の Rust 生成(同じ処理が二重になる)。根拠: https://learn.microsoft.com/dotnet/api/system.linq.enumerable.groupby と https://learn.microsoft.com/en-us/dotnet/csharp/linq/group-query-results 。キーが最初に現れた順で並ぶことは今回の検索では文書で確認できていない(サンプルの実行では dotnet と一致)。未対応: join・let・group 節・複数の from / where / orderby キー。引数なしの `g.Count()` などは以前の書き換えのまま。期限 2026-12-11 19:00 は過ぎてからの完了。
 **English**: `var gs = xs.GroupBy(x => key);` with `foreach (var g in gs)`, `g.Where(...)` / `g.Select(...)` inside a group, and `from x in xs where c orderby k [descending] select s` now convert. Adopted: query syntax is rewritten to method syntax and goes through the existing LINQ path (one code path). Rejected: separate Rust generation for query syntax (duplicate logic). Sources: the two Microsoft Learn URLs above. First-appearance key order was not confirmed from those docs by this search (the sample run matched dotnet). Not covered: join, let, group clause, multiple from / where / orderby keys. No-argument group calls such as `g.Count()` still use the older rewrite. Finished after the 2026-12-11 19:00 deadline.
 **再開メッセージ / Resume message**: `F:\_work_fresh\pl2pl-net\PORTING.md` の末尾を読んで続きを進める。次の候補はクエリ構文の group 節と複数キーの orderby。/ Read the end of PORTING.md and continue; next candidates are the query `group` clause and multi-key orderby.
+
+## 2026-12-16 / Compatibility checks / 互換性検証
+
+**Local preview / ローカル検証版**
+
+The following results and commands describe the local development build. This documentation update does not publish the implementation or installers.
+
+以下の検証結果とコマンドは手元の開発版を対象としています。今回の文書更新には実装とインストーラーの公開は含みません。
+
+The portable command translates a strict line-based calculator subset. Initialize x once, add or subtract nonnegative decimal integers and print x. Values must stay within ±999999999. Use python, elixir, ruby, lua, javascript, perl, php, rust, java, cobol (free format), c, cpp (vcpp), csharp, fsharp or vba (access-vba, excel-vba). VBA prints to the Immediate window. The same command accepts static h1 templates in html, phoenix, rfarea, rpoem, rporea, react and vue. Use the emitted templates as input examples. Dynamic templates, LiveView events, arbitrary applications and Office binaries are outside this subset.
+
+The fields command exchanges offline JSON between kintone (properties) and rkintone or raccess (fields). It preserves field order, code, label and required for text, number and date. Supply only these definitions.
+
+Windows x64 uses installer.exe. The ARM64 workflow packages installer.exe inside windows-arm64.zip. Linux packages retain the full CLI. The lightweight POSIX and Android builds expose only the portable command without its command name. Android ARM64 API 24 is a command-line binary. For Unix workstations and HPC nodes build on the target with Rust and a POSIX shell. IBM Z Linux, POWER Linux and FreeBSD need native runtime validation. No z/OS or APK support is claimed.
+
+268 binary unit tests passed on Windows. The 42 directed conversions across Python, Elixir, COBOL, Perl, PHP, Rust and Java reproduced one integer sample. Run tests/portable-matrix.sh with the standalone executable. These checks do not establish full language compatibility.
+
+portable コマンドは1行ずつ記述した整数計算を変換します。x を一度初期化し、非負の10進整数を加減算して x を出力します。値の範囲は ±999999999 です。対象は python、elixir、ruby、lua、javascript、perl、php、rust、java、cobol（自由形式）、c、cpp（vcpp）、csharp、fsharp、vba（access-vba、excel-vba）です。VBA の出力先はイミディエイトウィンドウです。同じコマンドで html、phoenix、rfarea、rpoem、rporea、react、vue の静的な h1 を相互変換できます。生成結果を入力形式の見本にしてください。動的テンプレート、LiveView のイベント、アプリ全体、Office バイナリは対象外です。
+
+fields は kintone の properties と rkintone・raccess の fields をオフラインで相互変換します。文字列、数値、日付の項目順、コード、ラベル、必須設定を保持します。これらの定義だけを含む JSON を指定します。
+
+Windows x64 は installer.exe、ARM64 の配布設定は windows-arm64.zip 内の installer.exe です。Linux パッケージは通常の CLI を含みます。軽量な POSIX・Android 版は portable サブコマンド名を省いて使う変換専用版です。Android ARM64 API 24 はコマンドライン用です。UNIX ワークステーションや HPC ノードでは Rust と POSIX シェルで現地ビルドします。IBM Z Linux、POWER Linux、FreeBSD は実機検証が必要です。z/OS と APK は未対応です。
+
+Windows でバイナリの単体テスト268件が合格しました。Python、Elixir、COBOL、Perl、PHP、Rust、Java の42方向で整数計算のサンプル1件を再現しました。tests/portable-matrix.sh に軽量版の実行ファイルを指定して追試できます。言語全体の互換性は未検証です。
+
+~~~sh
+printf 'x = 40\nx += 2\nprint(x)\n' > example.py
+pl2pl portable python elixir example.py
+printf '<h1>Calendar</h1>\n' > heading.html
+pl2pl portable html phoenix heading.html > heading.ex
+pl2pl portable phoenix rporea heading.ex
+printf '{"fields":[{"code":"day","label":"Day","type":"date","required":true}]}' > fields.json
+pl2pl fields raccess kintone fields.json
+sh installer/build-portable.sh
+bash tests/portable-matrix.sh "$HOME/.local/bin/pl2pl-portable"
+rustup target add aarch64-linux-android
+pwsh -File installer/build-android.ps1
+~~~
+
+## 2026-12-16 / Work paused / 作業停止時点の記録
+
+All 268 Windows unit tests passed after the field order fix. The local `installer.exe` predates that fix and the addition of both README files to the installer. The pl2pl changes are uncommitted on a detached HEAD.
+
+項目順の修正後、Windows の単体テスト268件が合格しました。手元の `installer.exe` は修正と英日 README の同梱設定より前のビルドです。pl2pl の変更はブランチに属さない HEAD 上にあり、未コミットです。
+
+The F drive migration stopped during `.cargo`. Copy logs show completion for `Development`, `devtools` and `.rustup`. The C drive originals remain. Verify the copies, resume `.cargo`, then migrate the Android SDK, `.gradle`, `.cargo-target-cache` and `.android` before switching paths. Keep the 14 repositories under `Development` separate from same-named checkouts.
+
+F ドライブへの移行は `.cargo` のコピー中に停止しました。ログで完了を確認できたのは `Development`、`devtools`、`.rustup` です。C ドライブの元データは残っています。コピーを照合し、`.cargo`、Android SDK、`.gradle`、`.cargo-target-cache`、`.android` の移行後に参照先を切り替えます。`Development` の14リポジトリは同名の別作業ツリーと分けて保持します。
