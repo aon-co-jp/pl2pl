@@ -6809,11 +6809,11 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 ## 2026-12-16 / Compatibility checks / 互換性検証
 
-**Local preview / ローカル検証版**
+**Portable conversion / ポータブル変換**
 
-The following results and commands describe the local development build. This documentation update does not publish the implementation or installers.
+The examples below use the full CLI unless they explicitly invoke the standalone converter. Build from this source tree before trying the new commands.
 
-以下の検証結果とコマンドは手元の開発版を対象としています。今回の文書更新には実装とインストーラーの公開は含みません。
+以下の例では、軽量版を明示した場合を除き通常の CLI を使います。新しいコマンドを試す前に、このソースからビルドしてください。
 
 Reject unsupported instructions and additional field metadata. Keep conversion offline. Report source round trips, compilation and runtime tests separately.
 
@@ -6833,8 +6833,8 @@ rustup target add aarch64-linux-android
 pwsh -File installer/build-android.ps1
 ~~~
 
-## 2026-12-16 / Work paused / 作業停止時点の記録
+## 2026-12-16 / Verification and packaging / 検証と配布
 
-Rebuild the Windows installer from the tested source and check field order and both README files after installation. Linux x64 ran the lightweight converter. Android ARM64 reached binary generation. IBM Z Linux, POWER Linux, ARM64 Linux and FreeBSD reached object generation only.
+The Windows x64 installer passed the installed field-order check, the Python-to-Elixir smoke test, file hash checks for both README files and bundled converters, and uninstallation. Linux x64 ran the lightweight converter. Android ARM64 reached binary generation. IBM Z Linux, POWER Linux, ARM64 Linux and FreeBSD reached object generation only.
 
-検証済みソースで Windows インストーラーを再作成し、インストール後に項目順と英日 README を確認します。軽量版は Linux x64 で実行済み、Android ARM64 はバイナリ生成まで、IBM Z Linux・POWER Linux・ARM64 Linux・FreeBSD はオブジェクト生成までです。
+Windows x64 版はインストール後の項目順、Python から Elixir への変換、英日 README と同梱変換器のハッシュ照合、アンインストールの試験に合格しました。軽量版は Linux x64 で実行済み、Android ARM64 はバイナリ生成まで、IBM Z Linux・POWER Linux・ARM64 Linux・FreeBSD はオブジェクト生成までです。
