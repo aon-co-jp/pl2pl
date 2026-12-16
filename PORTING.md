@@ -6366,3 +6366,17 @@ printf '{"fields":[{"code":"z","type":"text"},{"code":"a","type":"date"}]}' > in
 pl2pl fields raccess kintone input.json > out.json
 pl2pl fields kintone rkintone out.json
 ~~~
+
+## 2026-12-16 / Distribution checks / 配布物の検証
+
+The [GitHub preview](https://github.com/aon-co-jp/pl2pl/releases/tag/portable-preview-20261216-e58a9e0) includes the Windows x64 installer and the Linux x64 and Android ARM64 standalone tools. All three downloads matched the SHA-256 manifest. On Android 15 (API 35), 210 integer round trips, 42 static heading round trips, three aliases and three invalid input checks passed.
+
+[GitHub の試用版](https://github.com/aon-co-jp/pl2pl/releases/tag/portable-preview-20261216-e58a9e0) で Windows x64 インストーラー、Linux x64 と Android ARM64 の軽量版を公開しました。3点ともダウンロード後の SHA-256 が一致しました。Android 15（API 35）実機で整数計算210方向、静的見出し42方向、別名3件、不正入力3件が合格しました。
+
+The release uses commit e58a9e0. The Android executable is a command-line program.
+
+配布物のソースは e58a9e0 です。Android 版はコマンドラインで実行します。
+
+~~~sh
+sha256sum -c SHA256SUMS.txt --ignore-missing
+~~~

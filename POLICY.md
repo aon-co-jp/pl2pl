@@ -6838,3 +6838,9 @@ pwsh -File installer/build-android.ps1
 The Windows x64 installer passed the installed field-order check, the Python-to-Elixir smoke test, file hash checks for both README files and bundled converters, and uninstallation. Linux x64 ran the lightweight converter. Android ARM64 reached binary generation. IBM Z Linux, POWER Linux, ARM64 Linux and FreeBSD reached object generation only.
 
 Windows x64 版はインストール後の項目順、Python から Elixir への変換、英日 README と同梱変換器のハッシュ照合、アンインストールの試験に合格しました。軽量版は Linux x64 で実行済み、Android ARM64 はバイナリ生成まで、IBM Z Linux・POWER Linux・ARM64 Linux・FreeBSD はオブジェクト生成までです。
+
+## 2026-12-16 / Distribution checks / 配布物の検証
+
+Device round trips verify the converter. They do not prove the generated programs run on every target.
+
+実機の往復試験は変換器を検証します。生成コードの各環境での実行は別途検証が必要です。
