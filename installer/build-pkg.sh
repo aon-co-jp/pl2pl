@@ -11,6 +11,6 @@ install -m 0755 "$bin" "$stage/usr/local/bin/pl2pl"
 if [ -n "${CONVERTERS_DIR:-}" ] && ls "$CONVERTERS_DIR"/* >/dev/null 2>&1; then
   mkdir -p "$stage/usr/local/lib/pl2pl"; install -m 0755 "$CONVERTERS_DIR"/* "$stage/usr/local/lib/pl2pl/"
 fi
-install -m 0644 "$root/README.md" "$root/LICENSE" "$stage/usr/local/share/doc/pl2pl/"
+install -m 0644 "$root/README.md" "$root/README.japan.md" "$root/LICENSE" "$stage/usr/local/share/doc/pl2pl/"
 pkgbuild --root "$stage" --identifier jp.co.aon.pl2pl --version "$ver" --install-location / "$out/pl2pl-${ver}-macos-${arch}.pkg"
 echo "$out/pl2pl-${ver}-macos-${arch}.pkg"

@@ -10,7 +10,7 @@ install -m 0755 "$bin" "$pkg/usr/bin/pl2pl"
 if [ -n "${CONVERTERS_DIR:-}" ] && ls "$CONVERTERS_DIR"/* >/dev/null 2>&1; then
   mkdir -p "$pkg/usr/lib/pl2pl"; install -m 0755 "$CONVERTERS_DIR"/* "$pkg/usr/lib/pl2pl/"
 fi
-install -m 0644 "$root/README.md" "$root/LICENSE" "$pkg/usr/share/doc/pl2pl/"
+install -m 0644 "$root/README.md" "$root/README.japan.md" "$root/LICENSE" "$pkg/usr/share/doc/pl2pl/"
 cat > "$pkg/usr/share/applications/pl2pl.desktop" <<EOF
 [Desktop Entry]
 Type=Application
