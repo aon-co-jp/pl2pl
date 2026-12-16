@@ -19,12 +19,19 @@ fn ty(t: &str) -> Option<&'static str> {
 thread_local! {
     /// `foreach (var g in xs.GroupBy(..))` のグループ変数(名前, 要素型)
     static GROUPS: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// `var gs = xs.GroupBy(..);` で受けたグループ列の変数(名前, 要素型)
+    static GVARS: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
     /// 変換中の C# ソース全体(LINQ の要素型を宣言から決めるため)
     static SRC: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
 /// 配列・List 変数の要素型を宣言(`double[] ds`・`List<string> xs`)から決める。分からなければ i32
 fn elem_of(n: &str) -> &'static str {
+    if let Some(g) = n.strip_prefix("__g_") {
+        if let Some((_, et)) = GROUPS.with(|v| v.borrow().iter().find(|(a, _)| a == g).cloned()) {
+            return match et.as_str() { "f64" => "f64", "i64" => "i64", "&str" => "&str", "bool" => "bool", _ => "i32" };
+        }
+    }
     SRC.with(|s| {
         let s = s.borrow();
         let re = Regex::new(&format!(r"\b(?:(\w+)\[\]|List<(\w+)>)\s+{}\b", regex::escape(n))).unwrap();
@@ -272,6 +279,11 @@ fn matching_paren(s: &[char], open: usize) -> Option<usize> {
 
 /// `xs.Where(x => c).Select(x => e).Sum()` のような LINQ の呼び出し(配列・List 変数に対するもの)を、イテレーターの呼び出しに直す。
 /// 対応: Where・Select(途中)、Sum・Count・Max・Min・Any・All(終わり)。それ以外が続くものは元のまま残す。
+/// GroupBy: キーが最初に出た順のグループ(LINQ と同じ順)を (キー, 要素の Vec) の列で作る式
+fn group_vec(xs: &str, p: &str, key: &str, et: &str) -> String {
+    format!("{{ let mut gs: Vec<(_, Vec<{et}>)> = vec![]; for {p} in {xs}.iter().copied() {{ let k = {key}; match gs.iter_mut().find(|(a, _)| *a == k) {{ Some((_, v)) => v.push({p}), None => gs.push((k, vec![{p}])) }} }} gs }}")
+}
+
 fn linq(e: &str) -> String {
     let names = VECS.with(|v| v.borrow().clone());
     let mut s = e.to_string();
@@ -408,8 +420,55 @@ fn linq(e: &str) -> String {
     s
 }
 
+/// LINQ のクエリ構文 `from x in xs where 条件 orderby キー [descending] select 式` をメソッド呼び出しの形へ
+/// (`(from ..)` の括弧つき、または式の終わりまでの形)。
+fn query(e: &str) -> String {
+    let re = Regex::new(r"(\()?\bfrom\s+(\w+)\s+in\s+(\w+)((?:\s+where\s+.+?)?)(?:\s+orderby\s+(.+?)(\s+descending)?)?\s+select\s+(.+)$").unwrap();
+    let Some(c) = re.captures(e) else { return e.to_string() };
+    let (x, xs) = (&c[2], &c[3]);
+    let mut sel = c[7].to_string();
+    let mut rest = String::new();
+    if c.get(1).is_some() {
+        // 括弧で閉じる位置までが select の式
+        let mut d = 0;
+        let mut cut = sel.len();
+        for (i, ch) in sel.char_indices() {
+            match ch {
+                '(' => d += 1,
+                ')' if d == 0 => { cut = i; break; }
+                ')' => d -= 1,
+                _ => {}
+            }
+        }
+        rest = sel[cut + 1..].to_string();
+        sel.truncate(cut);
+    }
+    let mut chain = xs.to_string();
+    if let Some(w) = c[4].trim().strip_prefix("where") {
+        chain += &format!(".Where({x} => {})", w.trim());
+    }
+    if let Some(k) = c.get(5) {
+        chain += &format!(".{}({x} => {})", if c.get(6).is_some() { "OrderByDescending" } else { "OrderBy" }, k.as_str().trim());
+    }
+    if sel.trim() != x {
+        chain += &format!(".Select({x} => {})", sel.trim());
+    }
+    let start = c.get(0).unwrap().start();
+    format!("{}{chain}{rest}", &e[..start])
+}
+
+/// グループ内の LINQ(g.Where(..) など、引数つき)は、グループの要素の Vec の別名 __g_g に対して行う
+fn galias(e: &str) -> String {
+    let mut e = query(e);
+    for (g, _) in GROUPS.with(|v| v.borrow().clone()) {
+        e = Regex::new(&format!(r"\b{}\.(Where|Select|OrderBy|OrderByDescending|Distinct|Take|Skip|First|Any|All|ToList|ToArray|Sum|Max|Min|Count)\(\s*(\w)", regex::escape(&g))).unwrap()
+            .replace_all(&e, format!("__g_{g}.$1($2")).to_string();
+    }
+    e
+}
+
 fn expr(e: &str) -> String {
-    let mut e = linq(e);
+    let mut e = linq(&galias(e));
     // グループ変数: g.Key → g.0、g.Count() → 要素数、g.Sum()/Max()/Min() → 要素の集計
     for (g, et) in GROUPS.with(|v| v.borrow().clone()) {
         let gq = regex::escape(&g);
@@ -1297,6 +1356,7 @@ fn split_k_and_r_else(src: &str) -> String {
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     SRC.with(|s| *s.borrow_mut() = src.to_string());
     GROUPS.with(|v| v.borrow_mut().clear());
+    GVARS.with(|v| v.borrow_mut().clear());
     let method = Regex::new(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
     let pre = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(&split_k_and_r_else(src)));
     let expanded = expand_one_line_members(&flatten_inheritance(&pre));
@@ -1576,13 +1636,21 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*(?:int|long|double|float|bool|string|var)\s+(\w+)\s+in\s+(\w+)\.(Keys|Values)\s*\)$").unwrap().captures(head).filter(|c| is_dict(&c[2])) {
             let m = if &c[3] == "Keys" { "keys" } else { "values" };
             header = Some((format!("for {} in {}.{m}().cloned() {{\n", &c[1], &c[2]), "\u{2}loop".to_string()));
+        } else if let Some((g, gs, et)) = Regex::new(r"^foreach\s*\(\s*var\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head)
+            .and_then(|c| GVARS.with(|v| v.borrow().iter().find(|(n, _)| n == &c[2]).map(|(_, et)| (c[1].to_string(), c[2].to_string(), et.clone()))))
+        {
+            // 変数で受けた GroupBy の結果を回す
+            GROUPS.with(|v| v.borrow_mut().push((g.clone(), et.clone())));
+            note_vec(&format!("__g_{g}"));
+            header = Some((format!("for {g} in {gs}.iter().cloned() {{\nlet __g_{g}: Vec<{et}> = {g}.1.clone();\n"), "\u{2}loop".to_string()));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*var\s+(\w+)\s+in\s+(\w+)\.GroupBy\(\s*(\w+)\s*=>\s*(.+)\)\s*\)$").unwrap().captures(head) {
             // GroupBy: キーが最初に出た順のグループ(LINQ と同じ順)を (キー, 要素の Vec) の列で作る
             let (g, xs, p, key) = (&c[1], &c[2], &c[3], expr(&c[4]));
             let et = elem_of(xs);
             GROUPS.with(|v| v.borrow_mut().push((g.to_string(), et.to_string())));
+            note_vec(&format!("__g_{g}"));
             header = Some((
-                format!("for {g} in {{ let mut gs: Vec<(_, Vec<{et}>)> = vec![]; for {p} in {xs}.iter().copied() {{ let k = {key}; match gs.iter_mut().find(|(a, _)| *a == k) {{ Some((_, v)) => v.push({p}), None => gs.push((k, vec![{p}])) }} }} gs }} {{\n"),
+                format!("for {g} in {} {{\nlet __g_{g}: Vec<{et}> = {g}.1.clone();\n", group_vec(xs, p, &key, et)),
                 "\u{2}loop".to_string(),
             ));
         } else if let Some(c) = Regex::new(r"^foreach\s*\(\s*\w+\s+(\w+)\s+in\s+(\w+)\s*\)$").unwrap().captures(head).filter(|c| DYNLISTS.with(|d| d.borrow().iter().any(|x| x == &c[2]))) {
@@ -1721,9 +1789,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("let mut {}: Vec<{t}> = vec![{z}; ({}) as usize];\n", &c[2], expr(&c[3])));
             continue;
         }
+        // GroupBy の結果を変数で受ける `var gs = xs.GroupBy(x => キー);`
+        if let Some(c) = Regex::new(r"^var\s+(\w+)\s*=\s*(\w+)\.GroupBy\(\s*(\w+)\s*=>\s*(.+)\);$").unwrap().captures(l) {
+            let et = elem_of(&c[2]);
+            GVARS.with(|v| v.borrow_mut().push((c[1].to_string(), et.to_string())));
+            out.push_str(&format!("let {} = {};\n", &c[1], group_vec(&c[2], &c[3], &expr(&c[4]), et)));
+            continue;
+        }
         // LINQ の結果を受け取るリスト `List<int> s = xs.OrderBy(..).ToList();`
-        if let Some(c) = Regex::new(r"^(?:List<(int|long|double|string)>|(int|long|double|string)\[\])\s+(\w+)\s*=\s*(\w+\..*\.To(?:List|Array)\(\s*\));$").unwrap().captures(l) {
-            let e = linq(&c[4]);
+        if let Some(c) = Regex::new(r"^(?:List<(int|long|double|string)>|(int|long|double|string)\[\])\s+(\w+)\s*=\s*((?:\w+\.|\(from\s).*\.To(?:List|Array)\(\s*\));$").unwrap().captures(l) {
+            let e = linq(&galias(&c[4]));
             if e.contains(".collect::<Vec<") {
                 let tn = c.get(1).or(c.get(2)).map(|m| m.as_str()).unwrap_or("int");
                 let t = if tn == "string" { "&str" } else { ty(tn).unwrap_or("i32") };

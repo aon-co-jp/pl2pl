@@ -26,5 +26,16 @@ class Program
         {
             Console.WriteLine("key=" + g.Key + " n=" + g.Count() + " sum=" + g.Sum() + " max=" + g.Max());
         }
+        var groups = xs.GroupBy(x => x % 2);
+        foreach (var g in groups)
+        {
+            int big2 = g.Where(v => v > 4).Count();
+            List<int> dbl = g.Select(v => v * 10).ToList();
+            Console.WriteLine("k=" + g.Key + " big=" + big2 + " " + string.Join(",", dbl));
+        }
+        List<int> q = (from x in xs where x > 3 orderby x descending select x * 2).ToList();
+        Console.WriteLine(string.Join(",", q));
+        int qn = (from x in xs where x % 2 == 0 select x).Count();
+        Console.WriteLine("qn=" + qn);
     }
 }
