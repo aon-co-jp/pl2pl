@@ -20,8 +20,12 @@ jobs:
         with: { python-version: "3.12" }
       - name: Tools (GnuCOBOL, gcc, fastapi)
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends gnucobol gcc
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gnucobol gcc elixir php-cli perl default-jdk-headless
           pip install fastapi httpx sqlalchemy jinja2 "opentelemetry-api!=1.46.0"
+      - name: Compare seven portable language targets
+        run: |
+          PREFIX="$RUNNER_TEMP/portable" sh installer/build-portable.sh
+          bash tests/portable-matrix.sh "$RUNNER_TEMP/portable/bin/pl2pl-portable"
       - name: End-to-end (COBOL+JCL run, OpenMP same result, cport, PHP to FastAPI)
         run: bash tests/ci.sh
 
@@ -54,14 +58,18 @@ jobs:
         shell: pwsh
         run: |
           $d = "$env:RUNNER_TEMP\jt"
-          Start-Process dist\pl2pl-Setup-${{ matrix.arch }}.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/DIR=$d" -Wait
+          Start-Process dist\installer.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/DIR=$d" -Wait
           if (-not (Test-Path "$d\java_to.exe") -or -not (Test-Path "$d\cobol_to.exe")) { throw "bundled converters missing" }
           & "$d\pl2pl.exe" omp tests\samples\hpc --out "$env:RUNNER_TEMP\out"
           if (-not (Select-String -Path "$env:RUNNER_TEMP\out\vec.c" -Pattern "omp parallel for" -Quiet)) { throw "conversion failed" }
           Start-Process "$d\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
           if (Test-Path $d) { throw "uninstall left files" }
+      - name: Preserve installer.exe inside the ARM64 archive
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: Compress-Archive -Path dist/installer.exe -DestinationPath dist/windows-arm64.zip
       - uses: actions/upload-artifact@v7
-        with: { name: "win-${{ matrix.arch }}", path: dist/*.exe }
+        with: { name: "win-${{ matrix.arch }}", path: "dist/${{ matrix.arch == 'arm64' && 'windows-arm64.zip' || 'installer.exe' }}" }
 
   linux:
     needs: test
@@ -85,7 +93,7 @@ jobs:
         run: |
           ver="${GITHUB_REF_NAME#v}"; case "$ver" in [0-9]*) ;; *) ver=0.0.0;; esac
           CONVERTERS_DIR=components/bin bash installer/build-deb.sh target/release/pl2pl "$ver" ${{ matrix.arch }} dist
-          tar czf "dist/pl2pl-$ver-linux-${{ matrix.arch }}.tar.gz" -C target/release pl2pl -C ../../components/bin cobol_to java_to -C ../.. README.md LICENSE
+          tar czf "dist/pl2pl-$ver-linux-${{ matrix.arch }}.tar.gz" -C target/release pl2pl -C ../../components/bin cobol_to java_to -C ../.. README.md README.japan.md LICENSE
       - name: Smoke test (install, run, remove)
         run: |
           sudo dpkg -i dist/*.deb

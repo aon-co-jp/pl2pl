@@ -16,6 +16,8 @@ mod cobol;
 mod f2c;
 mod cxx;
 mod mini;
+mod portable;
+mod field_port;
 mod emit_go;
 mod gotype;
 mod emit_py;
@@ -73,6 +75,8 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2f <dir|file> --out <dir>           (最初の一歩)単純な C(main の中の変数・for・while・if・printf)→ Fortran
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
   pl2pl cpp2c <dir|file> --out <dir>         (最初の一歩)単純な C++(cout・nullptr・bool)→ C。class 等は TODO で残す
+  pl2pl fields <from> <to> <file>            項目定義 / kintone, rkintone, raccess
+  pl2pl portable <from> <to> <file>          整数 x の代入・加減算・出力 / integer x, +/- and print or static h1
   pl2pl rust2c <dir|file> --out <dir>        (最初の一歩)単純な Rust(fn main の let・for・while・if・println!)→ C
   pl2pl rust2f <dir|file> --out <dir>        (最初の一歩)単純な Rust → Fortran
   pl2pl f2rust <dir|file> --out <dir>        (最初の一歩)単純な Fortran(program・integer/real・do・if・print *)→ Rust。わからない行は TODO で残す
@@ -117,6 +121,29 @@ fn arg(a: &[String], k: &str) -> Option<String> {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let cmd = a.get(1).map(String::as_str).unwrap_or("");
+    if cmd == "fields" {
+        let result = match &a[2..] {
+            [from, to, file] => std::fs::read_to_string(file)
+                .map_err(|e| e.to_string())
+                .and_then(|src| field_port::convert(from, to, &src)),
+            _ => Err("pl2pl fields <from> <to> <file>".into()),
+        };
+        match result {
+            Ok(data) => println!("{data}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    if cmd == "portable" {
+        if let Err(e) = portable::run(&a[2..]) {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+        return;
+    }
     if cmd == "--version" || cmd == "-V" {
         println!("pl2pl {}", env!("CARGO_PKG_VERSION"));
         return;

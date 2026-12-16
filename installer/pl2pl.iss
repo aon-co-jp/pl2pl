@@ -22,7 +22,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
-OutputBaseFilename=pl2pl-Setup-{#Arch}
+OutputBaseFilename=installer
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -49,6 +49,7 @@ Name: "addpath"; Description: "PATH に追加 / Add to PATH"; Flags: unchecked
 Source: "{#ExeDir}\pl2pl.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\components\bin\*.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\README.japan.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

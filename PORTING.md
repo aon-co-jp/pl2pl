@@ -6311,11 +6311,11 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 
 ## 2026-12-16 / Compatibility checks / 互換性検証
 
-**Local preview / ローカル検証版**
+**Portable conversion / ポータブル変換**
 
-The following results and commands describe the local development build. This documentation update does not publish the implementation or installers.
+The examples below use the full CLI unless they explicitly invoke the standalone converter. Build from this source tree before trying the new commands.
 
-以下の検証結果とコマンドは手元の開発版を対象としています。今回の文書更新には実装とインストーラーの公開は含みません。
+以下の例では、軽量版を明示した場合を除き通常の CLI を使います。新しいコマンドを試す前に、このソースからビルドしてください。
 
 The portable command translates a strict line-based calculator subset. Initialize x once, add or subtract nonnegative decimal integers and print x. Values must stay within ±999999999. Use python, elixir, ruby, lua, javascript, perl, php, rust, java, cobol (free format), c, cpp (vcpp), csharp, fsharp or vba (access-vba, excel-vba). VBA prints to the Immediate window. The same command accepts static h1 templates in html, phoenix, rfarea, rpoem, rporea, react and vue. Use the emitted templates as input examples. Dynamic templates, LiveView events, arbitrary applications and Office binaries are outside this subset.
 
@@ -6347,12 +6347,22 @@ rustup target add aarch64-linux-android
 pwsh -File installer/build-android.ps1
 ~~~
 
-## 2026-12-16 / Work paused / 作業停止時点の記録
+## 2026-12-16 / Verification and packaging / 検証と配布
 
-All 268 Windows unit tests passed after the field order fix. The local `installer.exe` predates that fix and the addition of both README files to the installer. The pl2pl changes are uncommitted on a detached HEAD.
+On Windows, 268 tests passed after the field order fix. The fields command also rejects explicit null, numeric and boolean codes. Only a missing code may be inferred from the property key.
 
-項目順の修正後、Windows の単体テスト268件が合格しました。手元の `installer.exe` は修正と英日 README の同梱設定より前のビルドです。pl2pl の変更はブランチに属さない HEAD 上にあり、未コミットです。
+Windows で項目順の修正後に268件が合格しました。fields コマンドは明示的な null、数値、真偽値のコードも拒否します。コードを省略した場合に限り、プロパティ名から補います。
 
-The F drive migration stopped during `.cargo`. Copy logs show completion for `Development`, `devtools` and `.rustup`. The C drive originals remain. Verify the copies, resume `.cargo`, then migrate the Android SDK, `.gradle`, `.cargo-target-cache` and `.android` before switching paths. Keep the 14 repositories under `Development` separate from same-named checkouts.
+The static Phoenix component passed Elixir syntax parsing. The RFaRea, RPoem and RPoRea outputs passed Rust type checking. LiveView events and runtime rendering remain unverified.
 
-F ドライブへの移行は `.cargo` のコピー中に停止しました。ログで完了を確認できたのは `Development`、`devtools`、`.rustup` です。C ドライブの元データは残っています。コピーを照合し、`.cargo`、Android SDK、`.gradle`、`.cargo-target-cache`、`.android` の移行後に参照先を切り替えます。`Development` の14リポジトリは同名の別作業ツリーと分けて保持します。
+静的な Phoenix コンポーネントは Elixir の構文解析に、RFaRea・RPoem・RPoRea の出力は Rust の型検査に合格しました。LiveView イベントと実行時の描画は未検証です。
+
+Keep the order of fields when translating between Kintone and RKintone or RACCESS. Check the installed executable using the following source and compare both output entries in order.
+
+Kintone と RKintone・RACCESS の相互変換では項目順を維持します。インストールした実行ファイルで次の例を変換し、出力が z、a の順になることを確認します。
+
+~~~sh
+printf '{"fields":[{"code":"z","type":"text"},{"code":"a","type":"date"}]}' > input.json
+pl2pl fields raccess kintone input.json > out.json
+pl2pl fields kintone rkintone out.json
+~~~
