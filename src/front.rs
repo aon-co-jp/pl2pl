@@ -67,12 +67,28 @@ fn html_classes(html: &str) -> Vec<String> {
 }
 
 fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
-    let read = |name: &str| std::fs::read_to_string(web.join(name)).unwrap_or_default();
+    let read = |name: &str| std::fs::read_to_string(web.join(name));
     let write = |name: &str, text: &str| {
         let _ = std::fs::write(web.join(name), text);
     };
-    let mut html = read("index.html");
-    let mut css = read("style.css");
+    let mut html = match read("index.html") {
+        Ok(text) => text,
+        Err(e) => {
+            notes.push(format!("index.html を読み込めません / cannot read index.html: {e}"));
+            return;
+        }
+    };
+    let mut css = String::new();
+    if front.rbootstrap || front.rcss {
+        match read("style.css") {
+            Ok(text) => css = text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                notes.push(format!("style.css を読み込めません / cannot read style.css: {e}"));
+                return;
+            }
+        }
+    }
     if front.rbootstrap {
         let classes = html_classes(&html);
         let (known, unknown): (Vec<&str>, Vec<&str>) = classes.iter().map(String::as_str).partition(|c| rbootstrap::resolve_class(c).is_some());
@@ -108,7 +124,10 @@ fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
         }
     }
     match front.script.as_deref() {
-        Some("rtypescript") if web.join("app.ts").is_file() => write("app.js", &rtypescript::transpile(&read("app.ts"))),
+        Some("rtypescript") if web.join("app.ts").is_file() => match read("app.ts") {
+            Ok(text) => write("app.js", &rtypescript::transpile(&text)),
+            Err(e) => notes.push(format!("app.ts を読み込めません / cannot read app.ts: {e}")),
+        },
         Some("javascript") => {
             for name in ["app.ts", "tsconfig.json"] {
                 let _ = std::fs::remove_file(web.join(name));
@@ -121,6 +140,29 @@ fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_names_in_text_elements_are_not_page_classes() {
+        let html = r#"<script>const x = "<i class='fake'>";</script>
+            <textarea><b class="sample"></b></textarea><div class="btn"></div>"#;
+        assert_eq!(html_classes(html), ["btn"]);
+    }
+
+    #[test]
+    fn invalid_utf8_is_not_replaced_with_empty_input() {
+        let web = std::env::temp_dir().join(format!("pl2pl-front-{}", std::process::id()));
+        std::fs::create_dir(&web).unwrap();
+        let front = Front { rbootstrap: true, ..Front::default() };
+        for name in ["index.html", "style.css"] {
+            std::fs::write(web.join("index.html"), "<div></div>").unwrap();
+            std::fs::write(web.join(name), [0xff]).unwrap();
+            let mut notes = Vec::new();
+            apply_one(&web, &front, &mut notes);
+            assert_eq!(std::fs::read(web.join(name)).unwrap(), [0xff]);
+            assert!(notes.iter().any(|note| note.contains(name)));
+        }
+        std::fs::remove_dir_all(web).unwrap();
+    }
 
     #[test]
     fn bootstrap_only_uses_real_class_attributes() {
