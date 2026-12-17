@@ -6380,3 +6380,11 @@ The release uses commit e58a9e0. The Android executable is a command-line progra
 ~~~sh
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ~~~
+
+## pl2pl — migration checklist / 移行時の確認
+
+The portable calculator accepts a single integer variable. Compare printed values after conversion and test overflow rejection at ±1000000000.
+
+ポータブル計算例で扱える整数変数は1個です。変換前後の出力を比較し、±1000000000 が拒否されることも確認します。
+
+Record the revision, environment, expected and actual results. / 対象コミット、環境、期待値、実測値を記録します。
