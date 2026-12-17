@@ -6420,3 +6420,9 @@ Record the baseline, identical input, observed difference and reversal condition
 Run `cargo test --offline portable::tests` and compare the Python → Go → Python result for a program without print.
 
 表示のない計算例で `cargo test --offline portable::tests` を実行し、Python → Go → Python の結果を比較します。
+
+## Portable checks / 軽量版の試験
+
+Run `bash tests/portable-matrix.sh /path/to/pl2pl-portable` with Python, GnuCOBOL, Perl, PHP, Rust, Elixir, Java and Go.
+
+Python、GnuCOBOL、Perl、PHP、Rust、Elixir、Java、Go を用意し、`bash tests/portable-matrix.sh /path/to/pl2pl-portable` を実行します。

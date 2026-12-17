@@ -6878,3 +6878,9 @@ Keep the current default until the trial in PORTING.md records benefits, costs a
 Distinguish syntax round trips from execution with a target compiler.
 
 構文の往復試験と変換先コンパイラでの実行試験は別々に記録します。
+
+## Portable checks / 軽量版の試験
+
+For programs without print, check successful execution and zero output bytes separately.
+
+表示のないプログラムは正常終了と出力0バイトを別々に検査します。

@@ -37,3 +37,7 @@ Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure
 For each change, read and update both READMEs, PORTING.md, POLICY.md and AGENTS.md. Test, commit, push and verify the revision on the VPS. Keep VPS uploads separate from public releases.
 
 変更ごとに日英 README、PORTING.md、POLICY.md、AGENTS.md を確認・更新します。テスト、コミット、push 後に VPS の反映先でコミットを照合します。VPS への転送と一般公開は区別します。
+
+Verify the SHA-256 hashes after uploading build artifacts to the revision-specific VPS directory.
+
+VPS のコミット別ディレクトリへ成果物を転送した後、SHA-256 を照合します。
