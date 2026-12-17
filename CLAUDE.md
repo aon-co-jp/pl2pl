@@ -127,3 +127,11 @@ Treat aruaru-llm recommendations as advisory. Flag unsupported Hook lifecycles a
 aruaru-llm の提案は判断材料とし、未対応の Hook ライフサイクルと領域が重なるコピーは手動確認の対象にします。
 
 Check [PORTING.md](PORTING.md) and [POLICY.md](POLICY.md). Keep proposals separate from measured results. / 設計案と実測結果を区別します。 [AGENTS.md](AGENTS.md)
+
+## Open choice / 未決の選択肢
+
+Compare a single approach with a hybrid and selective reuse. Explain the added maintenance cost for solo and team projects. Keep the following trial provisional. / 単独採用、併用、長所だけを取り入れる案を比較し、個人・チーム別に保守負担を示します。以下は未決の試行案です。
+
+Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure false positives on known combinations.
+
+明確な競合は規則で除外し、有効な候補を aruaru-llm で順位付けします。既知の組み合わせで誤検出を測ります。

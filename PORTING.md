@@ -6400,3 +6400,17 @@ Treat aruaru-llm recommendations as advisory. Flag unsupported Hook lifecycles a
 aruaru-llm の提案は判断材料とし、未対応の Hook ライフサイクルと領域が重なるコピーは手動確認の対象にします。
 
 [Reaxt](https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm) · [RStd](https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md)
+
+## Open choice / 未決の選択肢
+
+Rules give reproducible choices but miss unfamiliar stacks. Model suggestions broaden coverage but can vary.
+
+規則は再現性が高い一方、未知の組み合わせを見落とします。モデルの提案は範囲を広げますが結果が変動します。
+
+**Trial proposal / 試行案**
+
+Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure false positives on known combinations.
+
+明確な競合は規則で除外し、有効な候補を aruaru-llm で順位付けします。既知の組み合わせで誤検出を測ります。
+
+Record the baseline, identical input, observed difference and reversal condition. / 基準構成、共通入力、実測差、元に戻す条件を記録します。

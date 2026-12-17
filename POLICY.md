@@ -6864,3 +6864,11 @@ Use one versionless Cosmo graph with trusted operations or generated ConnectRPC.
 Prefer safe slices. Document allocation bounds, alignment, initialized length, overlap and ownership before any unsafe access.
 
 安全なスライスを優先し、unsafe 操作の前に確保範囲、整列、初期化済みの長さ、領域の重複、所有権を明記します。
+
+## Open choice / 未決の選択肢
+
+Rules give reproducible choices but miss unfamiliar stacks. Model suggestions broaden coverage but can vary.
+
+規則は再現性が高い一方、未知の組み合わせを見落とします。モデルの提案は範囲を広げますが結果が変動します。
+
+Keep the current default until the trial in PORTING.md records benefits, costs and a rollback path. / PORTING.md の試行で利点、費用、戻し方を記録するまでは現行の既定値を維持します。

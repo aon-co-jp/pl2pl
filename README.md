@@ -6967,3 +6967,9 @@ The portable calculator accepts a single integer variable. Compare printed value
 Classify the server host, rendering mode and UI dependencies before conversion. For two server frameworks targeting the same listener, report the conflict and request a single owner.
 
 [Reaxt](https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm) · [RStd](https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md)
+
+## Open choice
+
+Rules give reproducible choices but miss unfamiliar stacks. Model suggestions broaden coverage but can vary.
+
+**Trial proposal** — Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure false positives on known combinations.
