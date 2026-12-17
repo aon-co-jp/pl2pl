@@ -6388,3 +6388,15 @@ The portable calculator accepts a single integer variable. Compare printed value
 ポータブル計算例で扱える整数変数は1個です。変換前後の出力を比較し、±1000000000 が拒否されることも確認します。
 
 Record the revision, environment, expected and actual results. / 対象コミット、環境、期待値、実測値を記録します。
+
+## pl2pl — proposed migration trial / 移行試験案
+
+Classify the server host, rendering mode and UI dependencies before conversion. For two server frameworks targeting the same listener, report the conflict and request a single owner.
+
+Treat aruaru-llm recommendations as advisory. Flag unsupported Hook lifecycles and overlapping memory copies for manual review.
+
+変換前にサーバーホスト、描画方式、UI 依存を分類します。2つのサーバーフレームワークが同じ待ち受け先を使う場合は競合を報告し、担当を1つに絞ります。
+
+aruaru-llm の提案は判断材料とし、未対応の Hook ライフサイクルと領域が重なるコピーは手動確認の対象にします。
+
+[Reaxt](https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm) · [RStd](https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md)

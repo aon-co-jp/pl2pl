@@ -6961,3 +6961,9 @@ The [GitHub preview](https://github.com/aon-co-jp/pl2pl/releases/tag/portable-pr
 The portable calculator accepts a single integer variable. Compare printed values after conversion and test overflow rejection at ±1000000000.
 
 [PORTING.md](PORTING.md) · [POLICY.md](POLICY.md) · [AGENTS.md](AGENTS.md)
+
+## Design proposal
+
+Classify the server host, rendering mode and UI dependencies before conversion. For two server frameworks targeting the same listener, report the conflict and request a single owner.
+
+[Reaxt](https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm) · [RStd](https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md)
