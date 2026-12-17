@@ -41,3 +41,7 @@ For each change, read and update both READMEs, PORTING.md, POLICY.md and AGENTS.
 Verify the SHA-256 hashes after uploading build artifacts to the revision-specific VPS directory.
 
 VPS のコミット別ディレクトリへ成果物を転送した後、SHA-256 を照合します。
+
+## Linux x64 · HTTPS
+
+Fetch the public Linux download over HTTPS and verify SHA-256 after each release. / 公開後は Linux 版を HTTPS で取得して SHA-256 を確認します。
