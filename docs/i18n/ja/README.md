@@ -120,3 +120,10 @@ RFastAPI は **Mojo から使える仕様**を保ちます(Python の書き方�
 
 ## もっと知りたい方へ
 [LANGUAGES.md](../../LANGUAGES.md)(言語の一覧)/ [COMBINATIONS.md](../../COMBINATIONS.md)(組み合わせ)/ [DESIGN.md](../../DESIGN.md)(作者が書いた設計)/ [components/README.md](../../../components/README.md)(いっしょに入る部品)。
+
+
+## VPS · aruaru-db
+
+VPS では aruaru-db のみを使用します。MongoDB は接続試験用に設定し、通常は停止しています。二重書き込みは無効です。
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`

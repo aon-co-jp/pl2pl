@@ -345,7 +345,12 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         if let Some(d) = crate::db::get(&s.db) {
             put("db/schema.sql", d.schema);
             let url = if s.is_python() { d.python.1.to_string() } else { rust_url(d) };
-            put(".env.example", &format!("DATABASE_URL={url}\n"));
+            let hint = if d.name == "aruaru-db" {
+                "# aruaru-db only (pgwire). MongoDB is optional and disabled.\n"
+            } else {
+                ""
+            };
+            put(".env.example", &format!("{hint}DATABASE_URL={url}\n"));
         }
     }
     match s.frontend.as_str() {
@@ -1050,6 +1055,8 @@ mod tests {
         assert!(out.contains("(\"ab\", programs::ab::run),") && out.contains("pub mod sqldb;"));
         let dep = |backend: &str, db: &str| Stack::new(backend, None, Some(db)).unwrap().sql_driver().map(|d| d.1.split(' ').next().unwrap_or(""));
         assert_eq!((dep("rust-axum", "sqlite"), dep("go", "tidb"), dep("rpoem", "mariadb")), (Some("rusqlite"), Some("mysql"), Some("mysql")));
+        assert_eq!(dep("rpoem", "aruaru-db"), Some("postgres"));
+        assert_eq!(rust_url(crate::db::get("aruaru-db").unwrap()), "postgres://user:password@127.0.0.1:5433/app");
         assert_eq!(dep("rust-poem", "cockroachdb"), Some("postgres"));
         assert!(dep("rust-axum", "oracle").is_none() && dep("fastapi", "mysql").is_none());
     }

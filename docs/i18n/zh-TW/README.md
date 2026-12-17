@@ -109,3 +109,10 @@ RFastAPI 要維持**可從 Mojo 使用的規格**（Python 語法、Rust 實作�
 
 ## 了解更多
 [LANGUAGES.md](../../LANGUAGES.md)(語言清單) / [COMBINATIONS.md](../../COMBINATIONS.md)(組合) / [DESIGN.md](../../DESIGN.md)(設計，由擁有者撰寫) / [components/README.md](../../../components/README.md)(附帶的元件)。這些檔案為日文。
+
+
+## VPS · aruaru-db
+
+VPS 僅使用 aruaru-db。MongoDB 已設定供連線測試使用，平時維持停止狀態。雙寫功能已停用。
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`

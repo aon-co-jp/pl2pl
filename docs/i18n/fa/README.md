@@ -109,3 +109,10 @@ RFastAPI **مشخصهٔ قابل‌استفاده بودن از Mojo** را حف
 
 ## بیشتر بدانید
 [LANGUAGES.md](../../LANGUAGES.md) (فهرست زبان‌ها) / [COMBINATIONS.md](../../COMBINATIONS.md) (ترکیب‌ها) / [DESIGN.md](../../DESIGN.md) (طراحی، نوشتهٔ صاحب پروژه) / [components/README.md](../../../components/README.md) (بخش‌هایی که همراه آن هستند). این فایل‌ها ژاپنی هستند.
+
+
+## VPS · aruaru-db
+
+سرور مجازی فقط از aruaru-db استفاده می‌کند. MongoDB برای آزمایش اتصال تنظیم شده و در حالت عادی متوقف است. نوشتن هم‌زمان در دو پایگاه داده غیرفعال است.
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`

@@ -107,3 +107,10 @@ RFastAPI behält die **Vorgabe, aus Mojo nutzbar zu sein** (Python-Syntax, Rust-
 
 ## Mehr erfahren
 [LANGUAGES.md](../../LANGUAGES.md) (Liste der Sprachen) / [COMBINATIONS.md](../../COMBINATIONS.md) (Kombinationen) / [DESIGN.md](../../DESIGN.md) (der Entwurf, vom Eigentümer geschrieben) / [components/README.md](../../../components/README.md) (mitgelieferte Teile). Diese Dateien sind auf Japanisch.
+
+
+## VPS · aruaru-db
+
+Der VPS verwendet nur aruaru-db. MongoDB ist für Verbindungstests eingerichtet und im Normalbetrieb gestoppt. Es wird nicht in beide Datenbanken geschrieben.
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`

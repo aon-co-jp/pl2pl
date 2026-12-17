@@ -129,3 +129,10 @@ Names for `--db`: `mysql`, `mariadb`, `tidb`, `postgres`, `cockroachdb`, `yugaby
 
 ## Learn more
 [LANGUAGES.md](../../LANGUAGES.md) (list of languages) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinations) / [DESIGN.md](../../DESIGN.md) (the design, written by the owner) / [components/README.md](../../../components/README.md) (parts that come with it). These files are in Japanese.
+
+
+## VPS · aruaru-db
+
+The VPS uses aruaru-db alone. MongoDB is configured for connection tests and normally stays stopped. Dual writes are disabled.
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`

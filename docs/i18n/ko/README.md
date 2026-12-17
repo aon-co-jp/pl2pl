@@ -109,3 +109,10 @@ RFastAPI는 **Mojo에서 사용할 수 있는 사양**을 유지합니다(Python
 
 ## 더 알아보기
 [LANGUAGES.md](../../LANGUAGES.md)(언어 목록) / [COMBINATIONS.md](../../COMBINATIONS.md)(조합) / [DESIGN.md](../../DESIGN.md)(설계, 소유자가 작성 중) / [components/README.md](../../../components/README.md)(함께 설치되는 부품). 이 파일들은 일본어입니다.
+
+
+## VPS · aruaru-db
+
+VPS에서는 aruaru-db만 사용합니다. MongoDB는 연결 테스트용으로 설정되어 있으며 평소에는 중지됩니다. 이중 쓰기는 비활성화되어 있습니다.
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`
