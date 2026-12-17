@@ -6967,3 +6967,9 @@ The [GitHub preview](https://github.com/aon-co-jp/pl2pl/releases/tag/portable-pr
 変換前にサーバーホスト、描画方式、UI 依存を分類します。2つのサーバーフレームワークが同じ待ち受け先を使う場合は競合を報告し、担当を1つに絞ります。
 
 [Reaxt](https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm) · [RStd](https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md)
+
+## 未決の選択肢
+
+規則は再現性が高い一方、未知の組み合わせを見落とします。モデルの提案は範囲を広げますが結果が変動します。
+
+**試行案** — 明確な競合は規則で除外し、有効な候補を aruaru-llm で順位付けします。既知の組み合わせで誤検出を測ります。
