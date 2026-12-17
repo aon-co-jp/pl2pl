@@ -112,3 +112,10 @@
 
 **追記 / Update (2026-12-08, js2rust 6)**: 毎回の巡回の最初に README・CLAUDE・PORTING・POLICY を読み、終わりに4つとも日英で書く(ユーザー指示)。あわせて、毎回 VPS へ ff 反映し、お引越し可能な再開メッセージを PORTING.md 末尾へ書く。js2rust はオブジェクト(数値のみ)を `struct Obj_<変数名>` にする。*At the start of every patrol read README, CLAUDE, PORTING and POLICY, and at the end write to all four in Japanese and English (user instruction); also fast-forward the VPS and write a portable resume message at the end of PORTING.md each time. js2rust turns numeric-only objects into `struct Obj_<name>`.*
 
+## pl2pl — shared review / 共通レビュー
+
+Keep offline conversion, compiler checks and execution results separate.
+
+オフライン変換、コンパイル、実行の結果を分けて記録します。
+
+Use the checks in [AGENTS.md](AGENTS.md) for Claude, ChatGPT and Codex. / Claude、ChatGPT、Codex で同じ確認手順を使います。
