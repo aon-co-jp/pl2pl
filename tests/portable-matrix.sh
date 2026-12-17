@@ -6,7 +6,7 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 printf 'x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\nx += 8\nprint(x)\n' > seed
 printf '42\n-8\n0\n' > expected
-langs=(python cobol perl php rust elixir java)
+langs=(python cobol perl php rust elixir java go c cpp csharp fsharp vba ruby lua javascript kotlin swift dart scala)
 for src in "${langs[@]}"; do
     "$tool" python "$src" seed > input
     for dst in "${langs[@]}"; do
@@ -19,9 +19,10 @@ for src in "${langs[@]}"; do
     done
 done
 # Each canonical target is identical for all source languages.
-for dst in "${langs[@]}"; do
+for dst in python cobol perl php rust elixir java go; do
     case $dst in
         python) python3 python.code ;;
+        go) cp go.code main.go; go run main.go ;;
         cobol) cobc -free -x -o calc - < cobol.code && ./calc ;;
         perl) perl perl.code ;;
         php) php php.code ;;
@@ -32,3 +33,11 @@ for dst in "${langs[@]}"; do
     cmp expected actual
     echo "$dst OK"
 done
+
+printf 'x = 5\nx += 1\n' > quiet
+"$tool" python go quiet > quiet.go
+go run quiet.go > actual
+test ! -s actual
+"$tool" go python quiet.go > roundtrip
+cmp quiet roundtrip
+echo "Go without print OK"

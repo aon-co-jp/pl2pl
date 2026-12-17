@@ -20,9 +20,9 @@ jobs:
         with: { python-version: "3.12" }
       - name: Tools (GnuCOBOL, gcc, fastapi)
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends gnucobol gcc elixir php-cli perl default-jdk-headless
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gnucobol gcc elixir php-cli perl default-jdk-headless golang-go
           pip install fastapi httpx sqlalchemy jinja2 "opentelemetry-api!=1.46.0"
-      - name: Compare seven portable language targets
+      - name: Check 380 conversions and execute eight portable targets
         run: |
           PREFIX="$RUNNER_TEMP/portable" sh installer/build-portable.sh
           bash tests/portable-matrix.sh "$RUNNER_TEMP/portable/bin/pl2pl-portable"
