@@ -6850,3 +6850,17 @@ Device round trips verify the converter. They do not prove the generated program
 Keep offline conversion, compiler checks and execution results separate.
 
 オフライン変換、コンパイル、実行の結果を分けて記録します。
+
+## pl2pl — design review / 設計審査
+
+Treat aruaru-llm recommendations as advisory. Flag unsupported Hook lifecycles and overlapping memory copies for manual review.
+
+aruaru-llm の提案は判断材料とし、未対応の Hook ライフサイクルと領域が重なるコピーは手動確認の対象にします。
+
+Use one versionless Cosmo graph with trusted operations or generated ConnectRPC. No REST. Before subgraph or Protobuf deployment, run `wgc subgraph check` in CI. Deprecate fields and verify zero usage before removal.
+
+通信には Cosmo の単一グラフと許可済み操作または生成した ConnectRPC を使い、REST と版別経路は設けません。サブグラフや Protobuf の配備前に CI で `wgc subgraph check` を実行します。項目は非推奨化し、利用ゼロを確認してから削除します。
+
+Prefer safe slices. Document allocation bounds, alignment, initialized length, overlap and ownership before any unsafe access.
+
+安全なスライスを優先し、unsafe 操作の前に確保範囲、整列、初期化済みの長さ、領域の重複、所有権を明記します。
