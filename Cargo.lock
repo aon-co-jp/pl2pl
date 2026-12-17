@@ -479,7 +479,7 @@ dependencies = [
 [[package]]
 name = "rcss3"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RCSS#232d727da906dd14b4f920fb21cabe8eebaba290"
+source = "git+https://github.com/aon-co-jp/RCSS#1881dc60e0a9da35c279a97049505f05806403e6"
 
 [[package]]
 name = "regex"
