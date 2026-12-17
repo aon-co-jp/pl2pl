@@ -6961,3 +6961,9 @@ The [GitHub preview](https://github.com/aon-co-jp/pl2pl/releases/tag/portable-pr
 ポータブル計算例で扱える整数変数は1個です。変換前後の出力を比較し、±1000000000 が拒否されることも確認します。
 
 [PORTING.md](PORTING.md) · [POLICY.md](POLICY.md) · [AGENTS.md](AGENTS.md)
+
+## 設計案
+
+変換前にサーバーホスト、描画方式、UI 依存を分類します。2つのサーバーフレームワークが同じ待ち受け先を使う場合は競合を報告し、担当を1つに絞ります。
+
+[Reaxt](https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md) · [Rnpm](https://github.com/aon-co-jp/Rnpm) · [RStd](https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md)
