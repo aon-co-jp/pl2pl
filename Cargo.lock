@@ -471,7 +471,7 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 [[package]]
 name = "rbootstrap"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RBootStrap#edfd6d410d9890004e510061106fcf0f567c85d4"
+source = "git+https://github.com/aon-co-jp/RBootStrap#8cb538c85573d2c8627b25aa42abcb4f0e74a779"
 dependencies = [
  "rcss3",
 ]
@@ -479,7 +479,7 @@ dependencies = [
 [[package]]
 name = "rcss3"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RCSS#232d727da906dd14b4f920fb21cabe8eebaba290"
+source = "git+https://github.com/aon-co-jp/RCSS#1881dc60e0a9da35c279a97049505f05806403e6"
 
 [[package]]
 name = "regex"
