@@ -6955,3 +6955,9 @@ The static Phoenix component passed Elixir syntax parsing. The RFaRea, RPoem and
 The [GitHub preview](https://github.com/aon-co-jp/pl2pl/releases/tag/portable-preview-20261216-e58a9e0) includes the Windows x64 installer and the Linux x64 and Android ARM64 standalone tools. All three downloads matched the SHA-256 manifest. On Android 15 (API 35), 210 integer round trips, 42 static heading round trips, three aliases and three invalid input checks passed.
 
 [GitHub の試用版](https://github.com/aon-co-jp/pl2pl/releases/tag/portable-preview-20261216-e58a9e0) で Windows x64 インストーラー、Linux x64 と Android ARM64 の軽量版を公開しました。3点ともダウンロード後の SHA-256 が一致しました。Android 15（API 35）実機で整数計算210方向、静的見出し42方向、別名3件、不正入力3件が合格しました。
+
+## 互換性の確認
+
+ポータブル計算例で扱える整数変数は1個です。変換前後の出力を比較し、±1000000000 が拒否されることも確認します。
+
+[PORTING.md](PORTING.md) · [POLICY.md](POLICY.md) · [AGENTS.md](AGENTS.md)

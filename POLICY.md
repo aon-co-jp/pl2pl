@@ -6844,3 +6844,9 @@ Windows x64 版はインストール後の項目順、Python から Elixir へ�
 Device round trips verify the converter. They do not prove the generated programs run on every target.
 
 実機の往復試験は変換器を検証します。生成コードの各環境での実行は別途検証が必要です。
+
+## pl2pl — acceptance criteria / 判定基準
+
+Keep offline conversion, compiler checks and execution results separate.
+
+オフライン変換、コンパイル、実行の結果を分けて記録します。
