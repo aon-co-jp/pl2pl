@@ -31,3 +31,9 @@ Compare a single approach with a hybrid and selective reuse. Explain the added m
 Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure false positives on known combinations.
 
 明確な競合は規則で除外し、有効な候補を aruaru-llm で順位付けします。既知の組み合わせで誤検出を測ります。
+
+## Delivery / 反映手順
+
+For each change, read and update both READMEs, PORTING.md, POLICY.md and AGENTS.md. Test, commit, push and verify the revision on the VPS. Keep VPS uploads separate from public releases.
+
+変更ごとに日英 README、PORTING.md、POLICY.md、AGENTS.md を確認・更新します。テスト、コミット、push 後に VPS の反映先でコミットを照合します。VPS への転送と一般公開は区別します。

@@ -6872,3 +6872,9 @@ Rules give reproducible choices but miss unfamiliar stacks. Model suggestions br
 規則は再現性が高い一方、未知の組み合わせを見落とします。モデルの提案は範囲を広げますが結果が変動します。
 
 Keep the current default until the trial in PORTING.md records benefits, costs and a rollback path. / PORTING.md の試行で利点、費用、戻し方を記録するまでは現行の既定値を維持します。
+
+## Go output / Go 出力
+
+Distinguish syntax round trips from execution with a target compiler.
+
+構文の往復試験と変換先コンパイラでの実行試験は別々に記録します。

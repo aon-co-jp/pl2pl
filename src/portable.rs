@@ -55,7 +55,10 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
         .filter(|(_, s)| !s.is_empty())
         .collect::<Vec<_>>()
         .into_iter();
-    for expected in from[1].lines() {
+    // A calculation without output must not import fmt or leave x unused.
+    let quiet_go = from[0] == "go" && !src.lines().any(|line| line.trim() == from[6]);
+    let header = if quiet_go { "package main\nfunc main() {" } else { from[1] };
+    for expected in header.lines() {
         if lines.next().map(|(_, s)| s) != Some(expected) {
             return Err(format!("Expected: {expected}"));
         }
@@ -65,6 +68,10 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
             return Err(format!("Expected: {expected}"));
         }
     }
+    if quiet_go && lines.next_back().map(|(_, s)| s) != Some("_ = x") {
+        return Err("Expected: _ = x".into());
+    }
+    let mut printed = false;
     let mut out = Vec::new();
     if !to[1].is_empty() {
         out.push(to[1].to_string());
@@ -75,6 +82,7 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
             || format!("Line {i}: unsupported statement or out of range / 未対応の文または範囲外");
         let (op, n, next) = if let Some(x) = value {
             if line == from[6] {
+                printed = true;
                 out.push(to[6].into());
                 continue;
             }
@@ -97,6 +105,10 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
     }
     if value.is_none() {
         return Err("Missing initialization / 初期化が必要です".into());
+    }
+    if to[0] == "go" && !printed {
+        out[0] = "package main\nfunc main() {".into();
+        out.push("_ = x".into());
     }
     if !to[2].is_empty() {
         out.push(to[2].into());
@@ -184,6 +196,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn go_without_output_uses_the_variable_without_importing_fmt() {
+        let py = language("python").unwrap();
+        let go = language("go").unwrap();
+        let input = "x = 5\nx += 1\n";
+        let result = convert(py, go, input).unwrap();
+        assert_eq!(result, "package main\nfunc main() {\nx := 5\nx += 1\n_ = x\n}\n");
+        assert_eq!(convert(go, py, &result).unwrap(), input);
+    }
+
     #[test]
     fn all_pairs() {
         let src = "x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n";
