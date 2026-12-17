@@ -6884,3 +6884,7 @@ Distinguish syntax round trips from execution with a target compiler.
 For programs without print, check successful execution and zero output bytes separately.
 
 表示のないプログラムは正常終了と出力0バイトを別々に検査します。
+
+## Linux x64 · HTTPS
+
+Publish only the verified binary and checksum. Keep private build directories outside the web root. / 検証済みの実行ファイルと検査値だけを公開し、ビルド用ディレクトリは公開しません。

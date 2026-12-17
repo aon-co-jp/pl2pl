@@ -6997,3 +6997,13 @@ Go output without print omits fmt and explicitly discards the final value.
 The portable test matrix checks 380 directed conversions across 20 calculator syntaxes. It runs eight targets and also checks a silent Go program.
 
 軽量版の試験では計算例を20言語間で380方向に変換し、8言語の実行結果と表示のない Go の例を確認します。
+
+## Linux x64 · HTTPS
+
+[Linux x64 軽量版 / Portable](https://easy-web.tokyo/pl2pl/linux-x64/pl2pl-portable) · [SHA-256](https://easy-web.tokyo/pl2pl/linux-x64/SHA256SUMS.txt)
+
+両方を同じフォルダーに保存します。 / Save both files in one folder.
+
+    sha256sum -c SHA256SUMS.txt
+    chmod +x pl2pl-portable
+    printf 'x = 42\nprint(x)\n' | ./pl2pl-portable python go /dev/stdin
