@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Maven の部品を保存して使い回す(取得の失敗を減らす)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: m2-${{ runner.os }}-${{ hashFiles('pl2pl/src/templates/javaweb/pom.xml', 'src/templates/javaweb/pom.xml', 'src/db.rs', 'pl2pl/src/db.rs') }}
