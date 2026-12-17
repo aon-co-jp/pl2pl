@@ -6987,3 +6987,9 @@ The VPS uses aruaru-db alone. MongoDB is configured for connection tests and sta
 整数変数1個の計算例で、上記5言語の相互変換に対応します。Python から Rust への変換では、print 内の文字列リテラルと文字列変数の連結を保持します。
 
 The portable calculator converts a single integer variable between the five languages above. Python-to-Rust conversion preserves concatenation of a string literal and a string variable inside print.
+
+## Go output / Go 出力
+
+Go output without print omits fmt and explicitly discards the final value.
+
+表示のない Go 出力では fmt を読み込まず、最後の値を明示的に破棄します。
