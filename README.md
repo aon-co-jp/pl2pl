@@ -6975,3 +6975,15 @@ Classify the server host, rendering mode and UI dependencies before conversion. 
 Rules give reproducible choices but miss unfamiliar stacks. Model suggestions broaden coverage but can vary.
 
 **Trial proposal** — Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure false positives on known combinations.
+
+## VPS · aruaru-db
+
+VPS の通常運用では aruaru-db だけを使います。MongoDB は接続確認用に設定済みで、通常は停止しています。二重書き込みは無効です。 生成時に `--db aruaru-db` を指定します。`postgres://` は pgwire 接続を示します。
+
+The VPS uses aruaru-db alone. MongoDB is configured for connection tests and stays stopped during normal operation. Dual writes are disabled. Select `--db aruaru-db` when generating a project. The `postgres://` scheme identifies the pgwire protocol.
+
+## Portable calculator · Go, Kotlin, Swift, Dart, Scala
+
+整数変数1個の計算例で、上記5言語の相互変換に対応します。Python から Rust への変換では、print 内の文字列リテラルと文字列変数の連結を保持します。
+
+The portable calculator converts a single integer variable between the five languages above. Python-to-Rust conversion preserves concatenation of a string literal and a string variable inside print.
