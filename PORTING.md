@@ -6414,3 +6414,9 @@ Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure
 明確な競合は規則で除外し、有効な候補を aruaru-llm で順位付けします。既知の組み合わせで誤検出を測ります。
 
 Record the baseline, identical input, observed difference and reversal condition. / 基準構成、共通入力、実測差、元に戻す条件を記録します。
+
+## Go output / Go 出力
+
+Run `cargo test --offline portable::tests` and compare the Python → Go → Python result for a program without print.
+
+表示のない計算例で `cargo test --offline portable::tests` を実行し、Python → Go → Python の結果を比較します。
