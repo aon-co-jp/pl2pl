@@ -111,3 +111,10 @@ RFastAPI сохраняет **спецификацию «можно исполь
 
 ## Подробнее
 [LANGUAGES.md](../../LANGUAGES.md) (список языков) / [COMBINATIONS.md](../../COMBINATIONS.md) (сочетания) / [DESIGN.md](../../DESIGN.md) (проект, его пишет владелец) / [components/README.md](../../../components/README.md) (части, которые идут в комплекте). Эти файлы на японском.
+
+
+## VPS · aruaru-db
+
+На VPS используется только aruaru-db. MongoDB настроена для проверки подключения и обычно остановлена. Запись в обе базы отключена.
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`

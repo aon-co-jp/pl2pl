@@ -16,6 +16,11 @@ const LANGS:&[Syntax]=&[
 ["rust","fn main() {","}","let mut x: i32 = #;","x += #;","x -= #;",r#"println!("{x}");"#],
 ["java","class Main {\npublic static void main(String[] args) {","}\n}","int x = #;","x += #;","x -= #;","System.out.println(x);"],
 ["cobol",">>SOURCE FORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. CALC.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 X PIC S9(9).\n01 EDITED-X PIC -(9)9.\nPROCEDURE DIVISION.","STOP RUN.","MOVE # TO X","ADD # TO X","SUBTRACT # FROM X","MOVE X TO EDITED-X DISPLAY FUNCTION TRIM(EDITED-X)"],
+["go","package main\nimport \"fmt\"\nfunc main() {","}","x := #","x += #","x -= #","fmt.Println(x)"],
+["kotlin","fun main() {","}","var x = #","x += #","x -= #","println(x)"],
+["swift","import Foundation\n","", "var x = #","x += #","x -= #","print(x)"],
+["dart","void main() {","}","var x = #;","x += #;","x -= #;","print(x);"],
+["scala","object Main {\ndef main(args: Array[String]): Unit = {","}\n}","var x = #","x += #","x -= #","println(x)"],
 ];
 fn language(name: &str) -> Result<&'static Syntax, String> {
     let name = match name {
@@ -23,6 +28,10 @@ fn language(name: &str) -> Result<&'static Syntax, String> {
         "c#" => "csharp",
         "f#" => "fsharp",
         "excel-vba" | "access-vba" => "vba",
+        "golang" => "go",
+        "kt" => "kotlin",
+        "swift5" => "swift",
+        "scala3" => "scala",
         other => other,
     };
     LANGS.iter().find(|l| l[0] == name).ok_or_else(|| {
@@ -185,6 +194,22 @@ mod tests {
                 assert_eq!(
                     convert(b, language("python").unwrap(), &output).unwrap(),
                     src
+                );
+            }
+        }
+    }
+    #[test]
+    fn added_language_round_trips() {
+        let src = "x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n";
+        let added = ["go", "kotlin", "swift", "dart", "scala"];
+        for from in added {
+            for to in added {
+                let a = convert(language("python").unwrap(), language(from).unwrap(), src).unwrap();
+                let b = convert(language(from).unwrap(), language(to).unwrap(), &a).unwrap();
+                assert_eq!(
+                    convert(language(to).unwrap(), language("python").unwrap(), &b).unwrap(),
+                    src,
+                    "{from} -> {to}"
                 );
             }
         }

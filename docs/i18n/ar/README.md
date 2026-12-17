@@ -107,3 +107,10 @@ pl2pl ir ./project --out ./out --format openapi
 
 ## للمزيد
 [LANGUAGES.md](../../LANGUAGES.md) (قائمة اللغات) / [COMBINATIONS.md](../../COMBINATIONS.md) (التركيبات) / [DESIGN.md](../../DESIGN.md) (التصميم، يكتبه المالك) / [components/README.md](../../../components/README.md) (الأجزاء المرفقة). هذه الملفات باليابانية.
+
+
+## VPS · aruaru-db
+
+يستخدم الخادم الافتراضي aruaru-db فقط. تم إعداد MongoDB لاختبار الاتصال وتبقى متوقفة في التشغيل العادي. الكتابة المزدوجة معطلة.
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`

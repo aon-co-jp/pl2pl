@@ -108,3 +108,10 @@ O `pl2pl c2rust` agora entende arrays de tamanho fixo (`int a[8] = {...};`, `dou
 
 ## Saiba mais
 [LANGUAGES.md](../../LANGUAGES.md) (lista de linguagens) / [COMBINATIONS.md](../../COMBINATIONS.md) (combinações) / [DESIGN.md](../../DESIGN.md) (o projeto, escrito pelo proprietário) / [components/README.md](../../../components/README.md) (peças que vêm junto). Estes arquivos estão em japonês.
+
+
+## VPS · aruaru-db
+
+O VPS usa apenas o aruaru-db. O MongoDB está configurado para testes de conexão e normalmente fica parado. A gravação dupla está desativada.
+
+`--db aruaru-db` · `pgwire` · `127.0.0.1:5433`

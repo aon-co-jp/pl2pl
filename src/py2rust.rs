@@ -1171,6 +1171,11 @@ impl {} {{
                     }
                     f.push(fs);
                 } else
+                if (x.starts_with('"') || x.starts_with('\'')) && split_plus(&x).len() > 1 && !is_str_op(&x, &vars) {
+                    // "x=" + x は文字列の連結。
+                    f.push("{}".into());
+                    a.push(conv_str(&x, &vars));
+                } else
                 if (x.starts_with('"') || x.starts_with('\'')) && !is_str_op(&x, &vars) {
                     f.push(x[1..x.len() - 1].replace('{', "{{").replace('}', "}}"));
                 } else if is_float(&x, &vars, &fns) {
@@ -1689,5 +1694,14 @@ mod super_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("xs.insert((1) as usize, 9);") && s.contains("xs.remove((0) as usize)") && s.contains("xs.reverse();") && s.contains("xs.sort();") && s.contains("xs.contains(&9)"), "{s}");
+    }
+
+    #[test]
+    fn print_literal_plus_variable() {
+        let mut report = Vec::new();
+        let files = convert("x = 'ok'\nprint('x=' + x)\n", "concat.py", &mut report);
+        let rust = &files[0].1;
+        assert!(report.is_empty(), "{report:?}");
+        assert!(rust.contains("\"x=\".to_string() + &x"), "{rust}");
     }
 }
