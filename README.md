@@ -6993,3 +6993,9 @@ The portable calculator converts a single integer variable between the five lang
 Go output without print omits fmt and explicitly discards the final value.
 
 表示のない Go 出力では fmt を読み込まず、最後の値を明示的に破棄します。
+
+## Portable checks / 軽量版の試験
+
+The portable test matrix checks 380 directed conversions across 20 calculator syntaxes. It runs eight targets and also checks a silent Go program.
+
+軽量版の試験では計算例を20言語間で380方向に変換し、8言語の実行結果と表示のない Go の例を確認します。
