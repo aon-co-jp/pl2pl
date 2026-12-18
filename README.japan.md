@@ -7007,3 +7007,9 @@ The portable test matrix checks 380 directed conversions across 20 calculator sy
     sha256sum -c SHA256SUMS.txt
     chmod +x pl2pl-portable
     printf 'x = 42\nprint(x)\n' | ./pl2pl-portable python go /dev/stdin
+
+## 2026-12-18 / 公開 Linux バイナリの検証
+
+取得した Linux x64 実行ファイルは 4,546,272 バイトでした。SHA-256 は公開されている `SHA256SUMS.txt` と一致しました: `a4c174c95e6936f4362890c530fe7ade919e43e49fb1c3c3e8195187b27a0f88`。
+
+`bash tests/portable-matrix.sh /path/to/pl2pl-portable` は Python、GnuCOBOL、Perl、PHP、Rust、Elixir、Java、Go で合格し、表示のない Go プログラムも合格しました。WSL Ubuntu 24.04 で取得した公開バイナリを直接試験しました。
