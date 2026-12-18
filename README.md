@@ -7007,3 +7007,9 @@ The portable test matrix checks 380 directed conversions across 20 calculator sy
     sha256sum -c SHA256SUMS.txt
     chmod +x pl2pl-portable
     printf 'x = 42\nprint(x)\n' | ./pl2pl-portable python go /dev/stdin
+
+## 2026-12-18 / Public Linux binary verification
+
+The downloaded Linux x64 executable was 4,546,272 bytes. Its SHA-256 matched the public `SHA256SUMS.txt`: `a4c174c95e6936f4362890c530fe7ade919e43e49fb1c3c3e8195187b27a0f88`.
+
+`bash tests/portable-matrix.sh /path/to/pl2pl-portable` passed with Python, GnuCOBOL, Perl, PHP, Rust, Elixir, Java and Go, including the Go program with no print. The matrix ran against the downloaded public binary under WSL Ubuntu 24.04.
