@@ -45,3 +45,9 @@ VPS のコミット別ディレクトリへ成果物を転送した後、SHA-256
 ## Linux x64 · HTTPS
 
 Fetch the public Linux download over HTTPS and verify SHA-256 after each release. / 公開後は Linux 版を HTTPS で取得して SHA-256 を確認します。
+
+## Resume checkpoint / 再開時の確認
+
+2026-12-18: The public Linux x64 binary matched the published SHA-256 and passed `bash tests/portable-matrix.sh /path/to/pl2pl-portable` under WSL Ubuntu 24.04. All eight targets and silent Go passed. Repeat this against each newly published binary.
+
+2026-12-18: 公開 Linux x64 バイナリは公開 SHA-256 と一致し、WSL Ubuntu 24.04 で `bash tests/portable-matrix.sh /path/to/pl2pl-portable` に合格しました。8言語の対象と無出力 Go がすべて合格しました。新しいバイナリを公開するたびに同じ確認を行ってください。

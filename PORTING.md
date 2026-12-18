@@ -6432,3 +6432,9 @@ Python、GnuCOBOL、Perl、PHP、Rust、Elixir、Java、Go を用意し、`bash 
 Linux x64 · 27cda0a · SHA-256 `a4c174c95e6936f4362890c530fe7ade919e43e49fb1c3c3e8195187b27a0f88`
 
 Compare the downloaded executable against the tested build. / 公開ファイルを検証済みバイナリと照合します。
+
+## 2026-12-18 / Public binary check
+
+Download the public binary and `SHA256SUMS.txt` over HTTPS. The binary was 4,546,272 bytes and matched SHA-256 `a4c174c95e6936f4362890c530fe7ade919e43e49fb1c3c3e8195187b27a0f88`.
+
+Run `bash tests/portable-matrix.sh /path/to/pl2pl-portable` against the downloaded file. Under WSL Ubuntu 24.04, Python, GnuCOBOL, Perl, PHP, Rust, Elixir, Java, Go and Go without print all passed.
