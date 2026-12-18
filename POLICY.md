@@ -6888,3 +6888,9 @@ For programs without print, check successful execution and zero output bytes sep
 ## Linux x64 · HTTPS
 
 Publish only the verified binary and checksum. Keep private build directories outside the web root. / 検証済みの実行ファイルと検査値だけを公開し、ビルド用ディレクトリは公開しません。
+
+## Public binary verification / 公開バイナリの検証
+
+After each release, verify the HTTPS checksum and run the portable matrix against the downloaded binary itself. A matching checksum alone does not establish that the public executable works. Record the environment and all target results.
+
+各リリース後、HTTPS で取得したチェックサムを照合し、公開バイナリそのものに軽量版マトリクスを実行します。チェックサム一致だけでは実行可能性を証明できません。環境と全対象の結果を記録します。
