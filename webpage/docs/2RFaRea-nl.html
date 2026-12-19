@@ -16,7 +16,7 @@ nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;b
 nav a:hover,.langs a:hover{border-color:var(--link)}
 a[aria-current]{background:#125ca3;color:white}
 h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
-h2{font-size:1.25rem;margin:0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
 pre{overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
@@ -52,8 +52,14 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <a href="RMojo-Memory-nl.html">RMojo-Memory</a>
 <a href="2RFaRea-nl.html" aria-current="page">2RFaRea</a></nav>
 <h1><bdi>2RFaRea</bdi> · Bufferbewerkingen omzetten</h1>
-<nav dir="ltr"><a href="#README">README</a> <a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a> <a href="#POLICY">POLICY</a></nav>
-<article id="README"><h2 dir="ltr">README</h2>
+<nav><a href="#usage">Gebruikershandleiding</a><a href="#development">Ontwikkelaarshandleiding</a></nav>
+<section id="usage">
+<h2>01 · Gebruikershandleiding</h2>
+<p>Voer de opdrachten uit in de hoofdmap van de repository en controleer de uitvoer.</p>
+<a href="https://github.com/aon-co-jp/2RFaRea">GitHub · 2RFaRea</a>
+<pre dir="ltr" tabindex="0"><code>printf '305419896\n' | cargo run --locked --quiet -- --reverse --format u32le | od -An -tx1
+# → 78 56 34 12</code></pre>
+<article id="README"><h3 dir="ltr">README</h3>
 <p>pl2pl vertaalt ondersteunde geheugenbewerkingen. RMojo gebruikt de ingebouwde module rmem. Andere talen roepen de C-ABI van RMojo-Memory aan met gehele getallen als handles.</p>
 <p>2RFaRea leest vier bytes en genereert Rust-code die de waarde met RFaRea weergeeft.</p><div class="label" dir="ltr">RFaRea · memory</div><pre dir="ltr" tabindex="0"><code>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
 
@@ -69,11 +75,15 @@ fn main() -&gt; Result&lt;(), MemoryError&gt; {
     println!("{direct}");
     Ok(())
 }</code></pre><footer><a href="#top">↑ Nederlands</a><a dir="ltr" href="https://github.com/aon-co-jp/2RFaRea/blob/main/docs/memory/nl/README.md">GitHub · README.md ↗</a></footer></article>
-<article id="PORTING"><h2 dir="ltr">PORTING</h2>
+</section>
+<section id="development">
+<h2>02 · Ontwikkelaarshandleiding</h2>
+<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a> <a href="#POLICY">POLICY</a></nav>
+<article id="PORTING"><h3 dir="ltr">PORTING</h3>
 <p>Gebruik memmove als de bereiken elkaar overlappen. Vergelijk de bytes en de uitgelezen waarde vóór en na de migratie.</p><div class="label" dir="ltr">2RFaRea</div><pre dir="ltr" tabindex="0"><code>78 56 34 12 → u32le → 305419896
 80 00 00 01 → i16be → -32768, 1
 -32768, 1 → --reverse --batch --format i16be → 80 00 00 01</code></pre><footer><a href="#top">↑ Nederlands</a><a dir="ltr" href="https://github.com/aon-co-jp/2RFaRea/blob/main/docs/memory/nl/PORTING.md">GitHub · PORTING.md ↗</a></footer></article>
-<article id="AGENTS"><h2 dir="ltr">AGENTS</h2>
+<article id="AGENTS"><h3 dir="ltr">AGENTS</h3>
 <p>Test leesbewerkingen buiten de buffer en overlappende bereiken. Leg de resultaten van conversie, compilatie en uitvoering afzonderlijk vast.</p><div class="label" dir="ltr">Rust</div><pre dir="ltr" tabindex="0"><code># pl2pl
 cargo test --locked --bin pl2pl
 # RFaRea
@@ -82,8 +92,9 @@ cargo test --locked --lib --no-default-features --features memory
 cargo test --locked
 # 2RFaRea
 cargo test --locked</code></pre><footer><a href="#top">↑ Nederlands</a><a dir="ltr" href="https://github.com/aon-co-jp/2RFaRea/blob/main/docs/memory/nl/AGENTS.md">GitHub · AGENTS.md ↗</a></footer></article>
-<article id="POLICY"><h2 dir="ltr">POLICY</h2>
+<article id="POLICY"><h3 dir="ltr">POLICY</h3>
 <p>Geef geen ruwe pointers door via de ABI. Weiger de conversie als de grenzen onbekend zijn. Test de officiële Mojo-implementatie en RMojo afzonderlijk.</p><div class="label" dir="ltr">RMojo-Memory</div><pre dir="ltr" tabindex="0"><code>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
 rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
 rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</code></pre><footer><a href="#top">↑ Nederlands</a><a dir="ltr" href="https://github.com/aon-co-jp/2RFaRea/blob/main/docs/memory/nl/POLICY.md">GitHub · POLICY.md ↗</a></footer></article>
+</section>
 </body></html>

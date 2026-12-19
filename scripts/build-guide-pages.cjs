@@ -28,6 +28,129 @@ const langs = {
   "sv": "Svenska"
 };
 
+const labels = {
+  "ja": [
+    "操作説明編",
+    "開発編",
+    "リポジトリのルートで実行し、出力を確認してください。"
+  ],
+  "en": [
+    "User guide",
+    "Developer guide",
+    "Run these commands from the repository root and check the output."
+  ],
+  "ar": [
+    "دليل الاستخدام",
+    "دليل التطوير",
+    "نفّذ الأوامر من المجلد الرئيسي للمستودع وتحقق من الناتج."
+  ],
+  "fa": [
+    "راهنمای کاربر",
+    "راهنمای توسعه",
+    "دستورها را در پوشهٔ اصلی مخزن اجرا و خروجی را بررسی کنید."
+  ],
+  "uk": [
+    "Посібник користувача",
+    "Посібник розробника",
+    "Виконайте команди в кореневій теці репозиторію й перевірте результат."
+  ],
+  "es": [
+    "Guía de uso",
+    "Guía de desarrollo",
+    "Ejecuta los comandos desde la raíz del repositorio y comprueba el resultado."
+  ],
+  "fr": [
+    "Guide d’utilisation",
+    "Guide de développement",
+    "Exécutez les commandes à la racine du dépôt et vérifiez le résultat."
+  ],
+  "de": [
+    "Bedienungsanleitung",
+    "Entwicklerhandbuch",
+    "Führen Sie die Befehle im Stammverzeichnis des Repositorys aus und prüfen Sie die Ausgabe."
+  ],
+  "pt": [
+    "Guia de uso",
+    "Guia de desenvolvimento",
+    "Execute os comandos na raiz do repositório e confira a saída."
+  ],
+  "it": [
+    "Guida all’uso",
+    "Guida allo sviluppo",
+    "Esegui i comandi nella cartella principale del repository e controlla il risultato."
+  ],
+  "zh-CN": [
+    "使用指南",
+    "开发指南",
+    "在仓库根目录执行命令并检查输出。"
+  ],
+  "zh-TW": [
+    "操作指南",
+    "開發指南",
+    "請在儲存庫根目錄執行指令並檢查輸出。"
+  ],
+  "ko": [
+    "사용 설명서",
+    "개발자 안내서",
+    "저장소 최상위 디렉터리에서 명령을 실행하고 출력을 확인하세요."
+  ],
+  "ru": [
+    "Руководство пользователя",
+    "Руководство разработчика",
+    "Выполните команды в корневом каталоге репозитория и проверьте результат."
+  ],
+  "hi": [
+    "उपयोगकर्ता मार्गदर्शिका",
+    "डेवलपर मार्गदर्शिका",
+    "रिपॉज़िटरी की मूल डायरेक्टरी में कमांड चलाएँ और आउटपुट जाँचें।"
+  ],
+  "id": [
+    "Panduan pengguna",
+    "Panduan pengembang",
+    "Jalankan perintah dari direktori utama repositori dan periksa hasilnya."
+  ],
+  "vi": [
+    "Hướng dẫn sử dụng",
+    "Hướng dẫn phát triển",
+    "Chạy các lệnh trong thư mục gốc của kho mã và kiểm tra kết quả."
+  ],
+  "th": [
+    "คู่มือการใช้งาน",
+    "คู่มือนักพัฒนา",
+    "เรียกใช้คำสั่งในไดเรกทอรีรากของคลังโค้ดแล้วตรวจสอบผลลัพธ์"
+  ],
+  "tr": [
+    "Kullanım kılavuzu",
+    "Geliştirici kılavuzu",
+    "Komutları deponun kök dizininde çalıştırıp çıktıyı kontrol edin."
+  ],
+  "pl": [
+    "Instrukcja obsługi",
+    "Poradnik programisty",
+    "Uruchom polecenia w katalogu głównym repozytorium i sprawdź wynik."
+  ],
+  "nl": [
+    "Gebruikershandleiding",
+    "Ontwikkelaarshandleiding",
+    "Voer de opdrachten uit in de hoofdmap van de repository en controleer de uitvoer."
+  ],
+  "bn": [
+    "ব্যবহার নির্দেশিকা",
+    "ডেভেলপার নির্দেশিকা",
+    "রিপোজিটরির মূল ডিরেক্টরিতে কমান্ড চালিয়ে ফলাফল যাচাই করুন।"
+  ],
+  "sv": [
+    "Användarhandbok",
+    "Utvecklarhandbok",
+    "Kör kommandona i kodförrådets rotkatalog och kontrollera resultatet."
+  ]
+};
+const demos = [
+  "cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo > sample.rs\nrustc --edition 2021 sample.rs -o sample\n./sample\n# → 90, -1, 120, 305419896",
+  "cargo run --locked --no-default-features --features memory --example memory\n# → 305419896",
+  "cargo build --release --locked\npython3 - <<'PY'\nimport rmem\nwith rmem.buffer(4) as h:\n    rmem.write_u32_le(h, 0, 305419896)\n    print(rmem.read_u32_le(h, 0))\nPY\n# → 305419896",
+  "printf '305419896\\n' | cargo run --locked --quiet -- --reverse --format u32le | od -An -tx1\n# → 78 56 34 12"
+];
 const repos = ['pl2pl','RFaRea','RMojo-Memory','2RFaRea'];
 const roots = ['.', ...process.argv.slice(2)];
 if (roots.length !== 4) throw Error('Expected paths to RFaRea RMojo-Memory 2RFaRea');
@@ -54,7 +177,7 @@ nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;b
 nav a:hover,.langs a:hover{border-color:var(--link)}
 a[aria-current]{background:#125ca3;color:white}
 h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
-h2{font-size:1.25rem;margin:0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
 pre{overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
@@ -76,13 +199,14 @@ for (const [id,name] of Object.entries(langs)) {
       const paragraphs=blocks[0].trim().split('\n\n');
       const label=paragraphs.pop();
       const code=blocks[1].slice(blocks[1].indexOf('\n')+1).trimEnd();
-      return '<article id="'+type+'"><h2 dir="ltr">'+type+'</h2>\n'+
+      return '<article id="'+type+'"><h3 dir="ltr">'+type+'</h3>\n'+
         paragraphs.map(x=>'<p>'+esc(x)+'</p>').join('\n')+
         '<div class="label" dir="ltr">'+esc(label)+'</div><pre dir="ltr" tabindex="0"><code>'+esc(code)+'</code></pre>'+
         '<footer><a href="#top">↑ '+esc(name)+'</a><a dir="ltr" href="https://github.com/aon-co-jp/'+repo+'/blob/main/'+src+'">GitHub · '+type+'.md ↗</a></footer></article>';
     });
     const projects=repos.map(r=>'<a href="'+file(id,r)+'"'+(repo===r?' aria-current="page"':'')+'>'+r+'</a>').join('\n');
-    const tabs=types.map(t=>'<a href="#'+t+'">'+t+'</a>').join(' ');
+    const [user,dev,instruction]=labels[id];
+    const tabs=types.slice(1).map(t=>'<a href="#'+t+'">'+t+'</a>').join(' ');
     out.set('webpage/docs/'+file(id,repo),`<!doctype html>
 <html lang="${id}" dir="${['ar','fa'].includes(id)?'rtl':'ltr'}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -93,8 +217,19 @@ for (const [id,name] of Object.entries(langs)) {
 <details><summary>🌐 ${name} · 23</summary><div class="langs">${languages(repo,id)}</div></details>
 <nav dir="ltr">${projects}</nav>
 <h1><bdi>${repo}</bdi> · ${title}</h1>
+<nav><a href="#usage">${user}</a><a href="#development">${dev}</a></nav>
+<section id="usage">
+<h2>01 · ${user}</h2>
+<p>${instruction}</p>
+<a href="https://github.com/aon-co-jp/${repo}">GitHub · ${repo}</a>
+<pre dir="ltr" tabindex="0"><code>${esc(demos[i])}</code></pre>
+${articles[0]}
+</section>
+<section id="development">
+<h2>02 · ${dev}</h2>
 <nav dir="ltr">${tabs}</nav>
-${articles.join('\n')}
+${articles.slice(1).join('\n')}
+</section>
 </body></html>\n`);
   }
 }
@@ -103,9 +238,9 @@ const panel=`<!-- guides:start -->
 <section class="card" id="guides">
 <h2 style="margin-top:0">23言語の相互変換ガイド / Guides in 23 languages</h2>
 <p>pl2pl · RFaRea · RMojo-Memory · 2RFaRea</p>
-<nav style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px">
-${languages('pl2pl',null,'/pl2pl/docs/')}
-</nav>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px 24px">
+${Object.entries(langs).map(([id,name])=>'<div lang="'+id+'" dir="'+(['ar','fa'].includes(id)?'rtl':'ltr')+'" style="border-top:1px solid var(--line);padding-top:6px"><strong>'+name+'</strong><br><a hreflang="'+id+'" href="/pl2pl/docs/'+id+'.html#usage">'+labels[id][0]+'</a> · <a hreflang="'+id+'" href="/pl2pl/docs/'+id+'.html#development">'+labels[id][1]+'</a></div>').join('\n')}
+</div>
 <small class="sub">AI 翻訳・母語話者による校閲前 / AI translations awaiting native review</small>
 </section>
 <!-- guides:end -->`;
