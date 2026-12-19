@@ -72,3 +72,13 @@ Gleam + Wisp and TypeScript + NestJS are research candidates only. Node.js is a 
 ## Title binding / 見出し変換
 
 See [rendering evidence](RENDER.md). A template test does not establish application compatibility. / 試験対象は見出しで、アプリ全体の互換性は未検証です。
+
+## Java/PHP/Python hosts embedding Go or Rust / Go・Rustを呼ぶJava/PHP/Pythonアプリ
+
+Convert the host wrapper separately from its native dependency. Keep the existing ABI or service call, then test the wrapper in the target runtime. Suitable routes include PHP→Go through a documented extension/shared-library bridge, PHP→Rust through ext-php-rs or C ABI FFI, Python→Rust through PyO3 or C ABI, Java→Rust through JNI/JNA, and isolated services through ConnectRPC/gRPC. These are integration routes, not proof that arbitrary source projects can be converted automatically. / ホスト側ラッパーとネイティブ依存を分けて変換します。既存ABIまたはサービス呼び出しを維持し、変換先ランタイムでラッパーを試験します。例: PHP→Go拡張/共有ライブラリ、PHP→Rust ext-php-rs/C ABI FFI、Python→Rust PyO3/C ABI、Java→Rust JNI/JNA、分離サービス間のConnectRPC/gRPC。これは連携経路であり、任意のソースプロジェクトを自動変換できる証明ではありません。
+
+## Framework layer / フレームワーク層
+
+Choose Django, FastAPI, RFastAPI, Axum, Poem, RPoem or RPoRea as the primary server for each service. RFaRea belongs to the GraphQL client/composition layer; Reaxt is a frontend layer; Node.js is a runtime and NestJS is a server framework. Do not compose multiple server frameworks into one service by default. / サービスごとにDjango、FastAPI、RFastAPI、Axum、Poem、RPoem、RPoReaから主サーバーを選びます。RFaReaはGraphQLクライアント/合成層、Reaxtはフロントエンド層です。Node.jsはランタイム、NestJSはサーバーフレームワークです。通常、一つのサービスに複数サーバーを重ねません。
+
+See [interop routes, status and evidence](INTEROP-STACKS.md). / [連携経路・状態・検証根拠](INTEROP-STACKS.md)を参照してください。

@@ -1,4 +1,9 @@
 //! Strict line-oriented calculator subset. Reject unknown statements atomically.
+#[path = "memport.rs"]
+mod memport;
+#[path = "memffi.rs"]
+mod memffi;
+
 type Syntax = [&'static str; 7];
 const LANGS:&[Syntax]=&[
 ["c","#include <stdio.h>\nint main(void) {","return 0;\n}","int x = #;","x += #;","x -= #;",r#"printf("%d\n", x);"#],
@@ -244,7 +249,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Err("pl2pl portable <from> <to> <file>".into());
     };
     let src = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let output = if title_template(from).is_some() || title_template(to).is_some() || VIEWS.iter().any(|(k, _)| k == from || k == to) {
+    let output = if memffi::handles(from) || memffi::handles(to) {
+        memffi::convert(from, to, &src)?
+    } else if memport::handles(from) || memport::handles(to) {
+        memport::convert(from, to, &src)?
+    } else if title_template(from).is_some() || title_template(to).is_some() || VIEWS.iter().any(|(k, _)| k == from || k == to) {
         view(from, to, &src)?
     } else {
         convert(language(from)?, language(to)?, &src)?
