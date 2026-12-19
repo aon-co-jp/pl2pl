@@ -1,6 +1,61 @@
-<!doctype html><html lang="bn" dir="ltr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>বাফার অপারেশন রূপান্তর</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;font:17px/1.65 system-ui;color:#173047}pre{direction:ltr;text-align:left;background:#eef4fa;padding:1rem;overflow:auto}a{color:#14599c}</style><a href="index.html">← pl2pl</a><h1>বাফার অপারেশন রূপান্তর</h1><a href="https://github.com/aon-co-jp/pl2pl/tree/main/docs/memory/bn">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea/tree/main/docs/memory/bn">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory/tree/main/docs/memory/bn">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea/tree/main/docs/memory/bn">2RFaRea</a><h2>README</h2><p>pl2pl সমর্থিত মেমরি অপারেশনগুলো রূপান্তর করে। RMojo নিজস্ব rmem মডিউল ব্যবহার করে। অন্য ভাষাগুলো পূর্ণসংখ্যার হ্যান্ডেল দিয়ে RMojo-Memory-এর C ABI কল করে।
-
-2RFaRea চার বাইট পড়ে এমন Rust কোড তৈরি করে যা RFaRea দিয়ে মানটি দেখায়।</p><pre>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+<!doctype html>
+<html lang="bn" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pl2pl · বাফার অপারেশন রূপান্তর · বাংলা</title>
+<style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+h2{font-size:1.25rem;margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+</style></head>
+<body id="top">
+<header><a href="../" dir="ltr">pl2pl</a><a href="index.html">Docs / 文書</a></header>
+<details><summary>🌐 বাংলা · 23</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="ja.html">日本語</a>
+<a dir="auto" lang="en" hreflang="en" href="en.html">English</a>
+<a dir="auto" lang="ar" hreflang="ar" href="ar.html">العربية</a>
+<a dir="auto" lang="fa" hreflang="fa" href="fa.html">فارسی</a>
+<a dir="auto" lang="uk" hreflang="uk" href="uk.html">Українська</a>
+<a dir="auto" lang="es" hreflang="es" href="es.html">Español</a>
+<a dir="auto" lang="fr" hreflang="fr" href="fr.html">Français</a>
+<a dir="auto" lang="de" hreflang="de" href="de.html">Deutsch</a>
+<a dir="auto" lang="pt" hreflang="pt" href="pt.html">Português</a>
+<a dir="auto" lang="it" hreflang="it" href="it.html">Italiano</a>
+<a dir="auto" lang="zh-CN" hreflang="zh-CN" href="zh-CN.html">简体中文</a>
+<a dir="auto" lang="zh-TW" hreflang="zh-TW" href="zh-TW.html">繁體中文</a>
+<a dir="auto" lang="ko" hreflang="ko" href="ko.html">한국어</a>
+<a dir="auto" lang="ru" hreflang="ru" href="ru.html">Русский</a>
+<a dir="auto" lang="hi" hreflang="hi" href="hi.html">हिन्दी</a>
+<a dir="auto" lang="id" hreflang="id" href="id.html">Bahasa Indonesia</a>
+<a dir="auto" lang="vi" hreflang="vi" href="vi.html">Tiếng Việt</a>
+<a dir="auto" lang="th" hreflang="th" href="th.html">ไทย</a>
+<a dir="auto" lang="tr" hreflang="tr" href="tr.html">Türkçe</a>
+<a dir="auto" lang="pl" hreflang="pl" href="pl.html">Polski</a>
+<a dir="auto" lang="nl" hreflang="nl" href="nl.html">Nederlands</a>
+<a dir="auto" lang="bn" hreflang="bn" href="bn.html" aria-current="page">বাংলা</a>
+<a dir="auto" lang="sv" hreflang="sv" href="sv.html">Svenska</a></div></details>
+<nav dir="ltr"><a href="bn.html" aria-current="page">pl2pl</a>
+<a href="RFaRea-bn.html">RFaRea</a>
+<a href="RMojo-Memory-bn.html">RMojo-Memory</a>
+<a href="2RFaRea-bn.html">2RFaRea</a></nav>
+<h1><bdi>pl2pl</bdi> · বাফার অপারেশন রূপান্তর</h1>
+<nav dir="ltr"><a href="#README">README</a> <a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a> <a href="#POLICY">POLICY</a></nav>
+<article id="README"><h2 dir="ltr">README</h2>
+<p>pl2pl সমর্থিত মেমরি অপারেশনগুলো রূপান্তর করে। RMojo নিজস্ব rmem মডিউল ব্যবহার করে। অন্য ভাষাগুলো পূর্ণসংখ্যার হ্যান্ডেল দিয়ে RMojo-Memory-এর C ABI কল করে।</p>
+<p>2RFaRea চার বাইট পড়ে এমন Rust কোড তৈরি করে যা RFaRea দিয়ে মানটি দেখায়।</p><div class="label" dir="ltr">RFaRea · memory</div><pre dir="ltr" tabindex="0"><code>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
 
 fn main() -&gt; Result&lt;(), MemoryError&gt; {
     let mut data = [0_u8; 5];
@@ -13,16 +68,22 @@ fn main() -&gt; Result&lt;(), MemoryError&gt; {
     assert_eq!(direct, managed);
     println!("{direct}");
     Ok(())
-}
-</pre><h2>PORTING</h2><p>দুটি অঞ্চলের কোনো অংশ অভিন্ন হলে memmove ব্যবহার করুন। স্থানান্তরের আগে ও পরে বাইটগুলো এবং পড়া মানটি তুলনা করুন।</p><pre>78 56 34 12 → u32le → 305419896
+}</code></pre><footer><a href="#top">↑ বাংলা</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/bn/README.md">GitHub · README.md ↗</a></footer></article>
+<article id="PORTING"><h2 dir="ltr">PORTING</h2>
+<p>দুটি অঞ্চলের কোনো অংশ অভিন্ন হলে memmove ব্যবহার করুন। স্থানান্তরের আগে ও পরে বাইটগুলো এবং পড়া মানটি তুলনা করুন।</p><div class="label" dir="ltr">2RFaRea</div><pre dir="ltr" tabindex="0"><code>78 56 34 12 → u32le → 305419896
 80 00 00 01 → i16be → -32768, 1
--32768, 1 → --reverse --batch --format i16be → 80 00 00 01</pre><h2>AGENTS</h2><p>সীমার বাইরে পড়া এবং আংশিকভাবে মিলে যাওয়া অঞ্চল পরীক্ষা করুন। রূপান্তর, কম্পাইল ও চালানোর ফল আলাদাভাবে লিখুন।</p><pre># pl2pl
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01</code></pre><footer><a href="#top">↑ বাংলা</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/bn/PORTING.md">GitHub · PORTING.md ↗</a></footer></article>
+<article id="AGENTS"><h2 dir="ltr">AGENTS</h2>
+<p>সীমার বাইরে পড়া এবং আংশিকভাবে মিলে যাওয়া অঞ্চল পরীক্ষা করুন। রূপান্তর, কম্পাইল ও চালানোর ফল আলাদাভাবে লিখুন।</p><div class="label" dir="ltr">Rust</div><pre dir="ltr" tabindex="0"><code># pl2pl
 cargo test --locked --bin pl2pl
 # RFaRea
 cargo test --locked --lib --no-default-features --features memory
 # RMojo-Memory
 cargo test --locked
 # 2RFaRea
-cargo test --locked</pre><h2>POLICY</h2><p>ABI দিয়ে সরাসরি পয়েন্টার পাঠাবেন না। সীমা নির্ধারণ করা না গেলে রূপান্তর বাতিল করুন। আনুষ্ঠানিক Mojo সংস্করণ ও RMojo আলাদাভাবে পরীক্ষা করুন।</p><pre>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+cargo test --locked</code></pre><footer><a href="#top">↑ বাংলা</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/bn/AGENTS.md">GitHub · AGENTS.md ↗</a></footer></article>
+<article id="POLICY"><h2 dir="ltr">POLICY</h2>
+<p>ABI দিয়ে সরাসরি পয়েন্টার পাঠাবেন না। সীমা নির্ধারণ করা না গেলে রূপান্তর বাতিল করুন। আনুষ্ঠানিক Mojo সংস্করণ ও RMojo আলাদাভাবে পরীক্ষা করুন।</p><div class="label" dir="ltr">RMojo-Memory</div><pre dir="ltr" tabindex="0"><code>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
 rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
-rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</pre></html>
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</code></pre><footer><a href="#top">↑ বাংলা</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/bn/POLICY.md">GitHub · POLICY.md ↗</a></footer></article>
+</body></html>

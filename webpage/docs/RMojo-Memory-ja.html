@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RMojo-Memory · バッファの変換 · 日本語</title>
+<style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+h2{font-size:1.25rem;margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+</style></head>
+<body id="top">
+<header><a href="../" dir="ltr">pl2pl</a><a href="index.html">Docs / 文書</a></header>
+<details><summary>🌐 日本語 · 23</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="RMojo-Memory-ja.html" aria-current="page">日本語</a>
+<a dir="auto" lang="en" hreflang="en" href="RMojo-Memory-en.html">English</a>
+<a dir="auto" lang="ar" hreflang="ar" href="RMojo-Memory-ar.html">العربية</a>
+<a dir="auto" lang="fa" hreflang="fa" href="RMojo-Memory-fa.html">فارسی</a>
+<a dir="auto" lang="uk" hreflang="uk" href="RMojo-Memory-uk.html">Українська</a>
+<a dir="auto" lang="es" hreflang="es" href="RMojo-Memory-es.html">Español</a>
+<a dir="auto" lang="fr" hreflang="fr" href="RMojo-Memory-fr.html">Français</a>
+<a dir="auto" lang="de" hreflang="de" href="RMojo-Memory-de.html">Deutsch</a>
+<a dir="auto" lang="pt" hreflang="pt" href="RMojo-Memory-pt.html">Português</a>
+<a dir="auto" lang="it" hreflang="it" href="RMojo-Memory-it.html">Italiano</a>
+<a dir="auto" lang="zh-CN" hreflang="zh-CN" href="RMojo-Memory-zh-CN.html">简体中文</a>
+<a dir="auto" lang="zh-TW" hreflang="zh-TW" href="RMojo-Memory-zh-TW.html">繁體中文</a>
+<a dir="auto" lang="ko" hreflang="ko" href="RMojo-Memory-ko.html">한국어</a>
+<a dir="auto" lang="ru" hreflang="ru" href="RMojo-Memory-ru.html">Русский</a>
+<a dir="auto" lang="hi" hreflang="hi" href="RMojo-Memory-hi.html">हिन्दी</a>
+<a dir="auto" lang="id" hreflang="id" href="RMojo-Memory-id.html">Bahasa Indonesia</a>
+<a dir="auto" lang="vi" hreflang="vi" href="RMojo-Memory-vi.html">Tiếng Việt</a>
+<a dir="auto" lang="th" hreflang="th" href="RMojo-Memory-th.html">ไทย</a>
+<a dir="auto" lang="tr" hreflang="tr" href="RMojo-Memory-tr.html">Türkçe</a>
+<a dir="auto" lang="pl" hreflang="pl" href="RMojo-Memory-pl.html">Polski</a>
+<a dir="auto" lang="nl" hreflang="nl" href="RMojo-Memory-nl.html">Nederlands</a>
+<a dir="auto" lang="bn" hreflang="bn" href="RMojo-Memory-bn.html">বাংলা</a>
+<a dir="auto" lang="sv" hreflang="sv" href="RMojo-Memory-sv.html">Svenska</a></div></details>
+<nav dir="ltr"><a href="ja.html">pl2pl</a>
+<a href="RFaRea-ja.html">RFaRea</a>
+<a href="RMojo-Memory-ja.html" aria-current="page">RMojo-Memory</a>
+<a href="2RFaRea-ja.html">2RFaRea</a></nav>
+<h1><bdi>RMojo-Memory</bdi> · バッファの変換</h1>
+<nav dir="ltr"><a href="#README">README</a> <a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a> <a href="#POLICY">POLICY</a></nav>
+<article id="README"><h2 dir="ltr">README</h2>
+<p>pl2pl は対応するメモリ操作を変換します。RMojo は組み込みの rmem を使い、外部言語からは RMojo-Memory の C ABI を整数ハンドルで呼び出します。</p>
+<p>2RFaRea は4バイトを読み取り、数値を表示する RFaRea の Rust コードを生成します。</p><div class="label" dir="ltr">RFaRea · memory</div><pre dir="ltr" tabindex="0"><code>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!("{direct}");
+    Ok(())
+}</code></pre><footer><a href="#top">↑ 日本語</a><a dir="ltr" href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/ja/README.md">GitHub · README.md ↗</a></footer></article>
+<article id="PORTING"><h2 dir="ltr">PORTING</h2>
+<p>領域が重なるときは memmove を使います。移植前後でバイト列と読み取った値を比較してください。</p><div class="label" dir="ltr">2RFaRea</div><pre dir="ltr" tabindex="0"><code>78 56 34 12 → u32le → 305419896
+80 00 00 01 → i16be → -32768, 1
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01</code></pre><footer><a href="#top">↑ 日本語</a><a dir="ltr" href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/ja/PORTING.md">GitHub · PORTING.md ↗</a></footer></article>
+<article id="AGENTS"><h2 dir="ltr">AGENTS</h2>
+<p>範囲外の読み取りと領域の重なりをテストし、変換・コンパイル・実行の結果を別々に記録してください。</p><div class="label" dir="ltr">Rust</div><pre dir="ltr" tabindex="0"><code># pl2pl
+cargo test --locked --bin pl2pl
+# RFaRea
+cargo test --locked --lib --no-default-features --features memory
+# RMojo-Memory
+cargo test --locked
+# 2RFaRea
+cargo test --locked</code></pre><footer><a href="#top">↑ 日本語</a><a dir="ltr" href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/ja/AGENTS.md">GitHub · AGENTS.md ↗</a></footer></article>
+<article id="POLICY"><h2 dir="ltr">POLICY</h2>
+<p>生ポインターを ABI に渡さず、境界を確認できない変換は拒否します。公式 Mojo と RMojo は個別に検証します。</p><div class="label" dir="ltr">RMojo-Memory</div><pre dir="ltr" tabindex="0"><code>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</code></pre><footer><a href="#top">↑ 日本語</a><a dir="ltr" href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/ja/POLICY.md">GitHub · POLICY.md ↗</a></footer></article>
+</body></html>
