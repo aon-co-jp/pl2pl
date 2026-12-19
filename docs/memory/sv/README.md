@@ -1,6 +1,45 @@
-# pl2pl · Konvertera buffertoperationer · README
+# pl2pl · Användarhandbok för webbläsaren · README
 
 [pl2pl](https://github.com/aon-co-jp/pl2pl) · [RFaRea](https://github.com/aon-co-jp/RFaRea) · [RMojo-Memory](https://github.com/aon-co-jp/RMojo-Memory) · [2RFaRea](https://github.com/aon-co-jp/2RFaRea)
+
+## Användarhandbok för webbläsaren
+
+[Öppna konverteraren](https://easy-web.tokyo/pl2pl/docs/ja.html#usage) · När sidan har lästs in kan du arbeta offline. Källfilerna stannar på datorn.
+
+1. **ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ** — Välj filer, en mapp eller dess överordnade mapp. I det sista fallet väljer du projektet bland de direkt underliggande mapparna. Du kan även använda nätverksmappar som systemet kommer åt.
+2. **変換方法** — Välj ett läge i tabellen. B identifierar språket via filändelsen. För C–F väljer du båda formaten och provar exemplet.
+3. **open-cpu** — Kontrollera filerna och det uppskattade minnesbehovet. Ange tillgängligt minne i MiB för att få en varning vid 80 %. Dela upp arbetet vid behov.
+4. **変換する → ZIP** — Starta konverteringen och hämta ZIP-filen. Läs rapporten och TODO-markeringarna och testa den genererade koden.
+
+| ID | Användarhandbok för webbläsaren | pl2pl |
+| --- | --- | --- |
+| A | Enskild konvertering | 20 + 10 |
+| B | Blandad mapp | Rust · Python · Go · C · Fortran |
+| C | Minnesoperationer | 13 → 156 |
+| D | Heltalsberäkning | 35 → 1,190 |
+| E | Fast rubrik | 7 → 42 |
+| F | Rubrik med variabel | 30 → 870 |
+
+UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · `PL2PL-REPORT.txt`
+
+Filerna behandlas var för sig. Flytta beroenden separat och testa hela programmet.
+
+### B · Blandad mapp
+
+`main.c` → `c2rust/main.rs`
+`main.py` → `py2rust/main.rs`
+
+### D · Heltalsberäkning · Python → Rust
+
+```python
+x = 40
+x += 2
+print(x)
+```
+
+→ `42`
+
+---
 
 pl2pl översätter de minnesoperationer som stöds. RMojo använder den inbyggda modulen rmem. Andra språk anropar C-ABI:t i RMojo-Memory med heltal som handtag.
 

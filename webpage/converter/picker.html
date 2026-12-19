@@ -27,8 +27,15 @@
 <input hidden id="input-parent" type="file" webkitdirectory multiple>
 <small>共有PCは、ファイル選択画面の「ネットワーク」または接続済みの共有ドライブから開いてください。「親から選ぶ」では、プロジェクトの1つ上のフォルダーを指定します。</small>
 <div id="choose-project" hidden><label for="project">直下のプロジェクト</label><select id="project"></select></div>
-<label for="route">2　変換方法（30種類）</label>
-<select id="route">
+<label for="kind">2　変換方法</label>
+<select id="kind"><option value="general">A · 個別変換（基本20・メモリ10）</option><option value="batch">B · 混在フォルダーを一括変換</option></select>
+<div id="pair" hidden>
+<div id="source-group"><label for="from">変換元</label><select id="from"></select>
+<button type="button" id="try-example">入力例を使う</button></div>
+<label for="to">変換先</label><select id="to"></select>
+<details id="example-view" hidden><summary>入力例の内容</summary><pre dir="ltr" id="example-text"></pre></details>
+</div>
+<select id="route" aria-label="個別変換">
 <optgroup label="C">
 <option data-mode="0" data-command="c2rust" data-ext="c">C → Rust</option>
 <option data-mode="2" data-command="c2py" data-ext="c">C → Python</option>
@@ -86,7 +93,8 @@
 <option data-mode="29" data-command="rmojo-to-mem-fortran-rust" data-ext="mojo">RMojo → Fortran + Rust ABI</option>
 </optgroup>
 </select>
-<small>メモリ操作の変換は a・b の2バッファと定数の限定構文です。<a href="https://github.com/aon-co-jp/pl2pl/blob/main/tests/buffers.mojo">RMojo 入力例</a> → Fortran 配列 → Fortran + Rust ABI の順に試せます。実行時に ABI 版は RMojo-Memory が必要です。</small>
+<small id="profile-hint">限定構文を試す場合は、変換方法から分野を選び「入力例を使う」を押してください。</small>
+<small>限定構文は書式の変換を検証しています。実行環境に合わせて生成コードを確認・テストしてください。</small>
 <small id="formats"></small>
 <label for="available">空きメモリ / Available RAM (MiB, 任意 / optional)</label>
 <input id="available" type="number" min="0" step="1" placeholder="例 512" style="font:inherit;width:10em;max-width:100%">

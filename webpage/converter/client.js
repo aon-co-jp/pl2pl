@@ -71,16 +71,87 @@
    }
  }
 
+ const profiles=portableProfiles();
+ const kind=el('kind'),from=el('from'),to=el('to');
+ const displayNames={c:'C',cpp:'C++',csharp:'C#',fsharp:'F#',vba:'VBA',javascript:'JavaScript',typescript:'TypeScript',php:'PHP',cobol:'COBOL',rmojo:'RMojo',html:'HTML',rfarea:'RFaRea',rpoem:'RPoem',rporea:'RPoRea','mem-fortran':'Fortran 配列','mem-fortran-rust':'Fortran + Rust ABI','mem-rust':'Rust スライス'};
+ function label(id){
+   const k=id.replace(/^mem-/,'');
+   return displayNames[id]||displayNames[k]||k[0].toUpperCase()+k.slice(1);
+ }
+ for(const [key,p] of Object.entries(profiles))kind.add(new Option(p.label,key));
+ const general=Array.from(route.options).filter(o=>Number(o.dataset.mode)<20);
+ const mixes={
+   rust:[0,1,4,14,15,16,17,18,19],
+   python:[2,3,13],go:[11,12],c:[5,8,9],fortran:[6,10]
+ };
+ function targets(){
+   const old=to.value;
+   const keys=kind.value==='batch'?Object.keys(mixes):Object.keys(profiles[kind.value].formats).filter(k=>k!==from.value);
+   to.replaceChildren(...keys.map(k=>new Option(label(k),k)));
+   if(keys.includes(old))to.value=old;
+ }
+ kind.onchange=()=>{
+   const p=profiles[kind.value];
+   route.hidden=kind.value!=='general';
+   el('pair').hidden=!route.hidden;
+   el('source-group').hidden=!p;
+   el('profile-hint').textContent=p?p.help:kind.value==='batch'?'拡張子から変換元を判定します。同名の出力が衝突しないよう変換元別にフォルダーを分けます。.bas は Rust 向けでは BASIC、Python 向けでは VBA として扱います。':'対応する構文をファイル単位で変換します。';
+   if(p)from.replaceChildren(...Object.keys(p.formats).map(k=>new Option(label(k),k)));
+   if(route.hidden)targets();
+   refresh();
+ };
+ from.onchange=()=>{targets();refresh()};
+ to.onchange=()=>refresh();
+ function plan(){
+   if(profiles[kind.value]){
+     const {formats}=profiles[kind.value];
+     return {mode:100,from:from.value,to:to.value,ext:formats[to.value].split(',')[0],
+       formats:formats[from.value].split(','),command:from.value+'-to-'+to.value,
+       title:label(from.value)+' → '+label(to.value),profile:kind.value};
+   }
+   if(kind.value==='batch'){
+     const routes={};
+     for(const id of mixes[to.value]){
+       const d=general.find(o=>Number(o.dataset.mode)===id).dataset;
+       for(const ext of d.ext.split(' '))routes[ext]={mode:id,command:d.command};
+     }
+     return {routes,formats:Object.keys(routes),command:'batch-to-'+to.value,title:'一括 → '+label(to.value)};
+   }
+   const d=route.selectedOptions[0].dataset;
+   return {mode:Number(d.mode),command:d.command,formats:d.ext.split(' '),title:route.value};
+ }
+ el('try-example').onclick=async()=>{
+   const p=profiles[kind.value],key=from.value,rev=generation;
+   try{
+     scanner ||= WebAssembly.instantiate(wasmBytes()).then(r=>r.instance.exports);
+     const api=await scanner;
+     if(rev!==generation)return;
+     const ext=p.formats[key].split(',')[0];
+     const buf=new TextEncoder().encode(['sample',p.seed,key,ext,p.example].join('\n'));
+     const addr=api.reserve_source(buf.length);
+     new Uint8Array(api.memory.buffer,addr,buf.length).set(buf);
+     const size=api.convert(100);
+     const [files]=JSON.parse(new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result_ptr(),size)));
+     const source=files[0][1];
+     select([new File([source],'sample.'+ext)],false);
+     el('example-text').textContent=source;
+     el('example-view').hidden=false;
+     el('example-view').open=true;
+   }catch(e){status.textContent='入力例を生成できませんでした。'}
+ };
+
  function refresh(){
+   el('example-view').hidden=true;
+   el('example-view').open=false;
    clearResult();
-   const formats=route.selectedOptions[0].dataset.ext.split(' ');
+   const {formats,title}=plan();
    el('formats').textContent='対象拡張子　'+formats.map(x=>'.'+x).join('、');
    const parent=!el('choose-project').hidden;
    entries=all.filter(({path})=>(!parent||project.value&&path.startsWith(project.value+'/'))&&formats.some(ext=>path.toLowerCase().endsWith('.'+ext)));
    const bytes=entries.reduce((n,x)=>n+x.file.size,0);
    const large=bytes>10485760||entries.length>200||entries.some(x=>x.file.size>1048576);
    el('summary').textContent=large?'上限を超えました。対象を絞ってください。':
-     entries.length?entries.length+' 件 · '+Math.ceil(bytes/1024)+' KiB · '+route.value:
+     entries.length?entries.length+' 件 · '+Math.ceil(bytes/1024)+' KiB · '+title:
      parent&&!project.value?'プロジェクトを選択してください。':all.length?'対象のファイルがありません。変換方法を確認してください。':'変換元を選択してください。';
    btn.disabled=true;
    required=0;
@@ -145,8 +216,7 @@
        download.href=URL.createObjectURL(new Blob([data.bytes],{type:'application/zip'}));
        download.hidden=false;
      };
-     const {mode,command}=route.selectedOptions[0].dataset;
-     worker.postMessage({entries,mode:Number(mode),command,wasm},[wasm]);
+     worker.postMessage({entries,...plan(),wasm},[wasm]);
    }catch(e){if(id===generation)stop(e.message)}
  };
  refresh();
