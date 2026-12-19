@@ -7072,4 +7072,13 @@ pl2pl treats Go/Rust modules used by Java, PHP or Python as native dependencies 
 
 Operational docs: [AGENTS (English/Japanese)](AGENTS.md) · [POLICY (English/Japanese)](POLICY.md) · [PORTING (English/Japanese)](PORTING.md). The concise Japanese counterparts are [AGENTS.japan.md](AGENTS.japan.md), [POLICY.japan.md](POLICY.japan.md), and [PORTING.japan.md](PORTING.japan.md).
 
+
+## Convert in the browser
+
+Open the [Japanese browser interface](https://easy-web.tokyo/pl2pl/docs/ja.html#usage). Select files, a folder or a parent folder and a project directly beneath it. Network shares accessible through the system picker are supported. Choose a conversion, review the file list, convert and save the ZIP.
+
+C → Rust · Python → Rust · C → Python · Rust → Python · BASIC → Rust
+
+UTF-8 only, up to 1 MiB per file, 10 MiB total and 200 files. Each file is processed locally in the browser. Review PL2PL-REPORT.txt and TODOs.
+
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
