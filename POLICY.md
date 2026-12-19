@@ -6898,3 +6898,11 @@ After each release, verify the HTTPS checksum and run the portable matrix agains
 ## 2026-12-19 · Portable calculator / 軽量計算器
 
 Record runtime evidence per backend. Do not infer Erlang support from JavaScript execution. / 実行結果はバックエンド別に記録し、JavaScript での成功から Erlang 対応を推定しません。
+
+## 2026-12-19 / Runtime checks / 実行試験
+
+Julia 1.10.10, Nim 1.6.14, Crystal 1.11.2 and Gleam 1.9.1 (gleam_stdlib 0.44.0, Erlang OTP 25) passed the one-variable calculator round trip and printed 42, -8 and 0 on WSL Ubuntu 24.04. The first Gleam run needs package access.
+
+WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1（gleam_stdlib 0.44.0、Erlang OTP 25）が整数変数1個の往復試験に合格し、42、-8、0 を出力しました。Gleam の初回実行時にはパッケージの取得が必要です。
+
+`bash tests/portable-extra.sh /path/to/pl2pl-portable`
