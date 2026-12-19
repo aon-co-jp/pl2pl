@@ -1,0 +1,28 @@
+<!doctype html><html lang="vi" dir="ltr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chuyển đổi thao tác trên bộ đệm</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;font:17px/1.65 system-ui;color:#173047}pre{direction:ltr;text-align:left;background:#eef4fa;padding:1rem;overflow:auto}a{color:#14599c}</style><a href="index.html">← pl2pl</a><h1>Chuyển đổi thao tác trên bộ đệm</h1><a href="https://github.com/aon-co-jp/pl2pl/tree/main/docs/memory/vi">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea/tree/main/docs/memory/vi">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory/tree/main/docs/memory/vi">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea/tree/main/docs/memory/vi">2RFaRea</a><h2>README</h2><p>pl2pl chuyển đổi các thao tác bộ nhớ được hỗ trợ. RMojo dùng mô-đun rmem tích hợp. Các ngôn ngữ khác gọi ABI C của RMojo-Memory bằng mã định danh kiểu số nguyên.
+
+2RFaRea đọc bốn byte và tạo mã Rust để hiển thị giá trị bằng RFaRea.</p><pre>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!("{direct}");
+    Ok(())
+}
+</pre><h2>PORTING</h2><p>Dùng memmove khi các vùng nhớ chồng lấn. So sánh chuỗi byte và giá trị đọc được trước và sau khi chuyển đổi.</p><pre>78 56 34 12 → u32le → 305419896
+80 00 00 01 → i16be → -32768, 1
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01</pre><h2>AGENTS</h2><p>Kiểm thử việc đọc ngoài phạm vi và các vùng nhớ chồng lấn. Ghi riêng kết quả chuyển đổi, biên dịch và thực thi.</p><pre># pl2pl
+cargo test --locked --bin pl2pl
+# RFaRea
+cargo test --locked --lib --no-default-features --features memory
+# RMojo-Memory
+cargo test --locked
+# 2RFaRea
+cargo test --locked</pre><h2>POLICY</h2><p>Không truyền con trỏ thô qua ABI. Từ chối chuyển đổi khi chưa xác định được giới hạn. Kiểm tra riêng Mojo chính thức và RMojo.</p><pre>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</pre></html>

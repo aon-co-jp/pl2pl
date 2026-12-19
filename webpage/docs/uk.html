@@ -1,0 +1,28 @@
+<!doctype html><html lang="uk" dir="ltr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Перетворення операцій із буферами</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;font:17px/1.65 system-ui;color:#173047}pre{direction:ltr;text-align:left;background:#eef4fa;padding:1rem;overflow:auto}a{color:#14599c}</style><a href="index.html">← pl2pl</a><h1>Перетворення операцій із буферами</h1><a href="https://github.com/aon-co-jp/pl2pl/tree/main/docs/memory/uk">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea/tree/main/docs/memory/uk">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory/tree/main/docs/memory/uk">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea/tree/main/docs/memory/uk">2RFaRea</a><h2>README</h2><p>pl2pl перетворює підтримувані операції з пам’яттю. RMojo використовує вбудований модуль rmem, а інші мови звертаються до C ABI бібліотеки RMojo-Memory через цілочислові дескриптори.
+
+2RFaRea зчитує чотири байти й генерує код на Rust для відображення значення за допомогою RFaRea.</p><pre>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!("{direct}");
+    Ok(())
+}
+</pre><h2>PORTING</h2><p>Якщо діапазони перекриваються, використовуйте memmove. Порівняйте байти та зчитане значення до й після перенесення.</p><pre>78 56 34 12 → u32le → 305419896
+80 00 00 01 → i16be → -32768, 1
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01</pre><h2>AGENTS</h2><p>Перевірте читання за межами буфера та перекриття діапазонів. Окремо запишіть результати перетворення, компіляції та виконання.</p><pre># pl2pl
+cargo test --locked --bin pl2pl
+# RFaRea
+cargo test --locked --lib --no-default-features --features memory
+# RMojo-Memory
+cargo test --locked
+# 2RFaRea
+cargo test --locked</pre><h2>POLICY</h2><p>Не передавайте сирі вказівники через ABI. Відхиляйте перетворення, якщо межі невідомі. Перевіряйте офіційну реалізацію Mojo та RMojo окремо.</p><pre>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</pre></html>

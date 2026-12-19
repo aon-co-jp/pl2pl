@@ -1,0 +1,28 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تبدیل عملیات حافظه</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;font:17px/1.65 system-ui;color:#173047}pre{direction:ltr;text-align:left;background:#eef4fa;padding:1rem;overflow:auto}a{color:#14599c}</style><a href="index.html">← pl2pl</a><h1>تبدیل عملیات حافظه</h1><a href="https://github.com/aon-co-jp/pl2pl/tree/main/docs/memory/fa">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea/tree/main/docs/memory/fa">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory/tree/main/docs/memory/fa">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea/tree/main/docs/memory/fa">2RFaRea</a><h2>README</h2><p>ابزار pl2pl عملیات حافظه‌ای را که پشتیبانی می‌کند تبدیل می‌کند. RMojo از ماژول داخلی rmem استفاده می‌کند و زبان‌های دیگر با شناسه‌های عدد صحیح به رابط C ABI کتابخانهٔ RMojo-Memory دسترسی دارند.
+
+ابزار 2RFaRea چهار بایت می‌خواند و برای نمایش مقدار با RFaRea کد Rust تولید می‌کند.</p><pre>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!("{direct}");
+    Ok(())
+}
+</pre><h2>PORTING</h2><p>اگر بازه‌ها هم‌پوشانی دارند، از memmove استفاده کنید. بایت‌ها و مقدار خوانده‌شده را پیش و پس از انتقال مقایسه کنید.</p><pre>78 56 34 12 → u32le → 305419896
+80 00 00 01 → i16be → -32768, 1
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01</pre><h2>AGENTS</h2><p>خواندن خارج از محدوده و هم‌پوشانی بازه‌ها را آزمایش کنید. نتایج تبدیل، کامپایل و اجرا را جداگانه ثبت کنید.</p><pre># pl2pl
+cargo test --locked --bin pl2pl
+# RFaRea
+cargo test --locked --lib --no-default-features --features memory
+# RMojo-Memory
+cargo test --locked
+# 2RFaRea
+cargo test --locked</pre><h2>POLICY</h2><p>اشاره‌گر خام را از ABI عبور ندهید. اگر محدوده مشخص نیست، تبدیل را رد کنید. نسخهٔ رسمی Mojo و RMojo را جداگانه بیازمایید.</p><pre>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</pre></html>

@@ -1,0 +1,28 @@
+<!doctype html><html lang="ko" dir="ltr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>버퍼 연산 변환</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;font:17px/1.65 system-ui;color:#173047}pre{direction:ltr;text-align:left;background:#eef4fa;padding:1rem;overflow:auto}a{color:#14599c}</style><a href="index.html">← pl2pl</a><h1>버퍼 연산 변환</h1><a href="https://github.com/aon-co-jp/pl2pl/tree/main/docs/memory/ko">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea/tree/main/docs/memory/ko">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory/tree/main/docs/memory/ko">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea/tree/main/docs/memory/ko">2RFaRea</a><h2>README</h2><p>pl2pl은 지원하는 메모리 연산을 변환합니다. RMojo는 내장 rmem 모듈을 사용하며 다른 언어에서는 정수 핸들로 RMojo-Memory의 C ABI를 호출합니다.
+
+2RFaRea는 4바이트를 읽고 RFaRea로 값을 표시하는 Rust 코드를 생성합니다.</p><pre>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!("{direct}");
+    Ok(())
+}
+</pre><h2>PORTING</h2><p>범위가 겹치면 memmove를 사용하세요. 이식 전후의 바이트열과 읽은 값을 비교하세요.</p><pre>78 56 34 12 → u32le → 305419896
+80 00 00 01 → i16be → -32768, 1
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01</pre><h2>AGENTS</h2><p>범위를 벗어난 읽기와 영역 중첩을 테스트하고 변환, 컴파일, 실행 결과를 각각 기록하세요.</p><pre># pl2pl
+cargo test --locked --bin pl2pl
+# RFaRea
+cargo test --locked --lib --no-default-features --features memory
+# RMojo-Memory
+cargo test --locked
+# 2RFaRea
+cargo test --locked</pre><h2>POLICY</h2><p>ABI에 원시 포인터를 전달하지 마세요. 경계를 확인할 수 없으면 변환을 거부하세요. 공식 Mojo와 RMojo는 따로 검증하세요.</p><pre>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</pre></html>
