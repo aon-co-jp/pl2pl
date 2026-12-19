@@ -271,6 +271,15 @@ out.set('docs/'+catalog,'<!doctype html><html lang="ja"><meta charset="utf-8"><m
 console.log(current,revision,tracked.length,'documents');
 
 
+let gui='';
+if(current==='pl2pl'){
+  const base='webpage/converter/';
+  const library=path.join(__dirname,'node_modules/fflate/');
+  const worker='/*'+read(library+'LICENSE')+'*/\n'+read(library+'umd/index.js')+'\n'+read(base+'worker.js');
+  if(/<\/script/i.test(worker))throw Error('Unexpected script terminator');
+  gui=read(base+'picker.html')+'<script type="text/plain" id="converter-worker">'+worker+'</script><script>'+read(base+'client.js')+'</script>';
+  gui='<script type="application/octet-stream" id="converter-wasm">'+fs.readFileSync(base+'target/wasm32-unknown-unknown/release/pl2pl_browser.wasm').toString('base64')+'</script>'+gui;
+}
 if(guides.includes(current)) for (const [id,name] of Object.entries(langs)) {
   const repo=current, i=guides.indexOf(repo);
   const [user,dev,instruction]=labels[id];
@@ -288,7 +297,7 @@ if(guides.includes(current)) for (const [id,name] of Object.entries(langs)) {
     const tabs=types.slice(1,3).map(t=>'<a href="#'+t+'">'+t+'</a>').join(' ');
     out.set('docs/'+file(id,repo),`<!doctype html>
 <html lang="${id}" dir="${['ar','fa'].includes(id)?'rtl':'ltr'}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${repo} · ${title} · ${name}</title>
 <style>${css}</style></head>
 <body id="top">
@@ -299,6 +308,7 @@ if(guides.includes(current)) for (const [id,name] of Object.entries(langs)) {
 <nav><a href="#usage">${user}</a><a href="#development">${dev}</a><a href="#security">${safe}</a></nav>
 <section id="usage">
 <h2>01 · ${user}</h2>
+${id==="ja" && repo==="pl2pl" ? gui+"<h3>コマンドで変換する場合</h3>" : ""}
 <p>${instruction}</p>
 <a href="https://github.com/aon-co-jp/${repo}">GitHub · ${repo}</a>
 <pre dir="ltr" tabindex="0"><code>${esc(demos[i])}</code></pre>
