@@ -20,6 +20,16 @@ const LANGS:&[Syntax]=&[
 ["kotlin","fun main() {","}","var x = #","x += #","x -= #","println(x)"],
 ["swift","import Foundation\n","", "var x = #","x += #","x -= #","print(x)"],
 ["dart","void main() {","}","var x = #;","x += #;","x -= #;","print(x);"],
+["bash","","","x=#","x=$((x + #))","x=$((x - #))","echo $x"],
+["bc","","","x=#","x=x+#","x=x-#","x"],
+["fish","","","set x #","set x (math $x + #)","set x (math $x - #)","echo $x"],
+["scheme","","","(define x #)","(set! x (+ x #))","(set! x (- x #))","(display x) (newline)"],
+["ocaml","","","let x = ref #;;","x := !x + #;;","x := !x - #;;","print_endline (string_of_int !x);;"],
+["forth","variable x","bye","# x !","# x +!","# negate x +!","x @ 0 .r cr"],
+["tcl","","","set x #","incr x #","incr x -#","puts $x"],
+["raku","","","my $x = #;","$x += #;","$x -= #;","say $x;"],
+["racket","#lang racket","","(define x #)","(set! x (+ x #))","(set! x (- x #))","(displayln x)"],
+["awk","BEGIN {","}","x = #","x += #","x -= #","printf \"%.0f\\n\", x"],
 ["gleam","import gleam/int\nimport gleam/io\npub fn main() {","let _ = x\nNil\n}","let x = #","let x = x + #","let x = x - #","io.println(int.to_string(x))"],
 ["nim","","","var x = #","x += #","x -= #","echo x"],
 ["crystal","","","x = #","x += #","x -= #","puts x"],
@@ -120,6 +130,45 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
     }
     Ok(out.join("\n") + "\n")
 }
+// A single ordinary Unicode string named title. Match entire templates, never
+// evaluate source expressions or approximate unsupported template languages.
+const TITLES: &[(&str, &str)] = &[
+    ("genshi", r#"<h1 xmlns:py="http://genshi.edgewall.org/" py:content="title"></h1>"#),
+    ("liquid", "<h1>{{ title | escape }}</h1>"),
+    ("haml", "%h1&= title"),
+    ("slim", "h1= title"),
+    ("chameleon", r#"<h1 tal:content="title"></h1>"#),
+    ("yattag", "with tag('h1'):\n    text(title)"),
+    ("dominate", "h1(title)"),
+    ("django", "<h1>{{ title|force_escape }}</h1>"),
+    ("jinja2", "<h1>{{ title|e }}</h1>"),
+    ("mako", "<h1>${title | h}</h1>"),
+    ("bottle", "<h1>{{title}}</h1>"),
+    ("tornado", "<h1>{{ title }}</h1>"),
+    ("blade", "<h1>{{ $title }}</h1>"),
+    ("twig", "<h1>{{ title|e('html') }}</h1>"),
+    ("rails", "<h1><%= title %></h1>"),
+    ("erb", "<h1><%= ERB::Util.html_escape(title) %></h1>"),
+    ("mojolicious", "<h1><%= stash('title') %></h1>"),
+    ("go-html-template", "<h1>{{.Title}}</h1>"),
+    ("thymeleaf", r#"<h1 th:text="${title}"></h1>"#),
+    ("razor", "<h1>@Model.Title</h1>"),
+    ("askama", "<h1>{{ title|escape }}</h1>"),
+    ("heex", "<h1>{@title}</h1>"),
+    ("pug", "h1= title"),
+    ("ejs", "<h1><%= title %></h1>"),
+    ("eta", "<h1><%= it.title %></h1>"),
+    ("handlebars", "<h1>{{title}}</h1>"),
+    ("nunjucks", "<h1>{{ title | escape }}</h1>"),
+    ("react", "export function Heading({ title }) {\n  return <h1>{title}</h1>;\n}"),
+    ("vue", "<script setup>defineProps({ title: String })</script>\n<template><h1>{{ title }}</h1></template>"),
+    ("svelte", "<script>export let title;</script>\n<h1>{title}</h1>"),
+];
+
+fn title_template(name: &str) -> Option<&'static str> {
+    TITLES.iter().find(|(key, _)| *key == name).map(|(_, template)| *template)
+}
+
 // Static text only. Never discard template expressions or event attributes.
 const VIEWS: &[(&str, &str)] = &[
     ("html", "<h1>@</h1>"),
@@ -163,6 +212,12 @@ end"#,
     ("vue", "<template><h1>@</h1></template>"),
 ];
 fn view(from: &str, to: &str, src: &str) -> Result<String, String> {
+    let normalized = src.replace("\r\n", "\n");
+    if title_template(from) == Some(normalized.trim()) {
+        return title_template(to)
+            .map(|body| format!("{body}\n"))
+            .ok_or_else(|| format!("Cannot preserve title binding in {to} / title を保持できません"));
+    }
     let template = |key: &str| {
         VIEWS
             .iter()
@@ -171,7 +226,6 @@ fn view(from: &str, to: &str, src: &str) -> Result<String, String> {
             .ok_or_else(|| format!("Unknown component format: {key}"))
     };
     let (head, tail) = template(from)?.split_once('@').unwrap();
-    let normalized = src.replace("\r\n", "\n");
     let text = normalized
         .trim()
         .strip_prefix(head)
@@ -190,7 +244,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Err("pl2pl portable <from> <to> <file>".into());
     };
     let src = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let output = if VIEWS.iter().any(|(k, _)| k == from || k == to) {
+    let output = if title_template(from).is_some() || title_template(to).is_some() || VIEWS.iter().any(|(k, _)| k == from || k == to) {
         view(from, to, &src)?
     } else {
         convert(language(from)?, language(to)?, &src)?
@@ -252,6 +306,27 @@ mod tests {
                     "{from} -> {to}"
                 );
             }
+        }
+    }
+    #[test]
+    fn title_round_trips() {
+        for &(a, input) in TITLES {
+            for &(b, expected) in TITLES {
+                let code = view(a, b, &input.replace('\n', "\r\n")).unwrap();
+                assert_eq!(code.trim(), expected);
+                assert_eq!(view(b, a, &code).unwrap().trim(), input);
+            }
+            assert!(view(a, "html", input).is_err());
+            assert!(view(a, "django", &format!("{input}<script/>")).is_err());
+        }
+        for (key, raw) in [
+            ("ejs", "<h1><%- title %></h1>"),
+            ("handlebars", "<h1>{{{title}}}</h1>"),
+            ("blade", "<h1>{!! $title !!}</h1>"),
+            ("jinja2", "<h1>{{ title|safe }}</h1>"),
+            ("pug", "h1!= title"),
+        ] {
+            assert!(view(key, "react", raw).is_err());
         }
     }
     #[test]

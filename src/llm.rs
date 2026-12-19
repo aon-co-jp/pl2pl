@@ -14,9 +14,14 @@ pub fn pick(available_mb: u64) -> (&'static str, u64) {
     CANDIDATES[CANDIDATES.len() - 1] // 足りなくても最小を返す(呼び出し側が警告する)
 }
 
+fn rpc_url(url: &str, method: &str) -> String {
+    format!("{}/aruaru_llm.Llm/{method}", url.trim_end_matches('/'))
+}
+
 fn post(url: &str, path: &str, body: &str) -> Result<String, String> {
-    let r = ureq::post(&format!("{}/aruaru_llm.v1.Llm/{path}", url.trim_end_matches('/')))
+    let r = ureq::post(&rpc_url(url, path))
         .header("content-type", "application/json")
+        .header("Connect-Protocol-Version", "1")
         .config().timeout_global(Some(std::time::Duration::from_secs(3600))).http_status_as_error(false).build()
         .send(body);
     match r {
@@ -58,7 +63,7 @@ pub fn setup(url: &str, dry: bool, force_id: Option<&str>) -> i32 {
         println!("注意: 空きメモリがこのモデルの目安({} MB)に足りません。動作が遅くなる/失敗する可能性があります", size * 5 / 2);
     }
     if dry {
-        println!("--dry-run: 導入しません。実行すると POST {url}/aruaru_llm.v1.Llm/QwenInstall と QwenSelect を呼びます");
+        println!("--dry-run: 導入しません。実行すると POST {url}/aruaru_llm.Llm/QwenInstall と QwenSelect を呼びます");
         return 0;
     }
     if let Err(e) = ensure_running(url) {
@@ -100,6 +105,11 @@ pub fn setup(url: &str, dry: bool, force_id: Option<&str>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn versionless_connect() {
+        assert_eq!(rpc_url("http://127.0.0.1:4600/", "GenerateQwen"),
+                   "http://127.0.0.1:4600/aruaru_llm.Llm/GenerateQwen");
+    }
     #[test]
     fn finds_nothing_when_absent() {
         // テスト環境に aruaru-llm が無ければ None(あれば Some)。どちらでもパニックしない

@@ -47,5 +47,215 @@
     "status": "candidate",
     "checked": "2026-12-19",
     "scope": "framework"
+  },
+  {
+    "name": "genshi",
+    "source": "docs/RENDER.md#genshi",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "liquid",
+    "source": "docs/RENDER.md#liquid",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "haml",
+    "source": "docs/RENDER.md#haml",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "slim",
+    "source": "docs/RENDER.md#slim",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "chameleon",
+    "source": "docs/RENDER.md#chameleon",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "yattag",
+    "source": "docs/RENDER.md#yattag",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "dominate",
+    "source": "docs/RENDER.md#dominate",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "django",
+    "source": "docs/RENDER.md#django",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "jinja2",
+    "source": "docs/RENDER.md#jinja2",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "mako",
+    "source": "docs/RENDER.md#mako",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "bottle",
+    "source": "docs/RENDER.md#bottle",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "tornado",
+    "source": "docs/RENDER.md#tornado",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "blade",
+    "source": "docs/RENDER.md#blade",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "twig",
+    "source": "docs/RENDER.md#twig",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "rails",
+    "source": "docs/RENDER.md#rails",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "erb",
+    "source": "docs/RENDER.md#erb",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "mojolicious",
+    "source": "docs/RENDER.md#mojolicious",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "go-html-template",
+    "source": "docs/RENDER.md#go-html-template",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "thymeleaf",
+    "source": "docs/RENDER.md#thymeleaf",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "razor",
+    "source": "docs/RENDER.md#razor",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "askama",
+    "source": "docs/RENDER.md#askama",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "heex",
+    "source": "docs/RENDER.md#heex",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "pug",
+    "source": "docs/RENDER.md#pug",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "ejs",
+    "source": "docs/RENDER.md#ejs",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "eta",
+    "source": "docs/RENDER.md#eta",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "handlebars",
+    "source": "docs/RENDER.md#handlebars",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "nunjucks",
+    "source": "docs/RENDER.md#nunjucks",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "react",
+    "source": "docs/RENDER.md#react",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "vue",
+    "source": "docs/RENDER.md#vue",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
+  },
+  {
+    "name": "svelte",
+    "source": "docs/RENDER.md#svelte",
+    "status": "rendered",
+    "checked": "2026-12-19",
+    "scope": "bound-h1"
   }
 ]

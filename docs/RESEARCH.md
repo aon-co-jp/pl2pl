@@ -23,3 +23,7 @@ Julia 1.10.10, Nim 1.6.14, Crystal 1.11.2 and Gleam 1.9.1 (gleam_stdlib 0.44.0, 
 WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1（gleam_stdlib 0.44.0、Erlang OTP 25）が整数変数1個の往復試験に合格し、42、-8、0 を出力しました。Gleam の初回実行時にはパッケージの取得が必要です。
 
 `bash tests/portable-extra.sh /path/to/pl2pl-portable`
+
+## Renderer evidence / 描画記録
+
+[30 renderers](RENDER.md) · [AI sources](AI-BRIDGE.md) · GitHub search matched [React](https://github.com/facebook/react), [Vue](https://github.com/vuejs/core), [Phoenix LiveView](https://github.com/phoenixframework/phoenix_live_view). Google results unverified. / Google検索結果は未確認です。

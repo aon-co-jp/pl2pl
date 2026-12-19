@@ -76,7 +76,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
   pl2pl cpp2c <dir|file> --out <dir>         (最初の一歩)単純な C++(cout・nullptr・bool)→ C。class 等は TODO で残す
   pl2pl fields <from> <to> <file>            項目定義 / kintone, rkintone, raccess
-  pl2pl portable <from> <to> <file>          整数 x の代入・加減算・出力 / integer x, +/- and print or static h1
+  pl2pl portable <from> <to> <file>          整数 x の代入・加減算・出力 / integer x, +/- and print or static/bound h1
   pl2pl rust2c <dir|file> --out <dir>        (最初の一歩)単純な Rust(fn main の let・for・while・if・println!)→ C
   pl2pl rust2f <dir|file> --out <dir>        (最初の一歩)単純な Rust → Fortran
   pl2pl f2rust <dir|file> --out <dir>        (最初の一歩)単純な Fortran(program・integer/real・do・if・print *)→ Rust。わからない行は TODO で残す

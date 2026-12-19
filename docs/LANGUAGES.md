@@ -85,3 +85,9 @@ The portable calculator now supports 25 canonical formats including Gleam, Nim, 
 軽量計算器は Gleam、Nim、Crystal、Julia、TypeScript を含む25言語の定型構文に対応します。整数変数 x 1個の初期化、加減算、表示が対象です。異なる言語間の600方向でオフライン往復試験に合格しました。言語全体やフレームワークの互換性は未確認です。
 
 [Evidence / 根拠](RESEARCH.md)
+
+## 35 portable targets / 軽量版35言語
+
+The portable calculator handles one integer in 35 languages. The ten new targets are Tcl, Raku, Racket, AWK, Bash, bc, fish, Scheme (Guile), OCaml and Forth (Gforth). All ten printed 42, -8 and 0. The separate heading converter supports 30 exact templates with one plain string title. Each rendered correctly in Edge. Raw HTML bindings and unsupported expressions are rejected.
+
+軽量計算器は整数変数1個を35言語で扱います。追加した Tcl、Raku、Racket、AWK、Bash、bc、fish、Scheme（Guile）、OCaml、Forth（Gforth）はすべて 42、-8、0 を出力しました。別機能の見出し変換は通常の文字列 title を1個使う30種類の定型テンプレートに対応し、全形式の描画をEdgeで確認しました。生HTMLの挿入や未対応の式は拒否します。
