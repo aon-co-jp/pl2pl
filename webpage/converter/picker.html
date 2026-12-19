@@ -27,8 +27,70 @@
 <input hidden id="input-parent" type="file" webkitdirectory multiple>
 <small>共有PCは、ファイル選択画面の「ネットワーク」または接続済みの共有ドライブから開いてください。「親から選ぶ」では、プロジェクトの1つ上のフォルダーを指定します。</small>
 <div id="choose-project" hidden><label for="project">直下のプロジェクト</label><select id="project"></select></div>
-<label for="route">2　変換方法</label>
-<select id="route"><option>C → Rust</option><option>Python → Rust</option><option>C → Python</option><option>Rust → Python</option><option>BASIC → Rust</option></select>
+<label for="route">2　変換方法（30種類）</label>
+<select id="route">
+<optgroup label="C">
+<option data-mode="0" data-command="c2rust" data-ext="c">C → Rust</option>
+<option data-mode="2" data-command="c2py" data-ext="c">C → Python</option>
+<option data-mode="6" data-command="c2f" data-ext="c">C → Fortran</option>
+<option data-mode="7" data-command="c2cpp" data-ext="c h">C → C++</option>
+<option data-mode="11" data-command="c2go" data-ext="c">C → Go</option>
+</optgroup>
+<optgroup label="Python">
+<option data-mode="1" data-command="py2rust" data-ext="py">Python → Rust</option>
+</optgroup>
+<optgroup label="Rust">
+<option data-mode="3" data-command="rust2py" data-ext="rs">Rust → Python</option>
+<option data-mode="9" data-command="rust2c" data-ext="rs">Rust → C</option>
+<option data-mode="10" data-command="rust2f" data-ext="rs">Rust → Fortran</option>
+<option data-mode="12" data-command="rust2go" data-ext="rs">Rust → Go</option>
+</optgroup>
+<optgroup label="BASIC">
+<option data-mode="4" data-command="basic2rust" data-ext="bas n88">BASIC → Rust</option>
+</optgroup>
+<optgroup label="Fortran">
+<option data-mode="5" data-command="f2c" data-ext="f90 f95 f03 f08 f for">Fortran → C</option>
+<option data-mode="14" data-command="f2rust" data-ext="f90 f95 f03 f08 f for">Fortran → Rust</option>
+</optgroup>
+<optgroup label="C++">
+<option data-mode="8" data-command="cpp2c" data-ext="cpp cc cxx">C++ → C</option>
+</optgroup>
+<optgroup label="VBA">
+<option data-mode="13" data-command="vba2py" data-ext="bas cls vba">VBA → Python</option>
+</optgroup>
+<optgroup label="Go">
+<option data-mode="15" data-command="go2rust" data-ext="go">Go → Rust</option>
+</optgroup>
+<optgroup label="C#">
+<option data-mode="16" data-command="cs2rust" data-ext="cs">C# → Rust</option>
+</optgroup>
+<optgroup label="F#">
+<option data-mode="17" data-command="fs2rust" data-ext="fs fsx">F# → Rust</option>
+</optgroup>
+<optgroup label="Visual C++">
+<option data-mode="18" data-command="vcpp2rust" data-ext="cpp cc cxx">Visual C++ → Rust</option>
+</optgroup>
+<optgroup label="JavaScript">
+<option data-mode="19" data-command="js2rust" data-ext="js">JavaScript → Rust</option>
+</optgroup>
+<optgroup label="メモリ操作（限定構文）">
+<option data-mode="20" data-command="mem-fortran-to-mem-fortran-rust" data-ext="f90">Fortran 配列 → Fortran + Rust ABI</option>
+<option data-mode="21" data-command="mem-fortran-to-mem-rust" data-ext="f90">Fortran 配列 → Rust スライス</option>
+<option data-mode="22" data-command="mem-fortran-to-rmojo" data-ext="f90">Fortran 配列 → RMojo</option>
+<option data-mode="23" data-command="mem-fortran-rust-to-mem-fortran" data-ext="f90">Fortran + Rust ABI → Fortran 配列</option>
+<option data-mode="24" data-command="mem-fortran-rust-to-mem-rust" data-ext="f90">Fortran + Rust ABI → Rust スライス</option>
+<option data-mode="25" data-command="mem-fortran-rust-to-rmojo" data-ext="f90">Fortran + Rust ABI → RMojo</option>
+<option data-mode="26" data-command="mem-rust-to-mem-fortran" data-ext="rs">Rust スライス → Fortran 配列</option>
+<option data-mode="27" data-command="mem-rust-to-mem-fortran-rust" data-ext="rs">Rust スライス → Fortran + Rust ABI</option>
+<option data-mode="28" data-command="rmojo-to-mem-fortran" data-ext="mojo">RMojo → Fortran 配列</option>
+<option data-mode="29" data-command="rmojo-to-mem-fortran-rust" data-ext="mojo">RMojo → Fortran + Rust ABI</option>
+</optgroup>
+</select>
+<small>メモリ操作の変換は a・b の2バッファと定数の限定構文です。<a href="https://github.com/aon-co-jp/pl2pl/blob/main/tests/buffers.mojo">RMojo 入力例</a> → Fortran 配列 → Fortran + Rust ABI の順に試せます。実行時に ABI 版は RMojo-Memory が必要です。</small>
+<small id="formats"></small>
+<label for="available">空きメモリ / Available RAM (MiB, 任意 / optional)</label>
+<input id="available" type="number" min="0" step="1" placeholder="例 512" style="font:inherit;width:10em;max-width:100%">
+<output id="estimate" aria-live="polite"></output>
 <output id="summary" aria-live="polite">変換元を選択してください。</output>
 <details><summary>変換するファイルを確認</summary><ul id="selection"></ul></details>
 <small>UTF-8 のソースが対象です。1件 1 MiB、合計 10 MiB、最大200件。対象外の拡張子やビルド用フォルダーは除きます。</small>
@@ -38,5 +100,5 @@
 <button id="reset-choice" type="button">選択を解除</button>
 <p role="status" id="conversion-status"></p>
 <a id="download-zip" hidden download="pl2pl-result.zip">変換結果をダウンロード（ZIP）</a>
-<small>ファイル単位の変換です。プロジェクト全体のビルドや実行は行いません。ZIP 内の PL2PL-REPORT.txt と TODO を確認してください。</small>
+<small>対応する構文をファイル単位で変換します。VBA はエクスポートしたソースを選んでください。Excel ブックは対象外です。プロジェクト全体のビルドや実行は行いません。ZIP 内の PL2PL-REPORT.txt と TODO を確認してください。</small>
 </section>

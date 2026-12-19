@@ -7077,6 +7077,49 @@ Java・PHP・Pythonから利用するGo/Rust部品は、明示的なソース移
 
 [操作説明書](https://easy-web.tokyo/pl2pl/docs/ja.html#usage) を開き、ファイル、フォルダー、または親フォルダーを選びます。親から選ぶ場合は直下のプロジェクトを指定します。OS から開ける共有フォルダーも利用できます。変換方法を選び、対象一覧を確認してから変換し、ZIP を保存します。
 
-C → Rust · Python → Rust · C → Python · Rust → Python · BASIC → Rust
+通常の変換20種類とメモリ操作の変換10種類
+
+- C → Rust, Python, Fortran, C++, Go
+- Python → Rust
+- Rust → Python, C, Fortran, Go
+- BASIC → Rust
+- Fortran → C, Rust
+- C++ → C
+- VBA → Python
+- Go → Rust
+- C# → Rust
+- F# → Rust
+- Visual C++ → Rust
+- JavaScript → Rust
+
+VBA は Excel ブックから書き出した `.bas`、`.cls`、`.vba` が対象です。出力先ごとに `vbart.py` を同梱します。変換できる構文には制限があります。
 
 UTF-8、1件 1 MiB、合計 10 MiB、最大200件です。ブラウザー内でファイル別に処理します。PL2PL-REPORT.txt と TODO を確認してください。
+
+### Fortran のメモリ操作を相互変換する
+
+ブラウザーの「メモリ操作」では Fortran 配列と Rust 連携版の間で双方向に変換できます。どちらからも Rust スライスと RMojo に変換でき、逆方向も選べます。通常の Fortran 変換とは対応構文が異なります。
+
+- `mem-fortran` はゼロ始まりの int8 配列を直接操作します。Rust ライブラリは不要です。
+- `mem-fortran-rust` は ISO_C_BINDING を使い、RMojo-Memory の C ABI を呼び出します。引数と戻り値は64ビット整数です。使用後にハンドルを解放します。
+- a と b の2バッファ、定数の添字・長さに限定し、確保・埋め込み・コピー・重複可能な移動・比較・1バイト読み取り・リトルエンディアンの u32 読み書きに対応します。生成した Fortran の書式を維持してください。範囲外や未知の文は拒否します。
+
+Linux で pl2pl のルートから実行します。最初の2つの実行結果はどちらも 90、-1、120、305419896 です。最後の試験では配列版、共有リンク版、静的リンク版を比較します。
+
+```sh
+pl2pl portable rmojo mem-fortran tests/buffers.mojo > array.f90
+pl2pl portable mem-fortran mem-fortran-rust array.f90 > linked.f90
+pl2pl portable mem-fortran-rust mem-fortran linked.f90 > again.f90
+gfortran -std=f2008 -fcheck=all array.f90 -o array
+cargo build --release --locked --manifest-path ../RMojo-Memory/Cargo.toml
+gfortran -std=f2008 linked.f90 -L../RMojo-Memory/target/release -lrmojo_memory -o linked
+./array
+LD_LIBRARY_PATH=../RMojo-Memory/target/release ./linked
+bash tests/fortran-memory.sh ../RMojo-Memory
+```
+
+### 変換前のメモリ見積もり
+
+通常の PC 版とブラウザー版は対象ファイルを順に読み、open-cpu で改行を数えます。推定値は処理の基本容量、入力総量、最大ファイルの作業領域、行数、ファイル数から計算します。実測値や動作保証ではありません。変換後のプログラムの実行時メモリは含みません。
+
+PC 版は OS の利用可能メモリを参照し、見積もりがその80%以上になると標準エラー出力に日英で警告します。ブラウザー版は空き容量を自動取得できないため、空き容量を MiB で入力すると同じ基準で判定し、続行を確認します。未入力時は端末の概算総容量の半分以上、総容量も不明な場合は256 MiB以上で注意を表示します。ブラウザーの処理上限を超える場合はサイズだけで概算し、変換を停止します。

@@ -9,6 +9,7 @@ path = "lib.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
+open-cpu = { git = "https://github.com/aon-co-jp/open-cpu", rev = "c5ab3ee620d06db24dd0611ef82d2a1bbb9f4e2a" }
 regex = "1"
 serde_json = "1"
 
