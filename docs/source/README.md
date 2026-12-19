@@ -10,6 +10,10 @@ Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
 - 2026-12-19 · [English / README](docs/memory/en/README.md)
 <!-- memory-guides:end -->
 
+**User manuals in 23 languages**
+
+[日本語](docs/memory/ja/README.md) · [English](docs/memory/en/README.md) · [العربية](docs/memory/ar/README.md) · [فارسی](docs/memory/fa/README.md) · [Українська](docs/memory/uk/README.md) · [Español](docs/memory/es/README.md) · [Français](docs/memory/fr/README.md) · [Deutsch](docs/memory/de/README.md) · [Português](docs/memory/pt/README.md) · [Italiano](docs/memory/it/README.md) · [简体中文](docs/memory/zh-CN/README.md) · [繁體中文](docs/memory/zh-TW/README.md) · [한국어](docs/memory/ko/README.md) · [Русский](docs/memory/ru/README.md) · [हिन्दी](docs/memory/hi/README.md) · [Bahasa Indonesia](docs/memory/id/README.md) · [Tiếng Việt](docs/memory/vi/README.md) · [ไทย](docs/memory/th/README.md) · [Türkçe](docs/memory/tr/README.md) · [Polski](docs/memory/pl/README.md) · [Nederlands](docs/memory/nl/README.md) · [বাংলা](docs/memory/bn/README.md) · [Svenska](docs/memory/sv/README.md)
+
 [User guide, development and security](https://easy-web.tokyo/pl2pl/docs/pl2pl-catalog.html)
 
 
@@ -7123,3 +7127,26 @@ bash tests/fortran-memory.sh ../RMojo-Memory
 The full CLI and browser read the selected source files in sequence and count newlines with open-cpu. The estimate combines a runtime allowance, total bytes, workspace for the largest file, line count and file count. This heuristic does not guarantee a particular peak or predict the runtime memory of the generated program.
 
 The full CLI checks available OS memory and warns in English and Japanese on stderr at 80% or more of available RAM. Browsers cannot measure available system RAM directly. Enter the available amount in MiB to use the same threshold and confirm whether to continue. Without an entry, the browser cautions at half of approximate device memory, or at 256 MiB when capacity is also unknown. Inputs over the browser limits receive a size-only estimate and cannot be converted.
+
+### Mixed folders and restricted syntax
+
+Choose 混在フォルダーを一括変換 to detect source formats by extension. Matching files retain their relative paths in the ZIP under separate command directories. For example, main.c and main.py become `c2rust/main.rs` and `py2rust/main.rs`. Unmatched files and dependencies are omitted. Duplicate output paths within one command stop conversion.
+
+| Target | Sources |
+| --- | --- |
+| Rust | C, Python, BASIC, Fortran, Go, C#, F#, Visual C++, JavaScript |
+| Python | C, Rust, VBA |
+| Go | C, Rust |
+| C | Fortran, C++, Rust |
+| Fortran | C, Rust |
+
+For restricted syntax, choose a category, source and target. Click 入力例を使う to replace the selected files with a sample.
+
+| Category | Formats | Directions | Scope |
+| --- | ---: | ---: | --- |
+| Memory operations | 13 | 156 | Buffers a and b. Use generated wrappers for foreign bindings |
+| Integer calculation | 35 | 1,190 | Initialize x, add, subtract and print |
+| Static headings | 7 | 42 | One static h1 |
+| Bound headings | 30 | 870 | Exact templates that display title |
+
+The 2,258 directions count forward and reverse separately, exclude identity conversions and include the ten individual memory routes. Automated tests compare sample output for each direction. They do not verify whole applications or execution in every runtime.

@@ -15,10 +15,71 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
-table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ko/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · 버퍼 연산 변환 · README</h1>
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ko/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · 브라우저 사용 설명서 · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>브라우저 사용 설명서</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">변환기 열기</a> · 페이지를 불러온 후에는 오프라인에서도 사용할 수 있습니다. 소스 파일은 PC에 남습니다.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — 파일이나 폴더 또는 상위 폴더를 선택하세요. 상위 폴더를 선택하면 바로 아래 폴더에서 프로젝트를 고릅니다. 운영체제에서 접근할 수 있는 네트워크 공유 폴더도 사용할 수 있습니다.</li>
+<li><strong>変換方法</strong> — 표에서 모드를 고르세요. B는 확장자로 원본 언어를 판별합니다. C~F는 원본과 대상 형식을 선택한 뒤 예제를 실행해 보세요.</li>
+<li><strong>open-cpu</strong> — 파일 목록과 예상 메모리 사용량을 확인하세요. 사용 가능한 메모리를 MiB로 입력하면 80% 이상일 때 경고합니다. 부족하면 나누어 처리하세요.</li>
+<li><strong>変換する → ZIP</strong> — 변환을 시작하고 ZIP을 다운로드하세요. 보고서와 TODO 표시를 확인한 후 생성된 코드를 테스트하세요.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>브라우저 사용 설명서</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>개별 변환</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>혼합 언어 폴더</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>메모리 연산</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>정수 계산</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>고정 제목</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>변수가 연결된 제목</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>파일별로 변환합니다. 의존성을 별도로 이전하고 전체 애플리케이션을 검증하세요.</p>
+<h3>B · 혼합 언어 폴더</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · 정수 계산 · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>pl2pl은 지원하는 메모리 연산을 변환합니다. RMojo는 내장 rmem 모듈을 사용하며 다른 언어에서는 정수 핸들로 RMojo-Memory의 C ABI를 호출합니다.</p>
 <p>2RFaRea는 4바이트를 읽고 RFaRea로 값을 표시하는 Rust 코드를 생성합니다.</p>
 <p>RFaRea · memory</p>

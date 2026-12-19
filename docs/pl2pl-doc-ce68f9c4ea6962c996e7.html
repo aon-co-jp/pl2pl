@@ -15,10 +15,71 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
-table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/fa/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · تبدیل عملیات حافظه · README</h1>
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/fa/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · راهنمای استفاده در مرورگر · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>راهنمای استفاده در مرورگر</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">باز کردن مبدل</a> · پس از بارگیری صفحه می‌توانید آفلاین کار کنید. فایل‌های مبدأ روی رایانهٔ شما می‌مانند.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — فایل‌ها، پوشه یا پوشهٔ والد را انتخاب کنید. در حالت آخر، پروژه‌ای را از زیرپوشه‌های مستقیم انتخاب کنید. پوشه‌های اشتراکی در دسترس سیستم‌عامل نیز قابل استفاده‌اند.</li>
+<li><strong>変換方法</strong> — حالت را از جدول انتخاب کنید. حالت B زبان مبدأ را از پسوند فایل تشخیص می‌دهد. برای حالت‌های C تا F قالب مبدأ و مقصد را انتخاب و نمونه را امتحان کنید.</li>
+<li><strong>open-cpu</strong> — فهرست فایل‌ها و برآورد حافظه را بررسی کنید. حافظهٔ آزاد را به MiB وارد کنید تا در آستانهٔ ۸۰٪ هشدار بگیرید. در صورت کمبود، فایل‌ها را دسته‌بندی کنید.</li>
+<li><strong>変換する → ZIP</strong> — تبدیل را آغاز و فایل ZIP را دانلود کنید. گزارش و یادداشت‌های TODO را بررسی و کد خروجی را آزمایش کنید.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>راهنمای استفاده در مرورگر</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>تبدیل تکی</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>پوشهٔ چندزبانه</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>عملیات حافظه</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>محاسبات عدد صحیح</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>عنوان ثابت</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>عنوان وابسته به متغیر</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>هر فایل جداگانه تبدیل می‌شود. وابستگی‌ها را جداگانه منتقل کنید و کل برنامه را بیازمایید.</p>
+<h3>B · پوشهٔ چندزبانه</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · محاسبات عدد صحیح · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>ابزار pl2pl عملیات حافظه‌ای را که پشتیبانی می‌کند تبدیل می‌کند. RMojo از ماژول داخلی rmem استفاده می‌کند و زبان‌های دیگر با شناسه‌های عدد صحیح به رابط C ABI کتابخانهٔ RMojo-Memory دسترسی دارند.</p>
 <p>ابزار 2RFaRea چهار بایت می‌خواند و برای نمایش مقدار با RFaRea کد Rust تولید می‌کند.</p>
 <p>RFaRea · memory</p>

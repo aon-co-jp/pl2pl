@@ -15,10 +15,71 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
-table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/th/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · การแปลงคำสั่งจัดการบัฟเฟอร์ · README</h1>
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/th/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · คู่มือการใช้งานผ่านเบราว์เซอร์ · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>คู่มือการใช้งานผ่านเบราว์เซอร์</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">เปิดเครื่องมือแปลง</a> · เมื่อโหลดหน้าเว็บแล้ว คุณทำงานแบบออฟไลน์ได้ ไฟล์ต้นฉบับจะอยู่ในคอมพิวเตอร์ของคุณ</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — เลือกไฟล์ โฟลเดอร์ หรือโฟลเดอร์หลัก หากเลือกโฟลเดอร์หลัก ให้เลือกโครงการจากโฟลเดอร์ย่อยระดับแรก ใช้โฟลเดอร์เครือข่ายที่ระบบเข้าถึงได้ด้วย</li>
+<li><strong>変換方法</strong> — เลือกโหมดจากตาราง โหมด B ระบุภาษาจากนามสกุลไฟล์ ส่วน C–F ให้เลือกทั้งรูปแบบต้นทางและปลายทางแล้วลองตัวอย่าง</li>
+<li><strong>open-cpu</strong> — ตรวจสอบรายการไฟล์และหน่วยความจำโดยประมาณ ป้อนหน่วยความจำที่ใช้ได้เป็น MiB เพื่อรับคำเตือนเมื่อถึง 80% หากไม่พอ ให้แบ่งงานเป็นชุด</li>
+<li><strong>変換する → ZIP</strong> — เริ่มแปลงและดาวน์โหลด ZIP ตรวจรายงานและรายการ TODO แล้วทดสอบโค้ดที่ได้</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>คู่มือการใช้งานผ่านเบราว์เซอร์</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>แปลงแยก</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>โฟลเดอร์หลายภาษา</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>การจัดการหน่วยความจำ</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>การคำนวณจำนวนเต็ม</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>หัวเรื่องคงที่</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>หัวเรื่องที่ผูกกับตัวแปร</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>ระบบแปลงทีละไฟล์ โปรดย้ายส่วนที่ต้องใช้ร่วมกันแยกต่างหากและทดสอบทั้งแอป</p>
+<h3>B · โฟลเดอร์หลายภาษา</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · การคำนวณจำนวนเต็ม · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>pl2pl แปลงคำสั่งจัดการหน่วยความจำที่รองรับ RMojo ใช้โมดูล rmem ในตัว ส่วนภาษาอื่นเรียก C ABI ของ RMojo-Memory ผ่านแฮนเดิลที่เป็นจำนวนเต็ม</p>
 <p>2RFaRea อ่านข้อมูลสี่ไบต์แล้วสร้างโค้ด Rust เพื่อแสดงค่าด้วย RFaRea</p>
 <p>RFaRea · memory</p>

@@ -15,10 +15,71 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
-table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/it/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · Conversione delle operazioni sui buffer · README</h1>
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/it/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · Guida all’uso nel browser · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>Guida all’uso nel browser</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">Apri il convertitore</a> · Dopo aver caricato la pagina puoi lavorare offline. I sorgenti restano sul computer.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — Scegli i file, una cartella o la cartella superiore. In quest’ultimo caso scegli il progetto tra le sottocartelle dirette. Puoi usare anche le cartelle di rete accessibili al sistema.</li>
+<li><strong>変換方法</strong> — Scegli una modalità dalla tabella. B rileva la lingua dall’estensione. Per C–F seleziona entrambi i formati e prova l’esempio.</li>
+<li><strong>open-cpu</strong> — Controlla i file e la stima della memoria. Inserisci la memoria disponibile in MiB per ricevere un avviso alla soglia dell’80%. Se necessario suddividi il lavoro.</li>
+<li><strong>変換する → ZIP</strong> — Avvia la conversione e scarica lo ZIP. Controlla il rapporto e le note TODO e prova il codice generato.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Guida all’uso nel browser</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Conversione singola</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Cartella mista</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Operazioni di memoria</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Calcolo con interi</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Titolo fisso</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Titolo con variabile</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>I file vengono elaborati singolarmente. Migra le dipendenze e verifica l’intera applicazione.</p>
+<h3>B · Cartella mista</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · Calcolo con interi · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>pl2pl traduce le operazioni di memoria supportate. RMojo usa il modulo integrato rmem. Gli altri linguaggi accedono all’ABI C di RMojo-Memory con identificatori interi.</p>
 <p>2RFaRea legge quattro byte e genera codice Rust che visualizza il valore con RFaRea.</p>
 <p>RFaRea · memory</p>
