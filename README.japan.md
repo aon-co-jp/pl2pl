@@ -7013,3 +7013,16 @@ The portable test matrix checks 380 directed conversions across 20 calculator sy
 取得した Linux x64 実行ファイルは 4,546,272 バイトでした。SHA-256 は公開されている `SHA256SUMS.txt` と一致しました: `a4c174c95e6936f4362890c530fe7ade919e43e49fb1c3c3e8195187b27a0f88`。
 
 `bash tests/portable-matrix.sh /path/to/pl2pl-portable` は Python、GnuCOBOL、Perl、PHP、Rust、Elixir、Java、Go で合格し、表示のない Go プログラムも合格しました。WSL Ubuntu 24.04 で取得した公開バイナリを直接試験しました。
+
+## 軽量計算器（2026-12-19）
+
+軽量計算器は Gleam、Nim、Crystal、Julia、TypeScript を含む25言語の定型構文に対応します。整数変数 x 1個の初期化、加減算、表示が対象です。異なる言語間の600方向でオフライン往復試験に合格しました。言語全体やフレームワークの互換性は未確認です。
+
+```sh
+printf "x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n" > seed.py
+pl2pl-portable python gleam seed.py > calc.gleam
+pl2pl-portable gleam python calc.gleam > back.py
+cmp seed.py back.py
+```
+
+[Research / 調査](docs/RESEARCH.md) · [Resume / 再開](docs/RESUME.md)
