@@ -7046,3 +7046,13 @@ pl2pl-portable ejs vue heading.ejs
 ```
 
 [Rendering / 描画試験](docs/RENDER.md) · [AI interoperability / AI連携](docs/AI-BRIDGE.md)
+
+## C-to-Rust migration boundaries
+
+See [C2Rust migration policy](docs/C2RUST-PORTING.md) for translation, differential behavior checks, incremental refinement, and separate safety review. Translation success does not establish memory safety.
+
+## Embedded Go/Rust and target application stacks
+
+pl2pl treats Go/Rust modules used by Java, PHP or Python as native dependencies unless a supported source migration explicitly targets them. Host wrappers can be converted while preserving a C ABI, JNI/PyO3 binding or Connect/gRPC boundary. Choose one server framework per service. [Interop routes, framework roles and verified limits](docs/INTEROP-STACKS.md) distinguish implemented conversions from documented or unverified adapters.
+
+Operational docs: [AGENTS (English/Japanese)](AGENTS.md) · [POLICY (English/Japanese)](POLICY.md) · [PORTING (English/Japanese)](PORTING.md). The concise Japanese counterparts are [AGENTS.japan.md](AGENTS.japan.md), [POLICY.japan.md](POLICY.japan.md), and [PORTING.japan.md](PORTING.japan.md).
