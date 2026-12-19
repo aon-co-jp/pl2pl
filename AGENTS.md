@@ -63,3 +63,7 @@ Julia 1.10.10, Nim 1.6.14, Crystal 1.11.2 and Gleam 1.9.1 (gleam_stdlib 0.44.0, 
 WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1（gleam_stdlib 0.44.0、Erlang OTP 25）が整数変数1個の往復試験に合格し、42、-8、0 を出力しました。Gleam の初回実行時にはパッケージの取得が必要です。
 
 `bash tests/portable-extra.sh /path/to/pl2pl-portable`
+
+## Renderer handoff / 描画試験の再開
+
+Use fresh output directories per [render test](docs/RENDER.md). Keep live inference separate from stub tests. / 毎回新規出力先で検証し、実モデルと模擬試験を区別します。
