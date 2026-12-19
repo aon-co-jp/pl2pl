@@ -7077,8 +7077,51 @@ Operational docs: [AGENTS (English/Japanese)](AGENTS.md) · [POLICY (English/Jap
 
 Open the [Japanese browser interface](https://easy-web.tokyo/pl2pl/docs/ja.html#usage). Select files, a folder or a parent folder and a project directly beneath it. Network shares accessible through the system picker are supported. Choose a conversion, review the file list, convert and save the ZIP.
 
-C → Rust · Python → Rust · C → Python · Rust → Python · BASIC → Rust
+20 general conversion paths plus 10 memory-specific paths
+
+- C → Rust, Python, Fortran, C++, Go
+- Python → Rust
+- Rust → Python, C, Fortran, Go
+- BASIC → Rust
+- Fortran → C, Rust
+- C++ → C
+- VBA → Python
+- Go → Rust
+- C# → Rust
+- F# → Rust
+- Visual C++ → Rust
+- JavaScript → Rust
+
+For VBA, select exported `.bas`, `.cls` or `.vba` source files. Each output directory includes `vbart.py`. Syntax coverage varies by converter.
 
 UTF-8 only, up to 1 MiB per file, 10 MiB total and 200 files. Each file is processed locally in the browser. Review PL2PL-REPORT.txt and TODOs.
+
+### Converting Fortran memory operations
+
+The browser supports two-way conversion between native Fortran arrays and Rust-backed Fortran. Each form also converts to and from Rust slices and RMojo. These ten paths accept a narrower syntax than the general Fortran converters.
+
+- `mem-fortran` operates directly on zero-based int8 arrays without a Rust library.
+- `mem-fortran-rust` calls the RMojo-Memory C ABI through ISO_C_BINDING. Arguments and results are 64-bit integers. The program releases its handles after use.
+- Use buffers a and b with constant offsets and lengths. Supported operations are allocation, fill, copy, overlapping move, comparison, byte read and little-endian u32 reads and writes. Preserve the generated Fortran format. Out-of-range accesses and unknown statements are rejected.
+
+Run from the pl2pl root on Linux. Both sample programs print 90, -1, 120 and 305419896. The final test compares native arrays with shared and static Rust linkage.
+
+```sh
+pl2pl portable rmojo mem-fortran tests/buffers.mojo > array.f90
+pl2pl portable mem-fortran mem-fortran-rust array.f90 > linked.f90
+pl2pl portable mem-fortran-rust mem-fortran linked.f90 > again.f90
+gfortran -std=f2008 -fcheck=all array.f90 -o array
+cargo build --release --locked --manifest-path ../RMojo-Memory/Cargo.toml
+gfortran -std=f2008 linked.f90 -L../RMojo-Memory/target/release -lrmojo_memory -o linked
+./array
+LD_LIBRARY_PATH=../RMojo-Memory/target/release ./linked
+bash tests/fortran-memory.sh ../RMojo-Memory
+```
+
+### Memory estimate before conversion
+
+The full CLI and browser read the selected source files in sequence and count newlines with open-cpu. The estimate combines a runtime allowance, total bytes, workspace for the largest file, line count and file count. This heuristic does not guarantee a particular peak or predict the runtime memory of the generated program.
+
+The full CLI checks available OS memory and warns in English and Japanese on stderr at 80% or more of available RAM. Browsers cannot measure available system RAM directly. Enter the available amount in MiB to use the same threshold and confirm whether to continue. Without an entry, the browser cautions at half of approximate device memory, or at 256 MiB when capacity is also unknown. Inputs over the browser limits receive a size-only estimate and cannot be converted.
 
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
