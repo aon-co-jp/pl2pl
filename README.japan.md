@@ -7044,3 +7044,13 @@ pl2pl-portable ejs vue heading.ejs
 ```
 
 [Rendering / 描画試験](docs/RENDER.md) · [AI interoperability / AI連携](docs/AI-BRIDGE.md)
+
+## CからRustへの移行境界
+
+変換、挙動の差分照合、段階的な改善、安全性の個別審査については[C2Rust移行方針](docs/C2RUST-PORTING.ja.md)を参照してください。変換成功はメモリ安全性の保証ではありません。
+
+## 埋め込みGo/Rustと変換先アプリ構成
+
+Java・PHP・Pythonから利用するGo/Rust部品は、明示的なソース移植対象でない限りネイティブ依存として扱います。ホスト側のラッパーはC ABI、JNI/PyO3、Connect/gRPC境界を保って変換できます。サービスごとに主サーバーフレームワークを一つ選びます。[連携経路、各フレームワークの役割、検証済み範囲](docs/INTEROP-STACKS.ja.md)で、実装済みの変換と文書化のみ・未確認のアダプターを区別します。
+
+運用文書: [AGENTS（日本語）](AGENTS.japan.md) · [POLICY（日本語）](POLICY.japan.md) · [PORTING（日本語）](PORTING.japan.md)。英語版は各文書の英語ファイルを参照してください。

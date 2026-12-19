@@ -14,6 +14,8 @@ Keep offline conversion, compiler checks and execution results separate.
 
 Keep API changes backward compatible and versionless. Do not introduce REST. Report checks run and checks skipped. Update README.md and README.japan.md together with identical commands and paths.
 
+For Java/PHP/Python hosts that call Go or Rust, preserve and report the native boundary instead of claiming the dependency was translated with its wrapper. Choose one server framework per service. Use checked integer handles for Rust low-memory APIs. Follow [the interop catalog](docs/INTEROP-STACKS.md) and [Japanese agent guide](AGENTS.japan.md); keep the major operating policy synchronized in English and Japanese.
+
 ## pl2pl — proposal review / 設計案の確認
 
 Treat aruaru-llm recommendations as advisory. Flag unsupported Hook lifecycles and overlapping memory copies for manual review.

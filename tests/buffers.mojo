@@ -1,0 +1,12 @@
+import rmem
+a = rmem.alloc(8)
+b = rmem.alloc(8)
+rmem.memset(a, 0, 65, 8)
+rmem.memcpy(b, 0, a, 0, 8)
+rmem.memset(b, 0, 90, 1)
+rmem.memmove(b, 1, b, 0, 7)
+print(rmem.get(b, 1))
+print(rmem.memcmp(a, 0, b, 0, 8))
+rmem.write_u32_le(b, 1, 305419896)
+print(rmem.get(b, 1))
+print(rmem.read_u32_le(b, 1))

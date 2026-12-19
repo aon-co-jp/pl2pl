@@ -1,5 +1,11 @@
 # POLICY
 
+## Cross-language stacks and native dependencies / 多言語構成とネイティブ依存
+
+For applications written in Java, PHP or Python that call Go/Rust code, report host conversion separately from native-module migration. Preserve the appropriate ABI, JNI/PyO3 binding or Connect/gRPC boundary. Select one server framework per service; RFaRea is a GraphQL client library, not a server. Rust low-memory access uses the checked integer-handle C ABI and never exports Rust object layouts. See [interop catalog](docs/INTEROP-STACKS.md) and [Japanese policy](POLICY.japan.md).
+
+Java・PHP・PythonからGo/Rustコードを呼ぶアプリでは、ホスト側の変換とネイティブ部品の移植を分けて報告します。適切なABI、JNI/PyO3バインディング、Connect/gRPC境界を維持します。サービスごとにサーバーフレームワークを一つ選びます。RFaReaはGraphQLクライアントライブラリでありサーバーではありません。Rust低メモリAPIは検査付き整数ハンドルC ABIを使い、Rustオブジェクトの内部配置を公開しません。詳細は[連携カタログ](docs/INTEROP-STACKS.md)と[日本語ポリシー](POLICY.japan.md)を参照してください。
+
 
 ## 2026-11-22 現状と完成予定と課題 / Status, plan and issues
 

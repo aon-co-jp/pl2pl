@@ -200,8 +200,11 @@ extern "C" { fn malloc(n: usize) -> *mut std::ffi::c_void; fn realloc(p: *mut st
 fn c_malloc(n: i32) -> *mut u8 { unsafe { malloc(n as usize) as *mut u8 } }
 fn c_calloc(n: i32, m: i32) -> *mut u8 { unsafe { calloc(n as usize, m as usize) as *mut u8 } }
 fn c_realloc(p: *mut u8, n: i32) -> *mut u8 { unsafe { realloc(p as *mut std::ffi::c_void, n.max(0) as usize) as *mut u8 } }
-fn c_memcpy(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { unsafe { std::ptr::copy(s, d, n.max(0) as usize); } d }
-fn c_memmove(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { c_memcpy(d, s, n) }
+// Keep the C contracts distinct: memcpy requires non-overlapping ranges,
+// while memmove explicitly supports overlap. The surrounding translated C
+// pointers still require source-level validation before this unsafe boundary.
+fn c_memcpy(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { if n > 0 { unsafe { std::ptr::copy_nonoverlapping(s, d, n as usize); } } d }
+fn c_memmove(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { if n > 0 { unsafe { std::ptr::copy(s, d, n as usize); } } d }
 fn c_memcmp(a: *mut u8, b: *mut u8, n: i32) -> i32 { unsafe { for i in 0..n.max(0) as usize { let (x, y) = (*a.add(i), *b.add(i)); if x != y { return x as i32 - y as i32; } } } 0 }
 fn c_strstr(h: *mut u8, n: *mut u8) -> *mut u8 { let (hs, ns) = (c_str(h), c_str(n)); match hs.find(ns) { Some(i) => h.wrapping_add(i), None => std::ptr::null_mut() } }
 fn c_free(p: *mut u8) { unsafe { free(p as *mut std::ffi::c_void) } }
@@ -3103,6 +3106,15 @@ mod tests {
         assert!(t.contains("c_fputs(fp, &format!(\"{}\\n\", g));"), "{t}");
         assert!(t.contains("fn c_fgets("), "{t}");
         assert!(r.is_empty(), "{r:?}");
+    }
+    #[test]
+    fn memory_copy_helpers_preserve_c_overlap_contracts() {
+        let src = "#include <string.h>\nint main() { char a[8] = \"abcdefg\"; char b[8] = {0}; memcpy(b, a, 4); memmove(b, a, 4); return 0; }\n";
+        let (translated, report) = conv(src);
+        assert!(translated.contains("std::ptr::copy_nonoverlapping(s, d, n as usize)"), "{translated}");
+        assert!(translated.contains("std::ptr::copy(s, d, n as usize)"), "{translated}");
+        assert!(!translated.contains("fn c_memmove(d: *mut u8, s: *mut u8, n: i32) -> *mut u8 { c_memcpy(d, s, n) }"), "{translated}");
+        assert!(report.is_empty(), "{report:?}");
     }
 }
 
