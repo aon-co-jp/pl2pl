@@ -7026,3 +7026,9 @@ cmp seed.py back.py
 ```
 
 [Research / 調査](docs/RESEARCH.md) · [Resume / 再開](docs/RESUME.md)
+
+## 2026-12-19 / Runtime checks / 実行試験
+
+WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1（gleam_stdlib 0.44.0、Erlang OTP 25）が整数変数1個の往復試験に合格し、42、-8、0 を出力しました。Gleam の初回実行時にはパッケージの取得が必要です。
+
+`bash tests/portable-extra.sh /path/to/pl2pl-portable`
