@@ -6954,6 +6954,42 @@ pl2pl-portable ejs vue heading.ejs
 <p>Operational docs: <a href="pl2pl-doc-a54ff182c7e8acf56acf.html">AGENTS (English/Japanese)</a> · <a href="pl2pl-doc-7bccec245164b8770638.html">POLICY (English/Japanese)</a> · <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING (English/Japanese)</a>. The concise Japanese counterparts are <a href="pl2pl-doc-4ed8af972709c108955a.html">AGENTS.japan.md</a>, <a href="pl2pl-doc-73a0b80d3952188cdb58.html">POLICY.japan.md</a>, and <a href="pl2pl-doc-d07994d2e66a5acfb604.html">PORTING.japan.md</a>.</p>
 <h2>Convert in the browser</h2>
 <p>Open the <a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">Japanese browser interface</a>. Select files, a folder or a parent folder and a project directly beneath it. Network shares accessible through the system picker are supported. Choose a conversion, review the file list, convert and save the ZIP.</p>
-<p>C → Rust · Python → Rust · C → Python · Rust → Python · BASIC → Rust</p>
+<p>20 general conversion paths plus 10 memory-specific paths</p>
+<ul>
+<li>C → Rust, Python, Fortran, C++, Go</li>
+<li>Python → Rust</li>
+<li>Rust → Python, C, Fortran, Go</li>
+<li>BASIC → Rust</li>
+<li>Fortran → C, Rust</li>
+<li>C++ → C</li>
+<li>VBA → Python</li>
+<li>Go → Rust</li>
+<li>C# → Rust</li>
+<li>F# → Rust</li>
+<li>Visual C++ → Rust</li>
+<li>JavaScript → Rust</li>
+</ul>
+<p>For VBA, select exported <code>.bas</code>, <code>.cls</code> or <code>.vba</code> source files. Each output directory includes <code>vbart.py</code>. Syntax coverage varies by converter.</p>
 <p>UTF-8 only, up to 1 MiB per file, 10 MiB total and 200 files. Each file is processed locally in the browser. Review PL2PL-REPORT.txt and TODOs.</p>
+<h3>Converting Fortran memory operations</h3>
+<p>The browser supports two-way conversion between native Fortran arrays and Rust-backed Fortran. Each form also converts to and from Rust slices and RMojo. These ten paths accept a narrower syntax than the general Fortran converters.</p>
+<ul>
+<li><code>mem-fortran</code> operates directly on zero-based int8 arrays without a Rust library.</li>
+<li><code>mem-fortran-rust</code> calls the RMojo-Memory C ABI through ISO_C_BINDING. Arguments and results are 64-bit integers. The program releases its handles after use.</li>
+<li>Use buffers a and b with constant offsets and lengths. Supported operations are allocation, fill, copy, overlapping move, comparison, byte read and little-endian u32 reads and writes. Preserve the generated Fortran format. Out-of-range accesses and unknown statements are rejected.</li>
+</ul>
+<p>Run from the pl2pl root on Linux. Both sample programs print 90, -1, 120 and 305419896. The final test compares native arrays with shared and static Rust linkage.</p>
+<pre><code class="language-sh">pl2pl portable rmojo mem-fortran tests/buffers.mojo &gt; array.f90
+pl2pl portable mem-fortran mem-fortran-rust array.f90 &gt; linked.f90
+pl2pl portable mem-fortran-rust mem-fortran linked.f90 &gt; again.f90
+gfortran -std=f2008 -fcheck=all array.f90 -o array
+cargo build --release --locked --manifest-path ../RMojo-Memory/Cargo.toml
+gfortran -std=f2008 linked.f90 -L../RMojo-Memory/target/release -lrmojo_memory -o linked
+./array
+LD_LIBRARY_PATH=../RMojo-Memory/target/release ./linked
+bash tests/fortran-memory.sh ../RMojo-Memory
+</code></pre>
+<h3>Memory estimate before conversion</h3>
+<p>The full CLI and browser read the selected source files in sequence and count newlines with open-cpu. The estimate combines a runtime allowance, total bytes, workspace for the largest file, line count and file count. This heuristic does not guarantee a particular peak or predict the runtime memory of the generated program.</p>
+<p>The full CLI checks available OS memory and warns in English and Japanese on stderr at 80% or more of available RAM. Browsers cannot measure available system RAM directly. Enter the available amount in MiB to use the same threshold and confirm whether to continue. Without an entry, the browser cautions at half of approximate device memory, or at 256 MiB when capacity is also unknown. Inputs over the browser limits receive a size-only estimate and cannot be converted.</p>
 </main></body></html>
