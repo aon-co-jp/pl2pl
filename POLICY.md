@@ -6894,3 +6894,7 @@ Publish only the verified binary and checksum. Keep private build directories ou
 After each release, verify the HTTPS checksum and run the portable matrix against the downloaded binary itself. A matching checksum alone does not establish that the public executable works. Record the environment and all target results.
 
 各リリース後、HTTPS で取得したチェックサムを照合し、公開バイナリそのものに軽量版マトリクスを実行します。チェックサム一致だけでは実行可能性を証明できません。環境と全対象の結果を記録します。
+
+## 2026-12-19 · Portable calculator / 軽量計算器
+
+Record runtime evidence per backend. Do not infer Erlang support from JavaScript execution. / 実行結果はバックエンド別に記録し、JavaScript での成功から Erlang 対応を推定しません。

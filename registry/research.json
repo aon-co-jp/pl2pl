@@ -1,0 +1,51 @@
+[
+  {
+    "name": "gleam",
+    "source": "https://github.com/gleam-lang/stdlib",
+    "status": "js-executed",
+    "checked": "2026-12-19",
+    "scope": "portable-calculator"
+  },
+  {
+    "name": "nim",
+    "source": "https://github.com/nim-lang/Nim",
+    "status": "roundtrip",
+    "checked": "2026-12-19",
+    "scope": "portable-calculator"
+  },
+  {
+    "name": "crystal",
+    "source": "https://github.com/crystal-lang/crystal",
+    "status": "roundtrip",
+    "checked": "2026-12-19",
+    "scope": "portable-calculator"
+  },
+  {
+    "name": "julia",
+    "source": "https://github.com/JuliaLang/julia",
+    "status": "roundtrip",
+    "checked": "2026-12-19",
+    "scope": "portable-calculator"
+  },
+  {
+    "name": "typescript",
+    "source": "https://github.com/microsoft/TypeScript",
+    "status": "node-executed",
+    "checked": "2026-12-19",
+    "scope": "portable-calculator"
+  },
+  {
+    "name": "wisp",
+    "source": "https://github.com/gleam-wisp/wisp",
+    "status": "candidate",
+    "checked": "2026-12-19",
+    "scope": "framework"
+  },
+  {
+    "name": "nestjs",
+    "source": "https://github.com/nestjs/nest",
+    "status": "candidate",
+    "checked": "2026-12-19",
+    "scope": "framework"
+  }
+]

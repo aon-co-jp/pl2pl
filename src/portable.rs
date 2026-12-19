@@ -20,6 +20,11 @@ const LANGS:&[Syntax]=&[
 ["kotlin","fun main() {","}","var x = #","x += #","x -= #","println(x)"],
 ["swift","import Foundation\n","", "var x = #","x += #","x -= #","print(x)"],
 ["dart","void main() {","}","var x = #;","x += #;","x -= #;","print(x);"],
+["gleam","import gleam/int\nimport gleam/io\npub fn main() {","let _ = x\nNil\n}","let x = #","let x = x + #","let x = x - #","io.println(int.to_string(x))"],
+["nim","","","var x = #","x += #","x -= #","echo x"],
+["crystal","","","x = #","x += #","x -= #","puts x"],
+["julia","function main()","end\nmain()","x = #","x += #","x -= #","println(x)"],
+["typescript","","","let x: number = #;","x += #;","x -= #;","console.log(x);"],
 ["scala","object Main {\ndef main(args: Array[String]): Unit = {","}\n}","var x = #","x += #","x -= #","println(x)"],
 ];
 fn language(name: &str) -> Result<&'static Syntax, String> {
@@ -218,6 +223,19 @@ mod tests {
                     src
                 );
             }
+        }
+    }
+    #[test]
+    fn gleam_edges() {
+        let py = language("python").unwrap();
+        let g = language("gleam").unwrap();
+        for input in ["x = 0\nx -= 999999999\n", "x = 999999999\nprint(x)\nx -= 1\n"] {
+            let code = convert(py, g, input).unwrap();
+            assert_eq!(convert(g, py, &code).unwrap(), input);
+            assert!(convert(g, py, &code.replace("let _ = x", "unknown()")).is_err());
+        }
+        for input in ["x = 0\nx -= 999999999\nx -= 1", "x = 999999999\nx += 1"] {
+            assert!(convert(py, g, input).is_err());
         }
     }
     #[test]
