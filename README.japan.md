@@ -1,3 +1,14 @@
+<!-- memory-guides:start -->
+**[23言語の相互変換ガイド](0-LATEST-GUIDES.md)** · [README](docs/memory/ja/README.md) · [PORTING](docs/memory/ja/PORTING.md) · [AGENTS](docs/memory/ja/AGENTS.md) · [POLICY](docs/memory/ja/POLICY.md)
+
+最近更新されたガイド · [全92件を更新順で見る](0-LATEST-GUIDES.md)
+
+- 2026-12-19 · [日本語 / README](docs/memory/ja/README.md)
+- 2026-12-19 · [日本語 / PORTING](docs/memory/ja/PORTING.md)
+- 2026-12-19 · [日本語 / AGENTS](docs/memory/ja/AGENTS.md)
+- 2026-12-19 · [日本語 / POLICY](docs/memory/ja/POLICY.md)
+- 2026-12-19 · [English / README](docs/memory/en/README.md)
+<!-- memory-guides:end -->
 
 Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/README.md) · [English](docs/memory/en/README.md) · [العربية](docs/memory/ar/README.md) · [فارسی](docs/memory/fa/README.md) · [Українська](docs/memory/uk/README.md) · [Español](docs/memory/es/README.md) · [Français](docs/memory/fr/README.md) · [Deutsch](docs/memory/de/README.md) · [Português](docs/memory/pt/README.md) · [Italiano](docs/memory/it/README.md) · [简体中文](docs/memory/zh-CN/README.md) · [繁體中文](docs/memory/zh-TW/README.md) · [한국어](docs/memory/ko/README.md) · [Русский](docs/memory/ru/README.md) · [हिन्दी](docs/memory/hi/README.md) · [Bahasa Indonesia](docs/memory/id/README.md) · [Tiếng Việt](docs/memory/vi/README.md) · [ไทย](docs/memory/th/README.md) · [Türkçe](docs/memory/tr/README.md) · [Polski](docs/memory/pl/README.md) · [Nederlands](docs/memory/nl/README.md) · [বাংলা](docs/memory/bn/README.md) · [Svenska](docs/memory/sv/README.md)
 
