@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pl2pl · Преобразование операций с буферами · Русский</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
@@ -52,6 +52,7 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <nav><a href="#usage">Руководство пользователя</a><a href="#development">Руководство разработчика</a><a href="#security">Безопасность</a></nav>
 <section id="usage">
 <h2>01 · Руководство пользователя</h2>
+
 <p>Выполните команды в корневом каталоге репозитория и проверьте результат.</p>
 <a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
 <pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
