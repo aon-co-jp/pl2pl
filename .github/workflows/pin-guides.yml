@@ -1,0 +1,31 @@
+name: Pin interoperability guides
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '21 2 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: pin-memory-guides
+  cancel-in-progress: false
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Keep the 23-language guide first
+        run: |
+          set -eu
+          node .github/pin-guides.cjs
+          git add -- README.md README.japan.md 0-LATEST-GUIDES.md
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: keep interoperability guides first"
+          git push origin HEAD:main
