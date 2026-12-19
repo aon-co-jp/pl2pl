@@ -7032,3 +7032,15 @@ cmp seed.py back.py
 WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1（gleam_stdlib 0.44.0、Erlang OTP 25）が整数変数1個の往復試験に合格し、42、-8、0 を出力しました。Gleam の初回実行時にはパッケージの取得が必要です。
 
 `bash tests/portable-extra.sh /path/to/pl2pl-portable`
+
+## 変数を使う見出しとAIクライアント
+
+軽量計算器は整数変数1個を35言語で扱います。追加した Tcl、Raku、Racket、AWK、Bash、bc、fish、Scheme（Guile）、OCaml、Forth（Gforth）はすべて 42、-8、0 を出力しました。別機能の見出し変換は通常の文字列 title を1個使う30種類の定型テンプレートに対応し、全形式の描画をEdgeで確認しました。生HTMLの挿入や未対応の式は拒否します。
+
+```sh
+echo '<h1><%= title %></h1>' > heading.ejs
+pl2pl-portable ejs heex heading.ejs
+pl2pl-portable ejs vue heading.ejs
+```
+
+[Rendering / 描画試験](docs/RENDER.md) · [AI interoperability / AI連携](docs/AI-BRIDGE.md)
