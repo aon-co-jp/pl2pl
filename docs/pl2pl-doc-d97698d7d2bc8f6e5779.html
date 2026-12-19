@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/RESEARCH.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#development">開発編 / Development</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/RESEARCH.md">GitHub</a></nav><main dir="auto"><h1>Evidence / 調査記録 · 2026-12-19</h1>
+<p><a href="https://github.com/aon-co-jp/pl2pl/blob/main/registry/research.json">Offline registry / オフライン台帳</a></p>
+<ul>
+<li><a href="https://github.com/gleam-lang/stdlib">gleam</a> — js-executed</li>
+<li><a href="https://github.com/nim-lang/Nim">nim</a> — roundtrip</li>
+<li><a href="https://github.com/crystal-lang/crystal">crystal</a> — roundtrip</li>
+<li><a href="https://github.com/JuliaLang/julia">julia</a> — roundtrip</li>
+<li><a href="https://github.com/microsoft/TypeScript">typescript</a> — node-executed</li>
+<li><a href="https://github.com/gleam-wisp/wisp">wisp</a> — candidate</li>
+<li><a href="https://github.com/nestjs/nest">nestjs</a> — candidate</li>
+</ul>
+<p>GitHub search confirmed gleam-lang/stdlib. Google returned HTTP 200 without a verifiable matching result. / GitHub 検索で gleam-lang/stdlib を確認。Google は応答のみで検索結果未確認。</p>
+<p>Gleam 1.19.2 + gleam_stdlib 1.3.2 (JavaScript) and TypeScript via Node 26.5.0 printed 42 and -8. Erlang escript failed during compilation. / 両者の出力は 42 と -8。Erlang は escript のコンパイル中に失敗。</p>
+<h2>2026-12-19 / Runtime checks / 実行試験</h2>
+<p>Julia 1.10.10, Nim 1.6.14, Crystal 1.11.2 and Gleam 1.9.1 (gleam_stdlib 0.44.0, Erlang OTP 25) passed the one-variable calculator round trip and printed 42, -8 and 0 on WSL Ubuntu 24.04. The first Gleam run needs package access.</p>
+<p>WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1（gleam_stdlib 0.44.0、Erlang OTP 25）が整数変数1個の往復試験に合格し、42、-8、0 を出力しました。Gleam の初回実行時にはパッケージの取得が必要です。</p>
+<p><code>bash tests/portable-extra.sh /path/to/pl2pl-portable</code></p>
+<h2>Renderer evidence / 描画記録</h2>
+<p><a href="pl2pl-doc-6579ce249123876a74d8.html">30 renderers</a> · <a href="pl2pl-doc-b05d326e8f4268d451b5.html">AI sources</a> · GitHub search matched <a href="https://github.com/facebook/react">React</a>, <a href="https://github.com/vuejs/core">Vue</a>, <a href="https://github.com/phoenixframework/phoenix_live_view">Phoenix LiveView</a>. Google results unverified. / Google検索結果は未確認です。</p>
+</main></body></html>

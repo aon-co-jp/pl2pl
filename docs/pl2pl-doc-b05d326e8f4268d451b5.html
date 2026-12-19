@@ -1,0 +1,118 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/AI-BRIDGE.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#porting">移植・変換 / Porting</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/AI-BRIDGE.md">GitHub</a></nav><main dir="auto"><h1>AIライブラリの相互利用 / AI interoperability</h1>
+<p>2026-12-19 · 調査とローカル実証 / Research and local demonstration</p>
+<h2>推奨構成 / Recommendation</h2>
+<p>Python 3 の推論ワーカーをモデルごとに分離し、各言語の薄いクライアントで同じモデル名・入力・結果を扱う。単一PCでの試作はローカルプロセス、本番では初期化済みモデルを再利用する常駐ワーカーとする。利用者が送ったコード、モジュール名、パスを実行しない。学習・推論・文章生成を分け、互換性は入出力と前処理を含めて検証する。</p>
+<p>Use isolated Python 3 workers with named models and typed inputs. Start with local processes. Keep models warm in production. Separate training, prediction and generation. Never import arbitrary user-supplied code. Test preprocessing and postprocessing as well as model output.</p>
+<table>
+<thead>
+<tr>
+<th>利用側 / Consumer</th>
+<th>推奨する接続 / Proposed integration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RFaRea, Reaxt, RPoRea UI</td>
+<td>Persisted GraphQL operations via open-cosmo. No model credentials or Python runtime in the browser.</td>
+</tr>
+<tr>
+<td>RFastAPI, Poem, RPoem, RPoRea server, Rust</td>
+<td>Share a Rust client. Use generated ConnectRPC or gRPC to isolated workers, with deadlines, quotas and cancellation. Select one server per role.</td>
+</tr>
+<tr>
+<td>Mojo</td>
+<td>For a trusted local prototype, use <a href="https://docs.modular.com/mojo/manual/python/python-from-mojo/">Python.import_module</a>. Use the shared worker in deployed applications.</td>
+</tr>
+<tr>
+<td>RMojo</td>
+<td>Its python_host.rs launches an interpreter in trusted mode. Test a fixed Python entry point separately from native Mojo.</td>
+</tr>
+<tr>
+<td>PHP, Perl, Ruby, Java, .NET, Go, Node.js</td>
+<td>Generate clients from the same schema. Keep package versions separate from the versionless operation names.</td>
+</tr>
+<tr>
+<td>aruaru-llm</td>
+<td>Use Connect GenerateQwen for explanations. Keep classifier results, deterministic rules and advisory text separate.</td>
+</tr>
+<tr>
+<td>Rnpm</td>
+<td>Compare preapproved candidates and hold on uncertainty. See <a href="https://github.com/aon-co-jp/Rnpm/blob/main/DESIGN.md">design</a>. Future site https://easy-web.tokyo/rnpm.</td>
+</tr>
+</tbody>
+</table>
+<h2>選択肢 / Tradeoffs</h2>
+<ul>
+<li>Python 3 ワーカーは既存モデルの再利用に向く。個人は仮想環境を固定し、チームは配布イメージ、GPU割当、監視も管理する。 / Workers maximize reuse but add packaging and process supervision.</li>
+<li><a href="https://github.com/PyO3/pyo3">PyO3</a> は同一プロセス内の小さな処理に向く。Python ABI、ネイティブ依存、スレッド制約がアプリに及ぶ。 / Embedding reduces IPC costs but couples release and failure domains.</li>
+<li><a href="https://onnxruntime.ai/docs/api/">ONNX Runtime</a> では変換できた推論だけを最適化する。Rustバインディングはコミュニティ版。演算子、形状、精度、語彙、前処理を固定し、基準データで誤差と遅延を比較する。 / Adopt ONNX selectively after parity checks. Training and Python callbacks may still need Python.</li>
+<li>Python 2 はオフラインの隔離移行用に限定する。依存を固定し、信頼した成果物だけで基準出力を記録する。 / Keep legacy Python offline for migration only. Do not deserialize untrusted model files.</li>
+</ul>
+<h2>版ごとの根拠 / Evidence by release</h2>
+<table>
+<thead>
+<tr>
+<th>Library</th>
+<th>Evidence and migration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/numenta/nupic-legacy">NuPIC legacy</a></td>
+<td>Python 2.7 target. Evaluate <a href="https://github.com/htm-community/htm.core">htm.core</a> for Python 3 separately. No drop-in equivalence assumed.</td>
+</tr>
+<tr>
+<td><a href="https://numpy.org/doc/stable/release/1.16.0-notes.html">NumPy</a></td>
+<td>1.16 was the last line supporting Python 2.7.</td>
+</tr>
+<tr>
+<td><a href="https://scikit-learn.org/stable/install.html">scikit-learn</a></td>
+<td>0.20 was the last line supporting Python 2.7. Rebuild old estimators and compare predictions.</td>
+</tr>
+<tr>
+<td><a href="https://www.tensorflow.org/install/source">TensorFlow</a></td>
+<td>Build matrix includes 2.7 for 2.1.0 and only Python 3 for 2.2.0. Check CUDA and compiler versions per release.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/pytorch/pytorch">PyTorch</a>, <a href="https://github.com/huggingface/transformers/blob/main/setup.py">Transformers</a></td>
+<td>Current development lines require Python 3. Resolve exact Python and accelerator wheels for each pinned release.</td>
+</tr>
+<tr>
+<td><a href="https://pypi.org/project/six/">six</a></td>
+<td>Python 2/3 source compatibility helpers cannot make native Python 3 extensions load on Python 2.</td>
+</tr>
+</tbody>
+</table>
+<p>GitHub検索でNuPIC、Transformers、PyO3、ONNX Runtime、Modularの公開元を確認。Google検索は本人確認のため未確認。 / GitHub search confirmed the upstream projects. Google returned a human verification challenge.</p>
+<p>pl2pl pyai は Python 2 → 3 の部分変換と移植案内。3 → 2 の汎用変換は未確認。整数除算、Unicode、イテレータ、非同期構文、モデル形式の差は要試験。<a href="https://docs.python.org/3/whatsnew/3.13.html">Python 3.13</a> removed 2to3 and lib2to3. Version-specific imports require runtime tests even after source conversion.</p>
+<h2>実証 / Local proof</h2>
+<p>Run from the repository root with Python 3, Node.js and rustc. Use a new virtual environment.</p>
+<pre><code class="language-sh">python3 -m venv .venv-ai
+export PL2PL_PYTHON=&quot;$PWD/.venv-ai/bin/python&quot;
+&quot;$PL2PL_PYTHON&quot; -m pip install scikit-learn==1.10.0
+bash examples/ai-bridge/test.sh
+(cd examples/ai-bridge &amp;&amp; &quot;$PL2PL_PYTHON&quot; -m unittest -v)
+</code></pre>
+<p>Python: <code>predict(&quot;iris&quot;, [5.1, 3.5, 1.4, 0.2])</code>. Node.js: <code>await predict(&quot;iris&quot;, [5.1, 3.5, 1.4, 0.2])</code>. Rust: <code>predict(&quot;iris&quot;, [5.1, 3.5, 1.4, 0.2])?</code>. Set PL2PL_AI_DIR to the absolute examples/ai-bridge directory for the Rust client.</p>
+<p>アヤメのがく片長・幅、花弁長・幅（cm）の順。各プロセスが同じデータと固定シードで決定木を学習する。Python内はキャッシュ、Rust・Node.jsは呼び出しごとにプロセスを起動する。分類精度の評価ではない。 / Verified setosa and virginica plus invalid inputs. This checks interoperability, not accuracy. The example retrains once per process.</p>
+<p>Connect のローカル模擬応答でパス、機密項目の除外、障害時の保留を検証。Rnpmの更新判定試作は eligible または hold を返すだけで、更新・配備は行わない。 / Tests use a local Connect stub and synthetic review results. No live LLM, GPU, Python 2, production deployment or sister framework integration is claimed.</p>
+</main></body></html>

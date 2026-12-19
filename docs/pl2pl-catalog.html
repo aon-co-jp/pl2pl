@@ -1,0 +1,191 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · 文書 / Docs</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+</style><body><a href="../">pl2pl</a><h1>pl2pl · 文書 / Docs</h1><nav><a href="pl2pl-catalog.html">pl2pl</a> <a href="RFaRea-catalog.html">RFaRea</a> <a href="RMojo-Memory-catalog.html">RMojo-Memory</a> <a href="2RFaRea-catalog.html">2RFaRea</a> <a href="RMojo-catalog.html">RMojo</a> <a href="RFastAPI-catalog.html">RFastAPI</a> <a href="RPoem-catalog.html">RPoem</a> <a href="RPoRea-catalog.html">RPoRea</a></nav><p>3fa47c220b4c · 150 documents</p><nav><a href="#usage">操作説明書 / User guide (38)</a> <a href="#development">開発編 / Development (39)</a> <a href="#security">セキュリティ / Security (25)</a> <a href="#porting">移植・変換 / Porting (41)</a> <a href="#history">更新履歴 / History (3)</a> <a href="#other">その他 / Other (4)</a></nav><details><summary>pl2pl · 23 languages / 23言語</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="ja.html">日本語</a>
+<a dir="auto" lang="en" hreflang="en" href="en.html">English</a>
+<a dir="auto" lang="ar" hreflang="ar" href="ar.html">العربية</a>
+<a dir="auto" lang="fa" hreflang="fa" href="fa.html">فارسی</a>
+<a dir="auto" lang="uk" hreflang="uk" href="uk.html">Українська</a>
+<a dir="auto" lang="es" hreflang="es" href="es.html">Español</a>
+<a dir="auto" lang="fr" hreflang="fr" href="fr.html">Français</a>
+<a dir="auto" lang="de" hreflang="de" href="de.html">Deutsch</a>
+<a dir="auto" lang="pt" hreflang="pt" href="pt.html">Português</a>
+<a dir="auto" lang="it" hreflang="it" href="it.html">Italiano</a>
+<a dir="auto" lang="zh-CN" hreflang="zh-CN" href="zh-CN.html">简体中文</a>
+<a dir="auto" lang="zh-TW" hreflang="zh-TW" href="zh-TW.html">繁體中文</a>
+<a dir="auto" lang="ko" hreflang="ko" href="ko.html">한국어</a>
+<a dir="auto" lang="ru" hreflang="ru" href="ru.html">Русский</a>
+<a dir="auto" lang="hi" hreflang="hi" href="hi.html">हिन्दी</a>
+<a dir="auto" lang="id" hreflang="id" href="id.html">Bahasa Indonesia</a>
+<a dir="auto" lang="vi" hreflang="vi" href="vi.html">Tiếng Việt</a>
+<a dir="auto" lang="th" hreflang="th" href="th.html">ไทย</a>
+<a dir="auto" lang="tr" hreflang="tr" href="tr.html">Türkçe</a>
+<a dir="auto" lang="pl" hreflang="pl" href="pl.html">Polski</a>
+<a dir="auto" lang="nl" hreflang="nl" href="nl.html">Nederlands</a>
+<a dir="auto" lang="bn" hreflang="bn" href="bn.html">বাংলা</a>
+<a dir="auto" lang="sv" hreflang="sv" href="sv.html">Svenska</a></div></details><section id="usage"><h2>操作説明書 / User guide</h2><ul><li><small>2026-12-20</small> <a href="pl2pl-doc-fbac5d0dba2a50c7f751.html">README.japan.md</a></li>
+<li><small>2026-12-20</small> <a href="pl2pl-doc-b335630551682c19a781.html">README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-9006193a83bc27a31683.html">0-LATEST-GUIDES.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-e8e1cb7c01d862ea7d46.html">docs/memory/ar/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-d7e6cc0a500e1fbb69a3.html">docs/memory/bn/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-0eedb1f0d1acffd9a8ed.html">docs/memory/de/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-63f948c6801d7864cb35.html">docs/memory/en/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-bcbaa003cb22c1ed507d.html">docs/memory/es/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ce68f9c4ea6962c996e7.html">docs/memory/fa/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ffef5fe3c81b41035bf3.html">docs/memory/fr/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-bd5ab34cce024e078d3a.html">docs/memory/hi/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-f89e98886e9bbfc57619.html">docs/memory/id/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-dc40020258eefaec220a.html">docs/memory/it/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-d7a194b3a59478920278.html">docs/memory/ja/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-1c4cf81660dbe60178d7.html">docs/memory/ko/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-5b9a4e6f6e099123b5c1.html">docs/memory/nl/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ca75b62693084b5df766.html">docs/memory/pl/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-74b80f82759b79f62d98.html">docs/memory/pt/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-4d66f4da3f167af9ab5d.html">docs/memory/ru/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ba3037c9fffb7ee57f81.html">docs/memory/sv/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ee3ed68e24fdc7de22a5.html">docs/memory/th/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-7873bdf211e0551144b5.html">docs/memory/tr/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">docs/memory/uk/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-0180ac48b088cd7a25f6.html">docs/memory/vi/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-05b1dbb0a894d30f0ad5.html">docs/memory/zh-CN/README.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-e1d8e2140982ed1b84b8.html">docs/memory/zh-TW/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-b1e957915bcd85044e0a.html">docs/i18n/ar/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-a26911ada8917c485546.html">docs/i18n/de/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-7b7550e29159866c5d2a.html">docs/i18n/en/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-43ab1521d4a2920d2fd0.html">docs/i18n/es/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-c5b88bded47c45ef9d84.html">docs/i18n/fa/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-050ec758df97425d870d.html">docs/i18n/fr/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-6bd32f9f1eb75daef55a.html">docs/i18n/ja/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-8f1e7d76a341a7fe5efd.html">docs/i18n/ko/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-258ee0f4db759cb43d63.html">docs/i18n/pt/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-0d46f16c1da59f648b89.html">docs/i18n/ru/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-98c2d7afc91b35f5789d.html">docs/i18n/zh-CN/README.md</a></li>
+<li><small>2026-12-18</small> <a href="pl2pl-doc-11ce258d271063921868.html">docs/i18n/zh-TW/README.md</a></li></ul></section>
+<section id="development"><h2>開発編 / Development</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-4ed8af972709c108955a.html">AGENTS.japan.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-a54ff182c7e8acf56acf.html">AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-6cdf00d2d9b402b9cb8b.html">docs/memory/ar/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-48317ab2620cdd6b75a6.html">docs/memory/bn/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-1dca79a02bfbc208474f.html">docs/memory/de/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ef2e1dca49c52b3b59e3.html">docs/memory/en/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-17e2459dd728f500e3f6.html">docs/memory/es/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-dc71d08508de76c2d922.html">docs/memory/fa/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-8ab12ac80207453f8706.html">docs/memory/fr/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-7deeabe25e204c45f64b.html">docs/memory/hi/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-933f7c397527d45b38d9.html">docs/memory/id/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-aea63b77166c976efeed.html">docs/memory/it/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-d81c9531277b479eca8c.html">docs/memory/ja/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-945903814229857552ae.html">docs/memory/ko/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-c4ac49fec3982e7246d2.html">docs/memory/nl/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-03d40eadab7b6e5a6dd0.html">docs/memory/pl/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-eeffada21def63e043b6.html">docs/memory/pt/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ce5171903862f8a85ec5.html">docs/memory/ru/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-bb6411b04af3e55e0862.html">docs/memory/sv/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-18c781802b33b7733d70.html">docs/memory/th/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-6d6058291b7c6cc48638.html">docs/memory/tr/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-5058ad088e6fbd4a98ad.html">docs/memory/uk/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-47caf87e14209f6b713e.html">docs/memory/vi/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-1af1316f22204f3a69ac.html">docs/memory/zh-CN/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-4d1b515f91d910f5c805.html">docs/memory/zh-TW/AGENTS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-d97698d7d2bc8f6e5779.html">docs/RESEARCH.md</a></li>
+<li><small>2026-12-17</small> <a href="pl2pl-doc-6ebdb617a8104a7756d0.html">CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-114de484c3f26937083f.html">docs/i18n/ar/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-fdc3a8e7169eb477b072.html">docs/i18n/de/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-8f9df49e06d197142a30.html">docs/i18n/en/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-18e3afcd8b3091b45aa0.html">docs/i18n/es/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-d9cce9f7493ab10966a1.html">docs/i18n/fa/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-64294bc0be482d17c1bf.html">docs/i18n/fr/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-479f89894410085a348e.html">docs/i18n/ko/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-4cdf5bb1c1e86dd39b5e.html">docs/i18n/pt/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-e9c7d8bd739e46eb6f87.html">docs/i18n/ru/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-eabef98c1cabfd3e42f5.html">docs/i18n/zh-CN/CLAUDE.md</a></li>
+<li><small>2026-12-08</small> <a href="pl2pl-doc-3971631ed750bb940653.html">docs/i18n/zh-TW/CLAUDE.md</a></li>
+<li><small>2026-12-01</small> <a href="pl2pl-doc-27a16279e23cd453bac6.html">docs/DESIGN.md</a></li></ul></section>
+<section id="security"><h2>セキュリティ / Security</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-73a0b80d3952188cdb58.html">POLICY.japan.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-7bccec245164b8770638.html">POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-8fe6d8658bfc28579c2b.html">docs/memory/ar/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-320830a824ad77f7de68.html">docs/memory/bn/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-4a8ec9bbc823b81072cf.html">docs/memory/de/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-614f457071ecf1af2650.html">docs/memory/en/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-900a44a4d97bd6be68d4.html">docs/memory/es/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-db180b8f533ef1f07b2c.html">docs/memory/fa/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-acc9da3ccd564f1d18bb.html">docs/memory/fr/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-dca824100afd8e489a67.html">docs/memory/hi/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-acec42dee5a55e462ed0.html">docs/memory/id/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ea8e1aa3eab0114e2a1d.html">docs/memory/it/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-929f3fb3ba75e206857c.html">docs/memory/ja/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-61de2215dd76cd871ad2.html">docs/memory/ko/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-76bca04f9e4dee5dd895.html">docs/memory/nl/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-f6f66956fb81403a06fb.html">docs/memory/pl/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-2112bac89ca72d39ee77.html">docs/memory/pt/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-8a1a541677114f052ac5.html">docs/memory/ru/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-8d901b88797be6a157e9.html">docs/memory/sv/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-927d74f6ffe194e2b6c3.html">docs/memory/th/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-fcaf4748337884649975.html">docs/memory/tr/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-9ae2f6ed43051754d026.html">docs/memory/uk/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-e18000c70661bc2bb836.html">docs/memory/vi/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-b337eec164e4811612b7.html">docs/memory/zh-CN/POLICY.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-4eee8f1ae2ba4c9abd4b.html">docs/memory/zh-TW/POLICY.md</a></li></ul></section>
+<section id="porting"><h2>移植・変換 / Porting</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-d07994d2e66a5acfb604.html">PORTING.japan.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-20ec61f60add069f6bd3.html">docs/memory/ar/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-81bb5eff1afe53abd44a.html">docs/memory/bn/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-03d49e96f9b1e85834f2.html">docs/memory/de/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-c3cfa1d484d99bd28d9f.html">docs/memory/en/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-8db2a1e63f3be0c04a9a.html">docs/memory/es/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-a117265da47bfa94e986.html">docs/memory/fa/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-4f0c3c6f893e063bd184.html">docs/memory/fr/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-0ad38798a700d0627965.html">docs/memory/hi/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-08df280d825abfe5cb99.html">docs/memory/id/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-36d6409402d01105e465.html">docs/memory/it/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-81343aef09a58159a7c2.html">docs/memory/ja/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-6def35978e7d66110f0c.html">docs/memory/ko/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-7994b1a9f671b2629de5.html">docs/memory/nl/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-e988dd6a5724cab8ed01.html">docs/memory/pl/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-a9f929837676b880decf.html">docs/memory/pt/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-fe3c30d60bf4fee51d36.html">docs/memory/ru/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-920726524016c367a4b8.html">docs/memory/sv/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-6f5e52c416469dd47e1f.html">docs/memory/th/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-cba57e56a90b9503e756.html">docs/memory/tr/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-bdde27ac89f933783a71.html">docs/memory/uk/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-b5d5cc96a5e6442852cf.html">docs/memory/vi/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-b1a764f12e117e423c6c.html">docs/memory/zh-CN/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-571ae85d90b64411d386.html">docs/memory/zh-TW/PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-78f733178e608d2fb3a7.html">docs/C2RUST-PORTING.ja.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-32b959ae072dc41c703b.html">docs/C2RUST-PORTING.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-663bfb2742a8df07e8b9.html">docs/INTEROP-STACKS.ja.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-61eb0d6dfca6b7b4f3d5.html">docs/INTEROP-STACKS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-b05d326e8f4268d451b5.html">docs/AI-BRIDGE.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-95dc6cde1a758e40f112.html">docs/i18n/ar/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-f6b5320fd3dcf7a11c92.html">docs/i18n/de/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-3e74d03589cb5d8738db.html">docs/i18n/en/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-d4cb2a0595ac671f76ee.html">docs/i18n/es/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-d2c6cdc7aea011781085.html">docs/i18n/fa/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-f224ed76a8838d7f5cf1.html">docs/i18n/fr/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-4456a77fc4907e36a7ac.html">docs/i18n/ko/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-27a10657bc400491f6ae.html">docs/i18n/pt/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-4ff6d57966d181d0b3e3.html">docs/i18n/ru/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-2219fc92f459e1bc0c2d.html">docs/i18n/zh-CN/PORTING.md</a></li>
+<li><small>2026-12-02</small> <a href="pl2pl-doc-e52583d5fd63b4685f34.html">docs/i18n/zh-TW/PORTING.md</a></li></ul></section>
+<section id="history"><h2>更新履歴 / History</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-8b84e32d6a7342df9798.html">docs/RESUME.md</a></li>
+<li><small>2026-12-13</small> <a href="pl2pl-doc-3c5b333ae1e684135944.html">docs/history/CLAUDE-archive-2026-12-13.md</a></li>
+<li><small>2026-11-19</small> <a href="pl2pl-doc-69c7bd079d500b73e3e3.html">docs/HISTORY-ja.md</a></li></ul></section>
+<section id="other"><h2>その他 / Other</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-327aef16cdb66265d10a.html">docs/COMBINATIONS.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-ab90c3bb31bfb5c715b8.html">docs/LANGUAGES.md</a></li>
+<li><small>2026-12-19</small> <a href="pl2pl-doc-6579ce249123876a74d8.html">docs/RENDER.md</a></li>
+<li><small>2026-11-19</small> <a href="pl2pl-doc-4645c7b3aa3d6c65ad76.html">docs/PHP.md</a></li></ul></section></body></html>
