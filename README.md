@@ -7026,3 +7026,9 @@ cmp seed.py back.py
 ```
 
 [Research / 調査](docs/RESEARCH.md) · [Resume / 再開](docs/RESUME.md)
+
+## 2026-12-19 / Runtime checks / 実行試験
+
+Julia 1.10.10, Nim 1.6.14, Crystal 1.11.2 and Gleam 1.9.1 (gleam_stdlib 0.44.0, Erlang OTP 25) passed the one-variable calculator round trip and printed 42, -8 and 0 on WSL Ubuntu 24.04. The first Gleam run needs package access.
+
+`bash tests/portable-extra.sh /path/to/pl2pl-portable`
