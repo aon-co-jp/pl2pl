@@ -51,3 +51,7 @@ Fetch the public Linux download over HTTPS and verify SHA-256 after each release
 2026-12-18: The public Linux x64 binary matched the published SHA-256 and passed `bash tests/portable-matrix.sh /path/to/pl2pl-portable` under WSL Ubuntu 24.04. All eight targets and silent Go passed. Repeat this against each newly published binary.
 
 2026-12-18: 公開 Linux x64 バイナリは公開 SHA-256 と一致し、WSL Ubuntu 24.04 で `bash tests/portable-matrix.sh /path/to/pl2pl-portable` に合格しました。8言語の対象と無出力 Go がすべて合格しました。新しいバイナリを公開するたびに同じ確認を行ってください。
+
+## 2026-12-19 · Portable calculator / 軽量計算器
+
+Update [the handoff](docs/RESUME.md) each session and include a portable resume message with the revision, checks, blockers and next action. / 毎回、再開文書を更新し、リビジョン・試験・障害・次の作業を含む移行用メッセージを回答に掲載します。
