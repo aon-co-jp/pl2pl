@@ -23,10 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 1
+          ref: main
+          fetch-depth: 0
       - name: Collect top-level markdown
         run: |
           mkdir -p "$RUNNER_TEMP/docs"
+          node .github/pin-guides.cjs
+          mkdir -p "$RUNNER_TEMP/docs/docs"
+          cp -R docs/memory "$RUNNER_TEMP/docs/docs/"
           shopt -s nullglob nocaseglob
           n=0
           for f in *.md; do cp "$f" "$RUNNER_TEMP/docs/"; n=$((n+1)); done
@@ -95,10 +99,8 @@ jobs:
           PYEOF
           python3 "$RUNNER_TEMP/translations-latest.py" "$RUNNER_TEMP/docs" > "$RUNNER_TEMP/tl.md"
           cat "$RUNNER_TEMP/tl.md" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f "$RUNNER_TEMP/docs/README.md" ]; then
-            { echo '> Latest translations / 翻訳の最新版: [0-LATEST-TRANSLATIONS.md](0-LATEST-TRANSLATIONS.md)'; echo; cat "$RUNNER_TEMP/docs/README.md"; } > "$RUNNER_TEMP/r.md"
-            mv "$RUNNER_TEMP/r.md" "$RUNNER_TEMP/docs/README.md"
-          fi
+          echo >> "$RUNNER_TEMP/docs/README.md"
+          echo "[Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)" >> "$RUNNER_TEMP/docs/README.md"
       - name: List latest installers for every OS
         env:
           GH_TOKEN: ${{ github.token }}
