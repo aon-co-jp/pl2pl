@@ -15,3 +15,11 @@
 GitHub search confirmed gleam-lang/stdlib. Google returned HTTP 200 without a verifiable matching result. / GitHub 検索で gleam-lang/stdlib を確認。Google は応答のみで検索結果未確認。
 
 Gleam 1.19.2 + gleam_stdlib 1.3.2 (JavaScript) and TypeScript via Node 26.5.0 printed 42 and -8. Erlang escript failed during compilation. / 両者の出力は 42 と -8。Erlang は escript のコンパイル中に失敗。
+
+## 2026-12-19 / Runtime checks / 実行試験
+
+Julia 1.10.10, Nim 1.6.14, Crystal 1.11.2 and Gleam 1.9.1 (gleam_stdlib 0.44.0, Erlang OTP 25) passed the one-variable calculator round trip and printed 42, -8 and 0 on WSL Ubuntu 24.04. The first Gleam run needs package access.
+
+WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1（gleam_stdlib 0.44.0、Erlang OTP 25）が整数変数1個の往復試験に合格し、42、-8、0 を出力しました。Gleam の初回実行時にはパッケージの取得が必要です。
+
+`bash tests/portable-extra.sh /path/to/pl2pl-portable`
