@@ -76,3 +76,12 @@ PHP (same four targets as existing tools, plenty of real projects, legacy demand
 | ジョブ・環境 Jobs and environment | Slurm, PBS, LSF, Flux, Spack, EasyBuild, Apptainer, CMake, 環境モジュール / environment modules |
 
 注 / Note: 日本の京・富岳系(Fujitsu コンパイラ、A64FX/ARM SVE)、地球シミュレータ系(NEC SX、ベクトル化指示行)は機種固有の指示行があり、一般のモデルとは別扱いが要る可能性(要調査・未検証)。
+
+
+## 2026-12-19 · Portable calculator / 軽量計算器
+
+The portable calculator now supports 25 canonical formats including Gleam, Nim, Crystal, Julia and TypeScript. It handles one integer x, initialization, addition, subtraction and printing. All 600 directed pairs passed offline round trips. This does not establish general language or framework compatibility.
+
+軽量計算器は Gleam、Nim、Crystal、Julia、TypeScript を含む25言語の定型構文に対応します。整数変数 x 1個の初期化、加減算、表示が対象です。異なる言語間の600方向でオフライン往復試験に合格しました。言語全体やフレームワークの互換性は未確認です。
+
+[Evidence / 根拠](RESEARCH.md)

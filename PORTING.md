@@ -6438,3 +6438,20 @@ Compare the downloaded executable against the tested build. / 公開ファイル
 Download the public binary and `SHA256SUMS.txt` over HTTPS. The binary was 4,546,272 bytes and matched SHA-256 `a4c174c95e6936f4362890c530fe7ade919e43e49fb1c3c3e8195187b27a0f88`.
 
 Run `bash tests/portable-matrix.sh /path/to/pl2pl-portable` against the downloaded file. Under WSL Ubuntu 24.04, Python, GnuCOBOL, Perl, PHP, Rust, Elixir, Java, Go and Go without print all passed.
+
+## 2026-12-19 · Portable calculator / 軽量計算器
+
+The portable calculator now supports 25 canonical formats including Gleam, Nim, Crystal, Julia and TypeScript. It handles one integer x, initialization, addition, subtraction and printing. All 600 directed pairs passed offline round trips. This does not establish general language or framework compatibility.
+
+軽量計算器は Gleam、Nim、Crystal、Julia、TypeScript を含む25言語の定型構文に対応します。整数変数 x 1個の初期化、加減算、表示が対象です。異なる言語間の600方向でオフライン往復試験に合格しました。言語全体やフレームワークの互換性は未確認です。
+
+```sh
+printf "x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n" > seed.py
+pl2pl-portable python gleam seed.py > calc.gleam
+pl2pl-portable gleam python calc.gleam > back.py
+cmp seed.py back.py
+```
+
+[Research / 調査](docs/RESEARCH.md) · [Resume / 再開](docs/RESUME.md)
+
+Use gleam_stdlib and gleam build --target javascript. Keep the generated let _ = x and Nil footer. / gleam_stdlib を使い、gleam build --target javascript でビルドします。末尾の let _ = x と Nil を残してください。

@@ -7013,3 +7013,16 @@ The portable test matrix checks 380 directed conversions across 20 calculator sy
 The downloaded Linux x64 executable was 4,546,272 bytes. Its SHA-256 matched the public `SHA256SUMS.txt`: `a4c174c95e6936f4362890c530fe7ade919e43e49fb1c3c3e8195187b27a0f88`.
 
 `bash tests/portable-matrix.sh /path/to/pl2pl-portable` passed with Python, GnuCOBOL, Perl, PHP, Rust, Elixir, Java and Go, including the Go program with no print. The matrix ran against the downloaded public binary under WSL Ubuntu 24.04.
+
+## Portable calculator (2026-12-19)
+
+The portable calculator now supports 25 canonical formats including Gleam, Nim, Crystal, Julia and TypeScript. It handles one integer x, initialization, addition, subtraction and printing. All 600 directed pairs passed offline round trips. This does not establish general language or framework compatibility.
+
+```sh
+printf "x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n" > seed.py
+pl2pl-portable python gleam seed.py > calc.gleam
+pl2pl-portable gleam python calc.gleam > back.py
+cmp seed.py back.py
+```
+
+[Research / 調査](docs/RESEARCH.md) · [Resume / 再開](docs/RESUME.md)

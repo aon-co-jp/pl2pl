@@ -6,7 +6,7 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 printf 'x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\nx += 8\nprint(x)\n' > seed
 printf '42\n-8\n0\n' > expected
-langs=(python cobol perl php rust elixir java go c cpp csharp fsharp vba ruby lua javascript kotlin swift dart scala)
+langs=(python cobol perl php rust elixir java go c cpp csharp fsharp vba ruby lua javascript kotlin swift dart scala gleam nim crystal julia typescript)
 for src in "${langs[@]}"; do
     "$tool" python "$src" seed > input
     for dst in "${langs[@]}"; do

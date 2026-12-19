@@ -63,3 +63,8 @@ Mac の GPU は Metal が標準で、この表には含めていない。/ Metal
 2. COBOL / Java / Python → FastAPI / Poem (existing; small additions)
 3. Serial C/C++ → C/C++ with OpenMP (HPC entry; suggest loop parallelisation)
 4. PHP → FastAPI / Poem (reuse Java_to design)
+
+
+## 2026-12-19 · Portable calculator / 軽量計算器
+
+Gleam + Wisp and TypeScript + NestJS are research candidates only. Node.js is a runtime. / Gleam + Wisp と TypeScript + NestJS は調査候補です。Node.js は実行環境として区別します。 [Evidence / 根拠](RESEARCH.md)
