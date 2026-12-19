@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pl2pl · 버퍼 연산 변환 · 한국어</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
@@ -52,6 +52,7 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <nav><a href="#usage">사용 설명서</a><a href="#development">개발자 안내서</a><a href="#security">보안</a></nav>
 <section id="usage">
 <h2>01 · 사용 설명서</h2>
+
 <p>저장소 최상위 디렉터리에서 명령을 실행하고 출력을 확인하세요.</p>
 <a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
 <pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs

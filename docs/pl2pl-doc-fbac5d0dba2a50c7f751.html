@@ -6952,4 +6952,8 @@ pl2pl-portable ejs vue heading.ejs
 <h2>埋め込みGo/Rustと変換先アプリ構成</h2>
 <p>Java・PHP・Pythonから利用するGo/Rust部品は、明示的なソース移植対象でない限りネイティブ依存として扱います。ホスト側のラッパーはC ABI、JNI/PyO3、Connect/gRPC境界を保って変換できます。サービスごとに主サーバーフレームワークを一つ選びます。<a href="pl2pl-doc-663bfb2742a8df07e8b9.html">連携経路、各フレームワークの役割、検証済み範囲</a>で、実装済みの変換と文書化のみ・未確認のアダプターを区別します。</p>
 <p>運用文書: <a href="pl2pl-doc-4ed8af972709c108955a.html">AGENTS（日本語）</a> · <a href="pl2pl-doc-73a0b80d3952188cdb58.html">POLICY（日本語）</a> · <a href="pl2pl-doc-d07994d2e66a5acfb604.html">PORTING（日本語）</a>。英語版は各文書の英語ファイルを参照してください。</p>
+<h2>ブラウザーで変換する</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">操作説明書</a> を開き、ファイル、フォルダー、または親フォルダーを選びます。親から選ぶ場合は直下のプロジェクトを指定します。OS から開ける共有フォルダーも利用できます。変換方法を選び、対象一覧を確認してから変換し、ZIP を保存します。</p>
+<p>C → Rust · Python → Rust · C → Python · Rust → Python · BASIC → Rust</p>
+<p>UTF-8、1件 1 MiB、合計 10 MiB、最大200件です。ブラウザー内でファイル別に処理します。PL2PL-REPORT.txt と TODO を確認してください。</p>
 </main></body></html>

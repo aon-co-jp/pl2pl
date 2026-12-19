@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pl2pl · Konversi operasi buffer · Bahasa Indonesia</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
@@ -52,6 +52,7 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <nav><a href="#usage">Panduan pengguna</a><a href="#development">Panduan pengembang</a><a href="#security">Keamanan</a></nav>
 <section id="usage">
 <h2>01 · Panduan pengguna</h2>
+
 <p>Jalankan perintah dari direktori utama repositori dan periksa hasilnya.</p>
 <a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
 <pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pl2pl · تبدیل عملیات حافظه · فارسی</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
@@ -52,6 +52,7 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <nav><a href="#usage">راهنمای کاربر</a><a href="#development">راهنمای توسعه</a><a href="#security">امنیت</a></nav>
 <section id="usage">
 <h2>01 · راهنمای کاربر</h2>
+
 <p>دستورها را در پوشهٔ اصلی مخزن اجرا و خروجی را بررسی کنید.</p>
 <a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
 <pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
