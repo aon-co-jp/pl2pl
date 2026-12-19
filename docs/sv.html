@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="sv" dir="ltr">
 <head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pl2pl · Konvertera buffertoperationer · Svenska</title>
+<title>pl2pl · Användarhandbok för webbläsaren · Svenska</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
 @media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
@@ -19,7 +19,7 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
 </style></head>
 <body id="top">
@@ -48,18 +48,73 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <a dir="auto" lang="bn" hreflang="bn" href="bn.html">বাংলা</a>
 <a dir="auto" lang="sv" hreflang="sv" href="sv.html" aria-current="page">Svenska</a></div></details>
 <nav dir="ltr"><a href="sv.html" aria-current="page">pl2pl</a> <a href="RFaRea-sv.html">RFaRea</a> <a href="RMojo-Memory-sv.html">RMojo-Memory</a> <a href="2RFaRea-sv.html">2RFaRea</a></nav>
-<h1><bdi>pl2pl</bdi> · Konvertera buffertoperationer</h1>
+<h1><bdi>pl2pl</bdi> · Användarhandbok för webbläsaren</h1>
 <nav><a href="#usage">Användarhandbok</a><a href="#development">Utvecklarhandbok</a><a href="#security">Säkerhet</a></nav>
 <section id="usage">
 <h2>01 · Användarhandbok</h2>
 
-<p>Kör kommandona i kodförrådets rotkatalog och kontrollera resultatet.</p>
-<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
-<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
-rustc --edition 2021 sample.rs -o sample
-./sample
-# → 90, -1, 120, 305419896</code></pre>
-<article id="README"><h3 dir="ltr">README</h3><p>pl2pl översätter de minnesoperationer som stöds. RMojo använder den inbyggda modulen rmem. Andra språk anropar C-ABI:t i RMojo-Memory med heltal som handtag.</p>
+<article id="README"><h3 dir="ltr">README</h3><h2>Användarhandbok för webbläsaren</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">Öppna konverteraren</a> · När sidan har lästs in kan du arbeta offline. Källfilerna stannar på datorn.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — Välj filer, en mapp eller dess överordnade mapp. I det sista fallet väljer du projektet bland de direkt underliggande mapparna. Du kan även använda nätverksmappar som systemet kommer åt.</li>
+<li><strong>変換方法</strong> — Välj ett läge i tabellen. B identifierar språket via filändelsen. För C–F väljer du båda formaten och provar exemplet.</li>
+<li><strong>open-cpu</strong> — Kontrollera filerna och det uppskattade minnesbehovet. Ange tillgängligt minne i MiB för att få en varning vid 80 %. Dela upp arbetet vid behov.</li>
+<li><strong>変換する → ZIP</strong> — Starta konverteringen och hämta ZIP-filen. Läs rapporten och TODO-markeringarna och testa den genererade koden.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Användarhandbok för webbläsaren</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Enskild konvertering</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Blandad mapp</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Minnesoperationer</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Heltalsberäkning</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Fast rubrik</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Rubrik med variabel</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>Filerna behandlas var för sig. Flytta beroenden separat och testa hela programmet.</p>
+<h3>B · Blandad mapp</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · Heltalsberäkning · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
+<p>pl2pl översätter de minnesoperationer som stöds. RMojo använder den inbyggda modulen rmem. Andra språk anropar C-ABI:t i RMojo-Memory med heltal som handtag.</p>
 <p>2RFaRea läser fyra byte och genererar Rust-kod som visar värdet med RFaRea.</p>
 <p>RFaRea · memory</p>
 <pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
@@ -78,6 +133,13 @@ fn main() -&gt; Result&lt;(), MemoryError&gt; {
 }
 </code></pre>
 <footer><a href="#top">↑ Svenska</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/sv/README.md">GitHub · README</a></footer></article>
+<p>Kör kommandona i kodförrådets rotkatalog och kontrollera resultatet.</p>
+<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
+<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
+rustc --edition 2021 sample.rs -o sample
+./sample
+# → 90, -1, 120, 305419896</code></pre>
+
 </section>
 <section id="development">
 <h2>02 · Utvecklarhandbok</h2>

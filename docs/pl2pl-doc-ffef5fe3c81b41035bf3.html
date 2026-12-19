@@ -15,10 +15,71 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
-table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/fr/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · Conversion des opérations sur les tampons · README</h1>
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/fr/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · Guide d’utilisation dans le navigateur · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>Guide d’utilisation dans le navigateur</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">Ouvrir le convertisseur</a> · Une fois la page chargée, vous pouvez travailler hors ligne. Les sources restent sur votre ordinateur.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — Choisissez des fichiers, un dossier ou son dossier parent. Dans ce dernier cas, sélectionnez le projet parmi les sous-dossiers directs. Les partages réseau accessibles au système sont également utilisables.</li>
+<li><strong>変換方法</strong> — Choisissez un mode dans le tableau. B détecte le langage d’après l’extension. Pour C à F, choisissez les deux formats et essayez l’exemple.</li>
+<li><strong>open-cpu</strong> — Vérifiez les fichiers et la mémoire estimée. Saisissez la mémoire disponible en MiB pour être averti au seuil de 80 %. Au besoin, procédez par lots.</li>
+<li><strong>変換する → ZIP</strong> — Lancez la conversion et téléchargez le ZIP. Examinez le rapport et les mentions TODO, puis testez le code produit.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Guide d’utilisation dans le navigateur</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Conversion individuelle</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Dossier mixte</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Opérations mémoire</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Calcul entier</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Titre fixe</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Titre avec variable</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>Chaque fichier est traité séparément. Migrez les dépendances et vérifiez l’application complète.</p>
+<h3>B · Dossier mixte</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · Calcul entier · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>pl2pl traduit les opérations mémoire prises en charge. RMojo utilise son module intégré rmem. Les autres langages accèdent à l’ABI C de RMojo-Memory à l’aide d’identifiants entiers.</p>
 <p>2RFaRea lit quatre octets et génère du code Rust qui affiche la valeur à l’aide de RFaRea.</p>
 <p>RFaRea · memory</p>

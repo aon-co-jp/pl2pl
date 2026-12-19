@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es" dir="ltr">
 <head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pl2pl · Conversión de operaciones con búferes · Español</title>
+<title>pl2pl · Guía de uso en el navegador · Español</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
 @media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
@@ -19,7 +19,7 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
 </style></head>
 <body id="top">
@@ -48,18 +48,73 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <a dir="auto" lang="bn" hreflang="bn" href="bn.html">বাংলা</a>
 <a dir="auto" lang="sv" hreflang="sv" href="sv.html">Svenska</a></div></details>
 <nav dir="ltr"><a href="es.html" aria-current="page">pl2pl</a> <a href="RFaRea-es.html">RFaRea</a> <a href="RMojo-Memory-es.html">RMojo-Memory</a> <a href="2RFaRea-es.html">2RFaRea</a></nav>
-<h1><bdi>pl2pl</bdi> · Conversión de operaciones con búferes</h1>
+<h1><bdi>pl2pl</bdi> · Guía de uso en el navegador</h1>
 <nav><a href="#usage">Guía de uso</a><a href="#development">Guía de desarrollo</a><a href="#security">Seguridad</a></nav>
 <section id="usage">
 <h2>01 · Guía de uso</h2>
 
-<p>Ejecuta los comandos desde la raíz del repositorio y comprueba el resultado.</p>
-<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
-<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
-rustc --edition 2021 sample.rs -o sample
-./sample
-# → 90, -1, 120, 305419896</code></pre>
-<article id="README"><h3 dir="ltr">README</h3><p>pl2pl traduce las operaciones de memoria admitidas. RMojo usa el módulo integrado rmem. Los enlaces de otros lenguajes llaman a la ABI de C de RMojo-Memory con identificadores enteros.</p>
+<article id="README"><h3 dir="ltr">README</h3><h2>Guía de uso en el navegador</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">Abrir el conversor</a> · Tras cargar la página puedes trabajar sin conexión. Los archivos de origen permanecen en tu equipo.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — Elige archivos, una carpeta o su carpeta superior. En este último caso, selecciona el proyecto entre las subcarpetas directas. También puedes usar carpetas de red accesibles desde el sistema.</li>
+<li><strong>変換方法</strong> — Elige un modo de la tabla. B detecta el origen por la extensión. En C–F, selecciona ambos formatos y prueba el ejemplo.</li>
+<li><strong>open-cpu</strong> — Revisa los archivos y la memoria estimada. Introduce la memoria disponible en MiB para recibir un aviso al alcanzar el 80 %. Si falta memoria, divide el trabajo en lotes.</li>
+<li><strong>変換する → ZIP</strong> — Inicia la conversión y descarga el ZIP. Revisa el informe y las marcas TODO, y prueba el código generado.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Guía de uso en el navegador</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Conversión individual</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Carpeta mixta</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Operaciones de memoria</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Cálculo con enteros</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Encabezado fijo</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Encabezado con variable</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>Los archivos se procesan por separado. Migra las dependencias y comprueba la aplicación completa.</p>
+<h3>B · Carpeta mixta</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · Cálculo con enteros · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
+<p>pl2pl traduce las operaciones de memoria admitidas. RMojo usa el módulo integrado rmem. Los enlaces de otros lenguajes llaman a la ABI de C de RMojo-Memory con identificadores enteros.</p>
 <p>2RFaRea lee cuatro bytes y genera código Rust que muestra el valor mediante RFaRea.</p>
 <p>RFaRea · memory</p>
 <pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
@@ -78,6 +133,13 @@ fn main() -&gt; Result&lt;(), MemoryError&gt; {
 }
 </code></pre>
 <footer><a href="#top">↑ Español</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/README.md">GitHub · README</a></footer></article>
+<p>Ejecuta los comandos desde la raíz del repositorio y comprueba el resultado.</p>
+<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
+<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
+rustc --edition 2021 sample.rs -o sample
+./sample
+# → 90, -1, 120, 305419896</code></pre>
+
 </section>
 <section id="development">
 <h2>02 · Guía de desarrollo</h2>

@@ -15,10 +15,71 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
-table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ja/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · バッファの変換 · README</h1>
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ja/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · ブラウザー版の使い方 · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>ブラウザー版の使い方</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">変換画面を開く</a> · 読み込み後はオフラインでも使えます。ソースはPC内で処理されます。</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — ファイル、フォルダー、または親フォルダーを選びます。親を選んだら直下のプロジェクトを指定します。OSから開ける共有フォルダーも使えます。</li>
+<li><strong>変換方法</strong> — 下の表から変換方法を選びます。B は拡張子で変換元を判定します。C〜F は変換元と変換先を選び、入力例で試せます。</li>
+<li><strong>open-cpu</strong> — 対象一覧と推定必要メモリを確認します。空き容量を MiB で入力すると、その80%以上が必要な場合に警告します。不足時は分割してください。</li>
+<li><strong>変換する → ZIP</strong> — 「変換する」を押し、完了後に ZIP を保存します。変換レポートと TODO を確認して、生成コードをテストしてください。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>ブラウザー版の使い方</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>個別変換</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>混在フォルダー</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>メモリ操作</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>整数計算</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>固定見出し</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>変数付き見出し</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>ファイル単位で処理します。依存関係の移植やアプリ全体の動作は保証しません。</p>
+<h3>B · 混在フォルダー</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · 整数計算 · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>pl2pl は対応するメモリ操作を変換します。RMojo は組み込みの rmem を使い、外部言語からは RMojo-Memory の C ABI を整数ハンドルで呼び出します。</p>
 <p>2RFaRea は4バイトを読み取り、数値を表示する RFaRea の Rust コードを生成します。</p>
 <p>RFaRea · memory</p>

@@ -15,10 +15,71 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
-table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · बफ़र संक्रियाओं का रूपांतरण · README</h1>
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · ब्राउज़र उपयोग मार्गदर्शिका · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>ब्राउज़र उपयोग मार्गदर्शिका</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">कन्वर्टर खोलें</a> · पेज लोड होने के बाद आप ऑफ़लाइन काम कर सकते हैं। स्रोत फ़ाइलें आपके कंप्यूटर पर रहती हैं।</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — फ़ाइलें, फ़ोल्डर या उसका मूल फ़ोल्डर चुनें। मूल फ़ोल्डर चुनने पर उसके ठीक नीचे का प्रोजेक्ट चुनें। सिस्टम से उपलब्ध साझा नेटवर्क फ़ोल्डर भी चुन सकते हैं।</li>
+<li><strong>変換方法</strong> — तालिका से मोड चुनें। B एक्सटेंशन से भाषा पहचानता है। C से F तक दोनों फ़ॉर्मैट चुनकर उदाहरण आज़माएँ।</li>
+<li><strong>open-cpu</strong> — फ़ाइल सूची और अनुमानित मेमोरी जाँचें। उपलब्ध मेमोरी MiB में दर्ज करें ताकि 80% पर चेतावनी मिले। कमी हो तो फ़ाइलों को समूहों में बाँटें।</li>
+<li><strong>変換する → ZIP</strong> — रूपांतरण शुरू करें और ZIP डाउनलोड करें। रिपोर्ट और TODO टिप्पणियाँ जाँचकर बने हुए कोड का परीक्षण करें।</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>ब्राउज़र उपयोग मार्गदर्शिका</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>अलग रूपांतरण</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>मिश्रित फ़ोल्डर</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>मेमोरी संक्रियाएँ</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>पूर्णांक गणना</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>स्थिर शीर्षक</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>चर वाला शीर्षक</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>हर फ़ाइल का अलग रूपांतरण होता है। निर्भरताएँ अलग से स्थानांतरित करें और पूरे ऐप का परीक्षण करें।</p>
+<h3>B · मिश्रित फ़ोल्डर</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · पूर्णांक गणना · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>pl2pl समर्थित मेमोरी संक्रियाओं का रूपांतरण करता है। RMojo अपने अंतर्निहित rmem मॉड्यूल का उपयोग करता है। अन्य भाषाएँ पूर्णांक हैंडल से RMojo-Memory के C ABI को कॉल करती हैं।</p>
 <p>2RFaRea चार बाइट पढ़कर ऐसा Rust कोड बनाता है जो RFaRea की मदद से मान दिखाता है।</p>
 <p>RFaRea · memory</p>

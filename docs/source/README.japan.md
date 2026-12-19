@@ -10,6 +10,10 @@
 - 2026-12-19 · [English / README](docs/memory/en/README.md)
 <!-- memory-guides:end -->
 
+**操作説明書（23言語）**
+
+[日本語](docs/memory/ja/README.md) · [English](docs/memory/en/README.md) · [العربية](docs/memory/ar/README.md) · [فارسی](docs/memory/fa/README.md) · [Українська](docs/memory/uk/README.md) · [Español](docs/memory/es/README.md) · [Français](docs/memory/fr/README.md) · [Deutsch](docs/memory/de/README.md) · [Português](docs/memory/pt/README.md) · [Italiano](docs/memory/it/README.md) · [简体中文](docs/memory/zh-CN/README.md) · [繁體中文](docs/memory/zh-TW/README.md) · [한국어](docs/memory/ko/README.md) · [Русский](docs/memory/ru/README.md) · [हिन्दी](docs/memory/hi/README.md) · [Bahasa Indonesia](docs/memory/id/README.md) · [Tiếng Việt](docs/memory/vi/README.md) · [ไทย](docs/memory/th/README.md) · [Türkçe](docs/memory/tr/README.md) · [Polski](docs/memory/pl/README.md) · [Nederlands](docs/memory/nl/README.md) · [বাংলা](docs/memory/bn/README.md) · [Svenska](docs/memory/sv/README.md)
+
 [操作説明書・開発編・セキュリティ](https://easy-web.tokyo/pl2pl/docs/pl2pl-catalog.html)
 
 
@@ -7123,3 +7127,26 @@ bash tests/fortran-memory.sh ../RMojo-Memory
 通常の PC 版とブラウザー版は対象ファイルを順に読み、open-cpu で改行を数えます。推定値は処理の基本容量、入力総量、最大ファイルの作業領域、行数、ファイル数から計算します。実測値や動作保証ではありません。変換後のプログラムの実行時メモリは含みません。
 
 PC 版は OS の利用可能メモリを参照し、見積もりがその80%以上になると標準エラー出力に日英で警告します。ブラウザー版は空き容量を自動取得できないため、空き容量を MiB で入力すると同じ基準で判定し、続行を確認します。未入力時は端末の概算総容量の半分以上、総容量も不明な場合は256 MiB以上で注意を表示します。ブラウザーの処理上限を超える場合はサイズだけで概算し、変換を停止します。
+
+### 混在フォルダーと限定構文の変換
+
+「混在フォルダーを一括変換」を選ぶと、拡張子から入力を判定します。変換先に合わせて対象を絞り、元の階層を保って変換コマンド別に ZIP へ保存します。たとえば main.c と main.py は `c2rust/main.rs` と `py2rust/main.rs` に分かれます。対象外のファイルや依存ライブラリはコピーしません。変換コマンド内で出力名が重複すると停止します。
+
+| 変換先 | 変換元 |
+| --- | --- |
+| Rust | C, Python, BASIC, Fortran, Go, C#, F#, Visual C++, JavaScript |
+| Python | C, Rust, VBA |
+| Go | C, Rust |
+| C | Fortran, C++, Rust |
+| Fortran | C, Rust |
+
+限定構文は分野、変換元、変換先の順に選び、「入力例を使う」で選択中のファイルをサンプルに置き換えて試せます。
+
+| 分野 | 形式数 | 変換方向の数 | 対象 |
+| --- | ---: | ---: | --- |
+| メモリ操作 | 13 | 156 | a・b の2バッファ。外部言語は生成済みの定型コードを使用 |
+| 整数計算 | 35 | 1,190 | x の初期化・加減算・表示 |
+| 固定見出し | 7 | 42 | 静的な h1 ひとつ |
+| 変数付き見出し | 30 | 870 | title を表示する定型テンプレート |
+
+2,258 通りは、同一形式を除き往路・復路を別々に数えています。個別変換のメモリ10経路を含みます。自動試験では各方向のサンプル出力を照合しています。アプリ全体の移植やすべての実行環境での動作は保証しません。
