@@ -178,7 +178,7 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
 footer,.label{font-size:.9rem;color:var(--muted)}
 `;
 const out = new Map();
@@ -277,7 +277,7 @@ if(current==='pl2pl'){
   const library=path.join(__dirname,'node_modules/fflate/');
   const worker='/*'+read(library+'LICENSE')+'*/\n'+read(library+'umd/index.js')+'\n'+read(base+'worker.js');
   if(/<\/script/i.test(worker))throw Error('Unexpected script terminator');
-  gui=read(base+'picker.html')+'<script type="text/plain" id="converter-worker">'+worker+'</script><script>'+read(base+'client.js')+'</script>';
+  gui=read(base+'picker.html')+'<script type="text/plain" id="converter-worker">'+worker+'</script><script>'+read(base+'profiles.js')+'\n'+read(base+'client.js')+'</script>';
   gui='<script type="application/octet-stream" id="converter-wasm">'+fs.readFileSync(base+'target/wasm32-unknown-unknown/release/pl2pl_browser.wasm').toString('base64')+'</script>'+gui;
 }
 if(guides.includes(current)) for (const [id,name] of Object.entries(langs)) {
@@ -309,10 +309,11 @@ if(guides.includes(current)) for (const [id,name] of Object.entries(langs)) {
 <section id="usage">
 <h2>01 · ${user}</h2>
 ${id==="ja" && repo==="pl2pl" ? gui+"<h3>コマンドで変換する場合</h3>" : ""}
+${repo==="pl2pl" && id!=="ja" ? articles[0] : ""}
 <p>${instruction}</p>
 <a href="https://github.com/aon-co-jp/${repo}">GitHub · ${repo}</a>
 <pre dir="ltr" tabindex="0"><code>${esc(demos[i])}</code></pre>
-${articles[0]}
+${repo==="pl2pl" && id!=="ja" ? "" : articles[0]}
 </section>
 <section id="development">
 <h2>02 · ${dev}</h2>

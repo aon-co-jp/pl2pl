@@ -27,10 +27,8 @@ mod gotype;
 mod i18n;
 #[path = "../../src/js2rust.rs"]
 mod js2rust;
-#[path = "../../src/memffi.rs"]
-mod memffi;
-#[path = "../../src/memport.rs"]
-mod memport;
+#[path = "../../src/portable.rs"]
+mod portable;
 #[path = "../../src/mini.rs"]
 mod mini;
 #[path = "../../src/preflight.rs"]
@@ -112,8 +110,23 @@ pub extern "C" fn convert(mode: u32) -> usize {
             20..=29 => {
                 let (from, to, extension) = MEMORY[mode as usize - 20];
                 let stem = name.rsplit_once('.').map(|p| p.0).unwrap_or(name);
-                match memffi::convert(from, to, src) {
+                match portable::translate(from, to, src) {
                     Ok(text) => vec![(format!("{stem}.{extension}"), text)],
+                    Err(error) => {
+                        notes.push(error);
+                        Vec::new()
+                    }
+                }
+            }
+            100 => {
+                // Header is supplied locally by the interface, separate from source text.
+                let mut parts = src.splitn(4, '\n');
+                let (Some(from), Some(to), Some(ext), Some(body)) =
+                    (parts.next(), parts.next(), parts.next(), parts.next())
+                else { return 0; };
+                let stem = name.rsplit_once('.').map(|p| p.0).unwrap_or(name);
+                match portable::translate(from, to, body) {
+                    Ok(text) => vec![(format!("{stem}.{ext}"), text)],
                     Err(error) => {
                         notes.push(error);
                         Vec::new()

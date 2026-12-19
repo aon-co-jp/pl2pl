@@ -68,3 +68,26 @@ for(const [,id,cmd] of allOptions.filter(m=>+m[1]>=20)){
 }
 assert(api.estimate_mib(1048576,1048576,1,50000)>api.estimate_mib(10,10,1,1));
 module.exports.memExamples=memExamples;
+
+const profiles=require('./profiles.js')();
+const convertPortable=(a,b,src)=>{
+ const data=Buffer.from(['sample',a,b,'txt',src].join('\n'));
+ const ptr=api.reserve_source(data.length);
+ new Uint8Array(api.memory.buffer,ptr,data.length).set(data);
+ const size=api.convert(100);
+ const [files,notes]=JSON.parse(Buffer.from(api.memory.buffer,api.result_ptr(),size).toString());
+ assert(files.length,a+' → '+b+': '+notes.join(' '));
+ return files[0][1];
+};
+for(const [key,p] of Object.entries(profiles)){
+ const ids=Object.keys(p.formats);
+ const templates=Object.fromEntries(ids.map(id=>[id,convertPortable(p.seed,id,p.example)]));
+ let count=0;
+ for(const a of ids)for(const b of ids){
+   if(a===b)continue;
+   assert.equal(convertPortable(a,b,templates[a]),templates[b],a+' → '+b);
+   count++;
+ }
+ assert.equal(count,{memory:156,calc:1190,heading:42,title:870}[key]);
+ console.log(key,count,'directed conversions passed');
+}

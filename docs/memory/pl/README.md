@@ -1,6 +1,45 @@
-# pl2pl · Konwersja operacji na buforach · README
+# pl2pl · Instrukcja obsługi w przeglądarce · README
 
 [pl2pl](https://github.com/aon-co-jp/pl2pl) · [RFaRea](https://github.com/aon-co-jp/RFaRea) · [RMojo-Memory](https://github.com/aon-co-jp/RMojo-Memory) · [2RFaRea](https://github.com/aon-co-jp/2RFaRea)
+
+## Instrukcja obsługi w przeglądarce
+
+[Otwórz konwerter](https://easy-web.tokyo/pl2pl/docs/ja.html#usage) · Po załadowaniu strony można pracować offline. Pliki źródłowe pozostają na komputerze.
+
+1. **ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ** — Wybierz pliki, folder lub folder nadrzędny. W ostatnim przypadku wybierz projekt bezpośrednio w nim. Możesz też użyć folderów sieciowych dostępnych w systemie.
+2. **変換方法** — Wybierz tryb z tabeli. B rozpoznaje język po rozszerzeniu. W trybach C–F wybierz oba formaty i wypróbuj przykład.
+3. **open-cpu** — Sprawdź listę plików i szacowane zużycie pamięci. Wpisz dostępną pamięć w MiB, aby otrzymać ostrzeżenie przy 80%. W razie potrzeby podziel zadanie na części.
+4. **変換する → ZIP** — Uruchom konwersję i pobierz ZIP. Przejrzyj raport i oznaczenia TODO, a potem przetestuj wygenerowany kod.
+
+| ID | Instrukcja obsługi w przeglądarce | pl2pl |
+| --- | --- | --- |
+| A | Konwersja pojedyncza | 20 + 10 |
+| B | Folder mieszany | Rust · Python · Go · C · Fortran |
+| C | Operacje na pamięci | 13 → 156 |
+| D | Arytmetyka całkowita | 35 → 1,190 |
+| E | Stały nagłówek | 7 → 42 |
+| F | Nagłówek ze zmienną | 30 → 870 |
+
+UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · `PL2PL-REPORT.txt`
+
+Każdy plik jest przetwarzany osobno. Przenieś zależności oddzielnie i sprawdź całą aplikację.
+
+### B · Folder mieszany
+
+`main.c` → `c2rust/main.rs`
+`main.py` → `py2rust/main.rs`
+
+### D · Arytmetyka całkowita · Python → Rust
+
+```python
+x = 40
+x += 2
+print(x)
+```
+
+→ `42`
+
+---
 
 pl2pl przekształca obsługiwane operacje na pamięci. RMojo korzysta z wbudowanego modułu rmem. Inne języki wywołują funkcje ABI języka C w bibliotece RMojo-Memory za pomocą uchwytów całkowitoliczbowych.
 
