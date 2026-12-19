@@ -1,10 +1,11 @@
-onmessage=async({data:{entries,mode,wasm}})=>{
+onmessage=async({data:{entries,mode,command,wasm}})=>{
   let file='';
   try {
     const {instance}=await WebAssembly.instantiate(wasm);
     const api=instance.exports, zip=Object.create(null), seen=new Set();
     const decoder=new TextDecoder('utf-8',{fatal:true});
-    const notes=['pl2pl / '+['c2rust','py2rust','c2py','rust2py','basic2rust'][mode]];
+    const notes=['pl2pl / '+command];
+    const runtimes=new Set();
     let total=0;
     function add(key,value){
       const lower=key.normalize('NFC').toLowerCase();
@@ -26,12 +27,16 @@ onmessage=async({data:{entries,mode,wasm}})=>{
       const addr=api.reserve_source(buf.length);
       new Uint8Array(api.memory.buffer,addr,buf.length).set(buf);
       const n=api.convert(mode);
-      const [results,report]=JSON.parse(decoder.decode(new Uint8Array(api.memory.buffer,api.result_ptr(),n)));
-      if(!results.length)throw Error('変換できる内容がありません。');
+      const [results,report,runtime]=JSON.parse(decoder.decode(new Uint8Array(api.memory.buffer,api.result_ptr(),n)));
+      if(!results.length)throw Error(report.join(' ')||'変換できる内容がありません。');
       notes.push('',file);
       for(const [target,text] of results){
         add(prefix+target,text);
         notes.push('→ '+prefix+target);
+      }
+      if(runtime&&!runtimes.has(prefix)){
+        add(prefix+'vbart.py',runtime);
+        runtimes.add(prefix);
       }
       notes.push(...report);
     }

@@ -118,9 +118,11 @@ fn arg(a: &[String], k: &str) -> Option<String> {
     a.iter().position(|x| x == k).and_then(|i| a.get(i + 1).cloned())
 }
 
+mod preflight;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let cmd = a.get(1).map(String::as_str).unwrap_or("");
+    if matches!(cmd,"fields"|"portable") { if let Some(p)=a.get(4){preflight::check(Path::new(p),cmd);} }
     if cmd == "fields" {
         let result = match &a[2..] {
             [from, to, file] => std::fs::read_to_string(file)
@@ -236,6 +238,7 @@ fn main() {
         println!("同梱コンポーネント / bundled components: open-cpu(ライブラリとして内蔵)。open-cuda・open-directx(試作の出力先)・aruaru-llm(任意のAI補助、別途導入)は components/README.md を参照");
         return;
     }
+    preflight::check(&input,cmd);
     if cmd == "web" {
         let dry = a.iter().any(|x| x == "--dry-run");
         // 組み合わせ選択: --backend / --frontend / --db のどれかがあれば、--target より優先して骨組みを足す

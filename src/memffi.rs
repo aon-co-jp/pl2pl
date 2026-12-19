@@ -1,4 +1,6 @@
-//! Foreign-language memory snippets lowered through the checked integer-handle ABI.
+#[path = "memfortran.rs"]
+mod fortran;
+// Foreign-language memory snippets lowered through the checked integer-handle ABI.
 type Args = std::collections::BTreeMap<char, String>;
 const COBOL: [&str; 8] = [
     "call static \"rmem_alloc\" using by value $n returning $d.",
@@ -22,7 +24,7 @@ const RMOJO: [&str; 8] = [
 ];
 
 pub(super) fn handles(lang: &str) -> bool {
-    lang == "mem-cobol"
+    matches!(lang,"mem-cobol" | "mem-fortran" | "mem-fortran-rust")
 }
 
 fn parse(pattern: &str, mut line: &str) -> Option<Args> {
@@ -86,13 +88,17 @@ fn to_cobol(src: &str) -> Result<String, String> {
 }
 
 pub(super) fn convert(from: &str, to: &str, src: &str) -> Result<String, String> {
-    let canonical = if from == "mem-cobol" {
+    let canonical = if matches!(from,"mem-fortran"|"mem-fortran-rust"){
+        fortran::decode(src,from=="mem-fortran-rust")?
+    } else if from == "mem-cobol" {
         from_cobol(src)?
     } else {
         super::memport::convert(from, "rmojo", src)?
     };
     let canonical = super::memport::convert("rmojo", "rmojo", &canonical)?;
-    if to == "mem-cobol" {
+    if matches!(to,"mem-fortran"|"mem-fortran-rust"){
+        fortran::emit(&canonical,to=="mem-fortran-rust")
+    } else if to == "mem-cobol" {
         to_cobol(&canonical)
     } else {
         super::memport::convert("rmojo", to, &canonical)
