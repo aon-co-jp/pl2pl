@@ -1,0 +1,28 @@
+<!doctype html><html lang="pt" dir="ltr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Conversão de operações em buffers</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;font:17px/1.65 system-ui;color:#173047}pre{direction:ltr;text-align:left;background:#eef4fa;padding:1rem;overflow:auto}a{color:#14599c}</style><a href="index.html">← pl2pl</a><h1>Conversão de operações em buffers</h1><a href="https://github.com/aon-co-jp/pl2pl/tree/main/docs/memory/pt">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea/tree/main/docs/memory/pt">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory/tree/main/docs/memory/pt">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea/tree/main/docs/memory/pt">2RFaRea</a><h2>README</h2><p>O pl2pl traduz as operações de memória compatíveis. O RMojo usa o módulo integrado rmem. Outras linguagens acessam a ABI C do RMojo-Memory com identificadores inteiros.
+
+O 2RFaRea lê quatro bytes e gera código Rust para exibir o valor com o RFaRea.</p><pre>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!("{direct}");
+    Ok(())
+}
+</pre><h2>PORTING</h2><p>Use memmove quando houver sobreposição. Compare os bytes e o valor lido antes e depois da migração.</p><pre>78 56 34 12 → u32le → 305419896
+80 00 00 01 → i16be → -32768, 1
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01</pre><h2>AGENTS</h2><p>Teste leituras fora dos limites e intervalos sobrepostos. Registre separadamente os resultados da conversão, da compilação e da execução.</p><pre># pl2pl
+cargo test --locked --bin pl2pl
+# RFaRea
+cargo test --locked --lib --no-default-features --features memory
+# RMojo-Memory
+cargo test --locked
+# 2RFaRea
+cargo test --locked</pre><h2>POLICY</h2><p>Não passe ponteiros brutos pela ABI. Recuse a conversão se os limites forem desconhecidos. Teste o Mojo oficial e o RMojo separadamente.</p><pre>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</pre></html>

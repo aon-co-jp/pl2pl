@@ -1,5 +1,8 @@
 # POLICY
 
+Rust memory interoperability · [日本語](docs/memory/ja/POLICY.md) · [English](docs/memory/en/POLICY.md) · [العربية](docs/memory/ar/POLICY.md) · [فارسی](docs/memory/fa/POLICY.md) · [Українська](docs/memory/uk/POLICY.md) · [Español](docs/memory/es/POLICY.md) · [Français](docs/memory/fr/POLICY.md) · [Deutsch](docs/memory/de/POLICY.md) · [Português](docs/memory/pt/POLICY.md) · [Italiano](docs/memory/it/POLICY.md) · [简体中文](docs/memory/zh-CN/POLICY.md) · [繁體中文](docs/memory/zh-TW/POLICY.md) · [한국어](docs/memory/ko/POLICY.md) · [Русский](docs/memory/ru/POLICY.md) · [हिन्दी](docs/memory/hi/POLICY.md) · [Bahasa Indonesia](docs/memory/id/POLICY.md) · [Tiếng Việt](docs/memory/vi/POLICY.md) · [ไทย](docs/memory/th/POLICY.md) · [Türkçe](docs/memory/tr/POLICY.md) · [Polski](docs/memory/pl/POLICY.md) · [Nederlands](docs/memory/nl/POLICY.md) · [বাংলা](docs/memory/bn/POLICY.md) · [Svenska](docs/memory/sv/POLICY.md)
+
+
 ## Cross-language stacks and native dependencies / 多言語構成とネイティブ依存
 
 For applications written in Java, PHP or Python that call Go/Rust code, report host conversion separately from native-module migration. Preserve the appropriate ABI, JNI/PyO3 binding or Connect/gRPC boundary. Select one server framework per service; RFaRea is a GraphQL client library, not a server. Rust low-memory access uses the checked integer-handle C ABI and never exports Rust object layouts. See [interop catalog](docs/INTEROP-STACKS.md) and [Japanese policy](POLICY.japan.md).
