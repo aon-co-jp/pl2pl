@@ -3,11 +3,11 @@
 
 Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
 
-- 2026-12-19 · [日本語 / README](docs/memory/ja/README.md)
-- 2026-12-19 · [日本語 / PORTING](docs/memory/ja/PORTING.md)
-- 2026-12-19 · [日本語 / AGENTS](docs/memory/ja/AGENTS.md)
-- 2026-12-19 · [日本語 / POLICY](docs/memory/ja/POLICY.md)
-- 2026-12-19 · [English / README](docs/memory/en/README.md)
+- 2026-12-20 · [日本語 / README](docs/memory/ja/README.md)
+- 2026-12-20 · [English / README](docs/memory/en/README.md)
+- 2026-12-20 · [العربية / README](docs/memory/ar/README.md)
+- 2026-12-20 · [فارسی / README](docs/memory/fa/README.md)
+- 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
 
 **User manuals in 23 languages**
