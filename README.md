@@ -1,5 +1,14 @@
-> Latest translations / 翻訳の最新版: [0-LATEST-TRANSLATIONS.md](0-LATEST-TRANSLATIONS.md)
+<!-- memory-guides:start -->
+**[Interoperability guides in 23 languages](0-LATEST-GUIDES.md)** · [README](docs/memory/en/README.md) · [PORTING](docs/memory/en/PORTING.md) · [AGENTS](docs/memory/en/AGENTS.md) · [POLICY](docs/memory/en/POLICY.md)
 
+Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
+
+- 2026-12-19 · [日本語 / README](docs/memory/ja/README.md)
+- 2026-12-19 · [日本語 / PORTING](docs/memory/ja/PORTING.md)
+- 2026-12-19 · [日本語 / AGENTS](docs/memory/ja/AGENTS.md)
+- 2026-12-19 · [日本語 / POLICY](docs/memory/ja/POLICY.md)
+- 2026-12-19 · [English / README](docs/memory/en/README.md)
+<!-- memory-guides:end -->
 
 Rust memory interoperability · [日本語](docs/memory/ja/README.md) · [English](docs/memory/en/README.md) · [العربية](docs/memory/ar/README.md) · [فارسی](docs/memory/fa/README.md) · [Українська](docs/memory/uk/README.md) · [Español](docs/memory/es/README.md) · [Français](docs/memory/fr/README.md) · [Deutsch](docs/memory/de/README.md) · [Português](docs/memory/pt/README.md) · [Italiano](docs/memory/it/README.md) · [简体中文](docs/memory/zh-CN/README.md) · [繁體中文](docs/memory/zh-TW/README.md) · [한국어](docs/memory/ko/README.md) · [Русский](docs/memory/ru/README.md) · [हिन्दी](docs/memory/hi/README.md) · [Bahasa Indonesia](docs/memory/id/README.md) · [Tiếng Việt](docs/memory/vi/README.md) · [ไทย](docs/memory/th/README.md) · [Türkçe](docs/memory/tr/README.md) · [Polski](docs/memory/pl/README.md) · [Nederlands](docs/memory/nl/README.md) · [বাংলা](docs/memory/bn/README.md) · [Svenska](docs/memory/sv/README.md)
 
@@ -7059,3 +7068,5 @@ See [C2Rust migration policy](docs/C2RUST-PORTING.md) for translation, different
 pl2pl treats Go/Rust modules used by Java, PHP or Python as native dependencies unless a supported source migration explicitly targets them. Host wrappers can be converted while preserving a C ABI, JNI/PyO3 binding or Connect/gRPC boundary. Choose one server framework per service. [Interop routes, framework roles and verified limits](docs/INTEROP-STACKS.md) distinguish implemented conversions from documented or unverified adapters.
 
 Operational docs: [AGENTS (English/Japanese)](AGENTS.md) · [POLICY (English/Japanese)](POLICY.md) · [PORTING (English/Japanese)](PORTING.md). The concise Japanese counterparts are [AGENTS.japan.md](AGENTS.japan.md), [POLICY.japan.md](POLICY.japan.md), and [PORTING.japan.md](PORTING.japan.md).
+
+[Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
