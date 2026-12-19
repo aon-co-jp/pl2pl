@@ -7032,3 +7032,15 @@ cmp seed.py back.py
 Julia 1.10.10, Nim 1.6.14, Crystal 1.11.2 and Gleam 1.9.1 (gleam_stdlib 0.44.0, Erlang OTP 25) passed the one-variable calculator round trip and printed 42, -8 and 0 on WSL Ubuntu 24.04. The first Gleam run needs package access.
 
 `bash tests/portable-extra.sh /path/to/pl2pl-portable`
+
+## Bound headings and AI clients
+
+The portable calculator handles one integer in 35 languages. The ten new targets are Tcl, Raku, Racket, AWK, Bash, bc, fish, Scheme (Guile), OCaml and Forth (Gforth). All ten printed 42, -8 and 0. The separate heading converter supports 30 exact templates with one plain string title. Each rendered correctly in Edge. Raw HTML bindings and unsupported expressions are rejected.
+
+```sh
+echo '<h1><%= title %></h1>' > heading.ejs
+pl2pl-portable ejs heex heading.ejs
+pl2pl-portable ejs vue heading.ejs
+```
+
+[Rendering / 描画試験](docs/RENDER.md) · [AI interoperability / AI連携](docs/AI-BRIDGE.md)

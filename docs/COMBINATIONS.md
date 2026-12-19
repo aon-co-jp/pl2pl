@@ -68,3 +68,7 @@ Mac の GPU は Metal が標準で、この表には含めていない。/ Metal
 ## 2026-12-19 · Portable calculator / 軽量計算器
 
 Gleam + Wisp and TypeScript + NestJS are research candidates only. Node.js is a runtime. / Gleam + Wisp と TypeScript + NestJS は調査候補です。Node.js は実行環境として区別します。 [Evidence / 根拠](RESEARCH.md)
+
+## Title binding / 見出し変換
+
+See [rendering evidence](RENDER.md). A template test does not establish application compatibility. / 試験対象は見出しで、アプリ全体の互換性は未検証です。
