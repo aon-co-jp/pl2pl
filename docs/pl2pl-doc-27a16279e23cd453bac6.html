@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/DESIGN.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#development">開発編 / Development</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/DESIGN.md">GitHub</a></nav><main dir="auto"><h1>pl2pl 設計メモ / Design notes</h1>
+<p>(少しずつ追記 / to be written gradually)</p>
+<h2>1. 目的 / Goal</h2>
+<h2>2. 中間表現 IR / Intermediate representation</h2>
+<h2>3. フロントエンド(入力) / Frontends: COBOL, Java, Flask, Django, FastAPI …</h2>
+<h2>4. バックエンド(出力) / Backends: FastAPI, RFastAPI, Poem, RPoem</h2>
+<h2>5. 既存リポジトリの取り込み順 / Migration order</h2>
+<h2>6. 未決事項 / Open questions</h2>
+<hr>
+<h2>決定事項 / Decisions (2026-11-18, owner)</h2>
+<p><strong>日本語</strong></p>
+<ol>
+<li><strong>全部は載せない</strong>: 変換元・変換先の全組み合わせは網羅しない(個人運営のWEBでは現実的でなく、完璧主義にならない)。<code>docs/LANGUAGES.md</code> の一覧から<strong>選んだものだけ</strong>を実装して完成とする。</li>
+<li><strong>WEB版は常駐させず、ディスク上のプログラムを呼び出す</strong>: 変換器は個別の実行ファイル(例: <code>java_to</code>、<code>cobol_to</code>)としてHDD/ディスクに置き、WEB側は要求のたびに必要な1つだけを起動して結果を返す。全変換器を同時にメモリへ載せない(システムメモリー不足の回避)。</li>
+<li><strong>要求ごとに起動・終了</strong>: 変換は短命プロセスで行い、同時実行数に上限・タイムアウト・入力サイズ上限を設ける(共有基盤の受付制御の方針と同じ。<code>runo/CLAUDE.md</code> の配備方針を参照)。</li>
+<li><strong>追加は1つずつ</strong>: 新しい変換元は、登録表(名前・実行ファイル・対応する出力先)に1行足すだけで増やせる形にする。</li>
+<li>未決: 登録表の形式、実行ファイルの置き場所、サンドボックス(別ユーザー・資源制限)、アップロード上限、結果の保持期間。
+<strong>English</strong></li>
+<li><strong>Not everything</strong>: not all source/target combinations will be covered (unrealistic for a personal web service; perfectionism is not the goal). Implement only the entries <strong>chosen from <code>docs/LANGUAGES.md</code></strong>; that counts as complete.</li>
+<li><strong>The web version does not keep converters resident; it calls programs on disk</strong>: each converter is a separate executable (e.g. <code>java_to</code>, <code>cobol_to</code>) stored on the HDD/disk; the web side starts only the one needed per request and returns the result. Converters are never all loaded in memory at once (avoids running out of system memory).</li>
+<li><strong>Start and exit per request</strong>: conversions run as short-lived processes with caps on concurrency, timeout and input size (same idea as the shared-base admission control; see the deployment policy in <code>runo/CLAUDE.md</code>).</li>
+<li><strong>Add one at a time</strong>: a new source is added by one line in a registry (name, executable, supported targets).</li>
+<li>Open: registry format, executable location, sandboxing (separate user, resource limits), upload limit, result retention.</li>
+</ol>
+<hr>
+<h2>訂正・決定事項(2026-11-18、所有者。上の「WEB版が変換器を呼び出す」案を置き換える) / Correction (supersedes the previous web-calls-converters idea)</h2>
+<p><strong>日本語</strong></p>
+<ol>
+<li><strong>WEB版は変換しない</strong>: WEB版は pl2pl の<strong>ダウンロードと説明書(世界中の言語)の提示だけ</strong>。変換器はWEB側で常駐も起動もしない。</li>
+<li><strong>変換はPCにインストールしたアプリで行う</strong>: 起動するとファイルエクスプローラー(フォルダ選択)が開き、変換元のディレクトリの<strong>一番上(プロジェクトの親フォルダ等)を複数指定</strong>できる。</li>
+<li><strong>自動判定</strong>: 変換元のプログラム言語・フレームワーク・プロジェクト名・管理関連ファイル(ビルド設定等)を自動で判定する(COBOL_to / Java_to と同じ流儀)。</li>
+<li><strong>変換先を指定</strong>: 変換先の言語・フレームワーク・DB などを利用者が選ぶ。</li>
+<li><strong>全部は載せない方針は維持</strong>: 一覧から選んだものだけ実装(個人運営で全組み合わせは現実的でない)。</li>
+<li><strong>主要な変換元(最優先)</strong>: OSACCESS(※表記のとおり記録。「OS」と「ACCESS」の区切りか別製品か要確認)、ACCESS VBA、VB、VB.NET、VBA、C、C++、C#.NET、COBOL。</li>
+<li>未決: アプリの形(デスクトップGUI / CLI+ダイアログ。COBOL_to は rfd のフォルダ選択)、登録表、各言語の判定ルール、変換先の組み合わせ表、WEB側の多言語説明書の言語数。
+<strong>English</strong></li>
+<li><strong>The web version does not convert</strong>: it only offers <strong>downloads and the manual in many languages</strong>. No converter runs or stays resident on the web side.</li>
+<li><strong>Conversion runs in the installed PC app</strong>: on start it opens a file explorer (folder picker) where the user can specify <strong>several top-level directories</strong> (e.g. parent folders of projects).</li>
+<li><strong>Auto-detection</strong> of source language, framework, project name and management/build files (same style as COBOL_to / Java_to).</li>
+<li><strong>The user chooses the target</strong> language, framework, DB, etc.</li>
+<li><strong>Still not exhaustive</strong>: only entries chosen from the list are implemented.</li>
+<li><strong>Priority sources</strong>: OSACCESS (recorded as written; unclear whether &quot;OS&quot; + &quot;ACCESS&quot; or a separate product — to confirm), Access VBA, VB, VB.NET, VBA, C, C++, C#.NET, COBOL.</li>
+<li>Open: app form (desktop GUI vs CLI + dialog; COBOL_to uses an rfd folder picker), registry, detection rules per language, target combination table, number of languages for the web manual.</li>
+</ol>
+<hr>
+<h2>主要OS・主要言語の想定(2026-11-18、所有者。直前の「主要な変換元」を置き換える) / Assumed main OSes and languages (supersedes the previous priority list)</h2>
+<p><strong>日本語</strong></p>
+<ul>
+<li><strong>主要OS</strong>: メインフレーム、UNIX、Linux、Windows、Mac。(これにより、直前の「OSACCESS」は「OS」と「ACCESS」の区切りだったと解釈する。所有者に未確認。)</li>
+<li><strong>主要言語(21項目、表記は所有者のまま)</strong>: ACCESS、ACCESS VBA、VB、VB.NET、VBA、EXCEL VBA、C、C++、C#.NET、F#、F#.NET、COBOL、Perl、PHP、Python、Ruby、Java、JavaScript、TypeScript、Go、Rust。</li>
+<li><strong>相互変換を想定</strong>: 各言語の有名なフレームワークとDATABASEも含め、双方向に変換できる形を想定(あくまで想定。全部は載せない方針は維持)。</li>
+<li><strong>設計上の注意(私の見積もり)</strong>: 21言語を総当たりで相互変換すると向きを区別して 21×20 = 420 通り。個別に作らず、共通の中間表現(IR)を挟み「入力側21+出力側21」で済ませる案が現実的。ただし言語の性質が大きく違う(ACCESS=DB・画面・VBAが一体、COBOL=手続き+帳票、Rust=所有権)ため、IRで表せない部分は <code>TODO</code> として残す方針(既存ツールと同じ)。</li>
+<li><strong>OSの意味</strong>: 変換元/先の言語に加え、動作OS(JCL・UNIXシェル・Windows API・Macなど)への移植も含めるのか、インストール型アプリの対応OSだけを指すのかは未決。
+<strong>English</strong></li>
+<li><strong>Main OSes</strong>: mainframe, UNIX, Linux, Windows, Mac. (So the earlier &quot;OSACCESS&quot; is read as &quot;OS&quot; + &quot;ACCESS&quot;; not yet confirmed with the owner.)</li>
+<li><strong>Main languages (21, as written by the owner)</strong>: Access, Access VBA, VB, VB.NET, VBA, Excel VBA, C, C++, C#.NET, F#, F#.NET, COBOL, Perl, PHP, Python, Ruby, Java, JavaScript, TypeScript, Go, Rust.</li>
+<li><strong>Mutual (both-way) conversion assumed</strong>, including each language's well-known frameworks and databases. Only an assumption; the not-exhaustive policy stays.</li>
+<li><strong>Design note (my estimate)</strong>: all-pairs conversion of 21 languages is 21 x 20 = 420 directed pairs. Rather than build each, go through a shared IR (21 frontends + 21 backends). Languages differ a lot (Access = DB + UI + VBA in one, COBOL = procedural + reports, Rust = ownership), so what the IR cannot express stays as <code>TODO</code>, as in the existing tools.</li>
+<li><strong>Meaning of &quot;OS&quot;</strong>: undecided whether it also covers porting to the OS (JCL, UNIX shell, Windows API, Mac) or only the OSes the installed app supports.</li>
+</ul>
+<hr>
+<h2>「OS」の意味(2026-11-18、所有者の決定) / Meaning of &quot;OS&quot; (owner decision)</h2>
+<p><strong>日本語</strong>: 「OS」は<strong>動作OSへの移植(JCL、UNIXシェル、Windows API など)を含める</strong>。インストール型アプリ自体の対応OSの範囲は、情報を集めてから決める(下記は私の見積もりで未検証)。</p>
+<ul>
+<li>変換の対象(コンテンツ)としてのOS: JCL・REXX・CLIST(メインフレーム)、sh/ksh/bash(UNIX/Linux)、PowerShell・バッチ・Win32/COM(Windows)、Cocoa/AppleScript(Mac)、各OSのAPI対応表。→ 言語変換とは別に<strong>OS API対応表</strong>が要る。</li>
+<li>アプリが動くOS: 実績=Windows x64/ARM64、Linux amd64/arm64、macOS arm64/x64(COBOL_to / Java_to のCIで試験)。メインフレーム(z/OS)ではRustの公式対応が無いと理解しており(未検証)、変換元ファイルをPCへ持ってきて変換する形が現実的。UNIX系(AIX・Solaris・HP-UX・FreeBSD)は対応状況が分かれる(要調査)。
+<strong>English</strong>: &quot;OS&quot; <strong>includes porting to the target OS (JCL, UNIX shell, Windows API, ...)</strong>. The OSes the installed app itself runs on will be decided after gathering information (below is my unverified estimate).</li>
+<li>OS as conversion subject: JCL/REXX/CLIST (mainframe), sh/ksh/bash (UNIX/Linux), PowerShell/batch/Win32/COM (Windows), Cocoa/AppleScript (Mac), plus per-OS API mapping tables. This needs an <strong>OS API mapping table</strong> separate from language conversion.</li>
+<li>OSes the app runs on: proven = Windows x64/ARM64, Linux amd64/arm64, macOS arm64/x64 (tested in the COBOL_to / Java_to CI). I understand Rust has no official z/OS support (unverified), so bringing source files to a PC is the realistic path for mainframe. UNIX variants (AIX, Solaris, HP-UX, FreeBSD) vary (to investigate).</li>
+</ul>
+<hr>
+<h2>移植(プラットフォーム変換)の想定(2026-11-18、所有者) / Platform porting scenario (owner)</h2>
+<p><strong>日本語</strong></p>
+<ul>
+<li><strong>変換元の環境</strong>: メインフレーム、UNIX、スーパーコンピューター系。言語は C、C++、Python、COBOL など。</li>
+<li><strong>変換先の環境</strong>: Windows、Linux、UNIX。</li>
+<li>言語を変えず<strong>OSだけ移す移植</strong>(例: メインフレームのCOBOL/JCL → Linux上のCOBOL+シェル、UNIXのC → Windows/Linuxの標準C/POSIX、スパコンのPython → 通常環境)と、<strong>言語も変える変換</strong>の両方を扱う。前者は「OS API対応表」と「ビルド・実行環境の移行」が中心になる。</li>
+<li>スパコン系で想定される固有要素(私の見積もり、未検証): MPI、OpenMP、CUDA/HIP、ジョブスケジューラ(Slurm・PBS・LSF)、環境モジュール、Fortran(一覧では✕としていたが、スパコンでは主要言語なので再検討が要る)。</li>
+<li>メインフレーム固有(同): EBCDIC、固定長レコード、VSAM、CICS、IMS、DB2、JCL、REXX、PL/I、RPG。</li>
+<li>未決: スパコン固有要素(MPI・GPU・ジョブスケジューラ)を変換対象に入れるか、検出して報告のみにするか。Fortran を主要言語に加えるか。
+<strong>English</strong></li>
+<li><strong>Source environments</strong>: mainframe, UNIX, supercomputer class. Languages: C, C++, Python, COBOL, etc.</li>
+<li><strong>Target environments</strong>: Windows, Linux, UNIX.</li>
+<li>Covers both <strong>OS-only porting that keeps the language</strong> (e.g. mainframe COBOL/JCL -&gt; COBOL + shell on Linux; UNIX C -&gt; standard C/POSIX on Windows/Linux; supercomputer Python -&gt; ordinary environment) and <strong>conversion that also changes the language</strong>. The former centres on an OS API mapping table and migrating the build/run environment.</li>
+<li>Supercomputer-specific items (my estimate, unverified): MPI, OpenMP, CUDA/HIP, job schedulers (Slurm, PBS, LSF), environment modules, Fortran (rated &quot;not suitable&quot; in the list, but it is a main language on supercomputers; needs reconsideration).</li>
+<li>Mainframe-specific (same caveat): EBCDIC, fixed-length records, VSAM, CICS, IMS, DB2, JCL, REXX, PL/I, RPG.</li>
+<li>Open: whether to convert supercomputer-specific parts (MPI, GPU, schedulers) or detect and report only; whether to add Fortran to the main languages.</li>
+</ul>
+<hr>
+<h2>決定: Fortran を主要言語に加える(2026-11-18、所有者) / Decision: add Fortran to the main languages</h2>
+<p><strong>日本語</strong>: 主要言語は <strong>22項目</strong>になる(先の21項目 + Fortran)。スパコン系の変換元として扱う。<code>docs/LANGUAGES.md</code> の「Fortran=不向き(✕)」は、サーバー側ルート中心の変換での評価であり、<strong>数値計算コードの移植・変換元としては主要</strong>に改める。方言・版(FORTRAN 77、Fortran 90/95/2003/2008/2018/2023、固定形式/自由形式)と、MPI・OpenMP・CUDA Fortran・coarray の扱いは未決。
+<strong>English</strong>: The main languages become <strong>22</strong> (the earlier 21 + Fortran), treated as a supercomputer-class source. The &quot;Fortran = not suitable&quot; rating in <code>docs/LANGUAGES.md</code> was for route-centred server conversion; for numerical-code porting it is <strong>a main source</strong>. Dialects/standards (FORTRAN 77, Fortran 90/95/2003/2008/2018/2023, fixed/free form) and handling of MPI, OpenMP, CUDA Fortran and coarrays are undecided.</p>
+<hr>
+<h2>追記: スパコン言語は「変換先」にもなる(2026-11-18、所有者) / Supercomputer languages are also conversion targets</h2>
+<p><strong>日本語</strong>: 変換先にスパコン向けの言語・モデルも含める(例: 通常のC/COBOL/Python/Java → MPI+OpenMP の C/C++/Fortran、GPU向けCUDA/HIP/SYCL など)。一覧は <code>docs/LANGUAGES.md</code> の「G. スパコン・HPC」。ただし自動で並列化の最適解を作るのは難しいため、<strong>まず逐次コードの移植と、並列化の定型パターン(ループのOpenMP化・配列のGPU転送など)の提案</strong>にとどめ、性能の保証はしない方針案(未決)。
+<strong>English</strong>: Supercomputer-oriented languages and models are also conversion <strong>targets</strong> (e.g. plain C/COBOL/Python/Java -&gt; C/C++/Fortran with MPI + OpenMP, or GPU code in CUDA/HIP/SYCL). See &quot;G. Supercomputer / HPC&quot; in <code>docs/LANGUAGES.md</code>. Automatically producing an optimal parallelisation is hard, so the draft policy (undecided) is to <strong>port serial code first and suggest standard parallel patterns</strong> (OpenMP loops, GPU data transfer, ...) with no performance guarantee.</p>
+<hr>
+<h2>決定: 翻訳システムは分ける(2026-11-18、所有者) / Decision: keep the translation system separate</h2>
+<p><strong>日本語</strong>: AI による翻訳(WEB版の説明書を世界中の言語で出す、など)は、pl2pl の変換器(プログラミング言語・フレームワークの変換)とは<strong>別のシステム</strong>にする。変換器は翻訳にもLLMにも依存しない。LLM(aruaru-llm)を使う翻訳・説明の補助は、別コンポーネントとして任意に組み合わせる(<code>components/README.md</code>)。※「翻訳システム」を上のように解釈した。違えば訂正してほしい(例: 自然言語ではなくプログラミング言語の変換部分を分ける、の意味だった場合)。
+<strong>English</strong>: AI translation (e.g. producing the web manuals in many languages) is a <strong>separate system</strong> from pl2pl's converters (programming language/framework conversion). The converters depend on neither translation nor an LLM. LLM-assisted translation/explanations (aruaru-llm) is an optional separate component (<code>components/README.md</code>). Note: this interprets &quot;translation system&quot; as above; please correct if it meant splitting the programming-language conversion part instead.</p>
+</main></body></html>

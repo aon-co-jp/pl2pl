@@ -1,0 +1,216 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/i18n/ja/README.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/ja/README.md">GitHub</a></nav><main dir="auto"><blockquote>
+<p>注: この日本語版は、表のある<a href="pl2pl-doc-7b7550e29159866c5d2a.html">英語版</a>をもとに作った読みやすい版です。くわしい最新の記録(原文)は、一番上の階層の日本語 <a href="pl2pl-doc-b335630551682c19a781.html">README.md</a> にあります。この版にまだ書かれていない新しい機能は、そちらをご覧ください。</p>
+</blockquote>
+<p><a href="pl2pl-doc-7b7550e29159866c5d2a.html">English</a> | 日本語</p>
+<h1>pl2pl</h1>
+<h2>pl2pl とは</h2>
+<p>プログラムは、さまざまな「言語」(プログラミング言語)で書かれています。
+<strong>pl2pl は、プログラムをある言語から別の言語へ書き直す道具です。</strong>
+たとえば、PHP(Laravel)で作ったウェブサイトを、Python(FastAPI)で作ったウェブサイトに変えられます。
+Windows・Linux・Mac で動きます(バージョン 0.1.0、まだ開発中です)。</p>
+<ul>
+<li>ご自分のパソコンに入れて使います。ウェブサイトにあるのは案内とダウンロードだけです → <a href="https://easy-web.tokyo/pl2pl/">https://easy-web.tokyo/pl2pl/</a></li>
+<li>書き直せないものがあっても、隠しません。<code>TODO</code>(あとでやることのメモ)を残し、理由を報告書でお知らせします。</li>
+<li>目標は、よく知られた言語どうしを、できるだけ多く書き直せるようにすることです。</li>
+</ul>
+<h2>いまできること</h2>
+<table>
+<thead>
+<tr>
+<th>コマンド</th>
+<th>できること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pl2pl php</code></td>
+<td>PHP(Laravel / Symfony)→ FastAPI。くわしくは <a href="pl2pl-doc-4645c7b3aa3d6c65ad76.html">PHP.md</a></td>
+</tr>
+<tr>
+<td><code>pl2pl web</code></td>
+<td>フォルダーの中を調べて、Java・COBOL・PHP・Flask/Django を見分け、それぞれに合った道具へ渡します</td>
+</tr>
+<tr>
+<td><code>pl2pl ir</code></td>
+<td>(試験版)PHP・Python・Java の「ルート」を1つの形にまとめ、JSON・OpenAPI・FastAPI のひな形を作ります。PHP の変換では、型・関数の中身・モデル・ミドルウェア・テンプレートも、この形に読み込んでから書き出します</td>
+</tr>
+<tr>
+<td><code>pl2pl watch</code></td>
+<td>言語や道具の新しい版を見つけて、自分で追いつきます</td>
+</tr>
+<tr>
+<td><code>pl2pl cobol</code></td>
+<td>COBOL + JCL → GnuCOBOL(Linux)</td>
+</tr>
+<tr>
+<td><code>pl2pl omp</code> / <code>kokkos</code> / <code>gpu</code></td>
+<td>C/C++ の繰り返し処理を速くします(gpu は試験版)</td>
+</tr>
+<tr>
+<td><code>pl2pl cport</code></td>
+<td>UNIX 向けの C のコードを、Windows と Linux の両方で動くようにします</td>
+</tr>
+<tr>
+<td><code>pl2pl pyhpc</code></td>
+<td>Python の数値計算を Numba で速くします</td>
+</tr>
+<tr>
+<td><code>pl2pl llm setup</code></td>
+<td>AI の手伝い役(aruaru-llm)を入れます。実際のインストールはまだ確かめていません</td>
+</tr>
+</tbody>
+</table>
+<h2>新しい版に自分で追いつく仕組み</h2>
+<p>毎晩と毎朝、<code>pl2pl watch</code> を動かしています。</p>
+<ol>
+<li>言語や道具の新しい版が出ていないかを調べます(一覧は <code>registry/ecosystem.toml</code>)。</li>
+<li>新しい版で試験します。通れば「対応している版」を自分で更新します。</li>
+<li>失敗したら、version-control が(AI の助けを借りて)直そうとします。</li>
+<li>それでも直らなければ、登録されたメールアドレスと LINE に知らせます。</li>
+</ol>
+<p>ご注意: laravel・symfony・flask・django などいくつかは、いまのところ「新しい版が出ました」とお知らせするだけです。
+GitHub でも、最新の版を使った試験が毎晩と毎朝、自動で動きます。</p>
+<h2>使い方</h2>
+<pre><code>pl2pl php ./myapp --out ./out
+pl2pl web ./project --target fastapi --out ./out
+pl2pl ir ./project --out ./out --format openapi
+</code></pre>
+<h2>知っておいていただきたいこと</h2>
+<ul>
+<li>pl2pl は慎重に動きます。あぶなそうなところは、そのまま残して理由をお知らせします。速くなることはお約束できません。</li>
+<li>試したのは小さな見本だけです。大きな実際のプログラムは、まだ試していません。</li>
+</ul>
+<h2>これからやること</h2>
+<ul>
+<li>型と関数の中身も共通の形に入れて、FastAPI の出力もそこを通すようにします。</li>
+<li>PHP: クラスで書かれた Blade の部品への対応。</li>
+<li>実際のメール通知と、AI による自動修正の確認。</li>
+<li>GPU(open-cuda / open-directx)で動くことの確認。</li>
+</ul>
+<h2>v0.2.0 の新しいところ</h2>
+<ul>
+<li>組み合わせを自分で選べます: <code>pl2pl web &lt;dir&gt; --backend &lt;rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea&gt; [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out &lt;dir&gt;</code>。COBOL は書き直します。C・C++・Fortran はそのまま動かし、ウェブから呼び出します。</li>
+<li><code>pl2pl c2rust</code>(簡単な C と C++)と <code>pl2pl f2rust</code>(簡単な Fortran)は Rust を書き出します。<code>pl2pl cobol --os &lt;linux|macos|unix|windows&gt;</code> は GnuCOBOL 用のビルド手順(スクリプト)を作ります。</li>
+</ul>
+<h2>v0.2.1 の新しいところ(2026-11-20)</h2>
+<ul>
+<li><code>pl2pl web --backend</code> で <code>rpoem</code> / <code>rporea</code> を選ぶと、お知らせ(日本語と英語)が出ます。RPoem には Tauri 互換・WunderGraph Cosmo 互換の機能、tokio、WASM がすでに含まれているので、別に選ばないでください。HTML5 と CSS3 は使いますが少なめにします。JavaScript・TypeScript・Node.js・REST は、設計として使いません。<code>--also</code> で足そうとしたものがすでに含まれていれば、お断りします(終了コード 2)。含まれていてもまだ成熟していないものは、注意を添えたうえで選べます。</li>
+<li><code>pl2pl maturity [--repo DIR] [--llm URL] [--apply]</code> は、試しの試験を動かして成熟度を判定します(台帳: <code>registry/maturity.toml</code>)。aruaru-llm の AI の意見だけで判定が変わることはありません。</li>
+<li>RPoem / RPoRea 以外の組み合わせでは、<code>--also nodejs</code>(または <code>next.js</code>)はお知らせを出したうえで受け付けます。Node.js を使わない方針を押しつけはしませんが、おすすめもしません。選んだ言語の代わりの候補を一覧で示します(RPoem / RPoRea + Reaxt、FastAPI + Jinja2、RNode.js、そのほか未確認のもの)。</li>
+<li>いっしょに開発している姉妹リポジトリ: Reaxt・RPoRea・RPoem・RMojo・open-cosmo・RTypeScript・RJavaScript・RNode.js・pl2pl。どれかを変えたら、同じ日にほかも確認します。</li>
+<li><code>pl2pl info [ui|nojs|json|connect|shared] [--lang ...]</code> と <code>webpage/info.html</code> で、RPoRea / RPoem の設計の考え方を、良い点と弱い点を添えて11の言語で説明します。</li>
+<li>元の <code>COBOL_to</code> / <code>Java_to</code> は残しています(消していません)。<code>converters/</code> にまとめた写しは、同じ出力になりました。</li>
+</ul>
+<h2>新しいところ(2026-11-22〜11-23)</h2>
+<ul>
+<li>COBOL(<code>converters/cobol_to</code>): <code>SORT</code>(<code>USING</code> / <code>GIVING</code>、<code>INPUT</code> / <code>OUTPUT PROCEDURE</code>、<code>RELEASE</code>、<code>RETURN</code>)、<code>MERGE</code>、<code>SEARCH</code> / <code>SEARCH ALL</code>、<code>INSPECT ... LEADING</code> / <code>CHARACTERS</code> を追加しました。<code>COMP-3</code> と <code>COMP</code> の指定も読めます。</li>
+<li>埋め込み SQL: <code>EXEC SQL</code>(カーソル、<code>FETCH</code>、<code>SELECT ... INTO</code>)、<code>WHENEVER</code>、指示変数(<code>INDICATOR</code> を書く形を含む)、<code>SQLSTATE</code>、<code>EXECUTE IMMEDIATE</code>、<code>PREPARE</code> / <code>EXECUTE ... USING</code>。生成した Python は実際に動かしました。Rust 側は、にせの接続先でしか確かめていません。</li>
+<li><code>EXEC CICS</code>(最小限): <code>SEND TEXT</code> は文字を表示し、<code>RETURN</code> / <code>ABEND</code> はプログラムを終えます。ほかの命令は <code>TODO</code> のままです。BMS の画面定義は再現しません。</li>
+<li>Java(<code>converters/java_to</code>): メソッド参照、<code>Comparator</code>、<code>Collectors</code>、匿名クラス(すべてのメソッドを残します)。Rust 側では List の操作(<code>Vec</code>、<code>push</code>、添字、<code>for</code>)が動き、生成した Rust は spring・jaxrs・servlet・spark で <code>cargo check</code> を通ります。</li>
+<li>Spring PetClinic REST(OpenAPI を出発点にするプロジェクト)での試し: 見つかるルートが1本から37本に増えました。生成した Python の文法エラーは0件です。名前から作る検索(<code>Or</code>、<code>Like</code>、大小比較、<code>OrderBy</code> など)はメモリ上の保管場所で動きます。アプリは読み込めます(ルート41本)。<code>this.field</code> の名前がそろい、呼び出しが controller → service → repository とつながります。</li>
+<li>まだのこと: repository と MapStruct の mapper の生成(呼び出しは <code>TODO</code> で止まります)、本物のデータベース、生成した FastAPI の実際の起動、CICS の画面とファイル、Map や Stream を使う Rust の中身。pl2pl の試験は55件が成功しています。</li>
+</ul>
+<h2>2026-11-25 状況と未了</h2>
+<p>状況: 古いプログラム(COBOL・C・C++・Fortran・Java など)を、選んだ言語とフレームワークへ書き直す道具です。最近、Java_to の PetClinic 対応(ResponseEntity、Mapper、親のデータクラス)を取り込み、翻訳文書をそろえました。未了: 実機の Mac と iPhone での確認(機器がありません)。翻訳: 日本語と英語以外は AI の翻訳で、母語の方の確認はまだです。</p>
+<h2>2026-11-25 指示(11:30 まで確認不要)</h2>
+<p>2026-11-25 の 11:30 まで、未了の作業は確認なしで自動で完成まで進めます。需要が少なそうでも、一から大きく書き直す必要があっても、別の方法にすり替えず、本当の作業をします。いっしょに開発するもの: COBOL_to、Java_to、RFastAPI、2RFastAPI(ほかの言語やフレームワークを RFastAPI 互換のコードへ変換。Node.js と TypeScript は例外として任意で、どちらも選ばなくてもかまいません)、RMojo、RPoRea(RPoem と Reaxt の統合)、2RPoRea(ほかの言語やフレームワークを RPoRea へ変換)、Reaxt(React + Next.js + Nuxt.js + Nest.js の統合)。どれかを変えたら、ほかを確認し、README・CLAUDE・PORTING・POLICY を同じ日に日本語と英語で更新します。</p>
+<h2>2026-11-25 追加: RFastAPI は Mojo から使えること</h2>
+<p>RFastAPI は <strong>Mojo から使える仕様</strong>を保ちます(Python の書き方、Rust の中核、Mojo 対応)。Windows では、RMojo の <code>compat/wsl-bridge</code> を通して WSL の本物の Mojo を動かします。2RFastAPI の出力も Mojo から使える必要があります。現状: <code>mojo/</code> は参考の実装で、その段階 B と C のサーバーは試験的です。実際に動かしたものだけを「確認済み」と呼びます。11:30 まで確認なしで自動で続けます。</p>
+<h2>2026-11-25 追加: c2rust の配列と break / continue</h2>
+<p><code>pl2pl c2rust</code> は、大きさが固定の配列(<code>int a[8] = {...};</code> や <code>double w[4];</code>。足りない初期値は0で埋めます)、添字での読み書き(<code>a[j + 1]</code> は <code>a[(j + 1) as usize]</code>)、<code>break;</code>、<code>continue;</code>、<code>while (1)</code>(<code>loop</code> になります)に対応しました。バブルソートと <code>while (1)</code> を使う見本を WSL の gcc と rustc でビルドし、出力が完全に一致しました(<code>1 2 3 4 5 7 8 9</code> / <code>6.00 12.00 9</code>)。単体試験56件が成功しています。まだのこと: ポインタ、構造体、2次元配列、関数への配列の受け渡し、整数と小数の自動の型変換(<code>k * 1.5</code> は <code>(double)k</code> と書く必要があります)。</p>
+<h2>2026-12-02 更新: BASIC、ワープロのファイル、s390x、Fortran</h2>
+<ul>
+<li><code>pl2pl basic2rust</code> は、行番号つきの BASIC(N88-BASIC・MSX-BASIC・富士通 F-BASIC に共通の基本部分)を Rust にします。1次元と2次元の配列(<code>DIM</code>)、<code>DATA</code> / <code>READ</code> / <code>RESTORE</code>、<code>DEF FN</code>、<code>INPUT</code>、<code>SWAP</code>、空白を詰めた書き方(<code>FORI=1TO3</code>)に対応します。<code>--dialect n88|fbasic|msx|hitachi</code> を付けると、機種固有の命令は変換せずに報告します。本物の BASIC との比較はまだです。</li>
+<li>ワープロのファイル: <code>pl2pl wp-backup</code> はファイルを1バイトも変えずに写して確かめます(<code>WP-MANIFEST.tsv</code> に SHA-256 の一覧)。<code>pl2pl wp-extract</code> はフロッピーの写し(FAT12、D88、<code>--fbasic</code> で富士通 F-BASIC のディスク)からファイルを取り出します。<code>pl2pl wp-text</code> は Shift_JIS の文章を UTF-8 にし、RTF(<code>--rtf</code>)と docx(<code>--docx</code>)を書き出し、RTF と docx を読み戻します。専用機(書院・OASYS・ルポ)独自の形式はまだ読めません。</li>
+<li><code>pl2pl basic-detok --format msx</code> と F-BASIC の読み取りは、圧縮形式(中間コード)の BASIC ファイルを文章に戻します。実物のディスクの写しは未確認です。</li>
+<li>s390x(IBM Z、ビッグエンディアン)を QEMU で確認しました。<code>c2rust</code> の見本45本、<code>basic2rust</code> の出力、<code>f2rust</code>(17本中17本)、COBOL のクロスビルド(<code>CROSS=s390x-linux-gnu bash build.sh</code>、見本9本)は、すべて x86_64 の結果と一致しました。実機の IBM Z と z/OS は未確認です。</li>
+<li><code>f2rust</code> は、刻み幅つきの DO、入れ子や0回のループ、<code>real</code> / <code>double precision</code> の出力、<code>**</code>、1次元と2次元の配列、<code>parameter</code>、整数と実数が混ざる式、組み込み関数、<code>do while</code>、<code>exit</code> / <code>cycle</code>、<code>logical</code> に対応しました。見本 f1〜f17 が gfortran と一致します。まだのこと: <code>character</code>、サブルーチンと関数、書式つき出力。</li>
+<li>単体試験88件が成功しています。残り: N88-BASIC の圧縮形式ファイルの読み取り(命令の対応表と、実際に保存したファイルが必要です)。</li>
+</ul>
+<h2>2026-12-02 py2rust(Python から Rust)</h2>
+<ul>
+<li><code>pl2pl py2rust &lt;dir&gt; --out &lt;dir&gt;</code> を追加しました。簡単な Python を Rust にします(int/float/str、四則演算、print と f 文字列、if/elif/else、while/break/continue、<code>for … in range</code>、関数と再帰、リスト、文字列のリスト、整数を値にもつ辞書、try/except/finally/raise の例外、クラス、リストの引数と戻り値、キーワード引数、Rust の予約語のエスケープ、<code>math.sqrt/pi</code>)。見本 p1〜p23 は python3 の出力と一致します。まだのこと: 継承と文字列のメソッド(<code>TODO</code> の行として残します)。</li>
+<li>制限: Python の整数に大きさの上限はありませんが、変換後のコードは <code>i64</code>(約 9.2×10^18 まで)を使うため、大きな階乗などは桁あふれします(今後 <code>i128</code> や多倍長で対応予定)。</li>
+<li><code>f2rust</code>: 2次元の <code>where</code> と配列全体への代入(f63)が動くようになりました。残り: 3次元の <code>where</code>。</li>
+<li><code>c2rust</code>: <code>va_copy</code> が動くようになりました(c_variadic5)。残り: <code>va_list</code> を <code>vprintf</code> などへ渡す形。</li>
+</ul>
+<h2>2026-12-05 COBOL からの変換先を選ぶ</h2>
+<p><code>pl2pl web &lt;dir&gt; --backend &lt;変換先&gt; [--frontend &lt;画面&gt;] [--db &lt;データベース&gt;] --out &lt;dir&gt;</code> で選びます。どれも呼び出しの入口は Connect の1本(<code>POST /cobol_to.Program/Run</code>)で、REST は作りません。</p>
+<table>
+<thead>
+<tr>
+<th>変換先(<code>--backend</code>)</th>
+<th>画面(<code>--frontend</code>)</th>
+<th>EXEC SQL(データベース)の扱い</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rust-axum</code> / <code>rust-poem</code></td>
+<td><code>bootstrap-ts</code>・<code>rust-wasm</code>・<code>react-ts</code>・<code>none</code></td>
+<td><code>--db</code> が SQLite・MySQL 系・PostgreSQL 系なら自動接続</td>
+</tr>
+<tr>
+<td><code>rpoem</code> / <code>rporea</code></td>
+<td><code>rust-wasm</code>・<code>none</code></td>
+<td><code>--db</code> が SQLite・MySQL 系・PostgreSQL 系なら自動接続</td>
+</tr>
+<tr>
+<td><code>fastapi</code> / <code>rfastapi</code></td>
+<td><code>bootstrap-ts</code>・<code>react-ts</code>・<code>none</code></td>
+<td><code>--db</code> を指定し、<code>DATABASE_URL</code> で接続</td>
+</tr>
+<tr>
+<td><code>go</code></td>
+<td><code>bootstrap-ts</code>・<code>none</code></td>
+<td><code>--db</code> が SQLite・MySQL 系・PostgreSQL 系なら自動接続</td>
+</tr>
+<tr>
+<td><code>java</code></td>
+<td><code>none</code></td>
+<td>接続先の登録を自分で書きます</td>
+</tr>
+<tr>
+<td><code>java-servlet</code></td>
+<td><code>jsp</code>・<code>react-ts</code></td>
+<td><code>--db</code> を指定し、<code>DB_URL</code> などで接続(JDBC)</td>
+</tr>
+<tr>
+<td><code>php</code></td>
+<td><code>none</code>・<code>react-ts</code></td>
+<td>SQLite(環境変数 <code>COBOL_SQL_DB</code>)</td>
+</tr>
+<tr>
+<td><code>laravel</code></td>
+<td><code>none</code>・<code>react-ts</code></td>
+<td><code>--db</code> を指定し、<code>.env</code> の接続を使用</td>
+</tr>
+</tbody>
+</table>
+<p><code>--db</code> に指定できる名前: <code>mysql</code>・<code>mariadb</code>・<code>tidb</code>・<code>postgres</code>・<code>cockroachdb</code>・<code>yugabytedb</code>・<code>aruaru-db</code>・<code>redshift</code>・<code>sqlite</code>・<code>oracle</code>・<code>sqlserver</code>・<code>db2</code>・<code>snowflake</code>(<code>laravel</code> は <code>oracle</code>・<code>db2</code>・<code>snowflake</code> を除きます)。</p>
+<p><strong>確認した範囲</strong>: <code>fastapi</code>・<code>laravel</code>・<code>java-servlet</code> は、PostgreSQL・MySQL・MariaDB・CockroachDB・TiDB・YugabyteDB に実際につないで、SQL の見本8本(日付・日時・小数の列を含む)の一致を確かめました(自動試験の中の使い捨てのデータベース。失敗したときの番号は、Java だけがデータベース固有の値になります)。Rust と Go の出力も、同じ6種と SQLite で確かめています(<code>rust-axum</code> と <code>go</code> で確認。Rust と Go の PostgreSQL 系は、証明書を確かめる暗号化接続にも対応しています)。ほかのデータベースは、設定や部品を用意するところまでです。Go・PHP などほかの言語から Java や PHP への変換はまだできません。</p>
+<h2>もっと知りたい方へ</h2>
+<p><a href="pl2pl-doc-ab90c3bb31bfb5c715b8.html">LANGUAGES.md</a>(言語の一覧)/ <a href="pl2pl-doc-327aef16cdb66265d10a.html">COMBINATIONS.md</a>(組み合わせ)/ <a href="pl2pl-doc-27a16279e23cd453bac6.html">DESIGN.md</a>(作者が書いた設計)/ <a href="https://github.com/aon-co-jp/pl2pl/blob/main/components/README.md">components/README.md</a>(いっしょに入る部品)。</p>
+<h2>VPS · aruaru-db</h2>
+<p>VPS では aruaru-db のみを使用します。MongoDB は接続試験用に設定し、通常は停止しています。二重書き込みは無効です。</p>
+<p><code>--db aruaru-db</code> · <code>pgwire</code> · <code>127.0.0.1:5433</code></p>
+</main></body></html>

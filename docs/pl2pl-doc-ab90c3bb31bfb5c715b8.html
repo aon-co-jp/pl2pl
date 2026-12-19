@@ -1,0 +1,257 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/LANGUAGES.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#other">その他 / Other</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/LANGUAGES.md">GitHub</a></nav><main dir="auto"><h1>変換元候補の一覧 / Source candidates (2026-11-18)</h1>
+<p>知識に基づく一覧(検索で最新性は未検証)。向き = サーバー側ルート中心の変換に向くか(◎ 向く / ○ 可 / △ 難 / ✕ 不向き)。
+<em>Compiled from knowledge, not freshly searched. Fit = suitability for route-centred server conversion.</em></p>
+<h2>0. 利用者が想定した変換元 / Sources the owner proposed</h2>
+<p>HTML5, CSS3, JavaScript, TypeScript, jQuery, WunderGraph Cosmo, React, Next.js, Nuxt.js, Bootstrap, Access, Access VBA, VB, VB.net, C, C++, VC++, C#.net, F#, F#.net, COBOL, PHP, Python, Java, Ruby, MySQL, MariaDB, Oracle, Snowflake, CockroachDB, aruaru-db.
+注 / Note: WunderGraph Cosmo は言語ではなくルーター(変換元というより接続先の可能性、要確認)。Access は DB・画面・VBA が一体。/ Cosmo is a router, not a language; Access mixes DB, UI and VBA.</p>
+<h2>A. 既出言語のフレームワーク / Frameworks of the named languages</h2>
+<table>
+<thead>
+<tr>
+<th>言語 Language</th>
+<th>フレームワーク Frameworks</th>
+<th>向き Fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PHP</td>
+<td>Laravel, Symfony, CakePHP, CodeIgniter, Yii, Slim, Lumen, Laminas, FuelPHP, WordPress plugins</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>Ruby</td>
+<td>Rails, Sinatra, Hanami, Padrino, Grape, Roda</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>C# / VB.NET</td>
+<td>ASP.NET Core (MVC/Minimal API/Web API), ASP.NET Web Forms, Nancy, ServiceStack</td>
+<td>◎ (Web Forms = UI)</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>Flask, Django(DRF), FastAPI, Tornado, Pyramid, Bottle, Falcon, Sanic, aiohttp, Starlette, Litestar</td>
+<td>◎ (Flask/Django/FastAPI done by 2FastAPI etc.)</td>
+</tr>
+<tr>
+<td>JS/TS server</td>
+<td>Express, Koa, Fastify, NestJS, Hapi, AdonisJS, Sails, LoopBack, tRPC, Hono, Elysia</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>C/C++</td>
+<td>Drogon, Crow, Pistache, Oat++, CppCMS, Wt, Qt(UI)</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Java</td>
+<td>Spring, JAX-RS, Servlet, Spark, Javalin… (Java_to, 58 entries)</td>
+<td>◎ done</td>
+</tr>
+<tr>
+<td>COBOL</td>
+<td>COBOL_to</td>
+<td>done (minimal)</td>
+</tr>
+</tbody>
+</table>
+<h2>B. 他の主要言語 / Other major languages</h2>
+<table>
+<thead>
+<tr>
+<th>言語</th>
+<th>フレームワーク</th>
+<th>向き</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Go</td>
+<td>Gin, Echo, Fiber, Chi, Beego, Buffalo, gorilla/mux</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>Rust</td>
+<td>Actix-web, Axum, Rocket, Warp, Poem (target), Loco</td>
+<td>△ (same family as targets)</td>
+</tr>
+<tr>
+<td>Kotlin</td>
+<td>Ktor, Spring, Micronaut, http4k, Javalin</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>Scala</td>
+<td>Play, Akka HTTP, http4s, Finatra, Scalatra, ZIO HTTP</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Groovy</td>
+<td>Grails, Ratpack, Micronaut</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Swift</td>
+<td>Vapor, Hummingbird</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Dart</td>
+<td>Shelf, Dart Frog, Serverpod</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Elixir</td>
+<td>Phoenix, Plug, Ash</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Erlang</td>
+<td>Cowboy, Nitrogen</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Clojure</td>
+<td>Ring, Compojure, Pedestal, Luminus</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Haskell</td>
+<td>Yesod, Servant, Scotty, IHP</td>
+<td>△</td>
+</tr>
+<tr>
+<td>OCaml</td>
+<td>Dream, Opium</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Perl</td>
+<td>Mojolicious, Catalyst, Dancer2</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Lua</td>
+<td>OpenResty, Lapis</td>
+<td>△</td>
+</tr>
+<tr>
+<td>R / Julia</td>
+<td>Plumber, Shiny / Genie.jl</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Zig / Nim / Crystal</td>
+<td>Zap / Jester / Kemal, Lucky</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Delphi / Pascal</td>
+<td>VCL(UI), Horse</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Ada</td>
+<td>AWS</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Fortran</td>
+<td>(no web framework; main source for supercomputer numerical code, added to the main languages 2026-11-18)</td>
+<td>✕ for routes / ◎ as porting source</td>
+</tr>
+</tbody>
+</table>
+<h2>C. レガシー・業務系 / Legacy and business</h2>
+<p>RPG (IBM i) ○, PL/I ○, JCL △ (batch definitions), ABAP (SAP) △, Natural/Adabas △, PowerBuilder △, Visual FoxPro △, Smalltalk △, Excel VBA / Google Apps Script △.</p>
+<h2>D. DB / SQL(別のIRが必要 / needs its own IR)</h2>
+<p>PostgreSQL, SQLite, SQL Server (T-SQL), DB2, Teradata, BigQuery, Redshift, PL/SQL, PL/pgSQL, MongoDB (MQL), Redis, Cassandra (CQL), DynamoDB, Neo4j (Cypher), Elasticsearch, ClickHouse, TiDB, Vitess, OceanBase (+ the owner's list: MySQL, MariaDB, Oracle, Snowflake, CockroachDB, aruaru-db).</p>
+<h2>E. 画面側(別のIRが必要 / needs its own IR; target = RPoem Rust→WASM)</h2>
+<ul>
+<li>UI frameworks: Angular, Vue, Svelte, SvelteKit, Solid, Qwik, Astro, Remix, Gatsby, Preact, Ember, Backbone, AngularJS (+ owner's list: React, Next.js, Nuxt.js, jQuery).</li>
+<li>Styling: Tailwind, Sass/Less, Bulma, Foundation, Material UI (+ Bootstrap, CSS3).</li>
+<li>Obsolete: Flash/ActionScript, Silverlight, Java Applet, ActiveX.</li>
+<li>Mobile/desktop: React Native, Flutter, Xamarin/.NET MAUI, Ionic/Cordova, Electron, Tauri, WPF, WinForms, Swing, Android (Kotlin/Java), iOS (Swift/Objective-C).</li>
+<li>Templates: Jinja2, Blade, ERB, Twig, Handlebars, Thymeleaf, Razor.</li>
+</ul>
+<h2>F. その他 / Other</h2>
+<p>GraphQL (Apollo, Hasura), gRPC/protobuf, SOAP/WSDL, OpenAPI (spec → code), Terraform/Ansible, shell, PowerShell, Mojo (RMojo is a sibling).</p>
+<h2>最初の候補 / Candidate for the first one (suggestion, undecided)</h2>
+<p>PHP (same four targets as existing tools, plenty of real projects, legacy demand in Japan, a third language to extract a shared IR). Runners-up: Go or Kotlin (route-centred); SQL dialects → aruaru-db as a separate line.</p>
+<h2>G. スパコン・HPC(Fortran 以外) / Supercomputer / HPC beyond Fortran (2026-11-18)</h2>
+<p>知識に基づく一覧(最新性は未検証)。変換元にも変換先にもなりうる。<em>Knowledge-based, not freshly verified; usable as source or target.</em></p>
+<table>
+<thead>
+<tr>
+<th>区分 Kind</th>
+<th>言語・モデル Languages / models</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>汎用言語 General</td>
+<td>C, C++ (主力 / the mainstay), Python (NumPy, SciPy, mpi4py, Dask), Julia, Rust (増加中 / growing), Java (限定的 / limited), R, MATLAB/Octave, Mojo (新興 / emerging)</td>
+</tr>
+<tr>
+<td>分散メモリ Distributed</td>
+<td>MPI, OpenSHMEM, Global Arrays, Charm++</td>
+</tr>
+<tr>
+<td>共有メモリ・指示行 Shared memory / directives</td>
+<td>OpenMP (offload を含む / incl. offload), OpenACC, Intel TBB, Cilk</td>
+</tr>
+<tr>
+<td>GPU・アクセラレータ</td>
+<td>CUDA, HIP (ROCm), SYCL / oneAPI DPC++, OpenCL, Triton, Thrust, Halide</td>
+</tr>
+<tr>
+<td>性能可搬層 Portability layers</td>
+<td>Kokkos, RAJA, Legion, HPX, StarPU, PaRSEC</td>
+</tr>
+<tr>
+<td>PGAS 系</td>
+<td>Chapel, UPC / UPC++, X10, Titanium, Coarray Fortran, XcalableMP(日本発 / from Japan)</td>
+</tr>
+<tr>
+<td>歴史的 Historical</td>
+<td>High Performance Fortran (HPF, 地球シミュレータ世代 / Earth Simulator era), Fortran 77</td>
+</tr>
+<tr>
+<td>Python 系の並列</td>
+<td>Legate / cuNumeric, JAX, Numba</td>
+</tr>
+<tr>
+<td>ジョブ・環境 Jobs and environment</td>
+<td>Slurm, PBS, LSF, Flux, Spack, EasyBuild, Apptainer, CMake, 環境モジュール / environment modules</td>
+</tr>
+</tbody>
+</table>
+<p>注 / Note: 日本の京・富岳系(Fujitsu コンパイラ、A64FX/ARM SVE)、地球シミュレータ系(NEC SX、ベクトル化指示行)は機種固有の指示行があり、一般のモデルとは別扱いが要る可能性(要調査・未検証)。</p>
+<h2>2026-12-19 · Portable calculator / 軽量計算器</h2>
+<p>The portable calculator now supports 25 canonical formats including Gleam, Nim, Crystal, Julia and TypeScript. It handles one integer x, initialization, addition, subtraction and printing. All 600 directed pairs passed offline round trips. This does not establish general language or framework compatibility.</p>
+<p>軽量計算器は Gleam、Nim、Crystal、Julia、TypeScript を含む25言語の定型構文に対応します。整数変数 x 1個の初期化、加減算、表示が対象です。異なる言語間の600方向でオフライン往復試験に合格しました。言語全体やフレームワークの互換性は未確認です。</p>
+<p><a href="pl2pl-doc-d97698d7d2bc8f6e5779.html">Evidence / 根拠</a></p>
+<h2>35 portable targets / 軽量版35言語</h2>
+<p>The portable calculator handles one integer in 35 languages. The ten new targets are Tcl, Raku, Racket, AWK, Bash, bc, fish, Scheme (Guile), OCaml and Forth (Gforth). All ten printed 42, -8 and 0. The separate heading converter supports 30 exact templates with one plain string title. Each rendered correctly in Edge. Raw HTML bindings and unsupported expressions are rejected.</p>
+<p>軽量計算器は整数変数1個を35言語で扱います。追加した Tcl、Raku、Racket、AWK、Bash、bc、fish、Scheme（Guile）、OCaml、Forth（Gforth）はすべて 42、-8、0 を出力しました。別機能の見出し変換は通常の文字列 title を1個使う30種類の定型テンプレートに対応し、全形式の描画をEdgeで確認しました。生HTMLの挿入や未対応の式は拒否します。</p>
+</main></body></html>

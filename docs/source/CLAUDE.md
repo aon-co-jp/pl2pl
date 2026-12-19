@@ -1,0 +1,137 @@
+# pl2pl CLAUDE.md
+
+**日本語**: このファイルは毎回の読み込みで全文が文脈に入るため、短く保つ(目安 4 万字以下)。以前の全履歴は [`docs/history/CLAUDE-archive-2026-12-13.md`](docs/history/CLAUDE-archive-2026-12-13.md) にある。作業記録・再開メッセージはここに足さず、`PORTING.md` の末尾に日英で書く(ここには今も有効な決まりだけを置き、変わったら書き直す)。`README.md`・`PORTING.md`・`POLICY.md`・上の保存版は大きいので全文を読まず、末尾か検索で必要な所だけ読む。
+**English**: This file is loaded in full into every context, so keep it short (aim under 40,000 characters). The full earlier history is in [`docs/history/CLAUDE-archive-2026-12-13.md`](docs/history/CLAUDE-archive-2026-12-13.md). Do not append work logs or resume messages here; write them in Japanese and English at the end of `PORTING.md` (keep only rules still in force here, rewriting them when they change). `README.md`, `PORTING.md`, `POLICY.md` and the archive are large: never read them whole, only their tails or search results.
+
+## 環境 / Environment
+- **日本語**: WSL は `Ubuntu-24.04`。Go は PowerShell から `wsl -d Ubuntu-24.04 -- /usr/bin/go run ...`(Git Bash からは不可)。WSL の .NET SDK は `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`。VPS 用ビルドは `Ubuntu-24.04` + `check-glibc.sh`。約2分を超える命令は裏で実行する。`.tmp-*` はコミットしない。`rm -rf` 禁止。音を鳴らす/録る試験はしない。
+- **English**: WSL is `Ubuntu-24.04`. Run Go from PowerShell as `wsl -d Ubuntu-24.04 -- /usr/bin/go run ...` (not from Git Bash). .NET in WSL: `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`. VPS builds use `Ubuntu-24.04` + `check-glibc.sh`. Run commands over about 2 minutes in the background. Never commit `.tmp-*`; no `rm -rf`; no tests that play or record sound.
+
+
+## Versionless API の方針 / Versionless API policy (2026-11-25)
+**日本語**: このリポジトリのAPIは **Versionless**(URL・パッケージ名に `v1` 等を付けず、互換性を壊さず足すだけで進化させる)。欄は足すだけ・足す欄は省略可能・知らない欄は無視・名前変更は新名を足して旧を非推奨に(期限は既定で6か月以上、使用0を確認してから削除)・enumは未知の値を許容・安全上の緊急修正は例外。既存の `.v1` は呼び出し側を壊さないよう当面残し、版なしの別名を追加して段階的に畳む。詳細・出典は [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md) 末尾。適用はこれから順に行う。
+**English**: This repository's APIs are **Versionless**: no `v1` in URLs or package names; evolve by adding only, without breaking compatibility. Only add fields, new fields are optional, ignore unknown fields, rename by adding the new name and deprecating the old (default deadline 6 months or more, remove only after confirming zero use), tolerate unknown enum values, emergency security fixes are the exception. Existing `.v1` names stay for now so callers do not break; a versionless alias is added and `.v1` is retired in stages. Details and sources: the end of [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md). Rollout is step by step.
+
+## API 方針: REST 全廃・gRPC / Connect へ
+**日本語**: このリポジトリでは **REST API を新規に作らない**。ブラウザ・`curl` から呼ぶ API は **Connect の単純呼び出し**(`POST /<パッケージ>.<Service>/<Method>`、`content-type: application/json`)、サービス間は **gRPC / gRPC-web**。GraphQL は読み取り専用。既存の REST は触るときに移し、移したら旧経路は消す。JSON は RJSON(`from_str_secure` / `parse_secure`)で読む。例外は相手の規格が形を決めるもの(ACME、OAuth/OIDC のコールバック、第三者の Webhook、ヘルスチェック、静的ファイル、OTLP)のみ。迷ったら Connect。正本は [`runo/API-POLICY.md`](https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md)。
+**English**: This repository **does not add new REST APIs**. APIs called from browsers or `curl` use **Connect unary calls** (`POST /<package>.<Service>/<Method>`, `content-type: application/json`); service-to-service calls use **gRPC / gRPC-web**. GraphQL is read-only. Existing REST is migrated when touched and the old route is removed. Read JSON with RJSON (`from_str_secure` / `parse_secure`). Exceptions are only shapes dictated by someone else's standard (ACME, OAuth/OIDC callbacks, third-party webhooks, health checks, static files, OTLP). When in doubt, use Connect. Source of truth: the link above.
+
+
+
+## 完成まで作り切る方針 / Finish everything policy (2026-11-27)
+**日本語**: 全リポジトリで、**未確認は自動で確認し、未実施は実施し、未了は完成させる**(確認を求めず進める)。使用頻度が低いと判断される機能や、**1から作り直す大規模開発になる内容でも、やめずに最後まで開発・TEST・DEBUGする**(別の方式で済ませない、後回しにしない)。進め方: 調査(英語・日本語の検索とGitHub) → 設計 → 実装 → 実機/実データで確認 → 失敗は原因を直して再試験 → README・CLAUDE・PORTING・POLICY を日英で更新 → push。「できた」と書くのは実測した範囲だけ、確認できなかった所は「未確認」と正直に書く。例外(確認を取る): 元に戻せない削除、秘密の公開、所有者の認証・決済・実機操作が要るもの、利用者のシステム設定の変更。
+**English**: In every repository, **verify what is unverified, do what is not yet done, and finish what is unfinished** automatically, without asking. Even features that look rarely used, or work that means **a large rewrite from scratch, are developed, tested and debugged to the end** (no substituting another approach, no postponing). Method: research (English and Japanese search plus GitHub) -> design -> implement -> verify on real devices or data -> fix causes and retest on failure -> update README, CLAUDE, PORTING and POLICY in Japanese and English -> push. Write "done" only for what was measured, and say "unverified" honestly for the rest. Exceptions that still need confirmation: irreversible deletions, publishing secrets, anything needing the owner's authentication, payment or real-device actions, and changes to the user's system settings.
+
+## 2026-12-01 更新ルールの確認 / Update rule confirmed
+**日本語**: 作業のたびに README・CLAUDE・PORTING・POLICY を日英で更新し、push し、VPS にクローンがあれば `fetch`+`merge --ff-only` で反映する(ユーザー指示「毎回して下さい」)。pl2pl は VPS にクローンが無いため、反映対象なし。
+**English**: On every change, update README, CLAUDE, PORTING and POLICY in Japanese and English, push, and fast-forward the VPS clone if one exists (user instruction: "do it every time"). pl2pl has no VPS clone, so nothing to deploy.
+
+
+
+
+## 2026-12-01 仕様: 変換後のコードは高セキュリティ・高速・脆弱性が出にくい / Spec: converted code must be high-security, high-speed and resistant to frequent vulnerabilities
+
+**日本語(ユーザー指示)**: pl2pl が出力するコードは、**ハイセキュリティ・ハイスピードで、頻繁な脆弱性問題が起きにくい**ことを仕様とする。
+- **メモリ安全**: 変換先は既定で安全な Rust(`unsafe` を出さない・生ポインターより参照や `Vec`/`Option`)。どうしても `unsafe` が要る所は TODO と理由を出して人が確認する。範囲外アクセスは境界検査、整数は `checked_*`/`wrapping_*` を意図して選ぶ。
+- **入口の防御**: 外から入る JSON は RJSON の `parse_secure`(サイズ・深さ・重複キーの上限つき)で読む。SQL はプレースホルダー(文字列連結で作らない)。ファイルパスは `..` を拒否。
+- **API**: 新しい REST は作らない(Versionless の Connect のみ)。生成サーバーは待ち受け既定を `127.0.0.1`、タイムアウト・本文サイズ上限・同時接続上限を持つ。秘密は出力に書かず環境変数やファイルから読む。
+- **依存を最小に**: 依存クレートは必要最小限で版を固定(`Cargo.lock` を同梱)。出力に `cargo audit`/`cargo deny` の CI 設定を付ける。メジャー更新の頻度が低い成熟したクレートを選ぶ。
+- **速度**: 生成物の `Cargo.toml` はリリースで `opt-level=3`・`lto`・`codegen-units=1`・`panic=abort`(適する場合)。不要なコピーや動的確保を避ける。速度は実測(元のコードと出力の一致を保ったまま)で確認する。
+- **正直な現状**: これは仕様(守るべき基準)。現時点の `c2rust` は生ポインター・`unsafe` を使う箇所があり、`Cargo.toml` の最適化設定・`cargo audit` の自動付与・境界検査の網羅は**未実装/未確認**。順に実装し、実測してから「対応済み」と書く。
+
+**English (user instruction)**: Code emitted by pl2pl is specified to be **high-security, high-speed and resistant to frequent vulnerability problems**.
+- **Memory safety**: target safe Rust by default (emit no `unsafe`; prefer references, `Vec` and `Option` over raw pointers). Where `unsafe` is unavoidable, emit a TODO with the reason for human review. Bounds-check out-of-range access and choose `checked_*`/`wrapping_*` integer ops deliberately.
+- **Input defence**: read external JSON with RJSON `parse_secure` (size, depth and duplicate-key limits). Use placeholders for SQL (never string concatenation). Reject `..` in file paths.
+- **API**: no new REST (Versionless Connect only). Generated servers bind `127.0.0.1` by default and have timeouts, body-size limits and a concurrency cap. Secrets are never written into output; read them from environment variables or files.
+- **Minimal dependencies**: keep crates to the minimum with pinned versions (ship `Cargo.lock`). Add `cargo audit`/`cargo deny` CI to the output. Prefer mature crates that rarely make major releases.
+- **Speed**: generated `Cargo.toml` uses `opt-level=3`, `lto`, `codegen-units=1` and `panic=abort` where suitable; avoid needless copies and heap allocation. Verify speed by measurement, keeping output identical to the original.
+- **Honest status**: this is a specification (the bar to meet). Today `c2rust` still uses raw pointers and `unsafe` in places, and automatic optimisation settings in `Cargo.toml`, automatic `cargo audit` setup and full bounds-checking are **not implemented or not verified**. They will be built in order and called "done" only after measurement.
+
+
+## 2026-12-01 仕様追加: 変換後のコードは人間が保守・再開発しやすい / Spec: converted code is easy for humans to maintain and redevelop
+
+**日本語(ユーザー指示)**: 上の「高セキュリティ・高速」に加え、変換後のコードは**人間が読んで保守しやすく、保守・再開発の効率が高い**ことを仕様とする。
+- 元の関数名・変数名を保ち、対応表を `PL2PL-REPORT.md` に出す。元ソースの行番号をコメントで残し、再開発で差分を追えるようにする。
+- 1 関数 1 役割。長い関数は分ける。わからない所は理由つきの `TODO(<変換器>)` で残し、黙って捨てない。
+- `cargo fmt`・`cargo clippy -- -D warnings` を通す。変換結果に「元の出力と一致する」テストを付ける。
+- 出力に `hardening/`(`Cargo-release-profile.toml`・`deny.toml`・`audit.yml`・`MAINTAINING.md`)と `unsafe` 件数を添える(c2rust は実装済み、他の変換器は順次)。
+- **正直な現状**: `c2rust` は `hardening/` と `unsafe` 件数をレポートへ出すところまで実装・実測済み(linkedlist.c で unsafe 24 件と表示)。元の行番号コメント・clippy 通過・テスト自動付与は**未実装/未確認**。
+
+**English (user instruction)**: In addition to the high-security / high-speed spec above, converted code is specified to be **easy for humans to read and maintain, with efficient maintenance and redevelopment**.
+- Keep original function and variable names and list the mapping in `PL2PL-REPORT.md`. Leave original source line numbers in comments so redevelopment can follow diffs.
+- One responsibility per function; split long ones. Leave anything unclear as a `TODO(<converter>)` with a reason, never silently drop it.
+- Pass `cargo fmt` and `cargo clippy -- -D warnings`. Ship a test that checks the output matches the original program.
+- Output gets `hardening/` (`Cargo-release-profile.toml`, `deny.toml`, `audit.yml`, `MAINTAINING.md`) and an `unsafe` count (done for c2rust, other converters to follow).
+- **Honest status**: `c2rust` emits `hardening/` and the `unsafe` count in the report, verified (linkedlist.c shows 24 unsafe). Original line-number comments, clippy-clean output and automatic test generation are **not implemented or not verified**.
+
+
+## 2026-12-01 仕様追加: 随所にコメント / Spec: comments throughout the converted code
+
+**日本語(ユーザー指示)**: 変換後のコードには、人間が保守・再開発しやすいように**随所にコメントを付ける**。各関数に「元のどこか(行番号と元の宣言)」、複雑な所・`unsafe`・`TODO` には**理由**のコメントを付ける。ヘッダーに変換元・変換器・注意点を書く。**現状**: `c2rust` は各関数の前に `/// 元の C(行 N): ...` を付ける(実測済み、下記)。`unsafe` ごとの理由コメント、他の変換器(rust2c/rust2f/c2f など)へのコメント付与は**未実装**。
+**English (user instruction)**: Converted code gets **comments throughout** so humans can maintain and redevelop it. Each function states where it came from (line number and original declaration); complex spots, `unsafe` blocks and `TODO`s carry a **reason**. The header names the source, converter and caveats. **Status**: `c2rust` now emits `/// 元の C(行 N): ...` before every function (measured). Per-`unsafe` reason comments and comments in the other converters (rust2c/rust2f/c2f and so on) are **not implemented yet**.
+
+
+## 2026-12-01 まとめ(再掲): 変換後コードの仕様 / Summary: spec for converted code
+**日本語(ユーザー指示)**: 変換後のコードは (1) **ハイセキュリティ**(メモリ安全・入口の防御・依存最小・`cargo audit`/`deny`)、(2) **ハイスピード**(release 最適化、実測)、(3) **頻繁な脆弱性問題が起きにくい**(`unsafe` を出さない/件数を報告、新 REST なし)、(4) **人間が保守しやすい**(元の名前を保つ・`fmt`/`clippy`・テスト)、(5) **随所にコメント**(各関数に元の行番号と宣言、`unsafe`/TODO に理由)、(6) 保守・再開発の効率が高いこと、を仕様とする。
+**実装済み(実測)**: c2rust は `hardening/`(Cargo のリリース設定・deny.toml・audit.yml・MAINTAINING.md)と `unsafe` 件数をレポートへ出し、各関数の前に `/// 元の C(行 N): ...` を付ける(linkedlist.c で確認、cargo test 全成功)。**未実装/未確認**: `unsafe` ごとの理由コメント、他の変換器へのコメント付与、`clippy -D warnings` 通過、テスト自動付与。
+**English (user instruction)**: Converted code is specified to be (1) **high-security** (memory safety, input defence, minimal dependencies, `cargo audit`/`deny`), (2) **high-speed** (release optimisation, measured), (3) **resistant to frequent vulnerabilities** (emit no `unsafe` or report its count, no new REST), (4) **easy for humans to maintain** (keep original names, `fmt`/`clippy`, tests), (5) **commented throughout** (original line number and declaration on each function, reasons on `unsafe`/TODO), and (6) efficient to maintain and redevelop.
+**Done (measured)**: c2rust writes `hardening/` (release profile, deny.toml, audit.yml, MAINTAINING.md) and the `unsafe` count into the report, and puts `/// 元の C(行 N): ...` before each function (checked with linkedlist.c; cargo test fully passes). **Not implemented/verified**: per-`unsafe` reason comments, comments in the other converters, `clippy -D warnings` cleanliness, automatic test generation.
+
+
+
+## 用語 / Terms: RHTML・RCSS・RTypeScript
+**日本語**: RHTML は Rust 版の HTML5、RCSS は Rust 版の CSS3、RTypeScript(RTypeScript)は Rust 版の TypeScript。自作部品の届け先(JavaScript・TypeScript 系)では、これらを画面側の部品として扱う。名称は利用者の指示による定義で、各リポジトリの実装状況は個別に確認すること(RTypeScript は姉妹リポジトリとして存在、RHTML・RCSS の実装は未確認)。
+**English**: RHTML is the Rust edition of HTML5, RCSS the Rust edition of CSS3, and RTypeScript (RTypeScript) the Rust edition of TypeScript. In the delivery targets for self-built components (the JavaScript/TypeScript family) they serve as the page-side parts. These names are definitions given by the owner; check each repository's real state separately (RTypeScript exists as a sister repository; the RHTML and RCSS implementations are unverified).
+
+
+## 2026-12-02 改名: Rust 版の名前を R 始まりに統一 / Rename: Rust editions use the R prefix
+**日本語**: ユーザー指示で、TypeScript の Rust 版は **RTypeScript**(旧 RS-TypeScript)、JavaScript の Rust 版は **RJavaScript**(旧 RS-JavaScript)、BootStrap の Rust 版は **RBootStrap**(旧 RS-BootStrap)に統一した。GitHub のリポジトリ名・手元フォルダー(`F:\RTypeScript` など)・crate 名(`rtypescript`・`rjavascript`・`rbootstrap`)・文書・参照(pl2pl、runo、Reaxt、RPoem、RPoRea、RNode.js、open-easy-web ほか)を一括で置換し push 済み(旧URLは自動で転送)。RTypeScript 65件・RBootStrap 26件・RNode.js 42件(`--features ts`)の試験が成功。VPS の紹介ページ(easy-web.tokyo/RNode.js)も更新。**未確認/未了**: `RCSS`・`RHTML`・`RS-React`・`RS-GraphQL` など他の `RS-` 名(指示は3つのみ)、`runo/repository/RFrontEnd/` 内の古い複製フォルダー名、Cargo.lock を持つ依存先の再生成。f2rust は `move_alloc`(f47)に対応、f1〜f47 の47件が gfortran と一致(f は Fortran の試料番号)。
+**English**: At the user's request the Rust editions are unified: **RTypeScript** (was RS-TypeScript), **RJavaScript** (was RS-JavaScript) and **RBootStrap** (was RS-BootStrap). GitHub repository names, local folders (for example `F:\RTypeScript`), crate names (`rtypescript`, `rjavascript`, `rbootstrap`), docs and references (pl2pl, runo, Reaxt, RPoem, RPoRea, RNode.js, open-easy-web and more) were replaced in one pass and pushed (old URLs redirect). Tests pass: RTypeScript 65, RBootStrap 26, RNode.js 42 (`--features ts`). The VPS intro page (easy-web.tokyo/RNode.js) was updated. **Unverified/open**: other `RS-` names such as `RCSS`, `RHTML`, `RS-React`, `RS-GraphQL` (only three were requested), the old copy folders under `runo/repository/RFrontEnd/`, and regenerating lock files in dependents. f2rust now handles `move_alloc` (f47); all 47 samples f1 to f47 match gfortran (the f is the Fortran sample number).
+**再開用メッセージ / Resume message**: 前の続きです。`F:\runo\PORTING.md` と `F:\pl2pl\PORTING.md` の末尾「2026-12-02」を読み、未了(他の `RS-` 名を統一するかをユーザーに確認、f2rust の3次元以上 reshape と2次元 `(/ /)`、2RPoRea の式 redirect、RFastAPI 実サーバー、pyai の自作部品、RHTML/RCSS、2RPoRea 紹介ページ)を進める。決まり: 実測してから完了、秘密なし、`.tmp-*` は add しない、新RESTなし、日英4文書→push→VPS ff、日本語で返答。 / Continuing: read the ends of both PORTING.md files; ask whether to unify the other `RS-` names, then the open items above. Rules as before.
+
+## 方針: 変換後のソースの品質 / Policy: quality of converted source (2026-12-03)
+
+**日本語**(ユーザー指示。pl2pl の出力と pl2pl 自体の両方に適用)
+- 読みやすさと保守: 人が読んで直せる形にする。小さい関数、意味の分かる名前、必要な所だけの短いコメント、整形済み(`rustfmt` などで通る形)。
+- 高速: 不要な依存や処理を足さない。Rust・RPoem・RPoRea・RMojo などの速い組み合わせを優先して選べるようにする。
+- 高セキュリティ: 依存は版の系列を固定し、本文の大きさの上限、待ち受けは 127.0.0.1、`nosniff`、秘密を書かない、新しい REST は作らない(Connect のみ)。
+- 開発効率: そのままビルドして動き、手直しの場所が分かること。変換できない所は黙って捨てず報告する。
+- 現状: 既存の出力すべてがこの方針を満たすことは未確認です。出力を直すたびに実際にビルド・実行して確かめます。
+
+**English** (user instruction; applies to pl2pl's output and to pl2pl itself)
+- Readable and maintainable: people must be able to read and change it. Small functions, meaningful names, short comments only where needed, formatter-clean.
+- Fast: no unneeded dependencies or work; prefer making fast stacks (Rust, RPoem, RPoRea, RMojo) selectable.
+- Secure: pinned release lines, request body limits, bind to 127.0.0.1, `nosniff`, no secrets, no new REST (Connect only).
+- Productive: builds and runs as generated, with clear places to edit; anything not converted is reported, never silently dropped.
+- Status: not every existing output has been checked against this. Each change to an output is verified by building and running it.
+
+
+## 2026-12-08 追記: Go・C#・JavaScript から Rust への変換(最初の一歩) / go2rust, cs2rust, js2rust
+**日本語**: 新しい変換器 `go2rust`(`src/go2rust.rs`)・`cs2rust`(`src/cs2rust.rs`)・`js2rust`(`src/js2rust.rs`)を追加した。**検証の決まり**: 対応と書くのは、元の言語の本物の処理系と出力を比べて一致してから(Go は WSL の `go run`、C# は `dotnet run`、JavaScript は Node.js ではなく RNode.js〈`F:\RNode.js`、`cargo build --release --features boa`〉)。見本は `F:\_work_fresh\{gotest,cstest,jstest}`。**編集の落とし穴**: Python 経由で Rust のソースを書き換えると `\n` が本物の改行になる・`\b` が制御文字になる。正規表現や `\n` を含む編集は raw 文字列(`r'''..'''`)の Python か、直接の編集で行う。**注意**: 変換できない文は TODO とレポートに出すが、結果が違うままコンパイルが通ることがある。必ずレポートを読むこと。
+**English**: Added `go2rust`, `cs2rust` and `js2rust`. **Verification rule**: declare a feature supported only after its output matches the real toolchain (`go run` in WSL, `dotnet run`, and RNode.js rather than Node.js for JavaScript). Samples live in `F:\_work_fresh\{gotest,cstest,jstest}`. **Editing pitfall**: editing Rust source through Python turns `\n` into real newlines and `\b` into a control character; use raw strings or edit directly. **Caution**: unconverted statements are reported as TODO, yet the result can still compile and behave differently; always read the report.
+
+**追記 / Update (2026-12-08, js2rust 6)**: 毎回の巡回の最初に README・CLAUDE・PORTING・POLICY を読み、終わりに4つとも日英で書く(ユーザー指示)。あわせて、毎回 VPS へ ff 反映し、お引越し可能な再開メッセージを PORTING.md 末尾へ書く。js2rust はオブジェクト(数値のみ)を `struct Obj_<変数名>` にする。*At the start of every patrol read README, CLAUDE, PORTING and POLICY, and at the end write to all four in Japanese and English (user instruction); also fast-forward the VPS and write a portable resume message at the end of PORTING.md each time. js2rust turns numeric-only objects into `struct Obj_<name>`.*
+
+## pl2pl — shared review / 共通レビュー
+
+Keep offline conversion, compiler checks and execution results separate.
+
+オフライン変換、コンパイル、実行の結果を分けて記録します。
+
+Use the checks in [AGENTS.md](AGENTS.md) for Claude, ChatGPT and Codex. / Claude、ChatGPT、Codex で同じ確認手順を使います。
+
+## pl2pl — proposal review / 設計案の確認
+
+Treat aruaru-llm recommendations as advisory. Flag unsupported Hook lifecycles and overlapping memory copies for manual review.
+
+aruaru-llm の提案は判断材料とし、未対応の Hook ライフサイクルと領域が重なるコピーは手動確認の対象にします。
+
+Check [PORTING.md](PORTING.md) and [POLICY.md](POLICY.md). Keep proposals separate from measured results. / 設計案と実測結果を区別します。 [AGENTS.md](AGENTS.md)
+
+## Open choice / 未決の選択肢
+
+Compare a single approach with a hybrid and selective reuse. Explain the added maintenance cost for solo and team projects. Keep the following trial provisional. / 単独採用、併用、長所だけを取り入れる案を比較し、個人・チーム別に保守負担を示します。以下は未決の試行案です。
+
+Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure false positives on known combinations.
+
+明確な競合は規則で除外し、有効な候補を aruaru-llm で順位付けします。既知の組み合わせで誤検出を測ります。

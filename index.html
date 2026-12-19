@@ -1,0 +1,137 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pl2pl — ダウンロード / Download</title>
+<meta name="description" content="pl2pl: プログラミング言語やフレームワークを、別のものへ変えるツール。Windows・Linux・Mac 用。">
+<style>
+:root{--bg:#fff;--fg:#14181f;--sub:#57606a;--card:#f6f8fa;--line:#d0d7de;--acc:#1f6feb}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--sub:#8b949e;--card:#161b22;--line:#30363d;--acc:#4a9eff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+h1{margin:0 0 4px;font-size:1.8rem}
+h2{margin:32px 0 8px;font-size:1.2rem}
+.sub{color:var(--sub)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+a{color:var(--acc)}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+code{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.btn{display:inline-block;margin:4px 6px 4px 0;padding:8px 14px;border-radius:8px;background:var(--acc);color:#fff;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<h1>pl2pl</h1>
+<p class="sub">プログラミング言語やフレームワークを、別のものへ変えるツール / Converts code between programming languages and frameworks</p>
+
+<section id="automatic-docs"><h2>文書を探す / Browse documentation</h2><p><a href="/pl2pl/docs/pl2pl-catalog.html#usage">操作説明書 / User guide (38)</a> <a href="/pl2pl/docs/pl2pl-catalog.html#development">開発編 / Development (39)</a> <a href="/pl2pl/docs/pl2pl-catalog.html#security">セキュリティ / Security (25)</a> <a href="/pl2pl/docs/pl2pl-catalog.html#porting">移植・変換 / Porting (41)</a> <a href="/pl2pl/docs/pl2pl-catalog.html#history">更新履歴 / History (3)</a> <a href="/pl2pl/docs/pl2pl-catalog.html#other">その他 / Other (4)</a></p><p><a href="/pl2pl/docs/pl2pl-catalog.html">pl2pl</a> <a href="/pl2pl/docs/RFaRea-catalog.html">RFaRea</a> <a href="/pl2pl/docs/RMojo-Memory-catalog.html">RMojo-Memory</a> <a href="/pl2pl/docs/2RFaRea-catalog.html">2RFaRea</a> <a href="/pl2pl/docs/RMojo-catalog.html">RMojo</a> <a href="/pl2pl/docs/RFastAPI-catalog.html">RFastAPI</a> <a href="/pl2pl/docs/RPoem-catalog.html">RPoem</a> <a href="/pl2pl/docs/RPoRea-catalog.html">RPoRea</a></p></section><!-- guides:start -->
+<section class="card" id="guides">
+<h2 style="margin-top:0">23言語の相互変換ガイド / Guides in 23 languages</h2>
+<p>pl2pl · RFaRea · RMojo-Memory · 2RFaRea</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px 24px">
+<div lang="ja" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>日本語</strong><br><a hreflang="ja" href="/pl2pl/docs/ja.html#usage">操作説明編</a> · <a hreflang="ja" href="/pl2pl/docs/ja.html#development">開発編</a> · <a hreflang="ja" href="/pl2pl/docs/ja.html#security">セキュリティ</a></div>
+<div lang="en" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>English</strong><br><a hreflang="en" href="/pl2pl/docs/en.html#usage">User guide</a> · <a hreflang="en" href="/pl2pl/docs/en.html#development">Developer guide</a> · <a hreflang="en" href="/pl2pl/docs/en.html#security">Security</a></div>
+<div lang="ar" dir="rtl" style="border-top:1px solid var(--line);padding-top:6px"><strong>العربية</strong><br><a hreflang="ar" href="/pl2pl/docs/ar.html#usage">دليل الاستخدام</a> · <a hreflang="ar" href="/pl2pl/docs/ar.html#development">دليل التطوير</a> · <a hreflang="ar" href="/pl2pl/docs/ar.html#security">الأمان</a></div>
+<div lang="fa" dir="rtl" style="border-top:1px solid var(--line);padding-top:6px"><strong>فارسی</strong><br><a hreflang="fa" href="/pl2pl/docs/fa.html#usage">راهنمای کاربر</a> · <a hreflang="fa" href="/pl2pl/docs/fa.html#development">راهنمای توسعه</a> · <a hreflang="fa" href="/pl2pl/docs/fa.html#security">امنیت</a></div>
+<div lang="uk" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Українська</strong><br><a hreflang="uk" href="/pl2pl/docs/uk.html#usage">Посібник користувача</a> · <a hreflang="uk" href="/pl2pl/docs/uk.html#development">Посібник розробника</a> · <a hreflang="uk" href="/pl2pl/docs/uk.html#security">Безпека</a></div>
+<div lang="es" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Español</strong><br><a hreflang="es" href="/pl2pl/docs/es.html#usage">Guía de uso</a> · <a hreflang="es" href="/pl2pl/docs/es.html#development">Guía de desarrollo</a> · <a hreflang="es" href="/pl2pl/docs/es.html#security">Seguridad</a></div>
+<div lang="fr" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Français</strong><br><a hreflang="fr" href="/pl2pl/docs/fr.html#usage">Guide d’utilisation</a> · <a hreflang="fr" href="/pl2pl/docs/fr.html#development">Guide de développement</a> · <a hreflang="fr" href="/pl2pl/docs/fr.html#security">Sécurité</a></div>
+<div lang="de" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Deutsch</strong><br><a hreflang="de" href="/pl2pl/docs/de.html#usage">Bedienungsanleitung</a> · <a hreflang="de" href="/pl2pl/docs/de.html#development">Entwicklerhandbuch</a> · <a hreflang="de" href="/pl2pl/docs/de.html#security">Sicherheit</a></div>
+<div lang="pt" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Português</strong><br><a hreflang="pt" href="/pl2pl/docs/pt.html#usage">Guia de uso</a> · <a hreflang="pt" href="/pl2pl/docs/pt.html#development">Guia de desenvolvimento</a> · <a hreflang="pt" href="/pl2pl/docs/pt.html#security">Segurança</a></div>
+<div lang="it" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Italiano</strong><br><a hreflang="it" href="/pl2pl/docs/it.html#usage">Guida all’uso</a> · <a hreflang="it" href="/pl2pl/docs/it.html#development">Guida allo sviluppo</a> · <a hreflang="it" href="/pl2pl/docs/it.html#security">Sicurezza</a></div>
+<div lang="zh-CN" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>简体中文</strong><br><a hreflang="zh-CN" href="/pl2pl/docs/zh-CN.html#usage">使用指南</a> · <a hreflang="zh-CN" href="/pl2pl/docs/zh-CN.html#development">开发指南</a> · <a hreflang="zh-CN" href="/pl2pl/docs/zh-CN.html#security">安全</a></div>
+<div lang="zh-TW" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>繁體中文</strong><br><a hreflang="zh-TW" href="/pl2pl/docs/zh-TW.html#usage">操作指南</a> · <a hreflang="zh-TW" href="/pl2pl/docs/zh-TW.html#development">開發指南</a> · <a hreflang="zh-TW" href="/pl2pl/docs/zh-TW.html#security">安全性</a></div>
+<div lang="ko" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>한국어</strong><br><a hreflang="ko" href="/pl2pl/docs/ko.html#usage">사용 설명서</a> · <a hreflang="ko" href="/pl2pl/docs/ko.html#development">개발자 안내서</a> · <a hreflang="ko" href="/pl2pl/docs/ko.html#security">보안</a></div>
+<div lang="ru" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Русский</strong><br><a hreflang="ru" href="/pl2pl/docs/ru.html#usage">Руководство пользователя</a> · <a hreflang="ru" href="/pl2pl/docs/ru.html#development">Руководство разработчика</a> · <a hreflang="ru" href="/pl2pl/docs/ru.html#security">Безопасность</a></div>
+<div lang="hi" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>हिन्दी</strong><br><a hreflang="hi" href="/pl2pl/docs/hi.html#usage">उपयोगकर्ता मार्गदर्शिका</a> · <a hreflang="hi" href="/pl2pl/docs/hi.html#development">डेवलपर मार्गदर्शिका</a> · <a hreflang="hi" href="/pl2pl/docs/hi.html#security">सुरक्षा</a></div>
+<div lang="id" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Bahasa Indonesia</strong><br><a hreflang="id" href="/pl2pl/docs/id.html#usage">Panduan pengguna</a> · <a hreflang="id" href="/pl2pl/docs/id.html#development">Panduan pengembang</a> · <a hreflang="id" href="/pl2pl/docs/id.html#security">Keamanan</a></div>
+<div lang="vi" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Tiếng Việt</strong><br><a hreflang="vi" href="/pl2pl/docs/vi.html#usage">Hướng dẫn sử dụng</a> · <a hreflang="vi" href="/pl2pl/docs/vi.html#development">Hướng dẫn phát triển</a> · <a hreflang="vi" href="/pl2pl/docs/vi.html#security">Bảo mật</a></div>
+<div lang="th" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>ไทย</strong><br><a hreflang="th" href="/pl2pl/docs/th.html#usage">คู่มือการใช้งาน</a> · <a hreflang="th" href="/pl2pl/docs/th.html#development">คู่มือนักพัฒนา</a> · <a hreflang="th" href="/pl2pl/docs/th.html#security">ความปลอดภัย</a></div>
+<div lang="tr" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Türkçe</strong><br><a hreflang="tr" href="/pl2pl/docs/tr.html#usage">Kullanım kılavuzu</a> · <a hreflang="tr" href="/pl2pl/docs/tr.html#development">Geliştirici kılavuzu</a> · <a hreflang="tr" href="/pl2pl/docs/tr.html#security">Güvenlik</a></div>
+<div lang="pl" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Polski</strong><br><a hreflang="pl" href="/pl2pl/docs/pl.html#usage">Instrukcja obsługi</a> · <a hreflang="pl" href="/pl2pl/docs/pl.html#development">Poradnik programisty</a> · <a hreflang="pl" href="/pl2pl/docs/pl.html#security">Bezpieczeństwo</a></div>
+<div lang="nl" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Nederlands</strong><br><a hreflang="nl" href="/pl2pl/docs/nl.html#usage">Gebruikershandleiding</a> · <a hreflang="nl" href="/pl2pl/docs/nl.html#development">Ontwikkelaarshandleiding</a> · <a hreflang="nl" href="/pl2pl/docs/nl.html#security">Beveiliging</a></div>
+<div lang="bn" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>বাংলা</strong><br><a hreflang="bn" href="/pl2pl/docs/bn.html#usage">ব্যবহার নির্দেশিকা</a> · <a hreflang="bn" href="/pl2pl/docs/bn.html#development">ডেভেলপার নির্দেশিকা</a> · <a hreflang="bn" href="/pl2pl/docs/bn.html#security">নিরাপত্তা</a></div>
+<div lang="sv" dir="ltr" style="border-top:1px solid var(--line);padding-top:6px"><strong>Svenska</strong><br><a hreflang="sv" href="/pl2pl/docs/sv.html#usage">Användarhandbok</a> · <a hreflang="sv" href="/pl2pl/docs/sv.html#development">Utvecklarhandbok</a> · <a hreflang="sv" href="/pl2pl/docs/sv.html#security">Säkerhet</a></div>
+</div>
+<small class="sub">AI 翻訳・母語話者による校閲前 / AI translations awaiting native review</small>
+</section>
+<!-- guides:end -->
+<h2>ダウンロード / Download</h2>
+<div class="card">
+<a class="btn" download href="https://easy-web.tokyo/pl2pl/linux-x64/pl2pl-portable">Linux x64 軽量版 / Portable</a>
+<a href="https://easy-web.tokyo/pl2pl/linux-x64/SHA256SUMS.txt">SHA-256</a>
+<p>計算例の20言語相互変換に対応。 / Convert calculator examples across 20 languages.</p>
+<code>chmod +x pl2pl-portable</code>
+</div>
+<div class="card">
+<p>パソコンに入れて使います。このWEBサイトで変換はしません。 / Install it on your computer. This website does not convert anything.</p>
+<a class="btn" href="https://github.com/aon-co-jp/pl2pl/releases/latest/download/pl2pl-Setup-x64.exe">Windows (x64)</a>
+<a class="btn" href="https://github.com/aon-co-jp/pl2pl/releases/latest/download/pl2pl-Setup-arm64.exe">Windows (ARM64)</a>
+<a class="btn" href="https://github.com/aon-co-jp/pl2pl/releases/latest/download/pl2pl-0.2.3-macos-arm64.pkg">Mac (Apple Silicon)</a>
+<a class="btn" href="https://github.com/aon-co-jp/pl2pl/releases/latest/download/pl2pl-0.2.3-macos-x64.pkg">Mac (Intel)</a>
+<a class="btn" href="https://github.com/aon-co-jp/pl2pl/releases/latest/download/pl2pl_0.2.3_amd64.deb">Linux .deb (amd64)</a>
+<a class="btn" href="https://github.com/aon-co-jp/pl2pl/releases/latest/download/pl2pl_0.2.3_arm64.deb">Linux .deb (arm64)</a>
+<p class="sub">その他(tar.gz・SHA256SUMS)/ Others: <a href="https://github.com/aon-co-jp/pl2pl/releases/latest">GitHub Releases</a>。ダウンロード後は SHA256SUMS.txt と照合してください。 / Please check the download against SHA256SUMS.txt.</p>
+</div>
+
+<h2>できること / What it does</h2>
+<table>
+<tr><th>コマンド</th><th>内容 / What</th></tr>
+<tr><td><code>pl2pl php</code></td><td>PHP (Laravel / Symfony) → FastAPI</td></tr>
+<tr><td><code>pl2pl web</code></td><td>Java・COBOL・PHP・Flask/Django を自動で見分けて変換 / auto-detects and converts</td></tr>
+<tr><td><code>pl2pl ir</code></td><td>(試作 / prototype) PHP・Python・Java のルート → JSON / OpenAPI</td></tr>
+<tr><td><code>pl2pl watch</code></td><td>言語・フレームワークの新しい版へ自動で追いつく / keeps up with new versions</td></tr>
+<tr><td><code>pl2pl cobol</code> / <code>omp</code> / <code>kokkos</code> / <code>cport</code> / <code>pyhpc</code></td><td>COBOL・C/C++・Python の移植と高速化 / porting and speed-ups</td></tr>
+</table>
+<p>変換できない所は、黙って消さずに <code>TODO</code> として残し、理由を報告書に書きます。 / Anything that cannot be converted is left as a <code>TODO</code> with a reason in the report.</p>
+
+<h2>設計思想(メリット・デメリット) / Design principles (pros and cons)</h2>
+<div class="card">
+<a href="info.html#ui">画面: WASM と tokio、HTML5・CSS3 は最小限 / UI with WASM and tokio</a> ·
+<a href="info.html#nojs">Node.js・JavaScript・TypeScript を使わない設計 / No Node.js, JavaScript, TypeScript</a> ·
+<a href="info.html#json">JSON は RJSON / JSON with RJSON</a> ·
+<a href="info.html#connect">REST 全廃、Connect と gRPC / Connect and gRPC instead of REST</a> ·
+<a href="info.html#shared">共有基盤を1回だけ入れる / Shared base, installed once</a><br>
+<small>日本語・English・简体中文・繁體中文・한국어・Deutsch・Русский・Français・Italiano・العربية・فارسی(AI 翻訳、ネイティブ確認前 / AI translations, not yet native-checked)</small>
+</div>
+<h2>説明書 / Manuals</h2>
+<div class="card">
+<a href="https://github.com/aon-co-jp/pl2pl#readme">日本語</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/en/README.md">English</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/zh-CN/README.md">简体中文</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/zh-TW/README.md">繁體中文</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/ko/README.md">한국어</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/de/README.md">Deutsch</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/fr/README.md">Français</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/es/README.md">Español</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/ru/README.md">Русский</a> ·
+<a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/pt/README.md">Português</a>
+<p><a href="/pl2pl/docs/">連携・移植・安全性の資料 / Interop, porting and safety documents</a></p>
+<p class="sub">翻訳はAIによるもので、ネイティブの確認はまだです。 / Translations are by AI and not yet checked by native speakers.</p>
+</div>
+
+<p class="sub">ソース: <a href="https://github.com/aon-co-jp/pl2pl">github.com/aon-co-jp/pl2pl</a>(MIT)</p>
+</main>
+<p style="font-size:.9rem">RPoem / RPoRea: Tauri 互換・WunderGraph Cosmo 互換・tokio・WASM を含むため、Tauri・Cosmo は選べません。HTML5/CSS3 は最小限、JavaScript・TypeScript・Node.js・REST API は使いません。 / RPoem and RPoRea already include Tauri- and WunderGraph Cosmo-compatible features, tokio and WASM, so Tauri and Cosmo cannot be selected. HTML5/CSS3 are kept minimal; JavaScript, TypeScript, Node.js and REST APIs are not used.</p>
+<!-- status-20261125 -->
+<section id="status" style="max-width:860px;margin:2em auto;padding:0 1em;font-family:inherit">
+<h2>現況・未了 / Status (2026-11-25)</h2>
+<p style="font-size:.9em;opacity:.8">日本語・English が基本。ほかの言語は AI 翻訳(ネイティブ確認前)。 / Japanese and English are the base; other languages are AI-translated, not native-checked.</p>
+<details open><summary lang="ja">日本語</summary><p lang="ja">現状: 古いプログラム(COBOL・C・C++・Fortran・Java など)を、選んだ言語とフレームワークへ書きかえる道具。最近は Java_to の PetClinic 対応(ResponseEntity・Mapper・親データクラス)を取り込み、多言語の文書を同期した。残り: Mac・iPhone の実機での確認(ここには実機がありません)。翻訳: AI 翻訳(ja/en 以外)、ネイティブの確認はまだです。</p></details>
+<details open><summary lang="en">English</summary><p lang="en">Status: a tool that rewrites old programs (COBOL, C, C++, Fortran, Java and more) into the language and framework you choose. Recently it took in Java_to&#x27;s PetClinic support (ResponseEntity, Mapper, parent data classes) and its translated docs were synced. Open: checks on a real Mac and iPhone (no such devices here). Translations: AI-translated (other than ja/en), not yet checked by native speakers.</p></details>
+<details><summary lang="zh-Hans">简体中文</summary><p lang="zh-Hans">现状:把旧程序(COBOL、C、C++、Fortran、Java 等)改写成你所选语言和框架的工具。最近并入了 Java_to 对 PetClinic 的支持(ResponseEntity、Mapper、父数据类),并同步了多语言文档。待办:在真实的 Mac 和 iPhone 上验证(这里没有这些设备)。翻译:由 AI 翻译,尚未经母语者确认。</p></details>
+<details><summary lang="zh-Hant">繁體中文</summary><p lang="zh-Hant">現況:把舊程式(COBOL、C、C++、Fortran、Java 等)改寫成你所選語言和框架的工具。最近併入了 Java_to 對 PetClinic 的支援(ResponseEntity、Mapper、父資料類別),並同步了多語言文件。待辦:在實體 Mac 和 iPhone 上驗證(這裡沒有這些裝置)。翻譯:由 AI 翻譯,尚未經母語人士確認。</p></details>
+<details><summary lang="ko">한국어</summary><p lang="ko">현황: 오래된 프로그램(COBOL, C, C++, Fortran, Java 등)을 선택한 언어와 프레임워크로 다시 써 주는 도구입니다. 최근 Java_to의 PetClinic 지원(ResponseEntity, Mapper, 상위 데이터 클래스)을 가져오고 다국어 문서를 동기화했습니다. 남은 일: 실제 Mac과 iPhone에서의 확인(여기에는 해당 기기가 없습니다). 번역: AI 번역이며 원어민의 확인은 아직 받지 않았습니다.</p></details>
+<details><summary lang="de">Deutsch</summary><p lang="de">Stand: ein Werkzeug, das alte Programme (COBOL, C, C++, Fortran, Java u. a.) in die gewählte Sprache und das gewählte Framework umschreibt. Zuletzt wurde die PetClinic-Unterstützung von Java_to (ResponseEntity, Mapper, Eltern-Datenklassen) übernommen und die mehrsprachige Dokumentation abgeglichen. Offen: Prüfung auf einem echten Mac und iPhone (solche Geräte haben wir hier nicht). Übersetzungen: KI-übersetzt, noch nicht von Muttersprachlern geprüft.</p></details>
+<details><summary lang="fr">Français</summary><p lang="fr">État : un outil qui réécrit de vieux programmes (COBOL, C, C++, Fortran, Java, etc.) dans le langage et le framework de votre choix. Récemment, il a intégré la prise en charge de PetClinic de Java_to (ResponseEntity, Mapper, classes de données parentes) et sa documentation multilingue a été synchronisée. Reste à faire : vérifier sur un vrai Mac et un vrai iPhone (nous n&#x27;avons pas ces appareils ici). Traductions : faites par IA, pas encore relues par des locuteurs natifs.</p></details>
+<details><summary lang="es">Español</summary><p lang="es">Estado: una herramienta que reescribe programas antiguos (COBOL, C, C++, Fortran, Java, etc.) en el lenguaje y el framework que elijas. Hace poco incorporó el soporte de PetClinic de Java_to (ResponseEntity, Mapper, clases de datos padre) y se sincronizó la documentación multilingüe. Pendiente: comprobar en un Mac y un iPhone reales (aquí no tenemos esos dispositivos). Traducciones: hechas por IA, aún sin revisión de hablantes nativos.</p></details>
+<details><summary lang="pt">Português</summary><p lang="pt">Situação: uma ferramenta que reescreve programas antigos (COBOL, C, C++, Fortran, Java etc.) na linguagem e no framework que você escolher. Recentemente incorporou o suporte a PetClinic do Java_to (ResponseEntity, Mapper, classes de dados pai) e a documentação multilíngue foi sincronizada. Pendente: verificar em um Mac e um iPhone de verdade (não temos esses aparelhos aqui). Traduções: feitas por IA, ainda não revisadas por falantes nativos.</p></details>
+<details><summary lang="ru">Русский</summary><p lang="ru">Состояние: инструмент, который переписывает старые программы (COBOL, C, C++, Fortran, Java и др.) на выбранный язык и фреймворк. Недавно в него перенесена поддержка PetClinic из Java_to (ResponseEntity, Mapper, родительские классы данных), а многоязычная документация синхронизирована. Осталось: проверка на настоящих Mac и iPhone (таких устройств у нас здесь нет). Переводы: выполнены ИИ, носители языка их пока не проверяли.</p></details>
+<details><summary lang="ar">العربية</summary><p lang="ar" dir="rtl">الوضع: أداة تعيد كتابة البرامج القديمة (COBOL وC وC++ وFortran وJava وغيرها) بلغة الإطار الذي تختاره. دمجت مؤخرًا دعم PetClinic من Java_to (ResponseEntity وMapper وفئات البيانات الأم) وتمت مزامنة الوثائق متعددة اللغات. المتبقي: التحقق على جهازَي Mac وiPhone حقيقيين (لا تتوفر لدينا هذه الأجهزة هنا). الترجمات: أنجزها الذكاء الاصطناعي ولم يراجعها بعدُ متحدثون أصليون.</p></details>
+<details><summary lang="fa">فارسی</summary><p lang="fa" dir="rtl">وضعیت: ابزاری که برنامه‌های قدیمی (COBOL، C، C++، Fortran، Java و غیره) را به زبان و چارچوب انتخابی شما بازنویسی می‌کند. اخیراً پشتیبانی PetClinic از Java_to (ResponseEntity، Mapper و کلاس‌های دادهٔ والد) را در خود گرفته و مستندات چندزبانه همگام شده است. باقی‌مانده: بررسی روی Mac و iPhone واقعی (این دستگاه‌ها را اینجا نداریم). ترجمه‌ها: با هوش مصنوعی انجام شده و هنوز گویشوران بومی آن‌ها را بررسی نکرده‌اند.</p></details>
+</section>
+</body>
+</html>

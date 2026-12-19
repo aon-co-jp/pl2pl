@@ -1,0 +1,139 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/INTEROP-STACKS.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#porting">移植・変換 / Porting</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/INTEROP-STACKS.md">GitHub</a></nav><main dir="auto"><h1>Embedded languages, framework combinations, and Rust memory interop</h1>
+<p>Research snapshot: 2026-12-19. This catalog distinguishes conversion of source code from invocation of existing compiled components. A source converter must not claim that it translated an embedded runtime or native dependency merely because it rewrote the host-language wrapper.</p>
+<h2>Integration routes</h2>
+<table>
+<thead>
+<tr>
+<th>Host application</th>
+<th>Existing Go component</th>
+<th>Existing Rust component</th>
+<th>Conversion rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Java</td>
+<td>Go <code>c-shared</code>/cgo behind a narrow C ABI, or a separately managed Connect/gRPC service; JNI/JNA glue is host-specific</td>
+<td><code>cdylib</code> with a versioned C ABI surface or a separate Connect/gRPC service; JNI/JNA glue is host-specific</td>
+<td>Convert Java orchestration and adapters only when their syntax is supported. Keep the Go/Rust module as a dependency and report its ABI, build and runtime requirements.</td>
+</tr>
+<tr>
+<td>PHP</td>
+<td>FrankenPHP Go extension or a Go shared-library adapter; verify the selected PHP runtime and extension loader</td>
+<td><code>ext-php-rs</code> for a PHP-native extension, or PHP FFI to a C ABI library where FFI is enabled</td>
+<td>Preserve PHP package/framework boundaries. Do not claim PHP hosting environments enable FFI by default.</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>Go <code>c-shared</code> via a thin C ABI wrapper, or an isolated Connect/gRPC service</td>
+<td>PyO3/maturin for Python-specific modules, or <code>ctypes</code>/CFFI to a stable C ABI</td>
+<td>Keep the Python package API as a wrapper; test interpreter, wheel, OS and architecture separately.</td>
+</tr>
+<tr>
+<td>Mojo / RMojo</td>
+<td>Prefer a generated Connect/gRPC client for process isolation; direct C ABI adapters need separate Mojo and RMojo tests</td>
+<td>The <code>RMojo-Memory</code> integer-handle C ABI is the shared low-level route; official Mojo's <code>OwnedDLHandle</code> and RMojo's native implementation are distinct routes</td>
+<td>Do not infer official Mojo compatibility from RMojo, or the reverse.</td>
+</tr>
+</tbody>
+</table>
+<p>Go and Rust sources found inside a Java, PHP or Python project are treated as native/dependent components. The initial migration report must identify them from build manifests and bridge markers (for example <code>go.mod</code>, <code>cgo</code>, <code>Cargo.toml</code>, <code>JNI</code>, <code>FFI</code>, <code>ctypes</code>, extension declarations), preserve their invocation boundary, and mark any unknown ABI as unresolved. Never translate a native binary by rewriting its host-language call site.</p>
+<h2>Target application stacks</h2>
+<p>Choose one primary server framework per service. Separate services may use different frameworks if they have clear ownership and communicate through ConnectRPC/gRPC, GraphQL Federation, or events. This avoids accidental double servers and ambiguous route ownership.</p>
+<table>
+<thead>
+<tr>
+<th>Stack</th>
+<th>Role and viable boundary</th>
+<th>Constraints to report</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python + Django</td>
+<td>Python web application; keep Django settings, middleware, ORM and WSGI/ASGI behavior in the Django adapter</td>
+<td>Django is not interchangeable with FastAPI route semantics. Existing Django conversion is subset-based.</td>
+</tr>
+<tr>
+<td>Python + FastAPI</td>
+<td>Python ASGI server application; generated Connect/gRPC clients can call other services</td>
+<td>Preserve dependencies, Pydantic models, middleware and async behavior only when tested.</td>
+</tr>
+<tr>
+<td>Python + RFastAPI</td>
+<td>Python-compatible authoring surface with a Rust server/runtime</td>
+<td>Report the exact verified FastAPI parity subset; do not assume all ASGI/Python packages work.</td>
+</tr>
+<tr>
+<td>Mojo + RFaRea</td>
+<td>Mojo UI/client using RFaRea's GraphQL operations and composition facilities</td>
+<td>RFaRea is not a backend server. Official Mojo compiler and target ABI need their own tests.</td>
+</tr>
+<tr>
+<td>RMojo + RFastAPI</td>
+<td>RMojo application code with RFastAPI runtime where the Python-compatible boundary is verified; otherwise use Connect/gRPC</td>
+<td>RMojo Python syntax support is a subset. Do not infer CPython package compatibility.</td>
+</tr>
+<tr>
+<td>Mojo + RFaRea / RMojo + RFaRea</td>
+<td>Client-side GraphQL composition through persisted/trusted operations</td>
+<td>Treat official Mojo and RMojo as separate targets; no REST API is introduced.</td>
+</tr>
+<tr>
+<td>Rust + Axum / Rust + Poem</td>
+<td>Choose Axum or Poem as the service's Rust HTTP framework</td>
+<td>Do not layer both into one server without an explicit adapter boundary. External requirements may dictate HTTP protocols, but new internal REST APIs are out of scope.</td>
+</tr>
+<tr>
+<td>Rust + RPoem</td>
+<td>RPoem provides its Poem-compatible Rust server ecosystem</td>
+<td>Compatibility is project- and feature-specific; verify against upstream Poem tests.</td>
+</tr>
+<tr>
+<td>Rust + RPoRea</td>
+<td>RPoRea composes RPoem and Reaxt for an integrated Rust web stack</td>
+<td>Use GraphQL Federation/Connect/gRPC at service boundaries. Verify each bundled sibling dependency.</td>
+</tr>
+</tbody>
+</table>
+<p>Node.js is a runtime; NestJS is a server framework. Django, FastAPI, RFastAPI, Axum, Poem, RPoem and RPoRea are alternative service choices, not a list of frameworks to stack into one application. Reaxt/RFaRea client composition is a separate layer from a server framework.</p>
+<h2>Shared Rust low-memory operations</h2>
+<p>Foreign code calls <code>RMojo-Memory</code> through an integer-handle C ABI. Pass handles, offsets, lengths and scalar values; never expose Rust <code>Vec</code> pointers or Rust-layout structs as a cross-language contract. Rust checks handle validity, integer conversion and ranges. <code>memcpy</code> rejects overlapping ranges; use <code>memmove</code> when overlap is intended. <code>MaybeUninit</code>, arbitrary pointer arithmetic, <code>bytemuck</code> and <code>zerocopy</code> layouts are not inferred from foreign source.</p>
+<p>The present <code>pl2pl portable</code> memory subset has canonical routes for RMojo, Python, Rust, C, C++, C#, F#, PHP, Perl, Ruby and a separate COBOL adapter. A route round trip does not prove that its compiler/runtime works. Each native binding has its own status below.</p>
+<h2>Verified here (2026-12-19)</h2>
+<ul>
+<li>280 pl2pl unit tests passed; the C-to-Rust gcc/rustc differential test passed for all 64 C fixtures, including the added <code>memcpy.c</code> case.</li>
+<li>The memory snippet converter passed all 11 × 11 directed route conversions for each of two inputs (242 directed conversions total), with round trips back to the source.</li>
+<li>Both inputs executed with matching numeric output through Python, Rust, RMojo, C, C++, C#, F#, PHP, Perl, Ruby and GnuCOBOL. COBOL's signed fixed-width display was normalized to integer values for comparison; its text formatting is different.</li>
+<li>A separate WSL smoke run with Modular Mojo 1.3.0 loaded <code>RMojo-Memory</code> through <code>OwnedDLHandle</code> and exercised the sample, but the <code>pl2pl</code>-generated Mojo source was not compiled by the official compiler. Java, Go, Django/FastAPI app builds, Axum/Poem/RPoem/RPoRea server parity, Android, macOS and iOS were not tested by this matrix. Passing snippet-level FFI checks does not establish full application or platform compatibility.</li>
+</ul>
+<h2>Research references</h2>
+<ul>
+<li><a href="https://github.com/timob/jnigi">Go calling Java through JNI (jnigi)</a></li>
+<li><a href="https://github.com/php/frankenphp/blob/main/docs/extensions.md">PHP Go extension using FrankenPHP</a></li>
+<li><a href="https://github.com/arnaud-lb/php-go">PHP calling Go via shared libraries (php-go)</a></li>
+<li><a href="https://github.com/extphprs/ext-php-rs">Rust PHP extensions (ext-php-rs)</a></li>
+<li><a href="https://gnucobol.sourceforge.io/doc/gnucobol.html">GnuCOBOL static and dynamic CALL rules</a></li>
+<li><a href="https://www.infoq.com/jp/news/2020/09/c2rust-transpiler/">C2Rust migration lessons (InfoQ)</a></li>
+<li><a href="https://finance.biggo.jp/news/202511030804_Automatic_C_to_Rust_Translation_Debate">Automatic C-to-Rust Translation: Promises and Dangers (BigGo)</a></li>
+</ul>
+</main></body></html>

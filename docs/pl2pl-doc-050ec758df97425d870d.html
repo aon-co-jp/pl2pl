@@ -1,0 +1,162 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/i18n/fr/README.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/fr/README.md">GitHub</a></nav><main dir="auto"><blockquote>
+<p>Remarque : le README.md japonais à la racine du dépôt est l'original. Cette version a été traduite par une IA, puis relue par une IA pour sa fluidité en langue maternelle ; elle n'a pas encore été relue par une personne de langue maternelle.</p>
+</blockquote>
+<h1>pl2pl</h1>
+<h2>Qu'est-ce que pl2pl ?</h2>
+<p>Les programmes sont écrits dans beaucoup de « langues » (des langages de programmation).
+<strong>pl2pl est un outil qui récrit un programme d'une langue dans une autre.</strong>
+Par exemple, il peut transformer un site fait avec PHP (Laravel) en un site fait avec Python (FastAPI).
+Il fonctionne sous Windows, Linux et Mac (version 0.1.0, encore en construction).</p>
+<ul>
+<li>On l'installe sur son ordinateur. Le site web ne propose que des guides et des téléchargements → <a href="https://easy-web.tokyo/pl2pl/">https://easy-web.tokyo/pl2pl/</a></li>
+<li>Quand pl2pl ne peut pas récrire quelque chose, il ne le cache pas. Il laisse un <code>TODO</code> (une note pour plus tard) et explique pourquoi dans un rapport.</li>
+<li>Notre but : pouvoir récrire entre le plus grand nombre possible de langages connus.</li>
+</ul>
+<h2>Ce qu'il sait faire aujourd'hui</h2>
+<table>
+<thead>
+<tr>
+<th>Commande</th>
+<th>Ce qu'elle fait</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pl2pl php</code></td>
+<td>PHP (Laravel / Symfony) → FastAPI. Plus de détails dans <a href="pl2pl-doc-4645c7b3aa3d6c65ad76.html">PHP.md</a> (en japonais)</td>
+</tr>
+<tr>
+<td><code>pl2pl web</code></td>
+<td>Regarde dans un dossier, repère Java, COBOL, PHP et Flask/Django, et confie chacun au bon outil</td>
+</tr>
+<tr>
+<td><code>pl2pl ir</code></td>
+<td>(version d'essai) Met les « routes » de PHP, Python et Java sous une même forme, puis produit du JSON, de l'OpenAPI ou un squelette FastAPI. La conversion PHP place aussi les types, le contenu des fonctions, les modèles, les middlewares et les gabarits sous cette forme avant d'écrire</td>
+</tr>
+<tr>
+<td><code>pl2pl watch</code></td>
+<td>Trouve les nouvelles versions des langages et des outils, et se met à jour tout seul</td>
+</tr>
+<tr>
+<td><code>pl2pl cobol</code></td>
+<td>COBOL + JCL → GnuCOBOL (Linux)</td>
+</tr>
+<tr>
+<td><code>pl2pl omp</code> / <code>kokkos</code> / <code>gpu</code></td>
+<td>Rend les boucles C/C++ plus rapides (gpu est une version d'essai)</td>
+</tr>
+<tr>
+<td><code>pl2pl cport</code></td>
+<td>Fait fonctionner du code C pour UNIX sous Windows comme sous Linux</td>
+</tr>
+<tr>
+<td><code>pl2pl pyhpc</code></td>
+<td>Accélère les calculs Python avec Numba</td>
+</tr>
+<tr>
+<td><code>pl2pl llm setup</code></td>
+<td>Installe l'assistant IA (aruaru-llm). Nous n'avons pas encore vérifié l'installation réelle</td>
+</tr>
+</tbody>
+</table>
+<h2>Suivre les nouvelles versions tout seul</h2>
+<p>Nous lançons <code>pl2pl watch</code> chaque soir et chaque matin.</p>
+<ol>
+<li>Il regarde si de nouvelles versions des langages et des outils sont sorties (la liste est dans <code>registry/ecosystem.toml</code>).</li>
+<li>Il teste avec la nouvelle version. Si les tests passent, il met lui-même à jour la « version prise en charge ».</li>
+<li>S'ils échouent, version-control (avec l'aide de l'IA) essaie de réparer.</li>
+<li>Si ça ne suffit pas, il envoie un message aux adresses e-mail enregistrées et à LINE.</li>
+</ol>
+<p>À noter : pour laravel, symfony, flask, django et quelques autres, il dit seulement « une nouvelle version est sortie » pour le moment.
+Sur GitHub, des tests avec les versions les plus récentes tournent aussi tout seuls chaque soir et chaque matin.</p>
+<h2>Comment l'utiliser</h2>
+<pre><code>pl2pl php ./myapp --out ./out
+pl2pl web ./project --target fastapi --out ./out
+pl2pl ir ./project --out ./out --format openapi
+</code></pre>
+<h2>Bon à savoir</h2>
+<ul>
+<li>pl2pl est prudent. Si quelque chose paraît risqué, il le laisse tel quel et dit pourquoi. Nous ne pouvons pas promettre la vitesse.</li>
+<li>Nous n'avons testé que de petits exemples. Nous n'avons pas encore essayé de gros programmes réels.</li>
+</ul>
+<h2>La suite</h2>
+<ul>
+<li>Mettre aussi les types et le contenu des fonctions dans la forme commune, et faire passer la sortie FastAPI par là.</li>
+<li>PHP : les composants Blade écrits sous forme de classes.</li>
+<li>Vérifier les vraies alertes par e-mail et la réparation automatique par l'IA.</li>
+<li>Vérifier le fonctionnement sur GPU (open-cuda / open-directx).</li>
+</ul>
+<h2>Nouveautés de la v0.2.0</h2>
+<ul>
+<li>Choisissez votre combinaison : <code>pl2pl web &lt;dir&gt; --backend &lt;rust-axum|rust-poem|fastapi|rfastapi|rpoem|rporea&gt; [--frontend bootstrap-ts|rust-wasm|none] [--db none|mysql|mariadb|postgres|sqlite] --out &lt;dir&gt;</code>. Le COBOL est réécrit ; C, C++ et Fortran tournent tels quels et sont appelés par le web.</li>
+<li><code>pl2pl c2rust</code> (C et C++ simples) et <code>pl2pl f2rust</code> (Fortran simple) produisent du Rust. <code>pl2pl cobol --os &lt;linux|macos|unix|windows&gt;</code> crée un script de construction pour GnuCOBOL.</li>
+</ul>
+<h2>Nouveautés de la v0.2.1 (2026-11-20)</h2>
+<ul>
+<li>Si l'on choisit <code>rpoem</code> / <code>rporea</code> dans <code>pl2pl web --backend</code>, des avis s'affichent (japonais et anglais) : RPoem inclut déjà les fonctions compatibles Tauri et WunderGraph Cosmo, tokio et WASM, donc ne pas les choisir en plus ; HTML5 et CSS3 sont utilisés mais en petite quantité ; JavaScript, TypeScript, Node.js et REST ne sont pas utilisés par conception. Ce qu'on ajoute avec <code>--also</code> et qui est déjà inclus est refusé (code de sortie 2) ; ce qui est inclus mais pas encore mûr reste sélectionnable, avec une mise en garde.</li>
+<li><code>pl2pl maturity [--repo DIR] [--llm URL] [--apply]</code> juge cette maturité en lançant des tests-sondes (registre : <code>registry/maturity.toml</code>). L'avis de l'IA d'aruaru-llm ne change jamais seul le verdict.</li>
+<li>Avec les piles autres que RPoem / RPoRea, <code>--also nodejs</code> (ou <code>next.js</code>) est accepté avec un avis : nous n'imposons pas notre règle « pas de Node.js », mais nous ne le recommandons pas. Des alternatives adaptées au langage choisi sont listées (RPoem / RPoRea + Reaxt, FastAPI + Jinja2, RNode.js, et d'autres que nous n'avons pas vérifiées).</li>
+<li>Dépôts frères développés ensemble : Reaxt, RPoRea, RPoem, RMojo, open-cosmo, RTypeScript, RJavaScript, RNode.js et pl2pl. Quand l'un change, les autres sont vérifiés le jour même.</li>
+<li><code>pl2pl info [ui|nojs|json|connect|shared] [--lang ...]</code> et <code>webpage/info.html</code> expliquent les principes de conception de RPoRea / RPoem, avec avantages et inconvénients, en 11 langues.</li>
+<li>Les originaux <code>COBOL_to</code> / <code>Java_to</code> sont conservés (non supprimés) ; les copies fusionnées dans <code>converters/</code> ont donné une sortie identique.</li>
+</ul>
+<h2>Nouveautés (du 2026-11-22 au 2026-11-23)</h2>
+<ul>
+<li>COBOL (<code>converters/cobol_to</code>) : ajout de <code>SORT</code> (<code>USING</code> / <code>GIVING</code>, <code>INPUT</code> / <code>OUTPUT PROCEDURE</code>, <code>RELEASE</code>, <code>RETURN</code>), de <code>MERGE</code>, de <code>SEARCH</code> / <code>SEARCH ALL</code> et de <code>INSPECT ... LEADING</code> / <code>CHARACTERS</code>. Les usages <code>COMP-3</code> et <code>COMP</code> sont désormais lus.</li>
+<li>SQL intégré : <code>EXEC SQL</code> (curseurs, <code>FETCH</code>, <code>SELECT ... INTO</code>), <code>WHENEVER</code>, variables indicatrices (y compris la forme avec le mot-clé <code>INDICATOR</code>), <code>SQLSTATE</code>, <code>EXECUTE IMMEDIATE</code>, ainsi que <code>PREPARE</code> / <code>EXECUTE ... USING</code>. Le Python généré a vraiment été exécuté ; du côté Rust, la vérification n'a été faite qu'avec un faux gestionnaire.</li>
+<li><code>EXEC CICS</code> (minimal) : <code>SEND TEXT</code> affiche du texte, et <code>RETURN</code> / <code>ABEND</code> terminent le programme. Les autres commandes restent en <code>TODO</code>. Les écrans BMS ne sont pas reproduits.</li>
+<li>Java (<code>converters/java_to</code>) : références de méthode, <code>Comparator</code>, <code>Collectors</code> et classes anonymes (toutes les méthodes sont conservées). Côté Rust, les opérations sur List (<code>Vec</code>, <code>push</code>, accès par indice, <code>for</code>) fonctionnent, et le Rust généré passe <code>cargo check</code> pour spring, jaxrs, servlet et spark.</li>
+<li>Essai sur Spring PetClinic REST (un projet qui part d'OpenAPI) : les routes trouvées sont passées de 1 à 37 ; le Python généré compte 0 erreur de syntaxe ; les requêtes dérivées (<code>Or</code>, <code>Like</code>, comparaisons, <code>OrderBy</code>, etc.) s'exécutent sur un dépôt en mémoire ; l'application peut être importée (41 routes) ; les noms de <code>this.field</code> sont maintenant alignés, si bien qu'un appel traverse contrôleur → service → dépôt.</li>
+<li>Reste à faire : génération du dépôt et du mappeur MapStruct (les appels s'arrêtent sur un <code>TODO</code>), une vraie base de données, une vraie exécution du FastAPI généré, les écrans et fichiers CICS, et les corps Rust qui utilisent Map ou Stream. Tests de pl2pl : 55 réussis.</li>
+</ul>
+<h2>2026-11-25 État et points restants</h2>
+<p>État : un outil qui récrit de vieux programmes (COBOL, C, C++, Fortran, Java, etc.) dans le langage et le framework de votre choix. Récemment, il a intégré la prise en charge de PetClinic de Java_to (ResponseEntity, Mapper, classes de données parentes), et la documentation multilingue a été synchronisée. Reste à faire : vérifier sur un vrai Mac et un vrai iPhone (nous n'avons pas ces appareils ici). Traductions : faites par IA (hors japonais et anglais), pas encore relues par des personnes de langue maternelle.</p>
+<p>&lt;!-- directive-20261125-1130 --&gt;</p>
+<h2>2026-11-25 Directive (pas de confirmation jusqu'à 11:30)</h2>
+<p>Jusqu'au 2026-11-25 11:30, mener à bien, automatiquement et sans demander confirmation, tout le travail inachevé. Même si la demande paraît faible ou peu nécessaire, ou s'il faut tout refaire de zéro à grande échelle, ne pas s'en tirer par une autre méthode : refaire le travail pour de bon. Développés ensemble : COBOL_to, Java_to, RFastAPI, 2RFastAPI (convertit d'autres langages et frameworks vers du code compatible RFastAPI ; Node.js et TypeScript sont une exception facultative, et ne choisir ni l'un ni l'autre est permis), RMojo, RPoRea (RPoem et Reaxt intégrés), 2RPoRea (convertit d'autres langages et frameworks vers RPoRea) et Reaxt (React + Next.js + Nuxt.js + Nest.js intégrés). Quand l'un change, vérifier les autres et mettre à jour README, CLAUDE, PORTING et POLICY en japonais et en anglais le même jour.</p>
+<p>&lt;!-- directive-20261125-mojo --&gt;</p>
+<h2>2026-11-25 Ajout : RFastAPI doit être utilisable depuis Mojo</h2>
+<p>RFastAPI garde la <strong>spécification d'être utilisable depuis Mojo</strong> (syntaxe Python, cœur en Rust, prise en charge de Mojo ; sous Windows, le vrai Mojo dans WSL est piloté via <code>compat/wsl-bridge</code> de RMojo). Le résultat de 2RFastAPI doit lui aussi être utilisable depuis Mojo. État actuel : <code>mojo/</code> est une implémentation de référence, et ses serveurs des étapes B et C sont expérimentaux. Seul ce qui a réellement été exécuté est qualifié de « vérifié ». On continue automatiquement et sans demander confirmation jusqu'à 11:30.</p>
+<h2>2026-11-25 Ajout : c2rust, tableaux et break/continue</h2>
+<p><code>pl2pl c2rust</code> gère désormais les tableaux de taille fixe (<code>int a[8] = {...};</code>, <code>double w[4];</code>, les valeurs initiales manquantes étant complétées par 0), la lecture et l'écriture par indice (<code>a[j + 1]</code> devient <code>a[(j + 1) as usize]</code>), <code>break;</code>, <code>continue;</code> et <code>while (1)</code> → <code>loop</code>. Un exemple contenant un tri à bulles et un <code>while (1)</code> a été compilé et exécuté avec gcc et rustc dans WSL, et les sorties sont strictement identiques (<code>1 2 3 4 5 7 8 9</code> / <code>6.00 12.00 9</code>). 56 tests unitaires réussis. Pas encore pris en charge : les pointeurs, les structures, les tableaux à deux dimensions, le passage d'un tableau à une fonction et la conversion implicite entre entier et décimal (<code>k * 1.5</code> doit s'écrire <code>(double)k</code>).</p>
+<h2>2026-12-02 Mise à jour : BASIC, fichiers de traitement de texte, s390x, Fortran</h2>
+<ul>
+<li><code>pl2pl basic2rust</code> convertit le BASIC à numéros de ligne (le noyau commun de N88-BASIC, MSX-BASIC et Fujitsu F-BASIC) en Rust. Il gère les tableaux à une et deux dimensions (<code>DIM</code>), <code>DATA</code> / <code>READ</code> / <code>RESTORE</code>, <code>DEF FN</code>, <code>INPUT</code>, <code>SWAP</code> et les programmes écrits sans espaces (<code>FORI=1TO3</code>). Avec <code>--dialect n88|fbasic|msx|hitachi</code>, les instructions propres à un modèle sont signalées au lieu d'être converties. Pas encore comparé à un vrai BASIC.</li>
+<li>Fichiers de traitement de texte : <code>pl2pl wp-backup</code> copie les fichiers octet par octet et les vérifie (liste SHA-256 dans <code>WP-MANIFEST.tsv</code>). <code>pl2pl wp-extract</code> extrait les fichiers d'images de disquette (FAT12, D88, et les disques Fujitsu F-BASIC avec <code>--fbasic</code>). <code>pl2pl wp-text</code> convertit le texte Shift_JIS en UTF-8, écrit du RTF (<code>--rtf</code>) et du docx (<code>--docx</code>), et relit le RTF et le docx. Les formats propres aux machines dédiées (Shoin, OASYS, Rupo) ne sont pas encore lus.</li>
+<li><code>pl2pl basic-detok --format msx</code> et le lecteur F-BASIC retransforment en texte les fichiers BASIC en code intermédiaire. Pas encore testé avec de vraies images de disque.</li>
+<li>s390x (IBM Z, gros-boutiste) a été vérifié sous QEMU : 45 exemples <code>c2rust</code>, les sorties de <code>basic2rust</code>, <code>f2rust</code> (17 sur 17) et la compilation croisée COBOL (<code>CROSS=s390x-linux-gnu bash build.sh</code>, 9 exemples) donnent tous les mêmes résultats que x86_64. Le vrai matériel IBM Z et z/OS ne sont pas vérifiés.</li>
+<li><code>f2rust</code> gère maintenant DO avec un pas, les boucles imbriquées ou exécutées zéro fois, l'affichage de <code>real</code> / <code>double precision</code>, <code>**</code>, les tableaux à une et deux dimensions, <code>parameter</code>, les expressions mêlant réels et entiers, les fonctions intrinsèques, <code>do while</code>, <code>exit</code> / <code>cycle</code> et <code>logical</code>. Les exemples f1 à f17 correspondent à gfortran. Pas encore : <code>character</code>, les sous-programmes et fonctions, la sortie formatée.</li>
+<li>88 tests unitaires réussissent. Reste à faire : la lecture des fichiers N88-BASIC en code intermédiaire (il faut une table des jetons et de vrais fichiers enregistrés).</li>
+</ul>
+<h2>2026-12-02 py2rust (Python vers Rust)</h2>
+<ul>
+<li>Ajout de <code>pl2pl py2rust &lt;dir&gt; --out &lt;dir&gt;</code> : il convertit du Python simple en Rust (int/float/str, calculs, print et f-strings, if/elif/else, while/break/continue, <code>for … in range</code>, fonctions et récursion, listes, listes de chaînes, dict à valeurs entières, exceptions avec try/except/finally/raise, classes, listes en paramètre et en valeur de retour, arguments nommés, contournement des mots réservés de Rust, <code>math.sqrt/pi</code>). Les exemples p1 à p23 donnent la même sortie que python3. Pas encore : l'héritage et les méthodes de chaînes (laissés en lignes TODO).</li>
+<li>Limite : les entiers Python n'ont pas de taille maximale, mais le code converti utilise <code>i64</code> (jusqu'à environ 9,2×10^18) ; les très grandes valeurs, comme de grandes factorielles, débordent donc (<code>i128</code> ou grands entiers plus tard).</li>
+<li><code>f2rust</code> : le <code>where</code> à 2 dimensions et l'affectation d'un tableau entier (f63) fonctionnent maintenant. Reste à faire : le <code>where</code> à 3 dimensions.</li>
+<li><code>c2rust</code> : <code>va_copy</code> fonctionne maintenant (c_variadic5). Reste à faire : passer une <code>va_list</code> à <code>vprintf</code> et aux fonctions semblables.</li>
+</ul>
+<h2>En savoir plus</h2>
+<p><a href="pl2pl-doc-ab90c3bb31bfb5c715b8.html">LANGUAGES.md</a> (liste des langages) / <a href="pl2pl-doc-327aef16cdb66265d10a.html">COMBINATIONS.md</a> (combinaisons) / <a href="pl2pl-doc-27a16279e23cd453bac6.html">DESIGN.md</a> (la conception, écrite par le propriétaire) / <a href="https://github.com/aon-co-jp/pl2pl/blob/main/components/README.md">components/README.md</a> (éléments fournis avec l'outil). Ces fichiers sont en japonais.</p>
+<h2>VPS · aruaru-db</h2>
+<p>Le VPS utilise uniquement aruaru-db. MongoDB est configuré pour les tests de connexion et reste arrêté en temps normal. La double écriture est désactivée.</p>
+<p><code>--db aruaru-db</code> · <code>pgwire</code> · <code>127.0.0.1:5433</code></p>
+</main></body></html>
