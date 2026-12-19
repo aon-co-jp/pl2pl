@@ -1,0 +1,42 @@
+<section id="converter" lang="ja" dir="ltr">
+<style>
+#converter{margin:1rem 0 2rem;background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--link);border-radius:12px;padding:clamp(14px,3vw,26px);font-size:16px}
+#converter h3{margin:0;font-size:1.3rem}
+#converter fieldset{padding:0;border:0;margin:1em 0;min-width:0}
+#converter legend,#converter label{font-weight:bold;display:block;margin:.4rem 0}
+#converter button,#converter select,#download-zip{font:inherit;max-width:100%;border-radius:7px;border:1px solid var(--link);padding:.5rem .8rem;margin:4px 3px 4px 0;cursor:pointer}
+#converter button,#converter select{background:var(--paper);color:var(--link)}
+#converter button:hover{background:var(--bg)}
+#converter button:disabled{opacity:.55;cursor:default}
+#converter #start-convert,#download-zip{background:#105b9b;color:white;font-weight:bold;text-decoration:none}
+#converter small{display:block;color:var(--muted)}
+#converter [hidden]{display:none}
+#converter output{display:block;padding:.6rem;border-radius:6px;background:var(--bg);margin:.5rem 0}
+#converter ul{max-height:12rem;overflow:auto}
+</style>
+<h3>ブラウザーでプログラムを変換</h3>
+<p>インストール不要。ページの読み込み後はオフラインでも変換できます。ファイルの内容はこのブラウザーで処理され、サーバーには送信されません。</p>
+<noscript>変換には JavaScript と WebAssembly が必要です。</noscript>
+<fieldset id="picker-fields">
+<legend>1　変換元を選択</legend>
+<button id="pick-files" type="button">ファイルを選ぶ</button>
+<button id="pick-folder" type="button">フォルダーを選ぶ</button>
+<button id="pick-parent" type="button">親から選ぶ</button>
+<input hidden id="input-files" type="file" multiple>
+<input hidden id="input-folder" type="file" webkitdirectory multiple>
+<input hidden id="input-parent" type="file" webkitdirectory multiple>
+<small>共有PCは、ファイル選択画面の「ネットワーク」または接続済みの共有ドライブから開いてください。「親から選ぶ」では、プロジェクトの1つ上のフォルダーを指定します。</small>
+<div id="choose-project" hidden><label for="project">直下のプロジェクト</label><select id="project"></select></div>
+<label for="route">2　変換方法</label>
+<select id="route"><option>C → Rust</option><option>Python → Rust</option><option>C → Python</option><option>Rust → Python</option><option>BASIC → Rust</option></select>
+<output id="summary" aria-live="polite">変換元を選択してください。</output>
+<details><summary>変換するファイルを確認</summary><ul id="selection"></ul></details>
+<small>UTF-8 のソースが対象です。1件 1 MiB、合計 10 MiB、最大200件。対象外の拡張子やビルド用フォルダーは除きます。</small>
+</fieldset>
+<button disabled id="start-convert" type="button">3　変換する</button>
+<button hidden id="cancel-convert" type="button">中止</button>
+<button id="reset-choice" type="button">選択を解除</button>
+<p role="status" id="conversion-status"></p>
+<a id="download-zip" hidden download="pl2pl-result.zip">変換結果をダウンロード（ZIP）</a>
+<small>ファイル単位の変換です。プロジェクト全体のビルドや実行は行いません。ZIP 内の PL2PL-REPORT.txt と TODO を確認してください。</small>
+</section>
