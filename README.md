@@ -10,6 +10,80 @@ Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
 - 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
 
+## Installers and TEST mode
+
+[Windows x64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe) · [Windows ARM64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip) · [Linux amd64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb) · [Linux ARM64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb) · [Mac Apple Silicon](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg) · [Mac Intel](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg)
+
+Extract installer.exe from the ZIP on Windows ARM64. Linux and macOS use the CLI. The macOS packages are unsigned.
+
+### Download from GitHub
+
+Open **pl2pl GitHub Downloads** from the Start menu and enter a GitHub URL or `owner/repo`. Git is required. Searching by stars also requires an authenticated GitHub CLI. Choose the parent directory and project folder option.
+
+| Option | Example location |
+|---|---|
+| No project folder | `F:\pl2pl\OpenCalc\` |
+| Use category | `F:\pl2pl\E-commerce（通販サイト）\OpenCalc\` |
+| Custom name | `F:\pl2pl\MyProject\OpenCalc\` |
+
+The 12 built-in categories have offline translations in 30 languages. The Windows display language selects the default, which you can change manually. The folder uses the original English name followed by the selected translation in full-width parentheses. Custom names and repository names stay unchanged. The downloader creates the repository directory automatically and refuses to overwrite an existing directory. It saves a Git working tree and records downloads in `pl2pl\.pl2pl-db`. Switching language leaves existing folders in place.
+
+~~~powershell
+pl2pl github download clementwzk/OpenCalc F:\
+pl2pl github download clementwzk/OpenCalc F:\ "E-commerce（通販サイト）"
+pl2pl github folders F:\
+~~~
+
+Use the Windows download history to copy a project path into Claude or Codex. The downloader places `OpenCalc.pl2pl.md` and `OpenCalc.pl2pl.json` beside the repository. The Markdown guide identifies the absolute path, origin, commit and entry points. The JSON also lists all tracked paths. The source and both files work independently of the database. Use the following command to create guides for an existing working tree without modifying its files.
+
+~~~powershell
+pl2pl github guide F:\pl2pl\OpenCalc
+~~~
+
+
+Open **pl2pl TEST** in the Start menu for offline checks of code generation, statement order and rejection of invalid input across seven languages and five targets. Generated code is neither compiled nor run. Each run saves a new JSON file under `%LOCALAPPDATA%\pl2pl\TEST`. To select another directory, run the following command.
+
+~~~powershell
+pl2pl test --out .\reports
+~~~
+
+
+## Legacy migration and GitHub samples
+
+For initialization, addition, subtraction and printing of one integer x, use the following sources and targets. Match the templates in src/portable.rs.
+
+- Sources — `cobol`, `c`, `cpp`, `fortran`, `pascal`, `php`, `perl`
+- Targets — `spring`, `spring-boot`, `fastapi`, `axum`, `poem`
+
+Use authenticated GitHub CLI and Git. GraphQL search saves up to 30 results by stars to JSON and local aruaru-db. Downloads use shallow clones without checkout. Only static text is extracted for React, Vue or Flutter. Reuse report.json for offline conversion. Choose fresh output paths and review licenses before reuse.
+
+~~~powershell
+cargo build --locked --bin pl2pl
+$env:PL2PL_AUTO_UPDATE='0'
+target/debug/pl2pl portable cobol spring-boot F:/pl2pl-matrix/seed.cob
+target/debug/pl2pl github list F:/pl2pl-samples
+target/debug/pl2pl github search web F:/pl2pl-samples/portfolio-new.json portfolio
+target/debug/pl2pl github get F:/pl2pl-samples/portfolio-new.json 1 F:/pl2pl-samples/new react
+target/debug/pl2pl github again F:/pl2pl-samples/clementwzk__OpenCalc/preview/report.json vue F:/pl2pl-samples/vue-new
+~~~
+
+[Resume instructions](docs/RESUME.md)
+
+### GitHub source test history
+
+The working directory’s `.pl2pl-db` stores sampled source, commits, conversion results and failure reasons. The sampler chooses files under 64,000 bytes from the top 30 repositories by stars per language. A minimal example based on an integer initializer is counted separately from whole-file generation. Compilation and execution are marked unverified. Regenerate history when the worker is not using the database.
+
+~~~powershell
+Set-Location F:/pl2pl-real
+./real-pl2pl.exe github results
+~~~
+
+Open `results.html` to filter by time and keyword.
+
+
+
+
+
 **[Illustrated mouse guide](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help)**
 
 **User manuals in 23 languages**
