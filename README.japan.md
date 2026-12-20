@@ -10,6 +10,80 @@
 - 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
 
+## インストーラーと TEST モード
+
+[Windows x64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe) · [Windows ARM64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip) · [Linux amd64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb) · [Linux ARM64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb) · [Mac Apple Silicon](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg) · [Mac Intel](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg)
+
+Windows ARM64 では ZIP を解凍して installer.exe を起動してください。Linux と macOS は CLI で利用できます。macOS のパッケージは未署名です。
+
+### GitHub から保存する
+
+スタートメニューの **pl2pl GitHub Downloads** で、GitHub の URL または `owner/repo` を入力します。Git が必要です。星順検索には認証済みの GitHub CLI も必要です。保存先の親フォルダと、プロジェクト名の扱いを選んでください。
+
+| 選択 | 保存先の例 |
+|---|---|
+| 作成しない | `F:\pl2pl\OpenCalc\` |
+| カテゴリ名を使う | `F:\pl2pl\E-commerce（通販サイト）\OpenCalc\` |
+| 自由入力 | `F:\pl2pl\MyProject\OpenCalc\` |
+
+12カテゴリの対訳を30言語分同梱しています。Windowsの表示言語から自動選択し、手動変更もできます。カテゴリ名の形式は「元の英語名（選択言語の訳名）」です。自由入力とリポジトリ名は翻訳しません。リポジトリ名のフォルダは自動作成し、既存の同名フォルダは上書きしません。通常の Git 作業ツリーを保存し、取得履歴は `pl2pl\.pl2pl-db` に記録します。作成済みのフォルダは言語を変更しても移動しません。
+
+~~~powershell
+pl2pl github download clementwzk/OpenCalc F:\
+pl2pl github download clementwzk/OpenCalc F:\ "E-commerce（通販サイト）"
+pl2pl github folders F:\
+~~~
+
+Windows の「DL済み」からパスをコピーして Claude や Codex で開けます。ダウンロード時に作成する `OpenCalc.pl2pl.md` と `OpenCalc.pl2pl.json` はリポジトリと同じ階層に置かれます。前者は絶対パス、取得元、コミット、主要ファイルを示し、後者には追跡パスの一覧も含まれます。DB がなくてもソースと案内ファイルを利用できます。既存の作業ツリーには次のコマンドで案内を追加できます。元ファイルは変更しません。
+
+~~~powershell
+pl2pl github guide F:\pl2pl\OpenCalc
+~~~
+
+
+スタートメニューの **pl2pl TEST** で、7言語 × 5構成のコード生成・命令順・異常入力の拒否をオフラインで検査します。生成先のコンパイルと実行は行いません。結果は `%LOCALAPPDATA%\pl2pl\TEST` に毎回別の JSON として保存します。任意の保存先は次のように指定します。
+
+~~~powershell
+pl2pl test --out .\reports
+~~~
+
+
+## 既存資産の移行と GitHub サンプル
+
+単一整数 x の初期化・加減算・出力に限り、次の変換元と変換先を利用できます。書式は src/portable.rs のテンプレートに合わせてください。
+
+- 変換元 — `cobol`, `c`, `cpp`, `fortran`, `pascal`, `php`, `perl`
+- 変換先 — `spring`, `spring-boot`, `fastapi`, `axum`, `poem`
+
+GitHub CLI の認証と Git が必要です。GraphQL 検索結果を星順に最大30件、JSON とローカル aruaru-db に保存します。取得は作業ツリーを展開しない浅いクローンです。固定文言だけを React、Vue、Flutter 向けに抽出します。再変換には既存の report.json を使えます。保存先は新規パスを指定し、利用前にライセンスを確認してください。
+
+~~~powershell
+cargo build --locked --bin pl2pl
+$env:PL2PL_AUTO_UPDATE='0'
+target/debug/pl2pl portable cobol spring-boot F:/pl2pl-matrix/seed.cob
+target/debug/pl2pl github list F:/pl2pl-samples
+target/debug/pl2pl github search web F:/pl2pl-samples/portfolio-new.json portfolio
+target/debug/pl2pl github get F:/pl2pl-samples/portfolio-new.json 1 F:/pl2pl-samples/new react
+target/debug/pl2pl github again F:/pl2pl-samples/clementwzk__OpenCalc/preview/report.json vue F:/pl2pl-samples/vue-new
+~~~
+
+[再開手順](docs/RESUME.md)
+
+### GitHub 実コードの検証履歴
+
+作業ディレクトリの `.pl2pl-db` に取得したソース、コミット、変換結果と失敗理由を保存します。対象は各言語の星上位30件から抽選した64,000バイト未満のファイルです。整数の代入値を使った最小例の比較はファイル全体の成功とは別です。コンパイルと実行は未検証と表示します。履歴の再生成はテスト処理がDBを使用していないときに行います。
+
+~~~powershell
+Set-Location F:/pl2pl-real
+./real-pl2pl.exe github results
+~~~
+
+`results.html` を開いて日時とキーワードで絞り込めます。
+
+
+
+
+
 **[マウスで操作する図解ガイド](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help)**
 
 **操作説明書（23言語）**
