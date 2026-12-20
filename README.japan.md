@@ -10,6 +10,53 @@
 - 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
 
+## Windows x64 · TEST モード
+
+[Windows x64 インストーラー（プレビュー）](https://github.com/aon-co-jp/pl2pl/releases/download/windows-test-20261221/pl2pl-Setup-x64.exe)
+
+スタートメニューの **pl2pl TEST** で、7言語 × 5構成のコード生成・命令順・異常入力の拒否をオフラインで検査します。生成先のコンパイルと実行は行いません。結果は `%LOCALAPPDATA%\pl2pl\TEST` に毎回別の JSON として保存します。任意の保存先は次のように指定します。
+
+~~~powershell
+pl2pl test --out .\reports
+~~~
+
+
+## 既存資産の移行と GitHub サンプル
+
+単一整数 x の初期化・加減算・出力に限り、次の変換元と変換先を利用できます。書式は src/portable.rs のテンプレートに合わせてください。
+
+- 変換元 — `cobol`, `c`, `cpp`, `fortran`, `pascal`, `php`, `perl`
+- 変換先 — `spring`, `spring-boot`, `fastapi`, `axum`, `poem`
+
+GitHub CLI の認証と Git が必要です。GraphQL 検索結果を星順に最大30件、JSON とローカル aruaru-db に保存します。取得は作業ツリーを展開しない浅いクローンです。固定文言だけを React、Vue、Flutter 向けに抽出します。再変換には既存の report.json を使えます。保存先は新規パスを指定し、利用前にライセンスを確認してください。
+
+~~~powershell
+cargo build --locked --bin pl2pl
+$env:PL2PL_AUTO_UPDATE='0'
+target/debug/pl2pl portable cobol spring-boot F:/pl2pl-matrix/seed.cob
+target/debug/pl2pl github list F:/pl2pl-samples
+target/debug/pl2pl github search web F:/pl2pl-samples/portfolio-new.json portfolio
+target/debug/pl2pl github get F:/pl2pl-samples/portfolio-new.json 1 F:/pl2pl-samples/new react
+target/debug/pl2pl github again F:/pl2pl-samples/clementwzk__OpenCalc/preview/report.json vue F:/pl2pl-samples/vue-new
+~~~
+
+[再開手順](RESUME.md)
+
+### GitHub 実コードの検証履歴
+
+作業ディレクトリの `.pl2pl-db` に取得したソース、コミット、変換結果と失敗理由を保存します。対象は各言語の星上位30件から抽選した64,000バイト未満のファイルです。整数の代入値を使った最小例の比較はファイル全体の成功とは別です。コンパイルと実行は未検証と表示します。履歴の再生成はテスト処理がDBを使用していないときに行います。
+
+~~~powershell
+Set-Location F:/pl2pl-real
+./real-pl2pl.exe github results
+~~~
+
+`results.html` を開いて日時とキーワードで絞り込めます。
+
+
+
+
+
 **[マウスで操作する図解ガイド](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help)**
 
 **操作説明書（23言語）**
