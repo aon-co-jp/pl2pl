@@ -1,4 +1,10 @@
 //! Strict line-oriented calculator subset. Reject unknown statements atomically.
+#[path = "java_views.rs"]
+pub(crate) mod java_views;
+#[path = "page_bridge.rs"]
+mod page_bridge;
+#[path = "math_bridge.rs"]
+mod math_bridge;
 #[path = "memport.rs"]
 mod memport;
 #[path = "memffi.rs"]
@@ -255,7 +261,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
 }
 
 pub(crate) fn translate(from: &str, to: &str, src: &str) -> Result<String, String> {
-    let output = if memffi::handles(from) || memffi::handles(to) {
+    let output = if from.starts_with("page-") || to.starts_with("page-") {
+        page_bridge::convert(from,to,src)?
+    } else if math_bridge::handles(from) || math_bridge::handles(to) {
+        math_bridge::convert(from, to, src)?
+    } else if memffi::handles(from) || memffi::handles(to) {
         memffi::convert(from, to, src)?
     } else if memport::handles(from) || memport::handles(to) {
         memport::convert(from, to, src)?

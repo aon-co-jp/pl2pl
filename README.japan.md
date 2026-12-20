@@ -7187,3 +7187,9 @@ PC 版は OS の利用可能メモリを参照し、見積もりがその80%以�
 - 今すぐ確認するには `pl2pl self-update` を実行します。
 - 自動確認を無効にするには `PL2PL_AUTO_UPDATE=0` を設定します。
 - 開発ビルド、CI、`/usr`、`/opt` は自動更新対象外です。付属変換器の更新にはインストーラーを使います。ブラウザー版はページを再読み込みすると更新されます。
+
+## G / H · Spring Boot / TERASOLUNA
+
+四則演算のひな形は G（32形式）、文字だけの単一要素は H（16形式）を選びます。変換元と変換先を選び、例を試して変換し、ZIP をダウンロードします。Spring Boot と TERASOLUNA では既存アプリにコントローラーとビューを組み込みます。試した5,397ファイルのうち表示テンプレートとして丸ごと往復できたのは20件です。アプリ全体の移植には手作業が必要です。
+
+[scripts/github-check.cjs](scripts/github-check.cjs) · [22 repositories](scripts/github-samples.json)

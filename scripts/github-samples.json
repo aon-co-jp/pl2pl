@@ -1,0 +1,156 @@
+[
+  {
+    "repo": "react/react",
+    "stars": 251539,
+    "oid": "b8346a23d1f3d2d9343c87efcae3bd9421cd3047",
+    "pattern": "^(fixtures\\/.*|packages\\/react-dom\\/src\\/.*)\\.(js|html|tsx|jsx)$",
+    "flags": ""
+  },
+  {
+    "repo": "TheAlgorithms/Python",
+    "stars": 226868,
+    "oid": "9059f70e80e3be3c987b9e7c20d63f5053b0d440",
+    "pattern": "^(maths|physics|conversions|financial|geometry)\\/.*\\.py$",
+    "flags": ""
+  },
+  {
+    "repo": "microsoft/vscode",
+    "stars": 194585,
+    "oid": "efda38e70c05a91a89e6d8261990aa2463b935bd",
+    "pattern": "^src\\/vs\\/(base\\/(browser|common)|editor\\/(common|browser))\\/.*\\.(ts|css)$",
+    "flags": ""
+  },
+  {
+    "repo": "twbs/bootstrap",
+    "stars": 175221,
+    "oid": "bcdd6f214aa8081ab89d57d6c721519ff6bc81c0",
+    "pattern": "^(site\\/.*examples.*|site\\/.*pages\\/.*|js\\/src\\/.*|scss\\/.*|site\\/.*components\\/.*)\\.(html|astro|js|css|scss)$",
+    "flags": ""
+  },
+  {
+    "repo": "vercel/next.js",
+    "stars": 144072,
+    "oid": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
+    "pattern": "^examples\\/.*\\/(page|index|layout|app|hello|counter)\\.(tsx|ts|js|jsx)$",
+    "flags": ""
+  },
+  {
+    "repo": "fastapi/fastapi",
+    "stars": 105571,
+    "oid": "48f3584d8bf2326e26b5ccd4fc26156a49e6937b",
+    "pattern": "^docs_src\\/.*\\.(html|py)$",
+    "flags": ""
+  },
+  {
+    "repo": "sveltejs/svelte",
+    "stars": 90277,
+    "oid": "bf46b8ef577f7652d602333b82469e8df7b58e92",
+    "pattern": "^(sites|documentation|playgrounds|packages\\/svelte\\/tests\\/runtime-legacy\\/samples)\\/.*\\.svelte$",
+    "flags": ""
+  },
+  {
+    "repo": "django/django",
+    "stars": 90243,
+    "oid": "75c356457b9c742933124e6dc2eb7422135c5c30",
+    "pattern": "^(django\\/(contrib|utils|views|core)\\/.*|tests\\/template_tests\\/.*)\\.(html|py)$",
+    "flags": ""
+  },
+  {
+    "repo": "laravel/laravel",
+    "stars": 85552,
+    "oid": "238e7861b16b8ee97a20488fc239e4c614e2793e",
+    "pattern": "\\.(php|css|js)$",
+    "flags": ""
+  },
+  {
+    "repo": "pallets/flask",
+    "stars": 73682,
+    "oid": "49943b5a94413a530761350f04e896f76e8d620e",
+    "pattern": "^(examples|src)\\/.*\\.(py|html|css)$",
+    "flags": ""
+  },
+  {
+    "repo": "TheAlgorithms/Java",
+    "stars": 67606,
+    "oid": "c7d5c35745ecc90a37bd6f1513f04550fa6dc1f5",
+    "pattern": "src\\/main\\/.*(maths|physics|conversions).*\\.java$",
+    "flags": "i"
+  },
+  {
+    "repo": "nuxt/nuxt",
+    "stars": 61142,
+    "oid": "77e278bb65c9186c861a56ab0c1ad24d3a15ae7c",
+    "pattern": "^(examples|playground|test\\/fixtures|packages\\/nuxt\\/src)\\/.*\\.(vue|ts)$",
+    "flags": ""
+  },
+  {
+    "repo": "spring-projects/spring-framework",
+    "stars": 60366,
+    "oid": "fd5db19a18adc89b37b1c0be89d0167698660b5b",
+    "pattern": "^spring-webmvc/src/.*(jsp|view|servlet/mvc).*\\.(java|jsp)$",
+    "flags": "i"
+  },
+  {
+    "repo": "laravel/framework",
+    "stars": 35426,
+    "oid": "49be9fa4207424902560070094aad8e81493caef",
+    "pattern": "^src\\/Illuminate\\/(Foundation|Support|Cache|View|Auth|Http)\\/.*\\.php$",
+    "flags": ""
+  },
+  {
+    "repo": "TheAlgorithms/JavaScript",
+    "stars": 34283,
+    "oid": "5c39e87a9a31f279c60f830ad74a845e4788a517",
+    "pattern": "^(Maths|Math|Physics|Conversions|Geometry)\\/.*\\.js$",
+    "flags": ""
+  },
+  {
+    "repo": "modular/modular",
+    "stars": 30306,
+    "oid": "ffb7cffd3c2aa641f9deff6daf26c51d798e2812",
+    "pattern": "^(examples|Mojo\\/docs\\/site\\/code|Mojo\\/examples|mojo\\/stdlib\\/std\\/math)\\/.*\\.mojo$",
+    "flags": ""
+  },
+  {
+    "repo": "spring-projects/spring-petclinic",
+    "stars": 9791,
+    "oid": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+    "pattern": "^src\\/main\\/.*\\.(java|html|css)$",
+    "flags": ""
+  },
+  {
+    "repo": "apache/tomcat",
+    "stars": 8298,
+    "oid": "c42dc64a31ed08ecf5d6ceb713ca81c0be314a75",
+    "pattern": "^webapps/examples/.*\\.(jsp|java)$",
+    "flags": "i"
+  },
+  {
+    "repo": "vuejs/docs",
+    "stars": 3245,
+    "oid": "f66b5825d64a722ea6abc6eaae9974aa09c0c109",
+    "pattern": "\\.(vue|js|ts|html)$",
+    "flags": ""
+  },
+  {
+    "repo": "apache/struts-examples",
+    "stars": 446,
+    "oid": "ce0358187d7c662f25c0baefd2f51cb681cb6b74",
+    "pattern": "^.*\\.(jsp|java)$",
+    "flags": "i"
+  },
+  {
+    "repo": "spring-guides/gs-serving-web-content",
+    "stars": 293,
+    "oid": "0f15686e569dd80a0629e3666c619e67e1ee6599",
+    "pattern": "^complete/.*\\.(java|html)$",
+    "flags": "i"
+  },
+  {
+    "repo": "apache/struts1",
+    "stars": 34,
+    "oid": "02c9ff7485b1900515c6e0b32ed54ea46dd97d51",
+    "pattern": "^.*(examples|apps|blank|webapp).*\\.(jsp|java)$",
+    "flags": "i"
+  }
+]

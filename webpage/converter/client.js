@@ -92,10 +92,12 @@
  const kind=el('kind'),from=el('from'),to=el('to');
  const displayNames={c:'C',cpp:'C++',csharp:'C#',fsharp:'F#',vba:'VBA',javascript:'JavaScript',typescript:'TypeScript',php:'PHP',cobol:'COBOL',rmojo:'RMojo',html:'HTML',rfarea:'RFaRea',rpoem:'RPoem',rporea:'RPoRea','mem-fortran':'Fortran 配列','mem-fortran-rust':'Fortran + Rust ABI','mem-rust':'Rust スライス'};
  function label(id){
-   const k=id.replace(/^mem-/,'');
+   const k=id.replace(/^(mem|expr|page)-/,'');
+   const webNames={jsp:'JSP',servlet:'Jakarta Servlet','javax-servlet':'Javax Servlet',spring:'Spring MVC','spring-boot':'Spring Boot + Thymeleaf',terasoluna:'TERASOLUNA Server Framework for Java',struts1:'Struts 1',struts2:'Struts 2',expr:'数式のみ',html5:'HTML5',css3:'CSS3',rjavascript:'RJavaScript（互換ソース）',rtypescript:'RTypeScript',rhtml:'RHTML',rcss:'RCSS',rbootstrap:'RBootStrap',rfastapi:'RFastAPI',reaxt:'Reaxt'};
+   if(webNames[k])return webNames[k];
    return displayNames[id]||displayNames[k]||k[0].toUpperCase()+k.slice(1);
  }
- for(const [key,p] of Object.entries(profiles))kind.add(new Option(p.label,key));
+ for(const [key,p] of Object.entries(profiles).sort((a,b)=>a[1].label.localeCompare(b[1].label)))kind.add(new Option(p.label,key));
  for(const link of document.querySelectorAll('#mouse-help a')){
    link.onclick=()=>{
      const panel=el(link.hash.slice(1));

@@ -126,7 +126,7 @@ pub extern "C" fn convert(mode: u32) -> usize {
                 else { return 0; };
                 let stem = name.rsplit_once('.').map(|p| p.0).unwrap_or(name);
                 match portable::translate(from, to, body) {
-                    Ok(text) => vec![(format!("{stem}.{ext}"), text)],
+                    Ok(text) => portable::java_views::bundle(to, stem, ext, text),
                     Err(error) => {
                         notes.push(error);
                         Vec::new()
