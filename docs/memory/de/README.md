@@ -13,7 +13,7 @@
 
 Bei jeder Änderung der Dateiauswahl wird der Speicherbedarf neu geschätzt. Scheitert die Verarbeitung einer Datei, schließen Sie diese mit „このファイルを外す“ aus, prüfen Sie die übrigen Dateien und versuchen Sie es erneut. Modus D unterstützt nur die Addition und Subtraktion ganzer Zahlen.
 
-Geben Sie die Formel ein, wählen Sie die Sprache und klicken Sie auf „計算する“. Der Code gibt zuerst den Zähler und dann den Nenner des vorberechneten Bruchs aus. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Klicken Sie auf „数式を計算“, wählen Sie eine Sprache und klicken Sie auf „計算する“ und „コードを保存“. `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Anleitung für den Browser | pl2pl |
 | --- | --- | --- |

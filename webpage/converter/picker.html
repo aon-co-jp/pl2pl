@@ -16,6 +16,48 @@
 </style>
 <h3>ブラウザーでプログラムを変換</h3>
 <p>インストール不要。ページの読み込み後はオフラインでも変換できます。ファイルの内容はこのブラウザーで処理され、サーバーには送信されません。</p>
+<div id="mouse-help">
+<style>
+#mouse-help{margin:1rem 0}
+#mouse-help .gestures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px;margin:12px 0}
+#mouse-help figure{margin:0;background:var(--bg);padding:12px;border-radius:10px;border:1px solid var(--line)}
+#mouse-help svg{width:100%;height:96px;display:block;margin:4px auto 10px}
+#mouse-help figcaption{font-size:15px;line-height:1.55}
+#mouse-help b{display:block;font-size:17px}
+#converter summary{padding:10px 0;line-height:1.55}
+#converter summary:focus-visible,#converter button:focus-visible,#converter a:focus-visible{outline:3px solid #db8712;outline-offset:3px}
+#converter input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+#converter details{scroll-margin-top:1em}
+#converter #selection label{padding:4px;cursor:pointer}
+#converter #selection label:hover{background:var(--bg)}
+</style>
+<strong>やりたいことをクリック</strong>
+<nav aria-label="操作を選ぶ"><a href="#picker-fields">ファイルを変換</a><a href="#math-panel">数式を計算</a><a href="#advanced-panel">微分・積分・ベクトル</a></nav>
+<div class="gestures">
+<figure>
+<svg viewBox="0 0 200 100" role="img" aria-label="マウスの左側の青いボタンを1回押す">
+<g stroke="#173959" stroke-width="3" fill="#f8fbff"><rect x="68" y="9" width="64" height="84" rx="31"/><path fill="#1686e2" d="M100 9Q68 9 68 42V46H100Z"/><path d="M100 9V46M68 46H132"/><rect x="95" y="20" width="10" height="20" rx="5"/></g>
+<path stroke="#1686e2" stroke-width="4" stroke-linecap="round" d="M44 12l11 9m-19 9 14 2M62 4l3 10"/>
+<text x="144" y="47" font-size="23" font-weight="bold" fill="currentColor">×1</text></svg>
+<figcaption><b>① 左クリック</b>矢印をボタンに合わせ、左ボタンを1回押して離します。</figcaption></figure>
+<figure>
+<svg viewBox="0 0 200 100" role="img" aria-label="フォルダーの絵をダブルクリックして中を開く">
+<g stroke="#183957" stroke-width="3" stroke-linejoin="round"><path fill="#ffca5c" d="M28 75V20H63L76 31H136V75Z"/><path fill="#ffe19a" d="M28 75L39 42H149L136 75Z"/><path fill="white" d="M92 49L126 72L112 74L120 90L110 95L102 78L91 88Z"/></g>
+<text x="151" y="40" font-size="22" font-weight="bold" fill="currentColor">×2</text></svg>
+<figcaption><b>② ダブルクリック</b>選択画面でフォルダーをすばやく2回押すと中が開きます。指定だけなら1回選んで決定します。</figcaption></figure>
+<figure>
+<svg viewBox="0 0 200 100" role="img" aria-label="中央のホイールで一覧を上下に動かし、必要なファイルにチェックを付ける">
+<g stroke="#183957" stroke-width="3" fill="#f8fbff"><rect x="24" y="10" width="57" height="81" rx="28"/><path d="M52 10V47M24 47H81"/><rect x="46" y="21" width="12" height="19" rx="6" fill="#ffb332"/><rect x="119" y="19" width="61" height="62" rx="6"/><path d="M145 37H169M145 61H169"/></g>
+<path fill="none" stroke="#1686e2" stroke-width="4" d="M99 20V80M91 30L99 20L107 30M91 70L99 80L107 70M126 36L131 41L139 30"/><rect x="127" y="55" width="11" height="11" stroke="#56748c" stroke-width="2" fill="none"/></svg>
+<figcaption><b>③ スクロールとチェック</b>一覧の上で中央のホイールを回します。四角をクリックすると対象に追加・除外できます。</figcaption></figure>
+</div>
+<details><summary>フォルダーから ZIP を保存するまで</summary>
+<ol><li>下の「フォルダーを選ぶ」をクリック。選択画面で目的のフォルダーを1回クリックし、右下の決定ボタンを押します。共有先は「ネットワーク」や接続済みのドライブから選びます。</li>
+<li>複数のプロジェクトがある場合は「親から選ぶ」をクリック。親フォルダーを指定すると「直下のプロジェクト」が現れます。右端の ▼ を押して名前を選びます。</li>
+<li>「変換方法」をクリック。複数の言語が混ざっていたら B を選び、「変換先」を指定します。</li>
+<li>「変換するファイルを確認・変更」を開き、不要なファイルのチェックを外します。件数と推定必要メモリを確認し、警告が出たら対象を減らします。</li>
+<li>「変換する」をクリック。完了後に「変換結果をダウンロード（ZIP）」を押します。保存した ZIP を開き、PL2PL-REPORT.txt を確認してください。</li></ol></details>
+</div>
 <noscript>変換には JavaScript と WebAssembly が必要です。</noscript>
 <fieldset id="picker-fields">
 <legend>1　変換元を選択</legend>
@@ -118,7 +160,8 @@
 <small>対応する構文をファイル単位で変換します。VBA はエクスポートしたソースを選んでください。Excel ブックは対象外です。プロジェクト全体のビルドや実行は行いません。ZIP 内の PL2PL-REPORT.txt と TODO を確認してください。</small>
 <details id="math-panel">
 <summary>数式を計算して結果を表示するコードを作る（35言語＋Fortran）</summary>
-<p>ファイル選択は不要です。式はこのPCで先に計算します。Fortran は式を real64 で再計算し、小数の近似値を表示します。他の言語の生成コードは整数なら1行、分数なら約分した分子と分母を順に2行で表示します。</p>
+<p>ファイル選択は不要です。式はこのPCで先に計算します。生成コードも式を計算します。ブラウザーは分数で厳密に計算し、生成コードの精度は言語に依存します。Bash には awk が必要です。</p>
+<p>① 言語を選ぶ → ② 「計算する」をクリック → ③ 「コードを保存」をクリック。初期値のまま試すと 22/3 になります。</p>
 <label for="expression">数式（小数・分数・括弧・+ − × ÷ * / ^ ** ・絶対値 abs）</label>
 <input id="expression" dir="ltr" style="width:95%;font:inherit" maxlength="512" value="(1.5 + 1/3) × 2^2">
 <small>指数は −32～32 の整数。約分後の分子・分母は各9桁以内です。変数や関数定義は使えません。</small>
@@ -130,6 +173,7 @@
 </details>
 <details id="advanced-panel">
 <summary>微分・積分とベクトル（このPCで計算）</summary>
+<p>「演算」の右端をクリックして種類を選びます。「内積」を選んで「計算する」を押すと、初期値では 32 と表示されます。「コードの言語」を選び、保存リンクをクリックします。</p>
 <label for="operation">演算</label>
 <select id="operation">
 <option value="diff">多項式の微分</option><option value="primitive">不定積分</option><option value="integral">定積分</option>
@@ -143,8 +187,9 @@
 <input dir="ltr" style="width:95%;font:inherit" id="operand-b" value="0,1" maxlength="512"></div>
 <button type="button" id="advanced-run">計算する</button>
 <output id="advanced-result" dir="ltr" style="overflow-wrap:anywhere" aria-live="polite"></output>
+<label for="advanced-lang">コードの言語</label><select id="advanced-lang"></select>
 <a id="advanced-save" hidden download="calculation.f90">Fortran コードを保存（.f90）</a>
 <small id="advanced-note"></small>
-<small>Fortran は倍精度で計算します。微分・不定積分の出力は定数項から順に並べた係数です。積分定数は 0 とします。</small>
+<small>生成コードは浮動小数点で計算します。微分・不定積分の出力は定数項から順に並べた係数です。積分定数は 0 とします。</small>
 </details>
 </section>

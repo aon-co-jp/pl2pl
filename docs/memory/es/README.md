@@ -13,7 +13,7 @@
 
 Al cambiar la selección se vuelve a estimar la memoria necesaria. Si falla un archivo del lote, pulsa «このファイルを外す» para excluirlo, revisa los demás y vuelve a intentarlo. El modo D solo permite sumar y restar números enteros.
 
-Introduce la fórmula, elige el idioma de programación y pulsa «計算する». El código muestra el numerador y el denominador de la fracción ya calculada. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Haz clic en «数式を計算», elige un lenguaje, pulsa «計算する» y guarda el código con «コードを保存». `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Guía de uso en el navegador | pl2pl |
 | --- | --- | --- |

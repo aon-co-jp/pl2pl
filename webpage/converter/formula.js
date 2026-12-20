@@ -148,6 +148,7 @@ function fortranMath(mode,first,second=''){
     const ops=[];
     rationalValue(first,(...args)=>ops.push(args));
     emit('real(real64) :: t('+ops.length+')');
+
     let top=0;
     for(const [op,n,d] of ops){
       if(op==='number'){
@@ -196,3 +197,167 @@ function fortranMath(mode,first,second=''){
   return [...lines,'end program calculation',''].join('\n');
 }
 if(typeof module!=='undefined')module.exports.fortranMath=fortranMath;
+
+// Each cell is a floating point temporary. Only parser tokens reach the emitter.
+function numericProgram(lang,mode,first,second=''){
+  if(lang==='fortran')return fortranMath(mode,first,second);
+  const targets={
+    python:['t = [0.0]*N','','abs','print(@)'],
+    rust:['fn main(){\nlet mut t=[0.0_f64;N];','}','(@).abs()','println!("{}", @);'],
+    c:['#include <stdio.h>\n#include <math.h>\nint main(void){\ndouble t[N];','return 0;\n}','fabs','printf("%.17g\\n", @);'],
+    cpp:['#include <cstdio>\n#include <cmath>\nint main(){\ndouble t[N];','}','std::abs','std::printf("%.17g\\n", @);'],
+    java:['class Main { public static void main(String[] args){\ndouble[] t=new double[N];','}}','Math.abs','System.out.println(@);'],
+    csharp:['class Program { static void Main(){\ndouble[] t=new double[N];','}}','System.Math.Abs','System.Console.WriteLine(@);'],
+    javascript:['const t = Array(N);','','Math.abs','console.log(@);'],
+    typescript:['const t = Array<number>(N);','','Math.abs','console.log(@);'],
+    go:['package main\nimport "fmt"\nfunc main(){\nvar t [N]float64','}','go','fmt.Println(@)'],
+    ruby:['t=Array.new(N)','','(@).abs','puts @'],
+    php:['<?php\n$t = array_fill(0,N,0.0);','','abs','echo @, PHP_EOL;'],
+    perl:['my @t = (0.0) x N;','','abs','print @, "\\n";'],
+    kotlin:['fun main(){\nval t=DoubleArray(N)','}','kotlin.math.abs','println(@)'],
+    swift:['var t=Array(repeating: 0.0, count: N)','','abs','print(@)'],
+    dart:['void main(){\nfinal t=List<double>.filled(N,0.0);','}','(@).abs()','print(@);']
+  };
+  const extra=expressionEmitter(lang);
+  const spec=targets[lang]||extra;
+  if(!spec)return null;
+  const [header,footer,abs,output]=extra?[]:spec;
+  const statements=[];
+  let capacity=0;
+  function emit(expr){
+    if(extra)return extra.emit(expr);
+    let top=0;
+    const cell=i=>(['perl','php'].includes(lang)?'$':'')+'t['+i+']';
+    const set=(x,v)=>statements.push(x+' = '+v+';');
+    rationalValue(expr,(op,n,d)=>{
+      if(op==='number'){
+        if(String(n).length>100||String(d).length>100)throw Error('数値は100桁以内です。');
+        set(cell(top++),n+'.0 / '+d+'.0');
+        capacity=Math.max(capacity,top);
+      }else if(op==='neg'||op==='abs'){
+        const x=cell(top-1);
+        if(op==='neg')set(x,'-'+x);
+        else if(abs==='go')statements.push('if '+x+' < 0 { '+x+' = -'+x+' }');
+        else set(x,abs.includes('@')?abs.replace('@',x):abs+'('+x+')');
+      }else{
+        const y=cell(--top),x=cell(top-1);
+        if(op==='**'){
+          set(y,x);
+          set(x,'1.0');
+          for(let i=0;i<Math.abs(Number(n));i++)set(x,x+(n<0n?' / ':' * ')+y);
+        }else set(x,x+' '+op+' '+y);
+      }
+    });
+    statements.push(output.replace('@',cell(0)));
+  }
+  if(mode==='formula')emit(first);
+  else{
+    advancedMath(mode,first,second);
+    const list=s=>s.split(',').map(v=>{
+      const [n,d]=rationalValue(v);
+      return '('+n+'/'+d+')';
+    });
+    const a=list(first);
+    if(mode==='diff'){
+      if(a.length===1)emit('0');
+      a.slice(1).forEach((v,i)=>emit(v+'*'+(i+1)));
+    }else if(mode==='primitive'){
+      emit('0');
+      a.forEach((v,i)=>emit(v+'/'+(i+1)));
+    }else{
+      const b=list(second);
+      if(mode==='integral')emit(a.map((v,i)=>v+'*('+b[1]+'^'+(i+1)+'-'+b[0]+'^'+(i+1)+')/'+(i+1)).join('+'));
+      if(mode==='dot')emit(a.map((v,i)=>v+'*'+b[i]).join('+'));
+      if(mode==='add'||mode==='subtract')a.forEach((v,i)=>emit(v+(mode==='add'?'+':'-')+b[i]));
+      if(mode==='cross')for(let i=0;i<3;i++){
+        const j=(i+1)%3,k=(i+2)%3;
+        emit(a[j]+'*'+b[k]+'-'+a[k]+'*'+b[j]);
+      }
+    }
+  }
+  if(extra)return extra.finish();
+  return [header.replace(/\bN\b/g,String(capacity)),...statements,footer,''].join('\n');
+}
+if(typeof module!=='undefined')module.exports.numericProgram=numericProgram;
+
+
+// Immutable temporaries also fit expression-oriented languages.
+function expressionEmitter(lang){
+  const formats={
+    fsharp:['','let # = @','printfn "%.15g" @'],
+    vba:['Sub Main()','Dim # As Double\n# = @','Debug.Print @','End Sub'],
+    elixir:['','# = @','IO.puts(@)'],
+    lua:['','# = @','print(@)'],
+    cobol:['>>SOURCE FORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. CALC.\nDATA DIVISION.\nWORKING-STORAGE SECTION.','COMPUTE # = @.','DISPLAY @.','STOP RUN.'],
+    bash:["#!/usr/bin/env bash\nawk 'BEGIN {",'# = @','printf "%.15g\\n", @',"}'"],
+    awk:['BEGIN {','# = @','printf "%.15g\\n", @','}'],
+    bc:['scale=25','# = @','@'],
+    fish:['','set # (math -s 15 "@")','echo @'],
+    scheme:['','(define # @)','(display @) (newline)'],
+    racket:['#lang racket','(define # @)','(displayln @)'],
+    ocaml:['','let # = @;;','Printf.printf "%.15g\\n" @;;'],
+    forth:['','fvariable #\n@ # f!','@ f. cr','bye'],
+    tcl:['','set # [expr {@}]','puts @'],
+    raku:['','my $# = @;','say @;'],
+    gleam:['import gleam/float\nimport gleam/io\npub fn main() {','  let # = @','  io.println(float.to_string(@))','}'],
+    nim:['','let # = @','echo @'],
+    crystal:['','# = @','puts @'],
+    julia:['','# = @','println(@)'],
+    scala:['object Main extends App {','val # = @','println(@)','}']
+  };
+  const spec=formats[lang];
+  if(!spec)return null;
+  const [header,assign,print,footer='']=spec,lines=[],decl=[];
+  const ref=id=>['fish','tcl','raku'].includes(lang)?'$'+id:lang==='forth'?id+' f@':id;
+  let count=0;
+  function bind(value){
+    const id='t'+(++count);
+    if(lang==='cobol')decl.push('01 '+id+' USAGE COMP-2.');
+    lines.push(assign.replaceAll('#',id).replace('@',()=>value));
+    return ref(id);
+  }
+  function binary(x,op,y){
+    if(['racket','scheme'].includes(lang))return '('+op+' '+x+' '+y+')';
+    if(lang==='forth')return x+' '+y+' f'+op;
+    return x+' '+op+(['gleam','ocaml'].includes(lang)?'.':'')+' '+y;
+  }
+  const lit=n=>n+(lang==='forth'?'e0':'.0');
+  function emit(expr){
+    const stack=[];
+    rationalValue(expr,(op,n,d)=>{
+      if(op==='number'){
+        if(String(n).length>100||String(d).length>100)throw Error('数値は100桁以内です。');
+        stack.push(()=>bind(binary(lit(n),'/',lit(d))));
+      }else if(op==='abs'||op==='neg'){
+        const child=stack.pop();
+        stack.push(()=>{
+          const x=child();
+          if(op==='neg')return bind(binary(lit(0),'-',x));
+          if(lang==='bc'){
+            const y=bind(x);
+            lines.push('if ('+y+' < 0) '+y+' = -'+y);
+            return y;
+          }
+          const select='('+x+' < 0 ? -'+x+' : '+x+')';
+          return bind(({fsharp:'abs '+x,cobol:'FUNCTION ABS('+x+')',lua:'math.abs('+x+')',
+            bash:select,awk:select,scheme:'(abs '+x+')',racket:'(abs '+x+')',ocaml:'abs_float '+x,
+            forth:x+' fabs',raku:x+'.abs',gleam:'float.absolute_value('+x+')',crystal:x+'.abs',
+            scala:'math.abs('+x+')'})[lang]||'abs('+x+')');
+        });
+      }else{
+        const right=stack.pop(),left=stack.pop();
+        stack.push(()=>{
+          if(op!=='**')return bind(binary(left(),op,right()));
+          let value=bind(lit(1));
+          if(!n)return value;
+          const base=left();
+          for(let i=0;i<Math.abs(Number(n));i++)value=bind(binary(value,n<0n?'/':'*',base));
+          return value;
+        });
+      }
+    });
+    const result=stack.pop()();
+    lines.push(print.replace('@',()=>result));
+  }
+  return {emit,finish:()=>[header,...decl,...(lang==='cobol'?['PROCEDURE DIVISION.']:[]),...lines,footer,''].join('\n')};
+}

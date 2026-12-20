@@ -3,7 +3,7 @@ const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const cwd=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pl2pl-formula-'));
+
 const cases=[
   ['formula','(1.5 + 1/3) × 2^2','',[22/3]],
   ['formula','abs(-3/4) ÷ .5','',[1.5]],
@@ -16,6 +16,9 @@ const cases=[
   ['add','1,2,3','4,5,6',[5,7,9]],['subtract','1,2,3','4,5,6',[-3,-3,-3]],
   ['dot','1,2,3','4,5,6',[32]],['cross','1,2,3','4,5,6',[-3,6,-3]]
 ];
+module.exports=cases;
+if(require.main===module){
+const cwd=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'pl2pl-formula-'));
 try{
   for(const [mode,a,b,want] of cases){
     fs.writeFileSync(path.join(cwd,'calc.f90'),fortranMath(mode,a,b));
@@ -28,4 +31,5 @@ try{
 }finally{
   for(const file of ['calc.f90','calc'])fs.rmSync(path.join(cwd,file),{force:true});
   fs.rmdirSync(cwd);
+}
 }

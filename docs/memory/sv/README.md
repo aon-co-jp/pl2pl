@@ -13,7 +13,7 @@
 
 Minnesbehovet beräknas på nytt när du ändrar urvalet. Om en fil inte kan konverteras väljer du ”このファイルを外す” för att utesluta den. Kontrollera resten och försök igen. Läge D stöder bara addition och subtraktion av heltal.
 
-Ange formeln, välj språk och klicka på ”計算する”. Koden visar täljaren och sedan nämnaren i det redan beräknade bråket. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Klicka på ”数式を計算”, välj språk och klicka på ”計算する” och sedan ”コードを保存”. `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Användarhandbok för webbläsaren | pl2pl |
 | --- | --- | --- |
