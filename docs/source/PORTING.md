@@ -6486,3 +6486,15 @@ pl2pl-portable ejs vue heading.ejs
 ```
 
 [Rendering / 描画試験](docs/RENDER.md) · [AI interoperability / AI連携](docs/AI-BRIDGE.md)
+
+
+## VPS · site-check
+
+Install `ops/site.json` in `/opt/site-check/pl2pl/` and RPoem’s `ops/check.py` in `/opt/site-check/RPoem/`. Install both RPoem unit templates in `/etc/systemd/system/` and reload systemd. / 設定と共通スクリプトを上記に配置し、RPoemのサービスとタイマーを登録してsystemdを再読み込みします。
+
+`systemctl enable --now site-check@pl2pl.timer`
+
+```sh
+python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
+journalctl -u site-check@pl2pl.service -n 12
+```
