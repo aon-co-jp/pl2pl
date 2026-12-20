@@ -1,0 +1,30 @@
+ja|日本語|通販サイト|ウェブサイト|スマホアプリ|ブログ|ポートフォリオ|予約管理|教育|ゲーム|業務システム|開発ツール|カレンダー|チャット
+en|English|E-commerce|Website|Mobile app|Blog|Portfolio|Booking|Education|Games|Business software|Developer tools|Calendar|Chat
+zh-CN|简体中文|电子商务|网站|移动应用|博客|作品集|预约管理|教育|游戏|企业软件|开发工具|日历|聊天
+zh-TW|繁體中文|電子商務|網站|行動應用程式|部落格|作品集|預約管理|教育|遊戲|企業軟體|開發工具|行事曆|聊天
+ko|한국어|온라인 쇼핑몰|웹사이트|모바일 앱|블로그|포트폴리오|예약 관리|교육|게임|업무 시스템|개발 도구|달력|채팅
+de|Deutsch|Onlinehandel|Website|Mobile App|Blog|Portfolio|Buchungen|Bildung|Spiele|Unternehmenssoftware|Entwicklertools|Kalender|Chat
+fr|Français|Commerce en ligne|Site web|Application mobile|Blog|Portfolio|Réservations|Éducation|Jeux|Logiciels de gestion|Outils de développement|Calendrier|Discussion
+es|Español|Comercio electrónico|Sitio web|Aplicación móvil|Blog|Portafolio|Reservas|Educación|Juegos|Software empresarial|Herramientas de desarrollo|Calendario|Chat
+it|Italiano|Commercio elettronico|Sito web|App mobile|Blog|Portfolio|Prenotazioni|Istruzione|Giochi|Software aziendale|Strumenti di sviluppo|Calendario|Chat
+pt|Português|Comércio eletrónico|Site|Aplicação móvel|Blog|Portefólio|Reservas|Educação|Jogos|Software empresarial|Ferramentas de desenvolvimento|Calendário|Conversa
+ru|Русский|Интернет-магазин|Веб-сайт|Мобильное приложение|Блог|Портфолио|Бронирование|Образование|Игры|Бизнес-программы|Инструменты разработки|Календарь|Чат
+uk|Українська|Інтернет-магазин|Вебсайт|Мобільний застосунок|Блог|Портфоліо|Бронювання|Освіта|Ігри|Бізнес-програми|Інструменти розробки|Календар|Чат
+pl|Polski|Sklep internetowy|Strona internetowa|Aplikacja mobilna|Blog|Portfolio|Rezerwacje|Edukacja|Gry|Oprogramowanie biznesowe|Narzędzia programistyczne|Kalendarz|Czat
+nl|Nederlands|Webwinkel|Website|Mobiele app|Blog|Portfolio|Reserveringen|Onderwijs|Spellen|Bedrijfssoftware|Ontwikkeltools|Kalender|Chat
+sv|Svenska|E-handel|Webbplats|Mobilapp|Blogg|Portfolio|Bokningar|Utbildning|Spel|Företagsprogram|Utvecklingsverktyg|Kalender|Chatt
+tr|Türkçe|E-ticaret|Web sitesi|Mobil uygulama|Blog|Portföy|Rezervasyon|Eğitim|Oyunlar|İş yazılımları|Geliştirici araçları|Takvim|Sohbet
+ar|العربية|التجارة الإلكترونية|موقع ويب|تطبيق جوال|مدونة|معرض الأعمال|الحجوزات|التعليم|الألعاب|برامج الأعمال|أدوات التطوير|التقويم|الدردشة
+fa|فارسی|فروشگاه اینترنتی|وب‌سایت|برنامه موبایل|وبلاگ|نمونه‌کارها|رزرو|آموزش|بازی‌ها|نرم‌افزارهای کسب‌وکار|ابزارهای توسعه|تقویم|گفتگو
+he|עברית|מסחר אלקטרוני|אתר אינטרנט|יישומון לנייד|בלוג|תיק עבודות|הזמנות|חינוך|משחקים|תוכנה עסקית|כלי פיתוח|לוח שנה|צ׳אט
+hi|हिन्दी|ऑनलाइन स्टोर|वेबसाइट|मोबाइल ऐप|ब्लॉग|पोर्टफोलियो|बुकिंग|शिक्षा|खेल|व्यावसायिक सॉफ़्टवेयर|विकास उपकरण|कैलेंडर|चैट
+bn|বাংলা|অনলাইন দোকান|ওয়েবসাইট|মোবাইল অ্যাপ|ব্লগ|পোর্টফোলিও|বুকিং|শিক্ষা|খেলা|ব্যবসায়িক সফটওয়্যার|ডেভেলপমেন্ট টুল|ক্যালেন্ডার|চ্যাট
+id|Bahasa Indonesia|Toko daring|Situs web|Aplikasi seluler|Blog|Portofolio|Pemesanan|Pendidikan|Permainan|Perangkat lunak bisnis|Alat pengembangan|Kalender|Obrolan
+vi|Tiếng Việt|Thương mại điện tử|Trang web|Ứng dụng di động|Blog|Hồ sơ năng lực|Đặt chỗ|Giáo dục|Trò chơi|Phần mềm doanh nghiệp|Công cụ phát triển|Lịch|Trò chuyện
+th|ไทย|ร้านค้าออนไลน์|เว็บไซต์|แอปมือถือ|บล็อก|แฟ้มผลงาน|การจอง|การศึกษา|เกม|ซอฟต์แวร์ธุรกิจ|เครื่องมือพัฒนา|ปฏิทิน|แชต
+ms|Bahasa Melayu|Kedai dalam talian|Laman web|Aplikasi mudah alih|Blog|Portfolio|Tempahan|Pendidikan|Permainan|Perisian perniagaan|Alat pembangunan|Kalendar|Sembang
+fil|Filipino|Online na tindahan|Website|Mobile app|Blog|Portfolio|Pagpapareserba|Edukasyon|Mga laro|Software para sa negosyo|Mga tool sa pagbuo|Kalendaryo|Chat
+ur|اردو|آن لائن دکان|ویب سائٹ|موبائل ایپ|بلاگ|پورٹ فولیو|بکنگ|تعلیم|کھیل|کاروباری سافٹ ویئر|ترقیاتی اوزار|تقویم|چیٹ
+el|Ελληνικά|Ηλεκτρονικό εμπόριο|Ιστότοπος|Εφαρμογή κινητού|Ιστολόγιο|Χαρτοφυλάκιο|Κρατήσεις|Εκπαίδευση|Παιχνίδια|Επιχειρηματικό λογισμικό|Εργαλεία ανάπτυξης|Ημερολόγιο|Συνομιλία
+cs|Čeština|Internetový obchod|Webová stránka|Mobilní aplikace|Blog|Portfolio|Rezervace|Vzdělávání|Hry|Firemní software|Vývojářské nástroje|Kalendář|Chat
+da|Dansk|Webshop|Websted|Mobilapp|Blog|Portefølje|Reservationer|Uddannelse|Spil|Virksomhedssoftware|Udviklingsværktøjer|Kalender|Chat

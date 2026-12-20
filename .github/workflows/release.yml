@@ -30,7 +30,6 @@ jobs:
         run: bash tests/ci.sh
 
   windows:
-    needs: test
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
@@ -59,6 +58,9 @@ jobs:
       - name: 取り込んだ変換器(cobol_to・java_to)をビルド
         shell: bash
         run: bash installer/build-converters.sh ${{ matrix.target }}
+      - name: Build and check GitHub Downloads
+        shell: pwsh
+        run: ./installer/build-downloads.ps1
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -72,6 +74,8 @@ jobs:
           $d = "$env:RUNNER_TEMP\jt"
           Start-Process dist\installer.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/DIR=$d" -Wait
           if (-not (Test-Path "$d\java_to.exe") -or -not (Test-Path "$d\cobol_to.exe")) { throw "bundled converters missing" }
+          & "$d\pl2pl.exe" test --out "$env:RUNNER_TEMP\test-results"
+          if ($LASTEXITCODE) { throw "TEST failed" }
           & "$d\pl2pl.exe" omp tests\samples\hpc --out "$env:RUNNER_TEMP\out"
           if (-not (Select-String -Path "$env:RUNNER_TEMP\out\vec.c" -Pattern "omp parallel for" -Quiet)) { throw "conversion failed" }
           Start-Process "$d\unins000.exe" -ArgumentList "/VERYSILENT" -Wait
@@ -84,7 +88,6 @@ jobs:
         with: { name: "win-${{ matrix.arch }}", path: "dist/${{ matrix.arch == 'arm64' && 'windows-arm64.zip' || 'installer.exe' }}" }
 
   linux:
-    needs: test
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
@@ -121,6 +124,7 @@ jobs:
       - name: Smoke test (install, run, remove)
         run: |
           sudo dpkg -i dist/*.deb
+          pl2pl test --out "$RUNNER_TEMP/test-results"
           pl2pl omp tests/samples/hpc --out "$RUNNER_TEMP/out"
           grep -q "omp parallel for" "$RUNNER_TEMP/out/vec.c"
           # 同梱の java_to で変換できること(PATH には java_to を置いていない)
@@ -134,7 +138,6 @@ jobs:
         with: { name: "linux-${{ matrix.arch }}", path: "dist/*" }
 
   macos:
-    needs: test
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
@@ -169,6 +172,7 @@ jobs:
       - name: Smoke test (install, run)
         run: |
           sudo installer -pkg dist/*.pkg -target /
+          /usr/local/bin/pl2pl test --out "$RUNNER_TEMP/test-results"
           /usr/local/bin/pl2pl omp tests/samples/hpc --out "$RUNNER_TEMP/out"
           grep -q "omp parallel for" "$RUNNER_TEMP/out/vec.c"
           test -x /usr/local/lib/pl2pl/java_to
@@ -179,7 +183,7 @@ jobs:
         with: { name: "macos-${{ matrix.arch }}", path: dist/*.pkg }
 
   publish:
-    needs: [windows, linux, macos]
+    needs: [test, windows, linux, macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -193,4 +197,4 @@ jobs:
             { echo "$GITHUB_REF_NAME"; sha256sum pl2pl-{windows-{x64,arm64}.exe,linux-{amd64,arm64},macos-{x64,arm64}}; } > pl2pl-update.txt
           fi
           sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "Installers per OS. SHA-256: SHA256SUMS.txt" *
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --notes "Windows: installer.exe (x64) or windows-arm64.zip. Linux: .deb or .tar.gz. macOS: unsigned .pkg for Apple Silicon or Intel. Run pl2pl test for offline checks. SHA-256: SHA256SUMS.txt" *
