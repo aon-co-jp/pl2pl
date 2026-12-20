@@ -7187,3 +7187,9 @@ Starting with the next stable release, the official CLI in a writable directory 
 - Run `pl2pl self-update` to check immediately.
 - Set `PL2PL_AUTO_UPDATE=0` to disable automatic checks.
 - Development builds, CI, `/usr` and `/opt` are excluded from automatic updates. Use the installer for bundled converters. Reload the page to update the browser version.
+
+## G / H · Spring Boot / TERASOLUNA
+
+Choose G for arithmetic templates (32 formats) or H for a plain text element (16 formats). Select source and target, try the example, convert and download the ZIP. For Spring Boot or TERASOLUNA, integrate the controller and view in an existing application. Only 20 of 5,397 sampled files round-tripped as complete display templates. Full applications require manual migration.
+
+[scripts/github-check.cjs](scripts/github-check.cjs) · [22 repositories](scripts/github-samples.json)

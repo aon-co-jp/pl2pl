@@ -70,7 +70,7 @@ assert(api.estimate_mib(1048576,1048576,1,50000)>api.estimate_mib(10,10,1,1));
 module.exports.memExamples=memExamples;
 
 const profiles=require('./profiles.js')();
-const convertPortable=(a,b,src,reject=false)=>{
+const convertPortable=(a,b,src,reject=false,allFiles=false)=>{
  const data=Buffer.from(['sample',a,b,'txt',src].join('\n'));
  const ptr=api.reserve_source(data.length);
  new Uint8Array(api.memory.buffer,ptr,data.length).set(data);
@@ -78,7 +78,7 @@ const convertPortable=(a,b,src,reject=false)=>{
  const [files,notes]=JSON.parse(Buffer.from(api.memory.buffer,api.result_ptr(),size).toString());
  if(reject){assert.equal(files.length,0,src);assert(notes.length);return}
  assert(files.length,a+' → '+b+': '+notes.join(' '));
- return files[0][1];
+ return allFiles?files:files[0][1];
 };
 for(const [key,p] of Object.entries(profiles)){
  const ids=Object.keys(p.formats);
@@ -89,7 +89,7 @@ for(const [key,p] of Object.entries(profiles)){
    assert.equal(convertPortable(a,b,templates[a]),templates[b],a+' → '+b);
    count++;
  }
- assert.equal(count,{memory:156,calc:1190,heading:42,title:870}[key]);
+ assert.equal(count,{memory:156,calc:1190,heading:42,title:870,bridge:992,page:240}[key]);
  console.log(key,count,'directed conversions passed');
 }
 
@@ -148,3 +148,45 @@ for(const [mode,a,b,want] of calculationCases){
  assert.equal(native.length,36);
 }
 console.log('36 emitters, 14 JavaScript calculations passed');
+
+module.exports.convertPortable=convertPortable;
+for(const expr of ['1/0','1;alert(1)','2**3','x + 1','()','1 // 2','1<!--2','1--3'])convertPortable('expr','expr-html5',expr,true);
+convertPortable('expr-python','expr-java','print(1)\nprint(2)',true);
+
+for(const prefix of ['page','expr']){
+  const seed=prefix==='page'?'page-html':'expr';
+  const src=prefix==='page'?'<p>Tokyo 2026</p>':'(1.5 + 1/3) * 2';
+  for(const id of ['servlet','javax-servlet','spring','struts1','struts2']){
+    const target=prefix+'-'+id;
+    const files=convertPortable(seed,target,src,false,true);
+    assert.match(files[0][0],/^sample\/Result(Servlet|Controller|Action)\.java$/);
+    assert.equal(files[1][0],'sample/WEB-INF/result.jsp');
+    assert(files[1][1].includes(prefix==='page'?'<p>':'<output>'));
+    assert.equal(files.length,id==='struts2'?3:2);
+    for(const rust of ['rfarea','rporea','reaxt']){
+      const view=convertPortable(target,prefix+'-'+rust,files[0][1]);
+      assert.equal(convertPortable(prefix+'-'+rust,target,view),files[0][1]);
+    }
+  }
+}
+for(const input of ['<h1>A</h1><h1>B</h1>','<p onclick="bad()">X</p>','<h1>$'+'{name}</h1>']){
+  convertPortable('page-jsp','page-rfarea',input,true);
+}
+console.log('Java MVC bundles and Rust view round trips passed');
+module.exports.javaBundle=(a,b,s)=>convertPortable(a,b,s,false,true);
+
+for(const mode of ['expr','page']){
+ for(const id of ['spring-boot','terasoluna']){
+   const prefix=mode+'-';
+   const files=module.exports.javaBundle(mode==='expr'?'expr':'page-html',prefix+id,mode==='expr'?'(1.5 + 1/3) * 2':'<h1>Tokyo 2026</h1>');
+   assert.equal(files.length,2);
+   assert.equal(files[0][0],'sample/src/main/java/example/web/ResultController.java');
+   assert.equal(files[1][0],id==='spring-boot'?'sample/src/main/resources/templates/result.html':'sample/src/main/webapp/WEB-INF/views/result/show.jsp');
+   assert(files[1][1].includes(id==='spring-boot'?'th:text="$'+'{result}"':'$'+'{requestScope.result}'));
+   for(const k of ['rfarea','rporea']){
+     const view=convertPortable(prefix+id,prefix+k,files[0][1]);
+     assert.equal(convertPortable(prefix+k,prefix+id,view),files[0][1]);
+   }
+ }
+}
+console.log('Spring Boot and TERASOLUNA bundles passed');
