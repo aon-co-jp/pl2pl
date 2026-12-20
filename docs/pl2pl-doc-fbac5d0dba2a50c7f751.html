@@ -21,11 +21,11 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <strong><a href="pl2pl-doc-9006193a83bc27a31683.html">23言語の相互変換ガイド</a></strong> · <a href="pl2pl-doc-d7a194b3a59478920278.html">README</a> · <a href="pl2pl-doc-81343aef09a58159a7c2.html">PORTING</a> · <a href="pl2pl-doc-d81c9531277b479eca8c.html">AGENTS</a> · <a href="pl2pl-doc-929f3fb3ba75e206857c.html">POLICY</a></p>
 <p>最近更新されたガイド · <a href="pl2pl-doc-9006193a83bc27a31683.html">全92件を更新順で見る</a></p>
 <ul>
-<li>2026-12-19 · <a href="pl2pl-doc-d7a194b3a59478920278.html">日本語 / README</a></li>
-<li>2026-12-19 · <a href="pl2pl-doc-81343aef09a58159a7c2.html">日本語 / PORTING</a></li>
-<li>2026-12-19 · <a href="pl2pl-doc-d81c9531277b479eca8c.html">日本語 / AGENTS</a></li>
-<li>2026-12-19 · <a href="pl2pl-doc-929f3fb3ba75e206857c.html">日本語 / POLICY</a></li>
-<li>2026-12-19 · <a href="pl2pl-doc-63f948c6801d7864cb35.html">English / README</a>
+<li>2026-12-20 · <a href="pl2pl-doc-d7a194b3a59478920278.html">日本語 / README</a></li>
+<li>2026-12-20 · <a href="pl2pl-doc-63f948c6801d7864cb35.html">English / README</a></li>
+<li>2026-12-20 · <a href="pl2pl-doc-e8e1cb7c01d862ea7d46.html">العربية / README</a></li>
+<li>2026-12-20 · <a href="pl2pl-doc-ce68f9c4ea6962c996e7.html">فارسی / README</a></li>
+<li>2026-12-20 · <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">Українська / README</a>
 &lt;!-- memory-guides:end --&gt;</li>
 </ul>
 <p><strong>操作説明書（23言語）</strong></p>
@@ -7064,4 +7064,7 @@ bash tests/fortran-memory.sh ../RMojo-Memory
 </tbody>
 </table>
 <p>2,258 通りは、同一形式を除き往路・復路を別々に数えています。個別変換のメモリ10経路を含みます。自動試験では各方向のサンプル出力を照合しています。アプリ全体の移植やすべての実行環境での動作は保証しません。</p>
+<p>対象一覧でチェックを変更すると必要メモリを再計算します。複数件のうち1件で失敗した場合は「このファイルを外す」を押し、残りを確認して再度変換してください。D の演算は整数の加減算のみです。小数・分数・乗除算は未対応です。</p>
+<p>ZIP 操作欄の下にある数式パネルを開き、<code>(1.5 + 1/3) × 2^2</code> を入力し、言語を選んで <strong>計算する</strong> を押します。ブラウザーが端末内で分数のまま計算します。生成プログラムは計算済みの分子 <code>22</code> と分母 <code>3</code> を別々の行に、整数の場合は結果を1行で表示します。<code>abs(-3/4)</code>、括弧、−32～32 の整数乗が使えます。約分後の分子・分母は各9桁以内です。ソースファイル内の数式解析には対応していません。</p>
+<p>微分・積分とベクトルのパネルでは結果を画面で確認できます。係数は定数項から昇順に、ゼロを含めて最大16項まで入力します。<code>1,2,3</code> は多項式 <code>1 + 2x + 3x²</code> を表します。導関数は <code>6*x+2</code>、原始関数は <code>x^3+x^2+x + C</code>、区間 <code>0,1</code> の定積分は <code>3</code> です。ベクトルの加減算・内積・外積では成分を入力します。<code>1,2,3</code> と <code>4,5,6</code> の内積は <code>32</code>、3次元の外積は <code>[-3, 6, -3]</code> です。このパネルにはコード生成機能はありません。</p>
 </main></body></html>
