@@ -3,12 +3,16 @@
 
 Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
 
-- 2026-12-19 · [日本語 / README](docs/memory/ja/README.md)
-- 2026-12-19 · [日本語 / PORTING](docs/memory/ja/PORTING.md)
-- 2026-12-19 · [日本語 / AGENTS](docs/memory/ja/AGENTS.md)
-- 2026-12-19 · [日本語 / POLICY](docs/memory/ja/POLICY.md)
-- 2026-12-19 · [English / README](docs/memory/en/README.md)
+- 2026-12-20 · [日本語 / README](docs/memory/ja/README.md)
+- 2026-12-20 · [English / README](docs/memory/en/README.md)
+- 2026-12-20 · [العربية / README](docs/memory/ar/README.md)
+- 2026-12-20 · [فارسی / README](docs/memory/fa/README.md)
+- 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
+
+**User manuals in 23 languages**
+
+[日本語](docs/memory/ja/README.md) · [English](docs/memory/en/README.md) · [العربية](docs/memory/ar/README.md) · [فارسی](docs/memory/fa/README.md) · [Українська](docs/memory/uk/README.md) · [Español](docs/memory/es/README.md) · [Français](docs/memory/fr/README.md) · [Deutsch](docs/memory/de/README.md) · [Português](docs/memory/pt/README.md) · [Italiano](docs/memory/it/README.md) · [简体中文](docs/memory/zh-CN/README.md) · [繁體中文](docs/memory/zh-TW/README.md) · [한국어](docs/memory/ko/README.md) · [Русский](docs/memory/ru/README.md) · [हिन्दी](docs/memory/hi/README.md) · [Bahasa Indonesia](docs/memory/id/README.md) · [Tiếng Việt](docs/memory/vi/README.md) · [ไทย](docs/memory/th/README.md) · [Türkçe](docs/memory/tr/README.md) · [Polski](docs/memory/pl/README.md) · [Nederlands](docs/memory/nl/README.md) · [বাংলা](docs/memory/bn/README.md) · [Svenska](docs/memory/sv/README.md)
 
 [User guide, development and security](https://easy-web.tokyo/pl2pl/docs/pl2pl-catalog.html)
 
@@ -7123,5 +7127,34 @@ bash tests/fortran-memory.sh ../RMojo-Memory
 The full CLI and browser read the selected source files in sequence and count newlines with open-cpu. The estimate combines a runtime allowance, total bytes, workspace for the largest file, line count and file count. This heuristic does not guarantee a particular peak or predict the runtime memory of the generated program.
 
 The full CLI checks available OS memory and warns in English and Japanese on stderr at 80% or more of available RAM. Browsers cannot measure available system RAM directly. Enter the available amount in MiB to use the same threshold and confirm whether to continue. Without an entry, the browser cautions at half of approximate device memory, or at 256 MiB when capacity is also unknown. Inputs over the browser limits receive a size-only estimate and cannot be converted.
+
+### Mixed folders and restricted syntax
+
+Choose 混在フォルダーを一括変換 to detect source formats by extension. Matching files retain their relative paths in the ZIP under separate command directories. For example, main.c and main.py become `c2rust/main.rs` and `py2rust/main.rs`. Unmatched files and dependencies are omitted. Duplicate output paths within one command stop conversion.
+
+| Target | Sources |
+| --- | --- |
+| Rust | C, Python, BASIC, Fortran, Go, C#, F#, Visual C++, JavaScript |
+| Python | C, Rust, VBA |
+| Go | C, Rust |
+| C | Fortran, C++, Rust |
+| Fortran | C, Rust |
+
+For restricted syntax, choose a category, source and target. Click 入力例を使う to replace the selected files with a sample.
+
+| Category | Formats | Directions | Scope |
+| --- | ---: | ---: | --- |
+| Memory operations | 13 | 156 | Buffers a and b. Use generated wrappers for foreign bindings |
+| Integer calculation | 35 | 1,190 | Initialize x, add, subtract and print |
+| Static headings | 7 | 42 | One static h1 |
+| Bound headings | 30 | 870 | Exact templates that display title |
+
+The 2,258 directions count forward and reverse separately, exclude identity conversions and include the ten individual memory routes. Automated tests compare sample output for each direction. They do not verify whole applications or execution in every runtime.
+
+Change the checked files to update the memory estimate. If one file fails in a batch, select “このファイルを外す” to exclude it, review the remaining files and retry. Mode D supports integer addition and subtraction only. Decimals, fractions, multiplication and division are unsupported.
+
+Open the formula panel below the ZIP controls, enter `(1.5 + 1/3) × 2^2`, choose a language and click **計算する**. The browser evaluates the expression locally as an exact fraction. The generated program prints the precomputed numerator `22` and denominator `3` on separate lines, or one line for integers. Use `abs(-3/4)`, parentheses and integer powers from −32 to 32. Each reduced component must fit in nine digits. This feature does not parse expressions in source files.
+
+Open the calculus and vector panel for on-screen results. Enter up to 16 coefficients in ascending order, including zeros. For `1,2,3` the polynomial is `1 + 2x + 3x²`. Its derivative is `6*x+2`, its antiderivative is `x^3+x^2+x + C`, and its integral over `0,1` is `3`. For vector addition, subtraction, dot or cross products, enter components instead. With `1,2,3` and `4,5,6` the dot product is `32` and the 3D cross product is `[-3, 6, -3]`. This panel does not generate code.
 
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
