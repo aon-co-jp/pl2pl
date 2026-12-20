@@ -13,7 +13,7 @@
 
 Zmiana zaznaczenia powoduje ponowne oszacowanie zapotrzebowania na pamięć. Jeśli konwersja jednego z plików się nie powiedzie, pomiń go przyciskiem „このファイルを外す”, sprawdź pozostałe i spróbuj ponownie. Tryb D obsługuje tylko dodawanie i odejmowanie liczb całkowitych.
 
-Wpisz wzór, wybierz język i kliknij „計算する”. Kod wyświetli licznik, a następnie mianownik obliczonego wcześniej ułamka. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Kliknij „数式を計算”, wybierz język, a następnie kliknij „計算する” i „コードを保存”. `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Instrukcja obsługi w przeglądarce | pl2pl |
 | --- | --- | --- |

@@ -136,3 +136,15 @@ for(const [mode,a,b,expected] of [
 ])assert.equal(advancedMath(mode,a,b),expected);
 for(const args of [['cross','1,2','2,3'],['dot','1','2,3'],['integral','1','0'],['diff','1,,2'],['diff','1/0'],['diff','1,'.repeat(16)+'1']])assert.throws(()=>advancedMath(...args));
 console.log('19 polynomial and vector checks passed');
+
+const calculationCases=require('./fortran-test.cjs');
+const vm=require('node:vm');
+for(const [mode,a,b,want] of calculationCases){
+ const values=[];
+ vm.runInNewContext(formula.numericProgram('javascript',mode,a,b),{console:{log:x=>values.push(x)}},{timeout:1000});
+ assert.equal(values.length,want.length);
+ want.forEach((v,i)=>assert(Math.abs(values[i]-v)<1e-12));
+ const native=[...languages,'fortran'].filter(lang=>formula.numericProgram(lang,mode,a,b));
+ assert.equal(native.length,36);
+}
+console.log('36 emitters, 14 JavaScript calculations passed');

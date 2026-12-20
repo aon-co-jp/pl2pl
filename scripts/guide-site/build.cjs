@@ -179,6 +179,12 @@ section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{fon
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
 table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
 `;
 const out = new Map();
@@ -258,7 +264,8 @@ for(const p of new Set([...updated.keys(),...tracked])){
  const text=files.get(p),cat=classify(p,text);
  const name=esc(p);
  const url=pages.get(p);
- groups[cat].push('<li><small>'+(updated.get(p)||'')+'</small> <a href="'+url+'">'+name+'</a></li>');
+ const heading=esc((text.match(/^#\s+(.+)$/m)?.[1]||p).slice(0,120));
+ groups[cat].push('<li><a href="'+url+'"><bdi>'+heading+'</bdi><small dir="ltr">'+(updated.get(p)||'')+' · '+name+'</small></a></li>');
  out.set('docs/'+url,'<!doctype html><html lang="'+(p.match(/(?:memory|i18n)\/([a-zA-Z-]+)\//)?.[1]||(/\.ja(pan)?\.md$/.test(p)?'ja':'en'))+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+current+' · '+name+'</title><style>'+css+'table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="'+catalog+'#'+cat+'">'+categories[cat]+'</a><a href="'+sourceBase+encodePath(p)+'">GitHub</a></nav><main dir="auto">'+render(text,p)+'</main></body></html>');
  if(!p.includes('/')||/^docs\/(INTEROP-STACKS|C2RUST-PORTING)(\.ja)?\.md$/.test(p)){
    const key=(current==='pl2pl'?'':current+'-')+path.basename(p);
@@ -266,8 +273,9 @@ for(const p of new Set([...updated.keys(),...tracked])){
  }
 }
 const nav=Object.entries(categories).map(([key,name])=>'<a href="#'+key+'">'+name+' ('+groups[key].length+')</a>').join(' ');
-const sections=Object.entries(categories).map(([key,name])=>'<section id="'+key+'"><h2>'+name+'</h2><ul>'+groups[key].join('\n')+'</ul></section>').join('\n');
-out.set('docs/'+catalog,'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+current+' · 文書 / Docs</title><style>'+css+'</style><body><a href="../">pl2pl</a><h1>'+current+' · 文書 / Docs</h1><nav>'+projectNav+'</nav><p>'+revision.slice(0,12)+' · '+tracked.length+' documents</p><nav>'+nav+'</nav><details><summary>pl2pl · 23 languages / 23言語</summary><div class="langs">'+languages(guides.includes(current)?current:"pl2pl",null)+'</div></details>'+sections+'</body></html>');
+const sections=Object.entries(categories).map(([key,name])=>'<section id="'+key+'"><h2>'+name+'</h2><ul class="doclist">'+groups[key].join('\n')+'</ul></section>').join('\n');
+const directions="<aside class=\"walk\"><div><svg viewBox=\"0 0 200 100\" role=\"img\" aria-label=\"マウスの左側の青いボタンを1回押す\">\n<g stroke=\"#173959\" stroke-width=\"3\" fill=\"#f8fbff\"><rect x=\"68\" y=\"9\" width=\"64\" height=\"84\" rx=\"31\"/><path fill=\"#1686e2\" d=\"M100 9Q68 9 68 42V46H100Z\"/><path d=\"M100 9V46M68 46H132\"/><rect x=\"95\" y=\"20\" width=\"10\" height=\"20\" rx=\"5\"/></g>\n<path stroke=\"#1686e2\" stroke-width=\"4\" stroke-linecap=\"round\" d=\"M44 12l11 9m-19 9 14 2M62 4l3 10\"/>\n<text x=\"144\" y=\"47\" font-size=\"23\" font-weight=\"bold\" fill=\"currentColor\">×1</text></svg><b>1　項目をクリック</b><br>「操作説明書」など、読みたい分類を選びます。</div><div><svg viewBox=\"0 0 200 100\" role=\"img\" aria-label=\"中央のホイールで一覧を上下に動かし、必要なファイルにチェックを付ける\">\n<g stroke=\"#183957\" stroke-width=\"3\" fill=\"#f8fbff\"><rect x=\"24\" y=\"10\" width=\"57\" height=\"81\" rx=\"28\"/><path d=\"M52 10V47M24 47H81\"/><rect x=\"46\" y=\"21\" width=\"12\" height=\"19\" rx=\"6\" fill=\"#ffb332\"/><rect x=\"119\" y=\"19\" width=\"61\" height=\"62\" rx=\"6\"/><path d=\"M145 37H169M145 61H169\"/></g>\n<path fill=\"none\" stroke=\"#1686e2\" stroke-width=\"4\" d=\"M99 20V80M91 30L99 20L107 30M91 70L99 80L107 70M126 36L131 41L139 30\"/><rect x=\"127\" y=\"55\" width=\"11\" height=\"11\" stroke=\"#56748c\" stroke-width=\"2\" fill=\"none\"/></svg><b>2　一覧をスクロール</b><br>ホイールを回し、日付と文書名を確認します。</div><div><svg viewBox=\"0 0 200 100\" role=\"img\" aria-label=\"リンクをクリック\"><rect x=\"16\" y=\"17\" width=\"158\" height=\"57\" rx=\"9\" fill=\"#e5f2ff\" stroke=\"#095ba7\" stroke-width=\"2\"/><path d=\"M34 37H145M34 52H96\" stroke=\"#095ba7\" stroke-width=\"5\"/><path d=\"M111 43L149 65L134 68L142 86L132 91L124 73L111 83Z\" fill=\"white\" stroke=\"#173959\" stroke-width=\"3\"/></svg><b>3　文書名をクリック</b><br>文書の上にある分類名を押すと一覧に戻れます。</div></aside>";
+out.set('docs/'+catalog,'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+current+' · 文書 / Docs</title><style>'+css+'</style><body><a href="../">pl2pl</a><h1>'+current+' · 文書 / Docs</h1><nav>'+projectNav+'</nav><p>'+revision.slice(0,12)+' · '+tracked.length+' documents</p><nav>'+nav+'</nav>'+directions+'<p><a href="ja.html#mouse-help">pl2pl の図解付き操作説明書 / Illustrated controls</a></p><details><summary>pl2pl · 23 languages / 23言語</summary><div class="langs">'+languages(guides.includes(current)?current:"pl2pl",null)+'</div></details>'+sections+'</body></html>');
 console.log(current,revision,tracked.length,'documents');
 
 

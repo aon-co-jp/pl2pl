@@ -41,6 +41,8 @@ mod omp;
 mod blade;
 mod middleware;
 mod php;
+#[cfg(feature = "tls")]
+mod startup;
 mod watch;
 mod advice;
 mod info;
@@ -122,6 +124,17 @@ mod preflight;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let cmd = a.get(1).map(String::as_str).unwrap_or("");
+    let manual = cmd == "self-update";
+    if !matches!(cmd, "--version" | "-V" | "--help" | "-h") {
+        #[cfg(feature = "tls")]
+        if let Err(e) = startup::startup(manual) {
+            eprintln!("Update skipped / 更新を見送りました: {e}");
+            if manual { std::process::exit(1); }
+        }
+        #[cfg(not(feature = "tls"))]
+        if manual { eprintln!("TLS required / TLS が必要です"); std::process::exit(1); }
+        if manual { return; }
+    }
     if matches!(cmd,"fields"|"portable") { if let Some(p)=a.get(4){preflight::check(Path::new(p),cmd);} }
     if cmd == "fields" {
         let result = match &a[2..] {
@@ -147,7 +160,7 @@ fn main() {
         return;
     }
     if cmd == "--version" || cmd == "-V" {
-        println!("pl2pl {}", env!("CARGO_PKG_VERSION"));
+        println!("pl2pl {}", option_env!("PL2PL_RELEASE_TAG").unwrap_or(env!("CARGO_PKG_VERSION")).trim_start_matches('v'));
         return;
     }
     if cmd == "net-run" {

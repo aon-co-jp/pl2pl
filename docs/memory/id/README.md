@@ -13,7 +13,7 @@
 
 Perkiraan kebutuhan memori diperbarui saat pilihan berkas berubah. Jika salah satu berkas gagal dikonversi, klik “このファイルを外す” untuk mengecualikannya, periksa berkas lain, lalu coba lagi. Mode D hanya mendukung penjumlahan dan pengurangan bilangan bulat.
 
-Masukkan rumus, pilih bahasa, lalu klik “計算する”. Kode menampilkan pembilang lalu penyebut pecahan yang sudah dihitung. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Klik “数式を計算”, pilih bahasa, lalu klik “計算する” dan “コードを保存”. `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Panduan penggunaan di peramban | pl2pl |
 | --- | --- | --- |

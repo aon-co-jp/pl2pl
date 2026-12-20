@@ -13,7 +13,7 @@
 
 Dosya seçimi değiştiğinde bellek gereksinimi yeniden hesaplanır. Dosyalardan biri dönüştürülemezse “このファイルを外す” ile o dosyayı seçimden çıkarın, kalanları kontrol edip yeniden deneyin. D modu yalnızca tam sayılarda toplama ve çıkarma işlemlerini destekler.
 
-Formülü girin, dili seçin ve “計算する” düğmesine basın. Kod, önceden hesaplanan kesrin önce payını sonra paydasını gösterir. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) “数式を計算” seçeneğine tıklayın, dili seçin ve sırasıyla “計算する” ve “コードを保存” düğmelerine tıklayın. `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Tarayıcı kullanım kılavuzu | pl2pl |
 | --- | --- | --- |

@@ -96,35 +96,41 @@
    return displayNames[id]||displayNames[k]||k[0].toUpperCase()+k.slice(1);
  }
  for(const [key,p] of Object.entries(profiles))kind.add(new Option(p.label,key));
+ for(const link of document.querySelectorAll('#mouse-help a')){
+   link.onclick=()=>{
+     const panel=el(link.hash.slice(1));
+     if(panel.tagName==='DETAILS')panel.open=true;
+   };
+ }
  const expression=el('expression'),language=el('math-lang'),save=el('math-save');
  for(const key of Object.keys(profiles.calc.formats))language.add(new Option(label(key),key));
  language.add(new Option('Fortran (.f90)','fortran'));
+ const advancedLang=el('advanced-lang');
+ for(const option of language.options)advancedLang.add(new Option(option.text,option.value));
+ advancedLang.value='fortran';
  language.value='rust';
- let revision=0;
+
  function resetMath(){
-   revision++;
+
    if(save.hasAttribute('href'))URL.revokeObjectURL(save.href);
    save.removeAttribute('href');
    save.hidden=true;
    el('math-result').textContent=el('math-code').textContent='';
  }
  expression.oninput=language.onchange=resetMath;
- el('evaluate').onclick=async()=>{
+ el('evaluate').onclick=()=>{
    resetMath();
-   const id=revision;
+
    try{
-     const {source,result}=formulaProgram(expression.value);
+     const {result}=formulaProgram(expression.value);
      const target=language.value,ext=target==='fortran'?'f90':profiles.calc.formats[target].split(',')[0];
-     scanner ||= WebAssembly.instantiate(wasmBytes()).then(r=>r.instance.exports);
-     const api=await scanner;
-     if(id!==revision)return;
-     const code=target==='fortran'?fortranMath('formula',expression.value):sampleCode(api,'python',target,ext,source);
+     const code=numericProgram(target,'formula',expression.value);
      el('math-result').textContent='結果　'+result;
      el('math-code').textContent=code;
      save.download='result.'+ext;
      save.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
      save.hidden=false;
-   }catch(e){if(id===revision)el('math-result').textContent=e.message}
+   }catch(e){el('math-result').textContent=e.message}
  };
  const operation=el('operation'),first=el('operand-a'),second=el('operand-b'),answer=el('advanced-result');
  let previous='',bounds='0,1',vector='4,5,6';
@@ -149,13 +155,16 @@
    clearAdvanced();
  };
  operation.onchange();
- el('advanced-run').onclick=()=>{
+ advancedLang.onchange=el('advanced-run').onclick=()=>{
    clearAdvanced();
    const args=[operation.value,first.value,second.value];
    try{answer.textContent=advancedMath(...args)}
    catch(e){answer.textContent=e.message;return}
    try{
-     const code=fortranMath(...args);
+     const target=advancedLang.value;
+     const code=numericProgram(target,...args);
+     advancedSave.download='calculation.'+(target==='fortran'?'f90':profiles.calc.formats[target].split(',')[0]);
+     advancedSave.textContent=label(target)+' コードを保存';
      advancedSave.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
      advancedSave.hidden=false;
    }catch(e){el('advanced-note').textContent=e.message}
