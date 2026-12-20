@@ -6919,3 +6919,8 @@ WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1�
 ## Template boundaries / テンプレートの範囲
 
 Accept only canonical templates and ordinary strings. Never run untrusted source in rendering fixtures. LLM advice cannot authorize installation. / 定型構文と通常の文字列に限定し、描画試験には信頼した入力だけを使います。LLMの回答だけで導入を承認しません。
+
+
+## VPS · site-check
+
+Check loopback static content without credentials. Never log response bodies. / 認証情報を使わずローカルの静的ファイルを検査し、応答本文は記録しません。

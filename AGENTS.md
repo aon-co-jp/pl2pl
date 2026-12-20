@@ -72,3 +72,8 @@ WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1�
 ## Renderer handoff / 描画試験の再開
 
 Use fresh output directories per [render test](docs/RENDER.md). Keep live inference separate from stub tests. / 毎回新規出力先で検証し、実モデルと模擬試験を区別します。
+
+
+## VPS · site-check
+
+Test missing content and retries before deployment. / 配備前に欠落と再試行をテストします。

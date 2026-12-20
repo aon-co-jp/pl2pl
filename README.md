@@ -7194,4 +7194,14 @@ Choose G for arithmetic templates (32 formats) or H for a plain text element (16
 
 [scripts/github-check.cjs](scripts/github-check.cjs) · [22 repositories](scripts/github-samples.json)
 
+
+## VPS · site-check
+
+Check the landing page, catalog and one rotating document. Use `--all` for all linked documents. RPoem’s Python 3 checker runs locally every 15 minutes. After three failures systemd records a failed check without restarting the application.
+
+```sh
+python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
+journalctl -u site-check@pl2pl.service -n 12
+```
+
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)

@@ -135,3 +135,8 @@ Compare a single approach with a hybrid and selective reuse. Explain the added m
 Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure false positives on known combinations.
 
 明確な競合は規則で除外し、有効な候補を aruaru-llm で順位付けします。既知の組み合わせで誤検出を測ります。
+
+
+## VPS · site-check
+
+Inspect the site-check journal before changing services. / サービス変更前に検査ログを確認します。

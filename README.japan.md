@@ -7193,3 +7193,13 @@ PC 版は OS の利用可能メモリを参照し、見積もりがその80%以�
 四則演算のひな形は G（32形式）、文字だけの単一要素は H（16形式）を選びます。変換元と変換先を選び、例を試して変換し、ZIP をダウンロードします。Spring Boot と TERASOLUNA では既存アプリにコントローラーとビューを組み込みます。試した5,397ファイルのうち表示テンプレートとして丸ごと往復できたのは20件です。アプリ全体の移植には手作業が必要です。
 
 [scripts/github-check.cjs](scripts/github-check.cjs) · [22 repositories](scripts/github-samples.json)
+
+
+## VPS · site-check
+
+トップページ、文書一覧、時間帯ごとに選ぶ本文1件を確認します。`--all` で一覧の全文書を検査できます。 RPoemのPython 3スクリプトを15分ごとにサーバー内で実行します。3回連続で失敗するとsystemdに失敗を記録します。アプリの再起動は行いません。
+
+```sh
+python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
+journalctl -u site-check@pl2pl.service -n 12
+```
