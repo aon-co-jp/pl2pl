@@ -34,6 +34,66 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <li>2026-12-20 · <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">Українська / README</a>
 &lt;!-- memory-guides:end --&gt;</li>
 </ul>
+<h2>Installers and TEST mode</h2>
+<p><a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe">Windows x64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip">Windows ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb">Linux amd64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb">Linux ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg">Mac Apple Silicon</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg">Mac Intel</a></p>
+<p>Extract installer.exe from the ZIP on Windows ARM64. Linux and macOS use the CLI. The macOS packages are unsigned.</p>
+<h3>Download from GitHub</h3>
+<p>Open <strong>pl2pl GitHub Downloads</strong> from the Start menu and enter a GitHub URL or <code>owner/repo</code>. Git is required. Searching by stars also requires an authenticated GitHub CLI. Choose the parent directory and project folder option.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Example location</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No project folder</td>
+<td><code>F:\pl2pl\OpenCalc\</code></td>
+</tr>
+<tr>
+<td>Use category</td>
+<td><code>F:\pl2pl\E-commerce（通販サイト）\OpenCalc\</code></td>
+</tr>
+<tr>
+<td>Custom name</td>
+<td><code>F:\pl2pl\MyProject\OpenCalc\</code></td>
+</tr>
+</tbody>
+</table>
+<p>The 12 built-in categories have offline translations in 30 languages. The Windows display language selects the default, which you can change manually. The folder uses the original English name followed by the selected translation in full-width parentheses. Custom names and repository names stay unchanged. The downloader creates the repository directory automatically and refuses to overwrite an existing directory. It saves a Git working tree and records downloads in <code>pl2pl\.pl2pl-db</code>. Switching language leaves existing folders in place.</p>
+<pre><code class="language-powershell">pl2pl github download clementwzk/OpenCalc F:\
+pl2pl github download clementwzk/OpenCalc F:\ &quot;E-commerce（通販サイト）&quot;
+pl2pl github folders F:\
+</code></pre>
+<p>Use the Windows download history to copy a project path into Claude or Codex. The downloader places <code>OpenCalc.pl2pl.md</code> and <code>OpenCalc.pl2pl.json</code> beside the repository. The Markdown guide identifies the absolute path, origin, commit and entry points. The JSON also lists all tracked paths. The source and both files work independently of the database. Use the following command to create guides for an existing working tree without modifying its files.</p>
+<pre><code class="language-powershell">pl2pl github guide F:\pl2pl\OpenCalc
+</code></pre>
+<p>Open <strong>pl2pl TEST</strong> in the Start menu for offline checks of code generation, statement order and rejection of invalid input across seven languages and five targets. Generated code is neither compiled nor run. Each run saves a new JSON file under <code>%LOCALAPPDATA%\pl2pl\TEST</code>. To select another directory, run the following command.</p>
+<pre><code class="language-powershell">pl2pl test --out .\reports
+</code></pre>
+<h2>Legacy migration and GitHub samples</h2>
+<p>For initialization, addition, subtraction and printing of one integer x, use the following sources and targets. Match the templates in src/portable.rs.</p>
+<ul>
+<li>Sources — <code>cobol</code>, <code>c</code>, <code>cpp</code>, <code>fortran</code>, <code>pascal</code>, <code>php</code>, <code>perl</code></li>
+<li>Targets — <code>spring</code>, <code>spring-boot</code>, <code>fastapi</code>, <code>axum</code>, <code>poem</code></li>
+</ul>
+<p>Use authenticated GitHub CLI and Git. GraphQL search saves up to 30 results by stars to JSON and local aruaru-db. Downloads use shallow clones without checkout. Only static text is extracted for React, Vue or Flutter. Reuse report.json for offline conversion. Choose fresh output paths and review licenses before reuse.</p>
+<pre><code class="language-powershell">cargo build --locked --bin pl2pl
+$env:PL2PL_AUTO_UPDATE='0'
+target/debug/pl2pl portable cobol spring-boot F:/pl2pl-matrix/seed.cob
+target/debug/pl2pl github list F:/pl2pl-samples
+target/debug/pl2pl github search web F:/pl2pl-samples/portfolio-new.json portfolio
+target/debug/pl2pl github get F:/pl2pl-samples/portfolio-new.json 1 F:/pl2pl-samples/new react
+target/debug/pl2pl github again F:/pl2pl-samples/clementwzk__OpenCalc/preview/report.json vue F:/pl2pl-samples/vue-new
+</code></pre>
+<p><a href="pl2pl-doc-8b84e32d6a7342df9798.html">Resume instructions</a></p>
+<h3>GitHub source test history</h3>
+<p>The working directory’s <code>.pl2pl-db</code> stores sampled source, commits, conversion results and failure reasons. The sampler chooses files under 64,000 bytes from the top 30 repositories by stars per language. A minimal example based on an integer initializer is counted separately from whole-file generation. Compilation and execution are marked unverified. Regenerate history when the worker is not using the database.</p>
+<pre><code class="language-powershell">Set-Location F:/pl2pl-real
+./real-pl2pl.exe github results
+</code></pre>
+<p>Open <code>results.html</code> to filter by time and keyword.</p>
 <p><strong><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">Illustrated mouse guide</a></strong></p>
 <p><strong>User manuals in 23 languages</strong></p>
 <p><a href="pl2pl-doc-d7a194b3a59478920278.html">日本語</a> · <a href="pl2pl-doc-63f948c6801d7864cb35.html">English</a> · <a href="pl2pl-doc-e8e1cb7c01d862ea7d46.html">العربية</a> · <a href="pl2pl-doc-ce68f9c4ea6962c996e7.html">فارسی</a> · <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">Українська</a> · <a href="pl2pl-doc-bcbaa003cb22c1ed507d.html">Español</a> · <a href="pl2pl-doc-ffef5fe3c81b41035bf3.html">Français</a> · <a href="pl2pl-doc-0eedb1f0d1acffd9a8ed.html">Deutsch</a> · <a href="pl2pl-doc-74b80f82759b79f62d98.html">Português</a> · <a href="pl2pl-doc-dc40020258eefaec220a.html">Italiano</a> · <a href="pl2pl-doc-05b1dbb0a894d30f0ad5.html">简体中文</a> · <a href="pl2pl-doc-e1d8e2140982ed1b84b8.html">繁體中文</a> · <a href="pl2pl-doc-1c4cf81660dbe60178d7.html">한국어</a> · <a href="pl2pl-doc-4d66f4da3f167af9ab5d.html">Русский</a> · <a href="pl2pl-doc-bd5ab34cce024e078d3a.html">हिन्दी</a> · <a href="pl2pl-doc-f89e98886e9bbfc57619.html">Bahasa Indonesia</a> · <a href="pl2pl-doc-0180ac48b088cd7a25f6.html">Tiếng Việt</a> · <a href="pl2pl-doc-ee3ed68e24fdc7de22a5.html">ไทย</a> · <a href="pl2pl-doc-7873bdf211e0551144b5.html">Türkçe</a> · <a href="pl2pl-doc-ca75b62693084b5df766.html">Polski</a> · <a href="pl2pl-doc-5b9a4e6f6e099123b5c1.html">Nederlands</a> · <a href="pl2pl-doc-d7e6cc0a500e1fbb69a3.html">বাংলা</a> · <a href="pl2pl-doc-ba3037c9fffb7ee57f81.html">Svenska</a></p>
