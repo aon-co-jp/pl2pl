@@ -5,6 +5,6 @@ dominate==3.1.0
 Genshi==0.7.12
 Jinja2==3.1.6
 Mako==1.4.3
-python-liquid==2.1.0
+python-liquid==2.2.1
 tornado==6.6.2
 yattag==1.16.1

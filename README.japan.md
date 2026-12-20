@@ -7203,3 +7203,7 @@ PC 版は OS の利用可能メモリを参照し、見積もりがその80%以�
 python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
 journalctl -u site-check@pl2pl.service -n 12
 ```
+
+## Liquid
+
+Pythonの描画テストでは `tests/render/requirements.txt` で `python-liquid==2.2.1` を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。
