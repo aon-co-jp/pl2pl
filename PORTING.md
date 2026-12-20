@@ -6498,3 +6498,9 @@ Install `ops/site.json` in `/opt/site-check/pl2pl/` and RPoem’s `ops/check.py`
 python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
 journalctl -u site-check@pl2pl.service -n 12
 ```
+
+## Liquid
+
+The Python rendering test pins `python-liquid==2.2.1` in `tests/render/requirements.txt`. Refresh the isolated test environment before checking escaped titles.
+
+Pythonの描画テストでは `tests/render/requirements.txt` で `python-liquid==2.2.1` を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。
