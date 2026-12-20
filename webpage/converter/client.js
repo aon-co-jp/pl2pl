@@ -98,6 +98,7 @@
  for(const [key,p] of Object.entries(profiles))kind.add(new Option(p.label,key));
  const expression=el('expression'),language=el('math-lang'),save=el('math-save');
  for(const key of Object.keys(profiles.calc.formats))language.add(new Option(label(key),key));
+ language.add(new Option('Fortran (.f90)','fortran'));
  language.value='rust';
  let revision=0;
  function resetMath(){
@@ -113,11 +114,11 @@
    const id=revision;
    try{
      const {source,result}=formulaProgram(expression.value);
-     const target=language.value,ext=profiles.calc.formats[target].split(',')[0];
+     const target=language.value,ext=target==='fortran'?'f90':profiles.calc.formats[target].split(',')[0];
      scanner ||= WebAssembly.instantiate(wasmBytes()).then(r=>r.instance.exports);
      const api=await scanner;
      if(id!==revision)return;
-     const code=sampleCode(api,'python',target,ext,source);
+     const code=target==='fortran'?fortranMath('formula',expression.value):sampleCode(api,'python',target,ext,source);
      el('math-result').textContent='結果　'+result;
      el('math-code').textContent=code;
      save.download='result.'+ext;
@@ -127,7 +128,14 @@
  };
  const operation=el('operation'),first=el('operand-a'),second=el('operand-b'),answer=el('advanced-result');
  let previous='',bounds='0,1',vector='4,5,6';
- first.oninput=second.oninput=()=>{answer.textContent=''};
+ const advancedSave=el('advanced-save');
+ function clearAdvanced(){
+   if(advancedSave.hasAttribute('href'))URL.revokeObjectURL(advancedSave.href);
+   advancedSave.removeAttribute('href');
+   advancedSave.hidden=true;
+   answer.textContent=el('advanced-note').textContent='';
+ }
+ first.oninput=second.oninput=clearAdvanced;
  operation.onchange=()=>{
    if(previous==='integral')bounds=second.value;
    if(previous==='vector')vector=second.value;
@@ -138,12 +146,19 @@
    el('second-row').hidden=single;
    el('second-label').textContent=mode==='integral'?'下限,上限':'ベクトル B';
    second.value=mode==='integral'?bounds:vector;
-   answer.textContent='';
+   clearAdvanced();
  };
  operation.onchange();
  el('advanced-run').onclick=()=>{
-   try{answer.textContent=advancedMath(operation.value,first.value,second.value)}
-   catch(e){answer.textContent=e.message}
+   clearAdvanced();
+   const args=[operation.value,first.value,second.value];
+   try{answer.textContent=advancedMath(...args)}
+   catch(e){answer.textContent=e.message;return}
+   try{
+     const code=fortranMath(...args);
+     advancedSave.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
+     advancedSave.hidden=false;
+   }catch(e){el('advanced-note').textContent=e.message}
  };
  const general=Array.from(route.options).filter(o=>Number(o.dataset.mode)<20);
  const mixes={

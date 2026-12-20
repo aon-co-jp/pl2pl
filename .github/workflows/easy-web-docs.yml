@@ -26,6 +26,7 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo build --locked --release --target wasm32-unknown-unknown --manifest-path webpage/converter/Cargo.toml
           node webpage/converter/test.cjs
+          node webpage/converter/fortran-test.cjs
           node "$builder/build.cjs" "${GITHUB_REPOSITORY#*/}" "$RUNNER_TEMP/public"
       - name: Publish static files to the dedicated branch
         run: |

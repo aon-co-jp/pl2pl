@@ -9,7 +9,7 @@ function fraction(n,d=1n){
 }
 
 // Constant expressions only. Keep exact fractions and bound intermediate work.
-function rationalValue(input){
+function rationalValue(input,trace=()=>{}){
   if(input.length>512)throw Error('式は512文字以内です。');
   const s=input.normalize('NFKC').replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-');
   let pos=0;
@@ -24,22 +24,26 @@ function rationalValue(input){
     if(take('(')){
       const [n,d]=sum();
       if(!take(')'))throw Error('閉じ括弧が必要です。');
+      if(abs)trace('abs');
       return [abs&&n<0n?-n:n,d];
     }
     const m=/^(?:\d+(?:\.\d*)?|\.\d+)/.exec(s.slice(pos));
     if(abs||!m)throw Error((pos+1)+'文字目に数値または括弧が必要です。');
     pos+=m[0].length;
     const [whole,part='']=m[0].split('.');
-    return fraction(BigInt(whole+part),10n**BigInt(part.length));
+    const value=fraction(BigInt(whole+part),10n**BigInt(part.length));
+    trace('number',...value);
+    return value;
   }
   function unary(){
     if(take('+'))return unary();
-    if(take('-')){const [n,d]=unary();return [-n,d]}
+    if(take('-')){const [n,d]=unary();trace('neg');return [-n,d]}
     const [n,d]=atom();
     if(!take('^')&&!take('**'))return [n,d];
     const [e,q]=unary();
     if(q!==1n||e< -32n||e>32n)throw Error('指数は −32 から 32 の整数です。');
     if(!n&&!e)throw Error('0 の 0 乗は扱えません。');
+    trace('**',e);
     return e<0n?fraction(d**(-e),n**(-e)):fraction(n**e,d**e);
   }
   function product(){
@@ -48,6 +52,7 @@ function rationalValue(input){
       const mul=take('*');
       if(!mul&&!take('/'))return [a,b];
       const [c,d]=unary();
+      trace(mul?'*':'/');
       [a,b]=mul?fraction(a*c,b*d):fraction(a*d,b*c);
     }
   }
@@ -57,6 +62,7 @@ function rationalValue(input){
       const plus=take('+');
       if(!plus&&!take('-'))return [a,b];
       const [c,d]=product();
+      trace(plus?'+':'-');
       [a,b]=fraction(a*d+(plus?c:-c)*b,b*d);
     }
   }
@@ -123,3 +129,70 @@ function advancedMath(mode,first,second){
   return '['+result.map(show).join(', ')+']';
 }
 if(typeof module!=='undefined')module.exports.advancedMath=advancedMath;
+
+// Emit only validated numeric constants and fixed Fortran statements.
+function fortranMath(mode,first,second=''){
+  const lines=['program calculation','  use iso_fortran_env, only: real64','  implicit none'];
+  const emit=s=>lines.push('  '+s);
+  function literal(n){
+    const digits=n.toString();
+    if(digits.length>100)throw Error('Fortran の数値は符号を含め100桁以内です。');
+    return digits+'.0_real64';
+  }
+  function load(name,text){
+    const [n,d]=rationalValue(text);
+    emit(name+' = '+literal(n));
+    if(d!==1n)emit(name+' = '+name+' / '+literal(d));
+  }
+  if(mode==='formula'){
+    const ops=[];
+    rationalValue(first,(...args)=>ops.push(args));
+    emit('real(real64) :: t('+ops.length+')');
+    let top=0;
+    for(const [op,n,d] of ops){
+      if(op==='number'){
+        const dest='t('+(++top)+')';
+        emit(dest+' = '+literal(n));
+        if(d!==1n)emit(dest+' = '+dest+' / '+literal(d));
+      }else if(op==='abs'||op==='neg'){
+        const x='t('+top+')';
+        emit(x+' = '+(op==='abs'?'abs('+x+')':'-'+x));
+      }else{
+        const y='t('+(top--)+')',x='t('+top+')';
+        emit(x+' = '+x+' '+op+' '+(op==='**'?'('+n+')':y));
+      }
+    }
+    emit('print *, t(1)');
+  }else{
+    advancedMath(mode,first,second);
+    const a=first.split(','),b=second.split(','),size=a.length;
+    const polynomial=['diff','primitive','integral'].includes(mode);
+    emit('real(real64) :: a('+size+')');
+    if(polynomial&&(mode!=='diff'||size>1))emit('integer :: i');
+    if(mode==='integral')emit('real(real64) :: lo, hi, total');
+    if(!polynomial)emit('real(real64) :: b('+size+')');
+    a.forEach((v,i)=>load('a('+(i+1)+')',v));
+    if(!polynomial)b.forEach((v,i)=>load('b('+(i+1)+')',v));
+    if(mode==='integral'){
+      load('lo',b[0]);load('hi',b[1]);
+      emit('total = 0.0_real64');
+      emit('do i = 1, size(a)');
+      emit('  total = total + a(i) * (hi**i - lo**i) / i');
+      emit('end do');
+      emit('print *, total');
+    }else if(mode==='diff'||mode==='primitive'){
+      emit('! Output coefficients in ascending order. Integration constant = 0.');
+      if(mode==='primitive'||size===1)emit('print *, 0.0_real64');
+      if(mode==='primitive'||size>1){
+        emit('do i = '+(mode==='diff'?2:1)+', size(a)');
+        emit('  print *, a(i) '+(mode==='diff'?'* (i-1)':'/ i'));
+        emit('end do');
+      }
+    }else{
+      emit('print *, '+({add:'a + b',subtract:'a - b',dot:'dot_product(a,b)',
+        cross:'cshift(a,1)*cshift(b,2) - cshift(a,2)*cshift(b,1)'})[mode]);
+    }
+  }
+  return [...lines,'end program calculation',''].join('\n');
+}
+if(typeof module!=='undefined')module.exports.fortranMath=fortranMath;
