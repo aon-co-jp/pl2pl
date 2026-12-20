@@ -53,6 +53,8 @@ Source: "..\README.japan.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+Name: "{group}\pl2pl GitHub Downloads"; Filename: "{app}\pl2pl-Downloads.exe"; WorkingDir: "{app}"; Check: FileExists(ExpandConstant('{app}\pl2pl-Downloads.exe'))
+Name: "{group}\pl2pl TEST"; Filename: "{app}\pl2pl.exe"; Parameters: "test --interactive"; WorkingDir: "{app}"
 Name: "{group}\pl2pl"; Filename: "{app}\pl2pl.exe"; WorkingDir: "{userdocs}"
 Name: "{group}\pl2pl README"; Filename: "{app}\README.md"
 Name: "{group}\{cm:UninstallProgram,pl2pl}"; Filename: "{uninstallexe}"

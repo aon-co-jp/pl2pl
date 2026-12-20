@@ -16,6 +16,8 @@ mod cobol;
 mod f2c;
 mod cxx;
 mod mini;
+mod test_mode;
+mod github;
 mod portable;
 mod field_port;
 mod emit_go;
@@ -78,6 +80,9 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
   pl2pl cpp2c <dir|file> --out <dir>         (最初の一歩)単純な C++(cout・nullptr・bool)→ C。class 等は TODO で残す
   pl2pl fields <from> <to> <file>            項目定義 / kintone, rkintone, raccess
+  pl2pl test [--out DIR]                  Offline TEST / 35 cases
+  pl2pl github download OWNER/REPO PARENT [PROJECT]   Download to pl2pl/[PROJECT]/REPO
+  pl2pl github search|get|convert           GitHub samples / サンプル検索・変換
   pl2pl portable <from> <to> <file>          整数 x の代入・加減算・出力 / integer x, +/- and print or static/bound h1
   pl2pl rust2c <dir|file> --out <dir>        (最初の一歩)単純な Rust(fn main の let・for・while・if・println!)→ C
   pl2pl rust2f <dir|file> --out <dir>        (最初の一歩)単純な Rust → Fortran
@@ -124,6 +129,20 @@ mod preflight;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let cmd = a.get(1).map(String::as_str).unwrap_or("");
+    if cmd == "test" || cmd == "--test" {
+        let result = test_mode::run(&a[2..]);
+        if let Err(ref e) = result { eprintln!("{e}"); }
+        if a.get(2).map(String::as_str) == Some("--interactive") {
+            println!("Enter: close");
+            let _ = std::io::stdin().read_line(&mut String::new());
+        }
+        if result.is_err() { std::process::exit(1); }
+        return;
+    }
+    if cmd == "github" {
+        if let Err(e) = github::run(&a[2..]) { eprintln!("pl2pl github: {e}"); std::process::exit(1); }
+        return;
+    }
     let manual = cmd == "self-update";
     if !matches!(cmd, "--version" | "-V" | "--help" | "-h") {
         #[cfg(feature = "tls")]
