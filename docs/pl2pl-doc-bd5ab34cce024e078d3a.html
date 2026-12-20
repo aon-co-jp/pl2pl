@@ -16,6 +16,12 @@ section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{fon
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
 table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
 table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · ब्राउज़र उपयोग मार्गदर्शिका · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
@@ -28,7 +34,7 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <li><strong>変換する → ZIP</strong> — रूपांतरण शुरू करें और ZIP डाउनलोड करें। रिपोर्ट और TODO टिप्पणियाँ जाँचकर बने हुए कोड का परीक्षण करें।</li>
 </ol>
 <p>फ़ाइलों का चयन बदलते ही ज़रूरी मेमोरी का अनुमान अपडेट हो जाता है। अगर किसी एक फ़ाइल का रूपांतरण विफल हो जाए, तो “このファイルを外す” दबाकर उसे चयन से हटाएँ। बाकी फ़ाइलें जाँचकर फिर कोशिश करें। मोड D में केवल पूर्णांकों का जोड़ और घटाव किया जा सकता है।</p>
-<p>सूत्र दर्ज करें, भाषा चुनें और “計算する” दबाएँ। कोड पहले से निकाले गए भिन्न का अंश और फिर हर दिखाता है। <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">🖱️</a> “数式を計算” पर क्लिक करें, भाषा चुनें, फिर “計算する” और “コードを保存” पर क्लिक करें। <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
 <table>
 <thead>
 <tr>
