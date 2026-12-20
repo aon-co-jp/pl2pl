@@ -10,6 +10,53 @@ Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
 - 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
 
+## Windows x64 · TEST mode
+
+[Windows x64 installer (preview)](https://github.com/aon-co-jp/pl2pl/releases/download/windows-test-20261221/pl2pl-Setup-x64.exe)
+
+Open **pl2pl TEST** in the Start menu for offline checks of code generation, statement order and rejection of invalid input across seven languages and five targets. Generated code is neither compiled nor run. Each run saves a new JSON file under `%LOCALAPPDATA%\pl2pl\TEST`. To select another directory, run the following command.
+
+~~~powershell
+pl2pl test --out .\reports
+~~~
+
+
+## Legacy migration and GitHub samples
+
+For initialization, addition, subtraction and printing of one integer x, use the following sources and targets. Match the templates in src/portable.rs.
+
+- Sources — `cobol`, `c`, `cpp`, `fortran`, `pascal`, `php`, `perl`
+- Targets — `spring`, `spring-boot`, `fastapi`, `axum`, `poem`
+
+Use authenticated GitHub CLI and Git. GraphQL search saves up to 30 results by stars to JSON and local aruaru-db. Downloads use shallow clones without checkout. Only static text is extracted for React, Vue or Flutter. Reuse report.json for offline conversion. Choose fresh output paths and review licenses before reuse.
+
+~~~powershell
+cargo build --locked --bin pl2pl
+$env:PL2PL_AUTO_UPDATE='0'
+target/debug/pl2pl portable cobol spring-boot F:/pl2pl-matrix/seed.cob
+target/debug/pl2pl github list F:/pl2pl-samples
+target/debug/pl2pl github search web F:/pl2pl-samples/portfolio-new.json portfolio
+target/debug/pl2pl github get F:/pl2pl-samples/portfolio-new.json 1 F:/pl2pl-samples/new react
+target/debug/pl2pl github again F:/pl2pl-samples/clementwzk__OpenCalc/preview/report.json vue F:/pl2pl-samples/vue-new
+~~~
+
+[Resume instructions](RESUME.md)
+
+### GitHub source test history
+
+The working directory’s `.pl2pl-db` stores sampled source, commits, conversion results and failure reasons. The sampler chooses files under 64,000 bytes from the top 30 repositories by stars per language. A minimal example based on an integer initializer is counted separately from whole-file generation. Compilation and execution are marked unverified. Regenerate history when the worker is not using the database.
+
+~~~powershell
+Set-Location F:/pl2pl-real
+./real-pl2pl.exe github results
+~~~
+
+Open `results.html` to filter by time and keyword.
+
+
+
+
+
 **[Illustrated mouse guide](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help)**
 
 **User manuals in 23 languages**

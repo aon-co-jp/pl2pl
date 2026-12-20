@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "pl2pl"
 version = "0.2.2"
 edition = "2021"
@@ -6,6 +6,7 @@ description = "pl2pl: platform / HPC porting converters (COBOL+JCL to Linux, UNI
 license = "MIT"
 
 [dependencies]
+aruaru-core = { git = "https://github.com/aon-co-jp/aruaru-db", rev = "c66dfc2cb648fbe55c43a6daf2e7fb73ca7eb7d3" }
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 walkdir = { package = "rstd-walk", git = "https://github.com/aon-co-jp/RStd" }  # rstd (2)

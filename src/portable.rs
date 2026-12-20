@@ -14,6 +14,8 @@ type Syntax = [&'static str; 7];
 const LANGS:&[Syntax]=&[
 ["c","#include <stdio.h>\nint main(void) {","return 0;\n}","int x = #;","x += #;","x -= #;",r#"printf("%d\n", x);"#],
 ["cpp","#include <iostream>\nint main() {","return 0;\n}","int x = #;","x += #;","x -= #;",r#"std::cout << x << '\n';"#],
+["fortran","program calc\nimplicit none\ninteger :: x","end program calc","x = #","x = x + #","x = x - #","print '(i0)', x"],
+["pascal","program calc;\nvar x: longint;\nbegin","end.","x := #;","x := x + #;","x := x - #;","writeln(x);"],
 ["csharp","","","int x = #;","x += #;","x -= #;","System.Console.WriteLine(x);"],
 ["fsharp","","","let mutable x = #","x <- x + #","x <- x - #",r#"printfn "%d" x"#],
 ["vba","Sub Main()\nDim x As Long","End Sub","x = #","x = x + #","x = x - #","Debug.Print x"],
@@ -74,6 +76,14 @@ fn number(pattern: &str, line: &str) -> Option<i32> {
     ((0..=999_999_999).contains(&n) && raw == n.to_string()).then_some(n)
 }
 fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
+    // Fold keywords only for these literal-free calculator grammars.
+    let src = src.strip_prefix('\u{feff}').unwrap_or(src);
+    let normalized;
+    let src = match from[0] {
+        "cobol" => { normalized = src.to_ascii_uppercase(); &normalized }
+        "fortran" | "pascal" => { normalized = src.to_ascii_lowercase(); &normalized }
+        _ => src,
+    };
     let mut lines = src
         .lines()
         .enumerate()
@@ -250,6 +260,78 @@ fn view(from: &str, to: &str, src: &str) -> Result<String, String> {
         .ok_or("Expected a plain static h1 / 静的な見出しのみ対応")?;
     Ok(template(to)?.replace('@', text) + "\n")
 }
+include!("literal_program.rs");
+// Application components for trusted operations. No HTTP routes are created.
+fn framework(from: &Syntax, target: &str, src: &str) -> Result<String, String> {
+    let out: Syntax = match target {
+        "spring" | "spring-boot" => [
+            "service",
+            "package migration;\nimport java.util.*;\n@org.springframework.stereotype.Service\npublic class Calculation {\n    public List<Integer> run() {\n        List<Integer> values = new ArrayList<>();",
+            "        return values;\n    }\n}",
+            "        int x = #;", "        x += #;", "        x -= #;", "        values.add(x);"
+        ],
+        "fastapi" => [
+            "service",
+            "from fastapi import FastAPI\n\ndef calculate() -> list[int]:\n    values = []",
+            "    return values\n\napp = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)\napp.state.calculate = calculate",
+            "    x = #", "    x += #", "    x -= #", "    values.append(x)"
+        ],
+        "axum" | "poem" => [
+            "service",
+            "pub fn calculate() -> Vec<i32> {\n    let mut values = Vec::new();",
+            "    values\n}",
+            "    let mut x: i32 = #;", "    x += #;", "    x -= #;", "    values.push(x);"
+        ],
+        _ => return Err("unsupported framework".into())
+    };
+    let mut code = match convert(from,&out,src) {
+        Ok(body)=>body,
+        Err(error)=>{
+            let text=literal_program(from[0],src).ok_or(error)?;
+            let quoted=format!("\"{}\"", text.replace('"',"\\\"").replace('\n',"\\n"));
+            let (head,line)=match target {
+                "spring"|"spring-boot"=>(out[1].replace("Integer","String"),format!("        values.add({quoted});")),
+                "fastapi"=>(out[1].replace("list[int]","list[str]"),format!("    values.append({quoted})")),
+                _=>(out[1].replace("Vec<i32>","Vec<String>"),format!("    values.push(String::from({quoted}));"))
+            };
+            format!("{head}\n{line}\n{}\n",out[2])
+        }
+    };
+    let literal=code.starts_with("pub fn calculate() -> Vec<String>") || code.contains("public List<String> run()");
+    let adapter = match target {
+        "spring" => r#"
+class Entry {
+    public static void main(String[] args) {
+        try (var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext(Calculation.class)) {
+            context.getBean(Calculation.class).run().forEach(System.out::println);
+        }
+    }
+}
+"#,
+        "spring-boot" => r#"
+@org.springframework.boot.SpringBootConfiguration
+@org.springframework.boot.autoconfigure.EnableAutoConfiguration
+@org.springframework.context.annotation.Import(Calculation.class)
+class Entry {
+    public static void main(String[] args) {
+        var app = new org.springframework.boot.SpringApplication(Entry.class);
+        app.setWebApplicationType(org.springframework.boot.WebApplicationType.NONE);
+        app.setBannerMode(org.springframework.boot.Banner.Mode.OFF);
+        app.setLogStartupInfo(false);
+        try (var context = app.run(args)) {
+            context.getBean(Calculation.class).run().forEach(System.out::println);
+        }
+    }
+}
+"#,
+        "axum" => "\npub fn state() -> axum::extract::State<fn() -> Vec<i32>> {\n    axum::extract::State(calculate)\n}\n",
+        "poem" => "\npub fn attach(route: poem::Route) -> impl poem::Endpoint {\n    use poem::EndpointExt;\n    route.data(calculate as fn() -> Vec<i32>)\n}\n",
+        _ => ""
+    };
+    if literal {code.push_str(&adapter.replace("System.out::println","System.out::print").replace("fn() -> Vec<i32>","fn() -> Vec<String>"));} else {code.push_str(adapter);}
+    Ok(code)
+}
+
 pub fn run(args: &[String]) -> Result<(), String> {
     let [from, to, path] = args else {
         return Err("pl2pl portable <from> <to> <file>".into());
@@ -261,7 +343,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
 }
 
 pub(crate) fn translate(from: &str, to: &str, src: &str) -> Result<String, String> {
-    let output = if from.starts_with("page-") || to.starts_with("page-") {
+    let output = if matches!(to,"spring"|"spring-boot"|"fastapi"|"axum"|"poem") {
+        framework(language(from)?,to,src)?
+    } else if from.starts_with("page-") || to.starts_with("page-") {
         page_bridge::convert(from,to,src)?
     } else if math_bridge::handles(from) || math_bridge::handles(to) {
         math_bridge::convert(from, to, src)?
@@ -289,6 +373,24 @@ mod tests {
         assert_eq!(convert(go, py, &result).unwrap(), input);
     }
 
+    #[test]
+    fn legacy_case_and_bom() {
+        let sample = "x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n";
+        for lang in ["cobol","fortran","pascal"] {
+            let original = translate("python",lang,sample).unwrap();
+            let alt = if lang == "cobol" { original.to_ascii_lowercase() } else { original.to_ascii_uppercase() };
+            let input = format!("\u{feff}{}",alt.replace('\n',"\r\n"));
+            assert_eq!(translate(lang,"python",&input).unwrap(),sample);
+            for target in ["spring","spring-boot","fastapi","axum","poem"] {
+                assert_eq!(translate(lang,target,&input).unwrap(),translate(lang,target,&original).unwrap());
+            }
+        }
+        for sample in ["x = 999999999\nx += 1\n","x = 0\nx -= 999999999\nx -= 1\n"] {
+            for target in ["spring","spring-boot","fastapi","axum","poem"] {
+                assert!(translate("python",target,sample).is_err());
+            }
+        }
+    }
     #[test]
     fn all_pairs() {
         let src = "x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n";
