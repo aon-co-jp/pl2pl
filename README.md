@@ -10,6 +10,8 @@ Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
 - 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
 
+**[Illustrated mouse guide](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help)**
+
 **User manuals in 23 languages**
 
 [日本語](docs/memory/ja/README.md) · [English](docs/memory/en/README.md) · [العربية](docs/memory/ar/README.md) · [فارسی](docs/memory/fa/README.md) · [Українська](docs/memory/uk/README.md) · [Español](docs/memory/es/README.md) · [Français](docs/memory/fr/README.md) · [Deutsch](docs/memory/de/README.md) · [Português](docs/memory/pt/README.md) · [Italiano](docs/memory/it/README.md) · [简体中文](docs/memory/zh-CN/README.md) · [繁體中文](docs/memory/zh-TW/README.md) · [한국어](docs/memory/ko/README.md) · [Русский](docs/memory/ru/README.md) · [हिन्दी](docs/memory/hi/README.md) · [Bahasa Indonesia](docs/memory/id/README.md) · [Tiếng Việt](docs/memory/vi/README.md) · [ไทย](docs/memory/th/README.md) · [Türkçe](docs/memory/tr/README.md) · [Polski](docs/memory/pl/README.md) · [Nederlands](docs/memory/nl/README.md) · [বাংলা](docs/memory/bn/README.md) · [Svenska](docs/memory/sv/README.md)
@@ -7151,12 +7153,39 @@ For restricted syntax, choose a category, source and target. Click 入力例を�
 
 The 2,258 directions count forward and reverse separately, exclude identity conversions and include the ten individual memory routes. Automated tests compare sample output for each direction. They do not verify whole applications or execution in every runtime.
 
-Change the checked files to update the memory estimate. If one file fails in a batch, select “このファイルを外す” to exclude it, review the remaining files and retry. Mode D supports integer addition and subtraction only. Decimals, fractions, multiplication and division are unsupported.
+### Convert files with the mouse
 
-Open the formula panel below the ZIP controls, enter `(1.5 + 1/3) × 2^2`, choose a language and click **計算する**. The browser evaluates the expression locally as an exact fraction. The generated program prints the precomputed numerator `22` and denominator `3` on separate lines, or one line for integers. Use `abs(-3/4)`, parentheses and integer powers from −32 to 32. Each reduced component must fit in nine digits. This feature does not parse expressions in source files.
+[Open the illustrated controls](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help)
+
+| Input | Click first | Next action |
+| --- | --- | --- |
+| One file | ファイルを選ぶ | Double-click the file name |
+| A folder | フォルダーを選ぶ | Click the folder once and confirm |
+| One project in a parent folder | 親から選ぶ | Select the parent and choose the project under 直下のプロジェクト |
+
+For a network share, open Network or a mapped drive in the picker. Check the folder and file count before confirming a browser prompt.
+
+1. Click the arrow beside **変換方法**. For mixed languages choose B, then click the target language.
+2. Expand **変換するファイルを確認・変更**. Scroll with the mouse wheel and clear unwanted checkboxes. Click 次へ for the next 50 files.
+3. Review the **open-cpu** estimate. Enter available MiB to receive a warning at 80% or above. Reduce the selection and check again.
+4. Click **変換する**. Once complete, click **変換結果をダウンロード（ZIP）**. Read `PL2PL-REPORT.txt` and check the TODOs. If one file fails, review its name and click このファイルを外す to exclude it before retrying.
+
+### Try a formula or vector
+
+No files are needed. Click **数式を計算** at the top and pick a language. Leave `(1.5 + 1/3) × 2^2` in place and click **計算する** to see `22/3`. Click **コードを保存**.
+
+Click **微分・積分・ベクトル** and select 内積 (dot product). With `1,2,3` and `4,5,6`, click **計算する** to see `32`. Pick a language and click the save link. Generated programs support 35 languages plus Fortran. Rounding may affect results. Bash requires awk. File conversion mode D handles integer addition and subtraction only.
 
 Open the calculus and vector panel for on-screen results. Enter up to 16 coefficients in ascending order, including zeros. For `1,2,3` the polynomial is `1 + 2x + 3x²`. Its derivative is `6*x+2`, its antiderivative is `x^3+x^2+x + C`, and its integral over `0,1` is `3`. For vector addition, subtraction, dot or cross products, enter components instead. With `1,2,3` and `4,5,6` the dot product is `32` and the 3D cross product is `[-3, 6, -3]`.
 
 The formula and calculus panels can also save Fortran source. Select Fortran in the formula panel or use the Fortran download link after a calculus or vector calculation. Compile with `gfortran -std=f2008 calculation.f90 -o calculation` (use `result.f90` for formulas). Run `./calculation`. The program computes with `real64`, so rounding, overflow or cancellation can differ from the exact browser result. Derivatives and antiderivatives print coefficients in ascending order with integration constant zero. This option is separate from the 35-language integer converter.
+
+### CLI startup updates
+
+Starting with the next stable release, the official CLI in a writable directory checks GitHub Releases over HTTPS at most once per 24 hours on normal startup. It verifies the SHA-256 digest of a newer binary for the same OS and CPU. The new version runs on the next launch and the old one remains in `pl2pl.previous`. The digest comes from the same publisher. There is no independent signature check.
+
+- Run `pl2pl self-update` to check immediately.
+- Set `PL2PL_AUTO_UPDATE=0` to disable automatic checks.
+- Development builds, CI, `/usr` and `/opt` are excluded from automatic updates. Use the installer for bundled converters. Reload the page to update the browser version.
 
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)

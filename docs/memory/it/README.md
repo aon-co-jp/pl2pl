@@ -13,7 +13,7 @@
 
 La stima della memoria si aggiorna quando cambi la selezione. Se la conversione di un file non riesce, escludilo con «このファイルを外す», controlla gli altri file e riprova. La modalità D supporta solo addizioni e sottrazioni tra numeri interi.
 
-Inserisci la formula, scegli il linguaggio e premi «計算する». Il codice mostra il numeratore e poi il denominatore della frazione già calcolata. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Fai clic su «数式を計算», scegli il linguaggio e premi «計算する», poi «コードを保存». `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Guida all’uso nel browser | pl2pl |
 | --- | --- | --- |

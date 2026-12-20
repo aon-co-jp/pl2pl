@@ -13,7 +13,7 @@
 
 De geheugenschatting wordt bijgewerkt zodra je de selectie wijzigt. Als de conversie van een bestand mislukt, sluit je het uit met ‘このファイルを外す’. Controleer de overige bestanden en probeer het opnieuw. In modus D kun je alleen gehele getallen optellen en aftrekken.
 
-Voer de formule in, kies de programmeertaal en klik op ‘計算する’. De code toont eerst de teller en dan de noemer van de vooraf berekende breuk. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Klik op ‘数式を計算’, kies de programmeertaal en klik op ‘計算する’ en ‘コードを保存’. `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Handleiding voor de browser | pl2pl |
 | --- | --- | --- |

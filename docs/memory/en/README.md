@@ -6,14 +6,28 @@
 
 [Open the converter](https://easy-web.tokyo/pl2pl/docs/ja.html#usage) · Once the page loads, you can work offline. Source files stay on your PC.
 
-1. **ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ** — Select files, a folder or its parent. For a parent folder, choose a project directly inside it. Network shares accessible to your OS also work.
-2. **変換方法** — Choose a mode from the table. B detects sources by extension. For C–F, choose both formats and try the sample input.
-3. **open-cpu** — Review the files and estimated RAM. Enter available MiB for a warning at 80% usage. Split the input if memory is tight.
-4. **変換する → ZIP** — Start conversion, then download the ZIP. Review the report and TODOs and test the generated code.
+### Convert files with the mouse
 
-Change the checked files to update the memory estimate. If one file fails in a batch, select “このファイルを外す” to exclude it, review the remaining files and retry. Mode D supports integer addition and subtraction only. Decimals, fractions, multiplication and division are unsupported.
+[Open the illustrated controls](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help)
 
-In the formula panel, enter an expression, choose a language and click “計算する”. The code prints the precomputed numerator and denominator in that order. `(1.5 + 1/3) × 2^2 = 22/3`
+| Input | Click first | Next action |
+| --- | --- | --- |
+| One file | ファイルを選ぶ | Double-click the file name |
+| A folder | フォルダーを選ぶ | Click the folder once and confirm |
+| One project in a parent folder | 親から選ぶ | Select the parent and choose the project under 直下のプロジェクト |
+
+For a network share, open Network or a mapped drive in the picker. Check the folder and file count before confirming a browser prompt.
+
+1. Click the arrow beside **変換方法**. For mixed languages choose B, then click the target language.
+2. Expand **変換するファイルを確認・変更**. Scroll with the mouse wheel and clear unwanted checkboxes. Click 次へ for the next 50 files.
+3. Review the **open-cpu** estimate. Enter available MiB to receive a warning at 80% or above. Reduce the selection and check again.
+4. Click **変換する**. Once complete, click **変換結果をダウンロード（ZIP）**. Read `PL2PL-REPORT.txt` and check the TODOs. If one file fails, review its name and click このファイルを外す to exclude it before retrying.
+
+### Try a formula or vector
+
+No files are needed. Click **数式を計算** at the top and pick a language. Leave `(1.5 + 1/3) × 2^2` in place and click **計算する** to see `22/3`. Click **コードを保存**.
+
+Click **微分・積分・ベクトル** and select 内積 (dot product). With `1,2,3` and `4,5,6`, click **計算する** to see `32`. Pick a language and click the save link. Generated programs support 35 languages plus Fortran. Rounding may affect results. Bash requires awk. File conversion mode D handles integer addition and subtraction only.
 
 | ID | Browser user guide | pl2pl |
 | --- | --- | --- |
