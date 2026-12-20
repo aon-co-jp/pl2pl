@@ -125,6 +125,26 @@
      save.hidden=false;
    }catch(e){if(id===revision)el('math-result').textContent=e.message}
  };
+ const operation=el('operation'),first=el('operand-a'),second=el('operand-b'),answer=el('advanced-result');
+ let previous='',bounds='0,1',vector='4,5,6';
+ first.oninput=second.oninput=()=>{answer.textContent=''};
+ operation.onchange=()=>{
+   if(previous==='integral')bounds=second.value;
+   if(previous==='vector')vector=second.value;
+   const mode=operation.value;
+   const single=mode==='diff'||mode==='primitive';
+   previous=single?'single':mode==='integral'?'integral':'vector';
+   el('first-label').textContent=previous==='vector'?'ベクトル A':'係数（定数項から昇順。1,2,3 は 1 + 2x + 3x²。抜けた次数には 0 を入力）';
+   el('second-row').hidden=single;
+   el('second-label').textContent=mode==='integral'?'下限,上限':'ベクトル B';
+   second.value=mode==='integral'?bounds:vector;
+   answer.textContent='';
+ };
+ operation.onchange();
+ el('advanced-run').onclick=()=>{
+   try{answer.textContent=advancedMath(operation.value,first.value,second.value)}
+   catch(e){answer.textContent=e.message}
+ };
  const general=Array.from(route.options).filter(o=>Number(o.dataset.mode)<20);
  const mixes={
    rust:[0,1,4,14,15,16,17,18,19],

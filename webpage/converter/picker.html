@@ -128,4 +128,20 @@
 <pre dir="ltr" id="math-code"></pre>
 <a hidden id="math-save">コードを保存</a>
 </details>
+<details id="advanced-panel">
+<summary>微分・積分とベクトル（このPCで計算）</summary>
+<label for="operation">演算</label>
+<select id="operation">
+<option value="diff">多項式の微分</option><option value="primitive">不定積分</option><option value="integral">定積分</option>
+<option value="add">ベクトル A + B</option><option value="subtract">ベクトル A − B</option>
+<option value="dot">内積</option><option value="cross">外積（3次元）</option>
+</select>
+<small>カンマ区切りで最大16項。各項に整数、小数、分数、定数式を使えます。結果は画面に表示します。</small>
+<label for="operand-a" id="first-label"></label>
+<input dir="ltr" style="width:95%;font:inherit" id="operand-a" value="1,2,3" maxlength="512">
+<div id="second-row"><label for="operand-b" id="second-label"></label>
+<input dir="ltr" style="width:95%;font:inherit" id="operand-b" value="0,1" maxlength="512"></div>
+<button type="button" id="advanced-run">計算する</button>
+<output id="advanced-result" dir="ltr" style="overflow-wrap:anywhere" aria-live="polite"></output>
+</details>
 </section>

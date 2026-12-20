@@ -124,3 +124,15 @@ for(const [expr,expected] of Object.entries(checks)){
 }
 for(const invalid of ['','1/0','0^-1','0^0','2^33','2^.5','1 2','(1','1)','1;alert(1)','1/1000000000','1'.repeat(513)])assert.throws(()=>formula(invalid));
 console.log('11 formulas × 35 languages round-tripped, 12 invalid expressions rejected');
+
+const {advancedMath}=formula;
+for(const [mode,a,b,expected] of [
+ ['diff','1,2,3','','6*x+2'],['diff','7','','0'],['diff','0,0,-1/2','','-x'],
+ ['primitive','1,2,3','','x^3+x^2+x + C'],['primitive','0','','C'],
+ ['integral','1,2,3','0,1','3'],['integral','0,0,1','1,0','-1/3'],
+ ['integral','0,1','-1/2,0.5','0'],['add','1,2,3','4,5,6','[5, 7, 9]'],
+ ['subtract','1/2,2','.25,3','[1/4, -1]'],['dot','1,2,3','4,5,6','32'],
+ ['cross','1,2,3','4,5,6','[-3, 6, -3]'],['cross','1,0,0','1,0,0','[0, 0, 0]']
+])assert.equal(advancedMath(mode,a,b),expected);
+for(const args of [['cross','1,2','2,3'],['dot','1','2,3'],['integral','1','0'],['diff','1,,2'],['diff','1/0'],['diff','1,'.repeat(16)+'1']])assert.throws(()=>advancedMath(...args));
+console.log('19 polynomial and vector checks passed');
