@@ -6924,3 +6924,9 @@ Accept only canonical templates and ordinary strings. Never run untrusted source
 ## VPS · site-check
 
 Check loopback static content without credentials. Never log response bodies. / 認証情報を使わずローカルの静的ファイルを検査し、応答本文は記録しません。
+
+## Liquid
+
+The Python rendering test pins `python-liquid==2.2.1` in `tests/render/requirements.txt`. Refresh the isolated test environment before checking escaped titles.
+
+Pythonの描画テストでは `tests/render/requirements.txt` で `python-liquid==2.2.1` を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。
