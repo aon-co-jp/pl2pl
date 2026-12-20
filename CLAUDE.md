@@ -140,3 +140,9 @@ Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure
 ## VPS · site-check
 
 Inspect the site-check journal before changing services. / サービス変更前に検査ログを確認します。
+
+## Liquid
+
+The Python rendering test pins `python-liquid==2.2.1` in `tests/render/requirements.txt`. Refresh the isolated test environment before checking escaped titles.
+
+Pythonの描画テストでは `tests/render/requirements.txt` で `python-liquid==2.2.1` を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。

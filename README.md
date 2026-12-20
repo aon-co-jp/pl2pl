@@ -7203,3 +7203,7 @@ Check the landing page, catalog and one rotating document. Use `--all` for all l
 python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
 journalctl -u site-check@pl2pl.service -n 12
 ```
+
+## Liquid
+
+The Python rendering test pins `python-liquid==2.2.1` in `tests/render/requirements.txt`. Refresh the isolated test environment before checking escaped titles.
