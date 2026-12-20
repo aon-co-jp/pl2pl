@@ -16,19 +16,55 @@ section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{fon
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
 table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
 table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ja/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · ブラウザー版の使い方 · README</h1>
 <p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
 <h2>ブラウザー版の使い方</h2>
 <p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">変換画面を開く</a> · 読み込み後はオフラインでも使えます。ソースはPC内で処理されます。</p>
+<h3>マウスで変換する</h3>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">図を見ながら操作する</a></p>
+<table>
+<thead>
+<tr>
+<th>変換したいもの</th>
+<th>最初にクリック</th>
+<th>次にすること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1つのファイル</td>
+<td>ファイルを選ぶ</td>
+<td>ファイル名をダブルクリック</td>
+</tr>
+<tr>
+<td>フォルダーの中身</td>
+<td>フォルダーを選ぶ</td>
+<td>フォルダー名を1回クリックして決定</td>
+</tr>
+<tr>
+<td>親フォルダーの中の1プロジェクト</td>
+<td>親から選ぶ</td>
+<td>親を指定して「直下のプロジェクト」から名前を選択</td>
+</tr>
+</tbody>
+</table>
+<p>共有先は選択画面の「ネットワーク」か接続済みドライブを開きます。ブラウザーに確認が出たら、フォルダー名と件数を確認して続行します。</p>
 <ol>
-<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — ファイル、フォルダー、または親フォルダーを選びます。親を選んだら直下のプロジェクトを指定します。OSから開ける共有フォルダーも使えます。</li>
-<li><strong>変換方法</strong> — 下の表から変換方法を選びます。B は拡張子で変換元を判定します。C〜F は変換元と変換先を選び、入力例で試せます。</li>
-<li><strong>open-cpu</strong> — 対象一覧と推定必要メモリを確認します。空き容量を MiB で入力すると、その80%以上が必要な場合に警告します。不足時は分割してください。</li>
-<li><strong>変換する → ZIP</strong> — 「変換する」を押し、完了後に ZIP を保存します。変換レポートと TODO を確認して、生成コードをテストしてください。</li>
+<li><strong>変換方法</strong> の右端をクリックします。複数の言語をまとめるときは B を選び、変換先をクリックします。</li>
+<li><strong>変換するファイルを確認・変更</strong> を開き、ホイールで一覧を動かします。不要な行のチェックを外し、51件目以降は「次へ」をクリックします。</li>
+<li><strong>open-cpu</strong> の推定必要メモリを確認します。空き容量を MiB で入力すると、その80%以上が必要な場合に警告が出ます。対象を減らして再確認します。</li>
+<li><strong>変換する</strong> をクリックし、完了したら <strong>変換結果をダウンロード（ZIP）</strong> を押します。ZIP 内の <code>PL2PL-REPORT.txt</code> と TODO を確認します。失敗時はファイル名を確認して「このファイルを外す」を押し、残りを再度変換できます。</li>
 </ol>
-<p>対象一覧でチェックを変更すると必要メモリを再計算します。複数件のうち1件で失敗した場合は「このファイルを外す」を押し、残りを確認して再度変換してください。D の演算は整数の加減算のみです。小数・分数・乗除算は未対応です。</p>
-<p>数式パネルで式と言語を指定し「計算する」を押します。生成コードは計算済みの分子と分母を順に表示します。 <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<h3>数式とベクトルを試す</h3>
+<p>ファイル選択は不要です。上部の <strong>数式を計算</strong> をクリックし、言語を選びます。初期値 <code>(1.5 + 1/3) × 2^2</code> のまま <strong>計算する</strong> を押すと <code>22/3</code> と表示されます。<strong>コードを保存</strong> をクリックします。</p>
+<p><strong>微分・積分・ベクトル</strong> をクリックし、演算を「内積」にします。<code>1,2,3</code> と <code>4,5,6</code> で <strong>計算する</strong> を押すと <code>32</code> です。言語を選び、保存リンクをクリックします。生成コードは35言語と Fortran に対応します。丸め誤差が生じる場合があります。Bash には awk が必要です。ファイル変換 D は整数の加減算に限られます。</p>
 <table>
 <thead>
 <tr>

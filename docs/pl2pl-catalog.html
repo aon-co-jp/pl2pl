@@ -16,8 +16,19 @@ section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{fon
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
 table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
-</style><body><a href="../">pl2pl</a><h1>pl2pl · 文書 / Docs</h1><nav><a href="pl2pl-catalog.html">pl2pl</a> <a href="RFaRea-catalog.html">RFaRea</a> <a href="RMojo-Memory-catalog.html">RMojo-Memory</a> <a href="2RFaRea-catalog.html">2RFaRea</a> <a href="RMojo-catalog.html">RMojo</a> <a href="RFastAPI-catalog.html">RFastAPI</a> <a href="RPoem-catalog.html">RPoem</a> <a href="RPoRea-catalog.html">RPoRea</a></nav><p>f70be54dfc2f · 150 documents</p><nav><a href="#usage">操作説明書 / User guide (38)</a> <a href="#development">開発編 / Development (39)</a> <a href="#security">セキュリティ / Security (25)</a> <a href="#porting">移植・変換 / Porting (41)</a> <a href="#history">更新履歴 / History (3)</a> <a href="#other">その他 / Other (4)</a></nav><details><summary>pl2pl · 23 languages / 23言語</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="ja.html">日本語</a>
+</style><body><a href="../">pl2pl</a><h1>pl2pl · 文書 / Docs</h1><nav><a href="pl2pl-catalog.html">pl2pl</a> <a href="RFaRea-catalog.html">RFaRea</a> <a href="RMojo-Memory-catalog.html">RMojo-Memory</a> <a href="2RFaRea-catalog.html">2RFaRea</a> <a href="RMojo-catalog.html">RMojo</a> <a href="RFastAPI-catalog.html">RFastAPI</a> <a href="RPoem-catalog.html">RPoem</a> <a href="RPoRea-catalog.html">RPoRea</a></nav><p>b026d0c40cc2 · 150 documents</p><nav><a href="#usage">操作説明書 / User guide (38)</a> <a href="#development">開発編 / Development (39)</a> <a href="#security">セキュリティ / Security (25)</a> <a href="#porting">移植・変換 / Porting (41)</a> <a href="#history">更新履歴 / History (3)</a> <a href="#other">その他 / Other (4)</a></nav><aside class="walk"><div><svg viewBox="0 0 200 100" role="img" aria-label="マウスの左側の青いボタンを1回押す">
+<g stroke="#173959" stroke-width="3" fill="#f8fbff"><rect x="68" y="9" width="64" height="84" rx="31"/><path fill="#1686e2" d="M100 9Q68 9 68 42V46H100Z"/><path d="M100 9V46M68 46H132"/><rect x="95" y="20" width="10" height="20" rx="5"/></g>
+<path stroke="#1686e2" stroke-width="4" stroke-linecap="round" d="M44 12l11 9m-19 9 14 2M62 4l3 10"/>
+<text x="144" y="47" font-size="23" font-weight="bold" fill="currentColor">×1</text></svg><b>1　項目をクリック</b><br>「操作説明書」など、読みたい分類を選びます。</div><div><svg viewBox="0 0 200 100" role="img" aria-label="中央のホイールで一覧を上下に動かし、必要なファイルにチェックを付ける">
+<g stroke="#183957" stroke-width="3" fill="#f8fbff"><rect x="24" y="10" width="57" height="81" rx="28"/><path d="M52 10V47M24 47H81"/><rect x="46" y="21" width="12" height="19" rx="6" fill="#ffb332"/><rect x="119" y="19" width="61" height="62" rx="6"/><path d="M145 37H169M145 61H169"/></g>
+<path fill="none" stroke="#1686e2" stroke-width="4" d="M99 20V80M91 30L99 20L107 30M91 70L99 80L107 70M126 36L131 41L139 30"/><rect x="127" y="55" width="11" height="11" stroke="#56748c" stroke-width="2" fill="none"/></svg><b>2　一覧をスクロール</b><br>ホイールを回し、日付と文書名を確認します。</div><div><svg viewBox="0 0 200 100" role="img" aria-label="リンクをクリック"><rect x="16" y="17" width="158" height="57" rx="9" fill="#e5f2ff" stroke="#095ba7" stroke-width="2"/><path d="M34 37H145M34 52H96" stroke="#095ba7" stroke-width="5"/><path d="M111 43L149 65L134 68L142 86L132 91L124 73L111 83Z" fill="white" stroke="#173959" stroke-width="3"/></svg><b>3　文書名をクリック</b><br>文書の上にある分類名を押すと一覧に戻れます。</div></aside><p><a href="ja.html#mouse-help">pl2pl の図解付き操作説明書 / Illustrated controls</a></p><details><summary>pl2pl · 23 languages / 23言語</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="ja.html">日本語</a>
 <a dir="auto" lang="en" hreflang="en" href="en.html">English</a>
 <a dir="auto" lang="ar" hreflang="ar" href="ar.html">العربية</a>
 <a dir="auto" lang="fa" hreflang="fa" href="fa.html">فارسی</a>
@@ -39,153 +50,153 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <a dir="auto" lang="pl" hreflang="pl" href="pl.html">Polski</a>
 <a dir="auto" lang="nl" hreflang="nl" href="nl.html">Nederlands</a>
 <a dir="auto" lang="bn" hreflang="bn" href="bn.html">বাংলা</a>
-<a dir="auto" lang="sv" hreflang="sv" href="sv.html">Svenska</a></div></details><section id="usage"><h2>操作説明書 / User guide</h2><ul><li><small>2026-12-20</small> <a href="pl2pl-doc-fbac5d0dba2a50c7f751.html">README.japan.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-b335630551682c19a781.html">README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-e8e1cb7c01d862ea7d46.html">docs/memory/ar/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-d7e6cc0a500e1fbb69a3.html">docs/memory/bn/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-0eedb1f0d1acffd9a8ed.html">docs/memory/de/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-63f948c6801d7864cb35.html">docs/memory/en/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-bcbaa003cb22c1ed507d.html">docs/memory/es/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-ce68f9c4ea6962c996e7.html">docs/memory/fa/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-ffef5fe3c81b41035bf3.html">docs/memory/fr/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-bd5ab34cce024e078d3a.html">docs/memory/hi/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-f89e98886e9bbfc57619.html">docs/memory/id/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-dc40020258eefaec220a.html">docs/memory/it/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-d7a194b3a59478920278.html">docs/memory/ja/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-1c4cf81660dbe60178d7.html">docs/memory/ko/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-5b9a4e6f6e099123b5c1.html">docs/memory/nl/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-ca75b62693084b5df766.html">docs/memory/pl/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-74b80f82759b79f62d98.html">docs/memory/pt/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-4d66f4da3f167af9ab5d.html">docs/memory/ru/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-ba3037c9fffb7ee57f81.html">docs/memory/sv/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-ee3ed68e24fdc7de22a5.html">docs/memory/th/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-7873bdf211e0551144b5.html">docs/memory/tr/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">docs/memory/uk/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-0180ac48b088cd7a25f6.html">docs/memory/vi/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-05b1dbb0a894d30f0ad5.html">docs/memory/zh-CN/README.md</a></li>
-<li><small>2026-12-20</small> <a href="pl2pl-doc-e1d8e2140982ed1b84b8.html">docs/memory/zh-TW/README.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-9006193a83bc27a31683.html">0-LATEST-GUIDES.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-b1e957915bcd85044e0a.html">docs/i18n/ar/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-a26911ada8917c485546.html">docs/i18n/de/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-7b7550e29159866c5d2a.html">docs/i18n/en/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-43ab1521d4a2920d2fd0.html">docs/i18n/es/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-c5b88bded47c45ef9d84.html">docs/i18n/fa/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-050ec758df97425d870d.html">docs/i18n/fr/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-6bd32f9f1eb75daef55a.html">docs/i18n/ja/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-8f1e7d76a341a7fe5efd.html">docs/i18n/ko/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-258ee0f4db759cb43d63.html">docs/i18n/pt/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-0d46f16c1da59f648b89.html">docs/i18n/ru/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-98c2d7afc91b35f5789d.html">docs/i18n/zh-CN/README.md</a></li>
-<li><small>2026-12-18</small> <a href="pl2pl-doc-11ce258d271063921868.html">docs/i18n/zh-TW/README.md</a></li></ul></section>
-<section id="development"><h2>開発編 / Development</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-4ed8af972709c108955a.html">AGENTS.japan.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-a54ff182c7e8acf56acf.html">AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-6cdf00d2d9b402b9cb8b.html">docs/memory/ar/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-48317ab2620cdd6b75a6.html">docs/memory/bn/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-1dca79a02bfbc208474f.html">docs/memory/de/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-ef2e1dca49c52b3b59e3.html">docs/memory/en/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-17e2459dd728f500e3f6.html">docs/memory/es/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-dc71d08508de76c2d922.html">docs/memory/fa/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-8ab12ac80207453f8706.html">docs/memory/fr/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-7deeabe25e204c45f64b.html">docs/memory/hi/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-933f7c397527d45b38d9.html">docs/memory/id/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-aea63b77166c976efeed.html">docs/memory/it/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-d81c9531277b479eca8c.html">docs/memory/ja/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-945903814229857552ae.html">docs/memory/ko/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-c4ac49fec3982e7246d2.html">docs/memory/nl/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-03d40eadab7b6e5a6dd0.html">docs/memory/pl/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-eeffada21def63e043b6.html">docs/memory/pt/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-ce5171903862f8a85ec5.html">docs/memory/ru/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-bb6411b04af3e55e0862.html">docs/memory/sv/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-18c781802b33b7733d70.html">docs/memory/th/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-6d6058291b7c6cc48638.html">docs/memory/tr/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-5058ad088e6fbd4a98ad.html">docs/memory/uk/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-47caf87e14209f6b713e.html">docs/memory/vi/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-1af1316f22204f3a69ac.html">docs/memory/zh-CN/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-4d1b515f91d910f5c805.html">docs/memory/zh-TW/AGENTS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-d97698d7d2bc8f6e5779.html">docs/RESEARCH.md</a></li>
-<li><small>2026-12-17</small> <a href="pl2pl-doc-6ebdb617a8104a7756d0.html">CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-114de484c3f26937083f.html">docs/i18n/ar/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-fdc3a8e7169eb477b072.html">docs/i18n/de/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-8f9df49e06d197142a30.html">docs/i18n/en/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-18e3afcd8b3091b45aa0.html">docs/i18n/es/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-d9cce9f7493ab10966a1.html">docs/i18n/fa/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-64294bc0be482d17c1bf.html">docs/i18n/fr/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-479f89894410085a348e.html">docs/i18n/ko/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-4cdf5bb1c1e86dd39b5e.html">docs/i18n/pt/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-e9c7d8bd739e46eb6f87.html">docs/i18n/ru/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-eabef98c1cabfd3e42f5.html">docs/i18n/zh-CN/CLAUDE.md</a></li>
-<li><small>2026-12-08</small> <a href="pl2pl-doc-3971631ed750bb940653.html">docs/i18n/zh-TW/CLAUDE.md</a></li>
-<li><small>2026-12-01</small> <a href="pl2pl-doc-27a16279e23cd453bac6.html">docs/DESIGN.md</a></li></ul></section>
-<section id="security"><h2>セキュリティ / Security</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-73a0b80d3952188cdb58.html">POLICY.japan.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-7bccec245164b8770638.html">POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-8fe6d8658bfc28579c2b.html">docs/memory/ar/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-320830a824ad77f7de68.html">docs/memory/bn/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-4a8ec9bbc823b81072cf.html">docs/memory/de/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-614f457071ecf1af2650.html">docs/memory/en/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-900a44a4d97bd6be68d4.html">docs/memory/es/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-db180b8f533ef1f07b2c.html">docs/memory/fa/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-acc9da3ccd564f1d18bb.html">docs/memory/fr/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-dca824100afd8e489a67.html">docs/memory/hi/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-acec42dee5a55e462ed0.html">docs/memory/id/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-ea8e1aa3eab0114e2a1d.html">docs/memory/it/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-929f3fb3ba75e206857c.html">docs/memory/ja/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-61de2215dd76cd871ad2.html">docs/memory/ko/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-76bca04f9e4dee5dd895.html">docs/memory/nl/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-f6f66956fb81403a06fb.html">docs/memory/pl/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-2112bac89ca72d39ee77.html">docs/memory/pt/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-8a1a541677114f052ac5.html">docs/memory/ru/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-8d901b88797be6a157e9.html">docs/memory/sv/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-927d74f6ffe194e2b6c3.html">docs/memory/th/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-fcaf4748337884649975.html">docs/memory/tr/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-9ae2f6ed43051754d026.html">docs/memory/uk/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-e18000c70661bc2bb836.html">docs/memory/vi/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-b337eec164e4811612b7.html">docs/memory/zh-CN/POLICY.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-4eee8f1ae2ba4c9abd4b.html">docs/memory/zh-TW/POLICY.md</a></li></ul></section>
-<section id="porting"><h2>移植・変換 / Porting</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-d07994d2e66a5acfb604.html">PORTING.japan.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-20ec61f60add069f6bd3.html">docs/memory/ar/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-81bb5eff1afe53abd44a.html">docs/memory/bn/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-03d49e96f9b1e85834f2.html">docs/memory/de/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-c3cfa1d484d99bd28d9f.html">docs/memory/en/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-8db2a1e63f3be0c04a9a.html">docs/memory/es/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-a117265da47bfa94e986.html">docs/memory/fa/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-4f0c3c6f893e063bd184.html">docs/memory/fr/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-0ad38798a700d0627965.html">docs/memory/hi/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-08df280d825abfe5cb99.html">docs/memory/id/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-36d6409402d01105e465.html">docs/memory/it/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-81343aef09a58159a7c2.html">docs/memory/ja/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-6def35978e7d66110f0c.html">docs/memory/ko/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-7994b1a9f671b2629de5.html">docs/memory/nl/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-e988dd6a5724cab8ed01.html">docs/memory/pl/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-a9f929837676b880decf.html">docs/memory/pt/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-fe3c30d60bf4fee51d36.html">docs/memory/ru/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-920726524016c367a4b8.html">docs/memory/sv/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-6f5e52c416469dd47e1f.html">docs/memory/th/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-cba57e56a90b9503e756.html">docs/memory/tr/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-bdde27ac89f933783a71.html">docs/memory/uk/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-b5d5cc96a5e6442852cf.html">docs/memory/vi/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-b1a764f12e117e423c6c.html">docs/memory/zh-CN/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-571ae85d90b64411d386.html">docs/memory/zh-TW/PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-78f733178e608d2fb3a7.html">docs/C2RUST-PORTING.ja.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-32b959ae072dc41c703b.html">docs/C2RUST-PORTING.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-663bfb2742a8df07e8b9.html">docs/INTEROP-STACKS.ja.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-61eb0d6dfca6b7b4f3d5.html">docs/INTEROP-STACKS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-b05d326e8f4268d451b5.html">docs/AI-BRIDGE.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-95dc6cde1a758e40f112.html">docs/i18n/ar/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-f6b5320fd3dcf7a11c92.html">docs/i18n/de/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-3e74d03589cb5d8738db.html">docs/i18n/en/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-d4cb2a0595ac671f76ee.html">docs/i18n/es/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-d2c6cdc7aea011781085.html">docs/i18n/fa/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-f224ed76a8838d7f5cf1.html">docs/i18n/fr/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-4456a77fc4907e36a7ac.html">docs/i18n/ko/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-27a10657bc400491f6ae.html">docs/i18n/pt/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-4ff6d57966d181d0b3e3.html">docs/i18n/ru/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-2219fc92f459e1bc0c2d.html">docs/i18n/zh-CN/PORTING.md</a></li>
-<li><small>2026-12-02</small> <a href="pl2pl-doc-e52583d5fd63b4685f34.html">docs/i18n/zh-TW/PORTING.md</a></li></ul></section>
-<section id="history"><h2>更新履歴 / History</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-8b84e32d6a7342df9798.html">docs/RESUME.md</a></li>
-<li><small>2026-12-13</small> <a href="pl2pl-doc-3c5b333ae1e684135944.html">docs/history/CLAUDE-archive-2026-12-13.md</a></li>
-<li><small>2026-11-19</small> <a href="pl2pl-doc-69c7bd079d500b73e3e3.html">docs/HISTORY-ja.md</a></li></ul></section>
-<section id="other"><h2>その他 / Other</h2><ul><li><small>2026-12-19</small> <a href="pl2pl-doc-327aef16cdb66265d10a.html">docs/COMBINATIONS.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-ab90c3bb31bfb5c715b8.html">docs/LANGUAGES.md</a></li>
-<li><small>2026-12-19</small> <a href="pl2pl-doc-6579ce249123876a74d8.html">docs/RENDER.md</a></li>
-<li><small>2026-11-19</small> <a href="pl2pl-doc-4645c7b3aa3d6c65ad76.html">docs/PHP.md</a></li></ul></section></body></html>
+<a dir="auto" lang="sv" hreflang="sv" href="sv.html">Svenska</a></div></details><section id="usage"><h2>操作説明書 / User guide</h2><ul class="doclist"><li><a href="pl2pl-doc-fbac5d0dba2a50c7f751.html"><bdi>README.japan.md</bdi><small dir="ltr">2026-12-20 · README.japan.md</small></a></li>
+<li><a href="pl2pl-doc-b335630551682c19a781.html"><bdi>README.md</bdi><small dir="ltr">2026-12-20 · README.md</small></a></li>
+<li><a href="pl2pl-doc-e8e1cb7c01d862ea7d46.html"><bdi>pl2pl · دليل الاستخدام في المتصفح · README</bdi><small dir="ltr">2026-12-20 · docs/memory/ar/README.md</small></a></li>
+<li><a href="pl2pl-doc-d7e6cc0a500e1fbb69a3.html"><bdi>pl2pl · ব্রাউজারে ব্যবহারের নির্দেশিকা · README</bdi><small dir="ltr">2026-12-20 · docs/memory/bn/README.md</small></a></li>
+<li><a href="pl2pl-doc-0eedb1f0d1acffd9a8ed.html"><bdi>pl2pl · Anleitung für den Browser · README</bdi><small dir="ltr">2026-12-20 · docs/memory/de/README.md</small></a></li>
+<li><a href="pl2pl-doc-63f948c6801d7864cb35.html"><bdi>pl2pl · Browser user guide · README</bdi><small dir="ltr">2026-12-20 · docs/memory/en/README.md</small></a></li>
+<li><a href="pl2pl-doc-bcbaa003cb22c1ed507d.html"><bdi>pl2pl · Guía de uso en el navegador · README</bdi><small dir="ltr">2026-12-20 · docs/memory/es/README.md</small></a></li>
+<li><a href="pl2pl-doc-ce68f9c4ea6962c996e7.html"><bdi>pl2pl · راهنمای استفاده در مرورگر · README</bdi><small dir="ltr">2026-12-20 · docs/memory/fa/README.md</small></a></li>
+<li><a href="pl2pl-doc-ffef5fe3c81b41035bf3.html"><bdi>pl2pl · Guide d’utilisation dans le navigateur · README</bdi><small dir="ltr">2026-12-20 · docs/memory/fr/README.md</small></a></li>
+<li><a href="pl2pl-doc-bd5ab34cce024e078d3a.html"><bdi>pl2pl · ब्राउज़र उपयोग मार्गदर्शिका · README</bdi><small dir="ltr">2026-12-20 · docs/memory/hi/README.md</small></a></li>
+<li><a href="pl2pl-doc-f89e98886e9bbfc57619.html"><bdi>pl2pl · Panduan penggunaan di peramban · README</bdi><small dir="ltr">2026-12-20 · docs/memory/id/README.md</small></a></li>
+<li><a href="pl2pl-doc-dc40020258eefaec220a.html"><bdi>pl2pl · Guida all’uso nel browser · README</bdi><small dir="ltr">2026-12-20 · docs/memory/it/README.md</small></a></li>
+<li><a href="pl2pl-doc-d7a194b3a59478920278.html"><bdi>pl2pl · ブラウザー版の使い方 · README</bdi><small dir="ltr">2026-12-20 · docs/memory/ja/README.md</small></a></li>
+<li><a href="pl2pl-doc-1c4cf81660dbe60178d7.html"><bdi>pl2pl · 브라우저 사용 설명서 · README</bdi><small dir="ltr">2026-12-20 · docs/memory/ko/README.md</small></a></li>
+<li><a href="pl2pl-doc-5b9a4e6f6e099123b5c1.html"><bdi>pl2pl · Handleiding voor de browser · README</bdi><small dir="ltr">2026-12-20 · docs/memory/nl/README.md</small></a></li>
+<li><a href="pl2pl-doc-ca75b62693084b5df766.html"><bdi>pl2pl · Instrukcja obsługi w przeglądarce · README</bdi><small dir="ltr">2026-12-20 · docs/memory/pl/README.md</small></a></li>
+<li><a href="pl2pl-doc-74b80f82759b79f62d98.html"><bdi>pl2pl · Guia de uso no navegador · README</bdi><small dir="ltr">2026-12-20 · docs/memory/pt/README.md</small></a></li>
+<li><a href="pl2pl-doc-4d66f4da3f167af9ab5d.html"><bdi>pl2pl · Руководство для браузера · README</bdi><small dir="ltr">2026-12-20 · docs/memory/ru/README.md</small></a></li>
+<li><a href="pl2pl-doc-ba3037c9fffb7ee57f81.html"><bdi>pl2pl · Användarhandbok för webbläsaren · README</bdi><small dir="ltr">2026-12-20 · docs/memory/sv/README.md</small></a></li>
+<li><a href="pl2pl-doc-ee3ed68e24fdc7de22a5.html"><bdi>pl2pl · คู่มือการใช้งานผ่านเบราว์เซอร์ · README</bdi><small dir="ltr">2026-12-20 · docs/memory/th/README.md</small></a></li>
+<li><a href="pl2pl-doc-7873bdf211e0551144b5.html"><bdi>pl2pl · Tarayıcı kullanım kılavuzu · README</bdi><small dir="ltr">2026-12-20 · docs/memory/tr/README.md</small></a></li>
+<li><a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html"><bdi>pl2pl · Посібник для браузера · README</bdi><small dir="ltr">2026-12-20 · docs/memory/uk/README.md</small></a></li>
+<li><a href="pl2pl-doc-0180ac48b088cd7a25f6.html"><bdi>pl2pl · Hướng dẫn sử dụng trên trình duyệt · README</bdi><small dir="ltr">2026-12-20 · docs/memory/vi/README.md</small></a></li>
+<li><a href="pl2pl-doc-05b1dbb0a894d30f0ad5.html"><bdi>pl2pl · 浏览器版操作指南 · README</bdi><small dir="ltr">2026-12-20 · docs/memory/zh-CN/README.md</small></a></li>
+<li><a href="pl2pl-doc-e1d8e2140982ed1b84b8.html"><bdi>pl2pl · 瀏覽器版操作指南 · README</bdi><small dir="ltr">2026-12-20 · docs/memory/zh-TW/README.md</small></a></li>
+<li><a href="pl2pl-doc-9006193a83bc27a31683.html"><bdi>Interoperability guides / 相互変換ガイド</bdi><small dir="ltr">2026-12-19 · 0-LATEST-GUIDES.md</small></a></li>
+<li><a href="pl2pl-doc-b1e957915bcd85044e0a.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/ar/README.md</small></a></li>
+<li><a href="pl2pl-doc-a26911ada8917c485546.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/de/README.md</small></a></li>
+<li><a href="pl2pl-doc-7b7550e29159866c5d2a.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/en/README.md</small></a></li>
+<li><a href="pl2pl-doc-43ab1521d4a2920d2fd0.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/es/README.md</small></a></li>
+<li><a href="pl2pl-doc-c5b88bded47c45ef9d84.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/fa/README.md</small></a></li>
+<li><a href="pl2pl-doc-050ec758df97425d870d.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/fr/README.md</small></a></li>
+<li><a href="pl2pl-doc-6bd32f9f1eb75daef55a.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/ja/README.md</small></a></li>
+<li><a href="pl2pl-doc-8f1e7d76a341a7fe5efd.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/ko/README.md</small></a></li>
+<li><a href="pl2pl-doc-258ee0f4db759cb43d63.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/pt/README.md</small></a></li>
+<li><a href="pl2pl-doc-0d46f16c1da59f648b89.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/ru/README.md</small></a></li>
+<li><a href="pl2pl-doc-98c2d7afc91b35f5789d.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/zh-CN/README.md</small></a></li>
+<li><a href="pl2pl-doc-11ce258d271063921868.html"><bdi>pl2pl</bdi><small dir="ltr">2026-12-18 · docs/i18n/zh-TW/README.md</small></a></li></ul></section>
+<section id="development"><h2>開発編 / Development</h2><ul class="doclist"><li><a href="pl2pl-doc-4ed8af972709c108955a.html"><bdi>pl2pl エージェント向け作業規約</bdi><small dir="ltr">2026-12-19 · AGENTS.japan.md</small></a></li>
+<li><a href="pl2pl-doc-a54ff182c7e8acf56acf.html"><bdi>pl2pl — Codex / ChatGPT</bdi><small dir="ltr">2026-12-19 · AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-6cdf00d2d9b402b9cb8b.html"><bdi>pl2pl · تحويل عمليات الذاكرة · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/ar/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-48317ab2620cdd6b75a6.html"><bdi>pl2pl · বাফার অপারেশন রূপান্তর · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/bn/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-1dca79a02bfbc208474f.html"><bdi>pl2pl · Pufferoperationen übersetzen · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/de/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-ef2e1dca49c52b3b59e3.html"><bdi>pl2pl · Buffer conversion · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/en/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-17e2459dd728f500e3f6.html"><bdi>pl2pl · Conversión de operaciones con búferes · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/es/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-dc71d08508de76c2d922.html"><bdi>pl2pl · تبدیل عملیات حافظه · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/fa/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-8ab12ac80207453f8706.html"><bdi>pl2pl · Conversion des opérations sur les tampons · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/fr/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-7deeabe25e204c45f64b.html"><bdi>pl2pl · बफ़र संक्रियाओं का रूपांतरण · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/hi/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-933f7c397527d45b38d9.html"><bdi>pl2pl · Konversi operasi buffer · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/id/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-aea63b77166c976efeed.html"><bdi>pl2pl · Conversione delle operazioni sui buffer · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/it/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-d81c9531277b479eca8c.html"><bdi>pl2pl · バッファの変換 · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/ja/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-945903814229857552ae.html"><bdi>pl2pl · 버퍼 연산 변환 · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/ko/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-c4ac49fec3982e7246d2.html"><bdi>pl2pl · Bufferbewerkingen omzetten · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/nl/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-03d40eadab7b6e5a6dd0.html"><bdi>pl2pl · Konwersja operacji na buforach · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/pl/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-eeffada21def63e043b6.html"><bdi>pl2pl · Conversão de operações em buffers · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/pt/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-ce5171903862f8a85ec5.html"><bdi>pl2pl · Преобразование операций с буферами · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/ru/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-bb6411b04af3e55e0862.html"><bdi>pl2pl · Konvertera buffertoperationer · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/sv/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-18c781802b33b7733d70.html"><bdi>pl2pl · การแปลงคำสั่งจัดการบัฟเฟอร์ · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/th/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-6d6058291b7c6cc48638.html"><bdi>pl2pl · Tampon işlemlerini dönüştürme · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/tr/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-5058ad088e6fbd4a98ad.html"><bdi>pl2pl · Перетворення операцій із буферами · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/uk/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-47caf87e14209f6b713e.html"><bdi>pl2pl · Chuyển đổi thao tác trên bộ đệm · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/vi/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-1af1316f22204f3a69ac.html"><bdi>pl2pl · 缓冲区操作转换 · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-CN/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-4d1b515f91d910f5c805.html"><bdi>pl2pl · 緩衝區操作轉換 · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-TW/AGENTS.md</small></a></li>
+<li><a href="pl2pl-doc-d97698d7d2bc8f6e5779.html"><bdi>Evidence / 調査記録 · 2026-12-19</bdi><small dir="ltr">2026-12-19 · docs/RESEARCH.md</small></a></li>
+<li><a href="pl2pl-doc-6ebdb617a8104a7756d0.html"><bdi>pl2pl CLAUDE.md</bdi><small dir="ltr">2026-12-17 · CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-114de484c3f26937083f.html"><bdi>ملاحظات تطوير pl2pl</bdi><small dir="ltr">2026-12-08 · docs/i18n/ar/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-fdc3a8e7169eb477b072.html"><bdi>pl2pl – Entwicklungsnotizen</bdi><small dir="ltr">2026-12-08 · docs/i18n/de/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-8f9df49e06d197142a30.html"><bdi>pl2pl dev notes</bdi><small dir="ltr">2026-12-08 · docs/i18n/en/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-18e3afcd8b3091b45aa0.html"><bdi>pl2pl – notas de desarrollo</bdi><small dir="ltr">2026-12-08 · docs/i18n/es/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-d9cce9f7493ab10966a1.html"><bdi>یادداشت‌های توسعهٔ pl2pl</bdi><small dir="ltr">2026-12-08 · docs/i18n/fa/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-64294bc0be482d17c1bf.html"><bdi>pl2pl – notes de développement</bdi><small dir="ltr">2026-12-08 · docs/i18n/fr/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-479f89894410085a348e.html"><bdi>pl2pl 개발 메모</bdi><small dir="ltr">2026-12-08 · docs/i18n/ko/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-4cdf5bb1c1e86dd39b5e.html"><bdi>pl2pl – notas de desenvolvimento</bdi><small dir="ltr">2026-12-08 · docs/i18n/pt/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-e9c7d8bd739e46eb6f87.html"><bdi>pl2pl — заметки для разработки</bdi><small dir="ltr">2026-12-08 · docs/i18n/ru/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-eabef98c1cabfd3e42f5.html"><bdi>pl2pl 开发笔记</bdi><small dir="ltr">2026-12-08 · docs/i18n/zh-CN/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-3971631ed750bb940653.html"><bdi>pl2pl 開發筆記</bdi><small dir="ltr">2026-12-08 · docs/i18n/zh-TW/CLAUDE.md</small></a></li>
+<li><a href="pl2pl-doc-27a16279e23cd453bac6.html"><bdi>pl2pl 設計メモ / Design notes</bdi><small dir="ltr">2026-12-01 · docs/DESIGN.md</small></a></li></ul></section>
+<section id="security"><h2>セキュリティ / Security</h2><ul class="doclist"><li><a href="pl2pl-doc-73a0b80d3952188cdb58.html"><bdi>pl2pl 開発・互換性ポリシー</bdi><small dir="ltr">2026-12-19 · POLICY.japan.md</small></a></li>
+<li><a href="pl2pl-doc-7bccec245164b8770638.html"><bdi>POLICY</bdi><small dir="ltr">2026-12-19 · POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-8fe6d8658bfc28579c2b.html"><bdi>pl2pl · تحويل عمليات الذاكرة · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/ar/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-320830a824ad77f7de68.html"><bdi>pl2pl · বাফার অপারেশন রূপান্তর · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/bn/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-4a8ec9bbc823b81072cf.html"><bdi>pl2pl · Pufferoperationen übersetzen · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/de/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-614f457071ecf1af2650.html"><bdi>pl2pl · Buffer conversion · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/en/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-900a44a4d97bd6be68d4.html"><bdi>pl2pl · Conversión de operaciones con búferes · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/es/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-db180b8f533ef1f07b2c.html"><bdi>pl2pl · تبدیل عملیات حافظه · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/fa/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-acc9da3ccd564f1d18bb.html"><bdi>pl2pl · Conversion des opérations sur les tampons · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/fr/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-dca824100afd8e489a67.html"><bdi>pl2pl · बफ़र संक्रियाओं का रूपांतरण · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/hi/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-acec42dee5a55e462ed0.html"><bdi>pl2pl · Konversi operasi buffer · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/id/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-ea8e1aa3eab0114e2a1d.html"><bdi>pl2pl · Conversione delle operazioni sui buffer · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/it/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-929f3fb3ba75e206857c.html"><bdi>pl2pl · バッファの変換 · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/ja/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-61de2215dd76cd871ad2.html"><bdi>pl2pl · 버퍼 연산 변환 · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/ko/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-76bca04f9e4dee5dd895.html"><bdi>pl2pl · Bufferbewerkingen omzetten · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/nl/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-f6f66956fb81403a06fb.html"><bdi>pl2pl · Konwersja operacji na buforach · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/pl/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-2112bac89ca72d39ee77.html"><bdi>pl2pl · Conversão de operações em buffers · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/pt/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-8a1a541677114f052ac5.html"><bdi>pl2pl · Преобразование операций с буферами · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/ru/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-8d901b88797be6a157e9.html"><bdi>pl2pl · Konvertera buffertoperationer · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/sv/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-927d74f6ffe194e2b6c3.html"><bdi>pl2pl · การแปลงคำสั่งจัดการบัฟเฟอร์ · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/th/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-fcaf4748337884649975.html"><bdi>pl2pl · Tampon işlemlerini dönüştürme · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/tr/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-9ae2f6ed43051754d026.html"><bdi>pl2pl · Перетворення операцій із буферами · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/uk/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-e18000c70661bc2bb836.html"><bdi>pl2pl · Chuyển đổi thao tác trên bộ đệm · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/vi/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-b337eec164e4811612b7.html"><bdi>pl2pl · 缓冲区操作转换 · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-CN/POLICY.md</small></a></li>
+<li><a href="pl2pl-doc-4eee8f1ae2ba4c9abd4b.html"><bdi>pl2pl · 緩衝區操作轉換 · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-TW/POLICY.md</small></a></li></ul></section>
+<section id="porting"><h2>移植・変換 / Porting</h2><ul class="doclist"><li><a href="pl2pl-doc-d07994d2e66a5acfb604.html"><bdi>pl2pl 移植・相互変換ガイド</bdi><small dir="ltr">2026-12-19 · PORTING.japan.md</small></a></li>
+<li><a href="pl2pl-doc-29ee6724c19056a786a7.html"><bdi>PORTING.md</bdi><small dir="ltr">2026-12-19 · PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-20ec61f60add069f6bd3.html"><bdi>pl2pl · تحويل عمليات الذاكرة · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/ar/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-81bb5eff1afe53abd44a.html"><bdi>pl2pl · বাফার অপারেশন রূপান্তর · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/bn/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-03d49e96f9b1e85834f2.html"><bdi>pl2pl · Pufferoperationen übersetzen · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/de/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-c3cfa1d484d99bd28d9f.html"><bdi>pl2pl · Buffer conversion · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/en/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-8db2a1e63f3be0c04a9a.html"><bdi>pl2pl · Conversión de operaciones con búferes · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/es/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-a117265da47bfa94e986.html"><bdi>pl2pl · تبدیل عملیات حافظه · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/fa/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-4f0c3c6f893e063bd184.html"><bdi>pl2pl · Conversion des opérations sur les tampons · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/fr/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-0ad38798a700d0627965.html"><bdi>pl2pl · बफ़र संक्रियाओं का रूपांतरण · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/hi/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-08df280d825abfe5cb99.html"><bdi>pl2pl · Konversi operasi buffer · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/id/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-36d6409402d01105e465.html"><bdi>pl2pl · Conversione delle operazioni sui buffer · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/it/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-81343aef09a58159a7c2.html"><bdi>pl2pl · バッファの変換 · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/ja/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-6def35978e7d66110f0c.html"><bdi>pl2pl · 버퍼 연산 변환 · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/ko/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-7994b1a9f671b2629de5.html"><bdi>pl2pl · Bufferbewerkingen omzetten · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/nl/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-e988dd6a5724cab8ed01.html"><bdi>pl2pl · Konwersja operacji na buforach · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/pl/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-a9f929837676b880decf.html"><bdi>pl2pl · Conversão de operações em buffers · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/pt/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-fe3c30d60bf4fee51d36.html"><bdi>pl2pl · Преобразование операций с буферами · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/ru/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-920726524016c367a4b8.html"><bdi>pl2pl · Konvertera buffertoperationer · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/sv/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-6f5e52c416469dd47e1f.html"><bdi>pl2pl · การแปลงคำสั่งจัดการบัฟเฟอร์ · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/th/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-cba57e56a90b9503e756.html"><bdi>pl2pl · Tampon işlemlerini dönüştürme · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/tr/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-bdde27ac89f933783a71.html"><bdi>pl2pl · Перетворення операцій із буферами · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/uk/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-b5d5cc96a5e6442852cf.html"><bdi>pl2pl · Chuyển đổi thao tác trên bộ đệm · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/vi/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-b1a764f12e117e423c6c.html"><bdi>pl2pl · 缓冲区操作转换 · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-CN/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-571ae85d90b64411d386.html"><bdi>pl2pl · 緩衝區操作轉換 · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-TW/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-78f733178e608d2fb3a7.html"><bdi>C から Rust への移行方針</bdi><small dir="ltr">2026-12-19 · docs/C2RUST-PORTING.ja.md</small></a></li>
+<li><a href="pl2pl-doc-32b959ae072dc41c703b.html"><bdi>C to Rust migration policy</bdi><small dir="ltr">2026-12-19 · docs/C2RUST-PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-663bfb2742a8df07e8b9.html"><bdi>埋め込み言語・フレームワーク構成・Rust低メモリ連携</bdi><small dir="ltr">2026-12-19 · docs/INTEROP-STACKS.ja.md</small></a></li>
+<li><a href="pl2pl-doc-61eb0d6dfca6b7b4f3d5.html"><bdi>Embedded languages, framework combinations, and Rust memory interop</bdi><small dir="ltr">2026-12-19 · docs/INTEROP-STACKS.md</small></a></li>
+<li><a href="pl2pl-doc-b05d326e8f4268d451b5.html"><bdi>AIライブラリの相互利用 / AI interoperability</bdi><small dir="ltr">2026-12-19 · docs/AI-BRIDGE.md</small></a></li>
+<li><a href="pl2pl-doc-95dc6cde1a758e40f112.html"><bdi>مذكرة التسليم لـ pl2pl</bdi><small dir="ltr">2026-12-02 · docs/i18n/ar/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-f6b5320fd3dcf7a11c92.html"><bdi>pl2pl – Übergabe</bdi><small dir="ltr">2026-12-02 · docs/i18n/de/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-3e74d03589cb5d8738db.html"><bdi>pl2pl hand-over</bdi><small dir="ltr">2026-12-02 · docs/i18n/en/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-d4cb2a0595ac671f76ee.html"><bdi>pl2pl – traspaso</bdi><small dir="ltr">2026-12-02 · docs/i18n/es/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-d2c6cdc7aea011781085.html"><bdi>تحویل کار pl2pl</bdi><small dir="ltr">2026-12-02 · docs/i18n/fa/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-f224ed76a8838d7f5cf1.html"><bdi>pl2pl – passation</bdi><small dir="ltr">2026-12-02 · docs/i18n/fr/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-4456a77fc4907e36a7ac.html"><bdi>pl2pl 인수인계</bdi><small dir="ltr">2026-12-02 · docs/i18n/ko/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-27a10657bc400491f6ae.html"><bdi>pl2pl – passagem de bastão</bdi><small dir="ltr">2026-12-02 · docs/i18n/pt/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-4ff6d57966d181d0b3e3.html"><bdi>pl2pl — передача дел</bdi><small dir="ltr">2026-12-02 · docs/i18n/ru/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-2219fc92f459e1bc0c2d.html"><bdi>pl2pl 交接</bdi><small dir="ltr">2026-12-02 · docs/i18n/zh-CN/PORTING.md</small></a></li>
+<li><a href="pl2pl-doc-e52583d5fd63b4685f34.html"><bdi>pl2pl 交接</bdi><small dir="ltr">2026-12-02 · docs/i18n/zh-TW/PORTING.md</small></a></li></ul></section>
+<section id="history"><h2>更新履歴 / History</h2><ul class="doclist"><li><a href="pl2pl-doc-8b84e32d6a7342df9798.html"><bdi>Resume / 引っ越し用再開文 · 2026-12-19</bdi><small dir="ltr">2026-12-19 · docs/RESUME.md</small></a></li>
+<li><a href="pl2pl-doc-3c5b333ae1e684135944.html"><bdi>docs/history/CLAUDE-archive-2026-12-13.md</bdi><small dir="ltr">2026-12-13 · docs/history/CLAUDE-archive-2026-12-13.md</small></a></li>
+<li><a href="pl2pl-doc-69c7bd079d500b73e3e3.html"><bdi>pl2pl 引き継ぎ</bdi><small dir="ltr">2026-11-19 · docs/HISTORY-ja.md</small></a></li></ul></section>
+<section id="other"><h2>その他 / Other</h2><ul class="doclist"><li><a href="pl2pl-doc-327aef16cdb66265d10a.html"><bdi>組み合わせと優先フレームワーク / Combinations and priority frameworks (2026-11-18)</bdi><small dir="ltr">2026-12-19 · docs/COMBINATIONS.md</small></a></li>
+<li><a href="pl2pl-doc-ab90c3bb31bfb5c715b8.html"><bdi>変換元候補の一覧 / Source candidates (2026-11-18)</bdi><small dir="ltr">2026-12-19 · docs/LANGUAGES.md</small></a></li>
+<li><a href="pl2pl-doc-6579ce249123876a74d8.html"><bdi>Bound heading verification / 見出しの描画検証</bdi><small dir="ltr">2026-12-19 · docs/RENDER.md</small></a></li>
+<li><a href="pl2pl-doc-4645c7b3aa3d6c65ad76.html"><bdi>PHP 変換の対応範囲(pl2pl php)</bdi><small dir="ltr">2026-11-19 · docs/PHP.md</small></a></li></ul></section></body></html>

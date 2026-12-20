@@ -20,6 +20,12 @@ section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{fon
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
 table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
 </style></head>
 <body id="top">
@@ -70,6 +76,48 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 </style>
 <h3>ブラウザーでプログラムを変換</h3>
 <p>インストール不要。ページの読み込み後はオフラインでも変換できます。ファイルの内容はこのブラウザーで処理され、サーバーには送信されません。</p>
+<div id="mouse-help">
+<style>
+#mouse-help{margin:1rem 0}
+#mouse-help .gestures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px;margin:12px 0}
+#mouse-help figure{margin:0;background:var(--bg);padding:12px;border-radius:10px;border:1px solid var(--line)}
+#mouse-help svg{width:100%;height:96px;display:block;margin:4px auto 10px}
+#mouse-help figcaption{font-size:15px;line-height:1.55}
+#mouse-help b{display:block;font-size:17px}
+#converter summary{padding:10px 0;line-height:1.55}
+#converter summary:focus-visible,#converter button:focus-visible,#converter a:focus-visible{outline:3px solid #db8712;outline-offset:3px}
+#converter input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+#converter details{scroll-margin-top:1em}
+#converter #selection label{padding:4px;cursor:pointer}
+#converter #selection label:hover{background:var(--bg)}
+</style>
+<strong>やりたいことをクリック</strong>
+<nav aria-label="操作を選ぶ"><a href="#picker-fields">ファイルを変換</a><a href="#math-panel">数式を計算</a><a href="#advanced-panel">微分・積分・ベクトル</a></nav>
+<div class="gestures">
+<figure>
+<svg viewBox="0 0 200 100" role="img" aria-label="マウスの左側の青いボタンを1回押す">
+<g stroke="#173959" stroke-width="3" fill="#f8fbff"><rect x="68" y="9" width="64" height="84" rx="31"/><path fill="#1686e2" d="M100 9Q68 9 68 42V46H100Z"/><path d="M100 9V46M68 46H132"/><rect x="95" y="20" width="10" height="20" rx="5"/></g>
+<path stroke="#1686e2" stroke-width="4" stroke-linecap="round" d="M44 12l11 9m-19 9 14 2M62 4l3 10"/>
+<text x="144" y="47" font-size="23" font-weight="bold" fill="currentColor">×1</text></svg>
+<figcaption><b>① 左クリック</b>矢印をボタンに合わせ、左ボタンを1回押して離します。</figcaption></figure>
+<figure>
+<svg viewBox="0 0 200 100" role="img" aria-label="フォルダーの絵をダブルクリックして中を開く">
+<g stroke="#183957" stroke-width="3" stroke-linejoin="round"><path fill="#ffca5c" d="M28 75V20H63L76 31H136V75Z"/><path fill="#ffe19a" d="M28 75L39 42H149L136 75Z"/><path fill="white" d="M92 49L126 72L112 74L120 90L110 95L102 78L91 88Z"/></g>
+<text x="151" y="40" font-size="22" font-weight="bold" fill="currentColor">×2</text></svg>
+<figcaption><b>② ダブルクリック</b>選択画面でフォルダーをすばやく2回押すと中が開きます。指定だけなら1回選んで決定します。</figcaption></figure>
+<figure>
+<svg viewBox="0 0 200 100" role="img" aria-label="中央のホイールで一覧を上下に動かし、必要なファイルにチェックを付ける">
+<g stroke="#183957" stroke-width="3" fill="#f8fbff"><rect x="24" y="10" width="57" height="81" rx="28"/><path d="M52 10V47M24 47H81"/><rect x="46" y="21" width="12" height="19" rx="6" fill="#ffb332"/><rect x="119" y="19" width="61" height="62" rx="6"/><path d="M145 37H169M145 61H169"/></g>
+<path fill="none" stroke="#1686e2" stroke-width="4" d="M99 20V80M91 30L99 20L107 30M91 70L99 80L107 70M126 36L131 41L139 30"/><rect x="127" y="55" width="11" height="11" stroke="#56748c" stroke-width="2" fill="none"/></svg>
+<figcaption><b>③ スクロールとチェック</b>一覧の上で中央のホイールを回します。四角をクリックすると対象に追加・除外できます。</figcaption></figure>
+</div>
+<details><summary>フォルダーから ZIP を保存するまで</summary>
+<ol><li>下の「フォルダーを選ぶ」をクリック。選択画面で目的のフォルダーを1回クリックし、右下の決定ボタンを押します。共有先は「ネットワーク」や接続済みのドライブから選びます。</li>
+<li>複数のプロジェクトがある場合は「親から選ぶ」をクリック。親フォルダーを指定すると「直下のプロジェクト」が現れます。右端の ▼ を押して名前を選びます。</li>
+<li>「変換方法」をクリック。複数の言語が混ざっていたら B を選び、「変換先」を指定します。</li>
+<li>「変換するファイルを確認・変更」を開き、不要なファイルのチェックを外します。件数と推定必要メモリを確認し、警告が出たら対象を減らします。</li>
+<li>「変換する」をクリック。完了後に「変換結果をダウンロード（ZIP）」を押します。保存した ZIP を開き、PL2PL-REPORT.txt を確認してください。</li></ol></details>
+</div>
 <noscript>変換には JavaScript と WebAssembly が必要です。</noscript>
 <fieldset id="picker-fields">
 <legend>1　変換元を選択</legend>
@@ -172,7 +220,8 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <small>対応する構文をファイル単位で変換します。VBA はエクスポートしたソースを選んでください。Excel ブックは対象外です。プロジェクト全体のビルドや実行は行いません。ZIP 内の PL2PL-REPORT.txt と TODO を確認してください。</small>
 <details id="math-panel">
 <summary>数式を計算して結果を表示するコードを作る（35言語＋Fortran）</summary>
-<p>ファイル選択は不要です。式はこのPCで先に計算します。Fortran は式を real64 で再計算し、小数の近似値を表示します。他の言語の生成コードは整数なら1行、分数なら約分した分子と分母を順に2行で表示します。</p>
+<p>ファイル選択は不要です。式はこのPCで先に計算します。生成コードも式を計算します。ブラウザーは分数で厳密に計算し、生成コードの精度は言語に依存します。Bash には awk が必要です。</p>
+<p>① 言語を選ぶ → ② 「計算する」をクリック → ③ 「コードを保存」をクリック。初期値のまま試すと 22/3 になります。</p>
 <label for="expression">数式（小数・分数・括弧・+ − × ÷ * / ^ ** ・絶対値 abs）</label>
 <input id="expression" dir="ltr" style="width:95%;font:inherit" maxlength="512" value="(1.5 + 1/3) × 2^2">
 <small>指数は −32～32 の整数。約分後の分子・分母は各9桁以内です。変数や関数定義は使えません。</small>
@@ -184,6 +233,7 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 </details>
 <details id="advanced-panel">
 <summary>微分・積分とベクトル（このPCで計算）</summary>
+<p>「演算」の右端をクリックして種類を選びます。「内積」を選んで「計算する」を押すと、初期値では 32 と表示されます。「コードの言語」を選び、保存リンクをクリックします。</p>
 <label for="operation">演算</label>
 <select id="operation">
 <option value="diff">多項式の微分</option><option value="primitive">不定積分</option><option value="integral">定積分</option>
@@ -197,9 +247,10 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <input dir="ltr" style="width:95%;font:inherit" id="operand-b" value="0,1" maxlength="512"></div>
 <button type="button" id="advanced-run">計算する</button>
 <output id="advanced-result" dir="ltr" style="overflow-wrap:anywhere" aria-live="polite"></output>
+<label for="advanced-lang">コードの言語</label><select id="advanced-lang"></select>
 <a id="advanced-save" hidden download="calculation.f90">Fortran コードを保存（.f90）</a>
 <small id="advanced-note"></small>
-<small>Fortran は倍精度で計算します。微分・不定積分の出力は定数項から順に並べた係数です。積分定数は 0 とします。</small>
+<small>生成コードは浮動小数点で計算します。微分・不定積分の出力は定数項から順に並べた係数です。積分定数は 0 とします。</small>
 </details>
 </section>
 <script type="text/plain" id="converter-worker">/*MIT License
@@ -446,6 +497,7 @@ function fortranMath(mode,first,second=''){
     const ops=[];
     rationalValue(first,(...args)=>ops.push(args));
     emit('real(real64) :: t('+ops.length+')');
+
     let top=0;
     for(const [op,n,d] of ops){
       if(op==='number'){
@@ -494,6 +546,170 @@ function fortranMath(mode,first,second=''){
   return [...lines,'end program calculation',''].join('\n');
 }
 if(typeof module!=='undefined')module.exports.fortranMath=fortranMath;
+
+// Each cell is a floating point temporary. Only parser tokens reach the emitter.
+function numericProgram(lang,mode,first,second=''){
+  if(lang==='fortran')return fortranMath(mode,first,second);
+  const targets={
+    python:['t = [0.0]*N','','abs','print(@)'],
+    rust:['fn main(){\nlet mut t=[0.0_f64;N];','}','(@).abs()','println!("{}", @);'],
+    c:['#include <stdio.h>\n#include <math.h>\nint main(void){\ndouble t[N];','return 0;\n}','fabs','printf("%.17g\\n", @);'],
+    cpp:['#include <cstdio>\n#include <cmath>\nint main(){\ndouble t[N];','}','std::abs','std::printf("%.17g\\n", @);'],
+    java:['class Main { public static void main(String[] args){\ndouble[] t=new double[N];','}}','Math.abs','System.out.println(@);'],
+    csharp:['class Program { static void Main(){\ndouble[] t=new double[N];','}}','System.Math.Abs','System.Console.WriteLine(@);'],
+    javascript:['const t = Array(N);','','Math.abs','console.log(@);'],
+    typescript:['const t = Array<number>(N);','','Math.abs','console.log(@);'],
+    go:['package main\nimport "fmt"\nfunc main(){\nvar t [N]float64','}','go','fmt.Println(@)'],
+    ruby:['t=Array.new(N)','','(@).abs','puts @'],
+    php:['<?php\n$t = array_fill(0,N,0.0);','','abs','echo @, PHP_EOL;'],
+    perl:['my @t = (0.0) x N;','','abs','print @, "\\n";'],
+    kotlin:['fun main(){\nval t=DoubleArray(N)','}','kotlin.math.abs','println(@)'],
+    swift:['var t=Array(repeating: 0.0, count: N)','','abs','print(@)'],
+    dart:['void main(){\nfinal t=List<double>.filled(N,0.0);','}','(@).abs()','print(@);']
+  };
+  const extra=expressionEmitter(lang);
+  const spec=targets[lang]||extra;
+  if(!spec)return null;
+  const [header,footer,abs,output]=extra?[]:spec;
+  const statements=[];
+  let capacity=0;
+  function emit(expr){
+    if(extra)return extra.emit(expr);
+    let top=0;
+    const cell=i=>(['perl','php'].includes(lang)?'$':'')+'t['+i+']';
+    const set=(x,v)=>statements.push(x+' = '+v+';');
+    rationalValue(expr,(op,n,d)=>{
+      if(op==='number'){
+        if(String(n).length>100||String(d).length>100)throw Error('数値は100桁以内です。');
+        set(cell(top++),n+'.0 / '+d+'.0');
+        capacity=Math.max(capacity,top);
+      }else if(op==='neg'||op==='abs'){
+        const x=cell(top-1);
+        if(op==='neg')set(x,'-'+x);
+        else if(abs==='go')statements.push('if '+x+' < 0 { '+x+' = -'+x+' }');
+        else set(x,abs.includes('@')?abs.replace('@',x):abs+'('+x+')');
+      }else{
+        const y=cell(--top),x=cell(top-1);
+        if(op==='**'){
+          set(y,x);
+          set(x,'1.0');
+          for(let i=0;i<Math.abs(Number(n));i++)set(x,x+(n<0n?' / ':' * ')+y);
+        }else set(x,x+' '+op+' '+y);
+      }
+    });
+    statements.push(output.replace('@',cell(0)));
+  }
+  if(mode==='formula')emit(first);
+  else{
+    advancedMath(mode,first,second);
+    const list=s=>s.split(',').map(v=>{
+      const [n,d]=rationalValue(v);
+      return '('+n+'/'+d+')';
+    });
+    const a=list(first);
+    if(mode==='diff'){
+      if(a.length===1)emit('0');
+      a.slice(1).forEach((v,i)=>emit(v+'*'+(i+1)));
+    }else if(mode==='primitive'){
+      emit('0');
+      a.forEach((v,i)=>emit(v+'/'+(i+1)));
+    }else{
+      const b=list(second);
+      if(mode==='integral')emit(a.map((v,i)=>v+'*('+b[1]+'^'+(i+1)+'-'+b[0]+'^'+(i+1)+')/'+(i+1)).join('+'));
+      if(mode==='dot')emit(a.map((v,i)=>v+'*'+b[i]).join('+'));
+      if(mode==='add'||mode==='subtract')a.forEach((v,i)=>emit(v+(mode==='add'?'+':'-')+b[i]));
+      if(mode==='cross')for(let i=0;i<3;i++){
+        const j=(i+1)%3,k=(i+2)%3;
+        emit(a[j]+'*'+b[k]+'-'+a[k]+'*'+b[j]);
+      }
+    }
+  }
+  if(extra)return extra.finish();
+  return [header.replace(/\bN\b/g,String(capacity)),...statements,footer,''].join('\n');
+}
+if(typeof module!=='undefined')module.exports.numericProgram=numericProgram;
+
+
+// Immutable temporaries also fit expression-oriented languages.
+function expressionEmitter(lang){
+  const formats={
+    fsharp:['','let # = @','printfn "%.15g" @'],
+    vba:['Sub Main()','Dim # As Double\n# = @','Debug.Print @','End Sub'],
+    elixir:['','# = @','IO.puts(@)'],
+    lua:['','# = @','print(@)'],
+    cobol:['>>SOURCE FORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. CALC.\nDATA DIVISION.\nWORKING-STORAGE SECTION.','COMPUTE # = @.','DISPLAY @.','STOP RUN.'],
+    bash:["#!/usr/bin/env bash\nawk 'BEGIN {",'# = @','printf "%.15g\\n", @',"}'"],
+    awk:['BEGIN {','# = @','printf "%.15g\\n", @','}'],
+    bc:['scale=25','# = @','@'],
+    fish:['','set # (math -s 15 "@")','echo @'],
+    scheme:['','(define # @)','(display @) (newline)'],
+    racket:['#lang racket','(define # @)','(displayln @)'],
+    ocaml:['','let # = @;;','Printf.printf "%.15g\\n" @;;'],
+    forth:['','fvariable #\n@ # f!','@ f. cr','bye'],
+    tcl:['','set # [expr {@}]','puts @'],
+    raku:['','my $# = @;','say @;'],
+    gleam:['import gleam/float\nimport gleam/io\npub fn main() {','  let # = @','  io.println(float.to_string(@))','}'],
+    nim:['','let # = @','echo @'],
+    crystal:['','# = @','puts @'],
+    julia:['','# = @','println(@)'],
+    scala:['object Main extends App {','val # = @','println(@)','}']
+  };
+  const spec=formats[lang];
+  if(!spec)return null;
+  const [header,assign,print,footer='']=spec,lines=[],decl=[];
+  const ref=id=>['fish','tcl','raku'].includes(lang)?'$'+id:lang==='forth'?id+' f@':id;
+  let count=0;
+  function bind(value){
+    const id='t'+(++count);
+    if(lang==='cobol')decl.push('01 '+id+' USAGE COMP-2.');
+    lines.push(assign.replaceAll('#',id).replace('@',()=>value));
+    return ref(id);
+  }
+  function binary(x,op,y){
+    if(['racket','scheme'].includes(lang))return '('+op+' '+x+' '+y+')';
+    if(lang==='forth')return x+' '+y+' f'+op;
+    return x+' '+op+(['gleam','ocaml'].includes(lang)?'.':'')+' '+y;
+  }
+  const lit=n=>n+(lang==='forth'?'e0':'.0');
+  function emit(expr){
+    const stack=[];
+    rationalValue(expr,(op,n,d)=>{
+      if(op==='number'){
+        if(String(n).length>100||String(d).length>100)throw Error('数値は100桁以内です。');
+        stack.push(()=>bind(binary(lit(n),'/',lit(d))));
+      }else if(op==='abs'||op==='neg'){
+        const child=stack.pop();
+        stack.push(()=>{
+          const x=child();
+          if(op==='neg')return bind(binary(lit(0),'-',x));
+          if(lang==='bc'){
+            const y=bind(x);
+            lines.push('if ('+y+' < 0) '+y+' = -'+y);
+            return y;
+          }
+          const select='('+x+' < 0 ? -'+x+' : '+x+')';
+          return bind(({fsharp:'abs '+x,cobol:'FUNCTION ABS('+x+')',lua:'math.abs('+x+')',
+            bash:select,awk:select,scheme:'(abs '+x+')',racket:'(abs '+x+')',ocaml:'abs_float '+x,
+            forth:x+' fabs',raku:x+'.abs',gleam:'float.absolute_value('+x+')',crystal:x+'.abs',
+            scala:'math.abs('+x+')'})[lang]||'abs('+x+')');
+        });
+      }else{
+        const right=stack.pop(),left=stack.pop();
+        stack.push(()=>{
+          if(op!=='**')return bind(binary(left(),op,right()));
+          let value=bind(lit(1));
+          if(!n)return value;
+          const base=left();
+          for(let i=0;i<Math.abs(Number(n));i++)value=bind(binary(value,n<0n?'/':'*',base));
+          return value;
+        });
+      }
+    });
+    const result=stack.pop()();
+    lines.push(print.replace('@',()=>result));
+  }
+  return {emit,finish:()=>[header,...decl,...(lang==='cobol'?['PROCEDURE DIVISION.']:[]),...lines,footer,''].join('\n')};
+}
 
 // Keys are the existing pl2pl portable language identifiers. First extension is used on output.
 function portableProfiles(){
@@ -617,35 +833,41 @@ if(typeof module!=='undefined')module.exports=portableProfiles;
    return displayNames[id]||displayNames[k]||k[0].toUpperCase()+k.slice(1);
  }
  for(const [key,p] of Object.entries(profiles))kind.add(new Option(p.label,key));
+ for(const link of document.querySelectorAll('#mouse-help a')){
+   link.onclick=()=>{
+     const panel=el(link.hash.slice(1));
+     if(panel.tagName==='DETAILS')panel.open=true;
+   };
+ }
  const expression=el('expression'),language=el('math-lang'),save=el('math-save');
  for(const key of Object.keys(profiles.calc.formats))language.add(new Option(label(key),key));
  language.add(new Option('Fortran (.f90)','fortran'));
+ const advancedLang=el('advanced-lang');
+ for(const option of language.options)advancedLang.add(new Option(option.text,option.value));
+ advancedLang.value='fortran';
  language.value='rust';
- let revision=0;
+
  function resetMath(){
-   revision++;
+
    if(save.hasAttribute('href'))URL.revokeObjectURL(save.href);
    save.removeAttribute('href');
    save.hidden=true;
    el('math-result').textContent=el('math-code').textContent='';
  }
  expression.oninput=language.onchange=resetMath;
- el('evaluate').onclick=async()=>{
+ el('evaluate').onclick=()=>{
    resetMath();
-   const id=revision;
+
    try{
-     const {source,result}=formulaProgram(expression.value);
+     const {result}=formulaProgram(expression.value);
      const target=language.value,ext=target==='fortran'?'f90':profiles.calc.formats[target].split(',')[0];
-     scanner ||= WebAssembly.instantiate(wasmBytes()).then(r=>r.instance.exports);
-     const api=await scanner;
-     if(id!==revision)return;
-     const code=target==='fortran'?fortranMath('formula',expression.value):sampleCode(api,'python',target,ext,source);
+     const code=numericProgram(target,'formula',expression.value);
      el('math-result').textContent='結果　'+result;
      el('math-code').textContent=code;
      save.download='result.'+ext;
      save.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
      save.hidden=false;
-   }catch(e){if(id===revision)el('math-result').textContent=e.message}
+   }catch(e){el('math-result').textContent=e.message}
  };
  const operation=el('operation'),first=el('operand-a'),second=el('operand-b'),answer=el('advanced-result');
  let previous='',bounds='0,1',vector='4,5,6';
@@ -670,13 +892,16 @@ if(typeof module!=='undefined')module.exports=portableProfiles;
    clearAdvanced();
  };
  operation.onchange();
- el('advanced-run').onclick=()=>{
+ advancedLang.onchange=el('advanced-run').onclick=()=>{
    clearAdvanced();
    const args=[operation.value,first.value,second.value];
    try{answer.textContent=advancedMath(...args)}
    catch(e){answer.textContent=e.message;return}
    try{
-     const code=fortranMath(...args);
+     const target=advancedLang.value;
+     const code=numericProgram(target,...args);
+     advancedSave.download='calculation.'+(target==='fortran'?'f90':profiles.calc.formats[target].split(',')[0]);
+     advancedSave.textContent=label(target)+' コードを保存';
      advancedSave.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
      advancedSave.hidden=false;
    }catch(e){el('advanced-note').textContent=e.message}
@@ -862,14 +1087,44 @@ rustc --edition 2021 sample.rs -o sample
 # → 90, -1, 120, 305419896</code></pre>
 <article id="README"><h3 dir="ltr">README</h3><h2>ブラウザー版の使い方</h2>
 <p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">変換画面を開く</a> · 読み込み後はオフラインでも使えます。ソースはPC内で処理されます。</p>
+<h3>マウスで変換する</h3>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">図を見ながら操作する</a></p>
+<table>
+<thead>
+<tr>
+<th>変換したいもの</th>
+<th>最初にクリック</th>
+<th>次にすること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1つのファイル</td>
+<td>ファイルを選ぶ</td>
+<td>ファイル名をダブルクリック</td>
+</tr>
+<tr>
+<td>フォルダーの中身</td>
+<td>フォルダーを選ぶ</td>
+<td>フォルダー名を1回クリックして決定</td>
+</tr>
+<tr>
+<td>親フォルダーの中の1プロジェクト</td>
+<td>親から選ぶ</td>
+<td>親を指定して「直下のプロジェクト」から名前を選択</td>
+</tr>
+</tbody>
+</table>
+<p>共有先は選択画面の「ネットワーク」か接続済みドライブを開きます。ブラウザーに確認が出たら、フォルダー名と件数を確認して続行します。</p>
 <ol>
-<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — ファイル、フォルダー、または親フォルダーを選びます。親を選んだら直下のプロジェクトを指定します。OSから開ける共有フォルダーも使えます。</li>
-<li><strong>変換方法</strong> — 下の表から変換方法を選びます。B は拡張子で変換元を判定します。C〜F は変換元と変換先を選び、入力例で試せます。</li>
-<li><strong>open-cpu</strong> — 対象一覧と推定必要メモリを確認します。空き容量を MiB で入力すると、その80%以上が必要な場合に警告します。不足時は分割してください。</li>
-<li><strong>変換する → ZIP</strong> — 「変換する」を押し、完了後に ZIP を保存します。変換レポートと TODO を確認して、生成コードをテストしてください。</li>
+<li><strong>変換方法</strong> の右端をクリックします。複数の言語をまとめるときは B を選び、変換先をクリックします。</li>
+<li><strong>変換するファイルを確認・変更</strong> を開き、ホイールで一覧を動かします。不要な行のチェックを外し、51件目以降は「次へ」をクリックします。</li>
+<li><strong>open-cpu</strong> の推定必要メモリを確認します。空き容量を MiB で入力すると、その80%以上が必要な場合に警告が出ます。対象を減らして再確認します。</li>
+<li><strong>変換する</strong> をクリックし、完了したら <strong>変換結果をダウンロード（ZIP）</strong> を押します。ZIP 内の <code>PL2PL-REPORT.txt</code> と TODO を確認します。失敗時はファイル名を確認して「このファイルを外す」を押し、残りを再度変換できます。</li>
 </ol>
-<p>対象一覧でチェックを変更すると必要メモリを再計算します。複数件のうち1件で失敗した場合は「このファイルを外す」を押し、残りを確認して再度変換してください。D の演算は整数の加減算のみです。小数・分数・乗除算は未対応です。</p>
-<p>数式パネルで式と言語を指定し「計算する」を押します。生成コードは計算済みの分子と分母を順に表示します。 <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<h3>数式とベクトルを試す</h3>
+<p>ファイル選択は不要です。上部の <strong>数式を計算</strong> をクリックし、言語を選びます。初期値 <code>(1.5 + 1/3) × 2^2</code> のまま <strong>計算する</strong> を押すと <code>22/3</code> と表示されます。<strong>コードを保存</strong> をクリックします。</p>
+<p><strong>微分・積分・ベクトル</strong> をクリックし、演算を「内積」にします。<code>1,2,3</code> と <code>4,5,6</code> で <strong>計算する</strong> を押すと <code>32</code> です。言語を選び、保存リンクをクリックします。生成コードは35言語と Fortran に対応します。丸め誤差が生じる場合があります。Bash には awk が必要です。ファイル変換 D は整数の加減算に限られます。</p>
 <table>
 <thead>
 <tr>
