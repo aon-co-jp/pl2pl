@@ -11,6 +11,10 @@
 3. **open-cpu** — Confira os arquivos e a estimativa de memória. Informe a memória disponível em MiB para receber um aviso a partir de 80%. Se necessário, processe em lotes.
 4. **変換する → ZIP** — Inicie a conversão e baixe o ZIP. Confira o relatório e as marcações TODO e teste o código gerado.
 
+A estimativa de memória é atualizada ao alterar a seleção. Se a conversão de um arquivo falhar, clique em “このファイルを外す” para excluí-lo do lote, confira os demais e tente novamente. O modo D só permite somar e subtrair números inteiros.
+
+Digite a fórmula, escolha a linguagem e clique em “計算する”. O código exibe o numerador e o denominador da fração já calculada. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Guia de uso no navegador | pl2pl |
 | --- | --- | --- |
 | A | Conversão individual | 20 + 10 |

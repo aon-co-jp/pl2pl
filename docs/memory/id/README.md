@@ -11,6 +11,10 @@
 3. **open-cpu** — Periksa daftar berkas dan perkiraan memori. Masukkan memori yang tersedia dalam MiB agar muncul peringatan pada ambang 80%. Bagi pekerjaan jika memori terbatas.
 4. **変換する → ZIP** — Mulai konversi dan unduh ZIP. Periksa laporan dan penanda TODO, lalu uji kode yang dihasilkan.
 
+Perkiraan kebutuhan memori diperbarui saat pilihan berkas berubah. Jika salah satu berkas gagal dikonversi, klik “このファイルを外す” untuk mengecualikannya, periksa berkas lain, lalu coba lagi. Mode D hanya mendukung penjumlahan dan pengurangan bilangan bulat.
+
+Masukkan rumus, pilih bahasa, lalu klik “計算する”. Kode menampilkan pembilang lalu penyebut pecahan yang sudah dihitung. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Panduan penggunaan di peramban | pl2pl |
 | --- | --- | --- |
 | A | Konversi individual | 20 + 10 |

@@ -11,6 +11,10 @@
 3. **open-cpu** — Prüfen Sie die Dateiliste und den geschätzten RAM-Bedarf. Geben Sie den verfügbaren Speicher in MiB an, um ab 80 % gewarnt zu werden. Teilen Sie große Aufträge bei Bedarf auf.
 4. **変換する → ZIP** — Starten Sie die Konvertierung und laden Sie das ZIP-Archiv herunter. Prüfen Sie den Bericht und die TODO-Hinweise und testen Sie den erzeugten Code.
 
+Bei jeder Änderung der Dateiauswahl wird der Speicherbedarf neu geschätzt. Scheitert die Verarbeitung einer Datei, schließen Sie diese mit „このファイルを外す“ aus, prüfen Sie die übrigen Dateien und versuchen Sie es erneut. Modus D unterstützt nur die Addition und Subtraktion ganzer Zahlen.
+
+Geben Sie die Formel ein, wählen Sie die Sprache und klicken Sie auf „計算する“. Der Code gibt zuerst den Zähler und dann den Nenner des vorberechneten Bruchs aus. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Anleitung für den Browser | pl2pl |
 | --- | --- | --- |
 | A | Einzelkonvertierung | 20 + 10 |

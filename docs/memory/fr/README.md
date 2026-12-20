@@ -11,6 +11,10 @@
 3. **open-cpu** — Vérifiez les fichiers et la mémoire estimée. Saisissez la mémoire disponible en MiB pour être averti au seuil de 80 %. Au besoin, procédez par lots.
 4. **変換する → ZIP** — Lancez la conversion et téléchargez le ZIP. Examinez le rapport et les mentions TODO, puis testez le code produit.
 
+Toute modification de la sélection actualise l’estimation de la mémoire nécessaire. Si la conversion d’un fichier échoue, cliquez sur « このファイルを外す » pour l’exclure, vérifiez les autres fichiers et réessayez. Le mode D permet uniquement d’additionner et de soustraire des entiers.
+
+Saisissez la formule, choisissez le langage et cliquez sur « 計算する ». Le code affiche le numérateur puis le dénominateur de la fraction déjà calculée. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Guide d’utilisation dans le navigateur | pl2pl |
 | --- | --- | --- |
 | A | Conversion individuelle | 20 + 10 |
