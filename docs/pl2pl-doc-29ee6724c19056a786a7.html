@@ -6724,4 +6724,10 @@ pl2pl-portable ejs heex heading.ejs
 pl2pl-portable ejs vue heading.ejs
 </code></pre>
 <p><a href="pl2pl-doc-6579ce249123876a74d8.html">Rendering / 描画試験</a> · <a href="pl2pl-doc-b05d326e8f4268d451b5.html">AI interoperability / AI連携</a></p>
+<h2>VPS · site-check</h2>
+<p>Install <code>ops/site.json</code> in <code>/opt/site-check/pl2pl/</code> and RPoem’s <code>ops/check.py</code> in <code>/opt/site-check/RPoem/</code>. Install both RPoem unit templates in <code>/etc/systemd/system/</code> and reload systemd. / 設定と共通スクリプトを上記に配置し、RPoemのサービスとタイマーを登録してsystemdを再読み込みします。</p>
+<p><code>systemctl enable --now site-check@pl2pl.timer</code></p>
+<pre><code class="language-sh">python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
+journalctl -u site-check@pl2pl.service -n 12
+</code></pre>
 </main></body></html>

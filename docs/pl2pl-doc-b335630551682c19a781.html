@@ -7121,4 +7121,9 @@ bash tests/fortran-memory.sh ../RMojo-Memory
 <h2>G / H · Spring Boot / TERASOLUNA</h2>
 <p>Choose G for arithmetic templates (32 formats) or H for a plain text element (16 formats). Select source and target, try the example, convert and download the ZIP. For Spring Boot or TERASOLUNA, integrate the controller and view in an existing application. Only 20 of 5,397 sampled files round-tripped as complete display templates. Full applications require manual migration.</p>
 <p><a href="https://github.com/aon-co-jp/pl2pl/blob/main/scripts/github-check.cjs">scripts/github-check.cjs</a> · <a href="https://github.com/aon-co-jp/pl2pl/blob/main/scripts/github-samples.json">22 repositories</a></p>
+<h2>VPS · site-check</h2>
+<p>Check the landing page, catalog and one rotating document. Use <code>--all</code> for all linked documents. RPoem’s Python 3 checker runs locally every 15 minutes. After three failures systemd records a failed check without restarting the application.</p>
+<pre><code class="language-sh">python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
+journalctl -u site-check@pl2pl.service -n 12
+</code></pre>
 </main></body></html>
