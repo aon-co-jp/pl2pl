@@ -13,7 +13,7 @@
 
 A estimativa de memória é atualizada ao alterar a seleção. Se a conversão de um arquivo falhar, clique em “このファイルを外す” para excluí-lo do lote, confira os demais e tente novamente. O modo D só permite somar e subtrair números inteiros.
 
-Digite a fórmula, escolha a linguagem e clique em “計算する”. O código exibe o numerador e o denominador da fração já calculada. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Clique em “数式を計算”, escolha a linguagem e clique em “計算する” e “コードを保存”. `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Guia de uso no navegador | pl2pl |
 | --- | --- | --- |

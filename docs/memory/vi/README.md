@@ -13,7 +13,7 @@
 
 Khi bạn thay đổi các tệp đã chọn, hệ thống sẽ ước tính lại dung lượng bộ nhớ cần dùng. Nếu không chuyển đổi được một tệp trong nhóm, hãy nhấn “このファイルを外す” để bỏ qua tệp đó, kiểm tra các tệp còn lại rồi thử lại. Chế độ D chỉ hỗ trợ cộng và trừ số nguyên.
 
-Nhập biểu thức, chọn ngôn ngữ rồi nhấn “計算する”. Mã sẽ in lần lượt tử số và mẫu số của phân số đã tính sẵn. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Nhấp vào “数式を計算”, chọn ngôn ngữ rồi nhấp vào “計算する” và “コードを保存”. `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Hướng dẫn sử dụng trên trình duyệt | pl2pl |
 | --- | --- | --- |

@@ -13,7 +13,7 @@
 
 Toute modification de la sélection actualise l’estimation de la mémoire nécessaire. Si la conversion d’un fichier échoue, cliquez sur « このファイルを外す » pour l’exclure, vérifiez les autres fichiers et réessayez. Le mode D permet uniquement d’additionner et de soustraire des entiers.
 
-Saisissez la formule, choisissez le langage et cliquez sur « 計算する ». Le code affiche le numérateur puis le dénominateur de la fraction déjà calculée. `(1.5 + 1/3) × 2^2 = 22/3`
+[🖱️](https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help) Cliquez sur « 数式を計算 », choisissez un langage, puis cliquez sur « 計算する » et « コードを保存 ». `(1.5 + 1/3) × 2^2 = 22/3`
 
 | ID | Guide d’utilisation dans le navigateur | pl2pl |
 | --- | --- | --- |
