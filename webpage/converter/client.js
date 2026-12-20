@@ -4,6 +4,7 @@
  let all=[],entries=[],worker,timer,generation=0;
  function clearResult(){
    generation++;
+   el('exclude-file').hidden=true;
    clearTimeout(timer);
    if(worker)worker.terminate();
    worker=null;
@@ -47,17 +48,32 @@
    output.textContent=lines.join('\n');
  }
  el('available').oninput=displayEstimate;
+ function failed(item,msg){
+   status.textContent=msg;
+   const button=el('exclude-file');
+   if(!item||entries.length<2)return;
+   button.hidden=false;
+   button.onclick=()=>{
+     item.excluded=true;
+     refresh();
+     status.textContent=item.path+' を外しました。対象を確認して再度変換してください。';
+   };
+ }
  async function scan(list,total,id){
    const output=el('estimate');
+   let current;
    try{
      output.textContent='変換前のメモリ確認 / Checking memory…';
      scanner ||= WebAssembly.instantiate(wasmBytes()).then(r=>r.instance.exports);
      const api=await scanner;
      let lines=0,largest=0;
-     for(const {file} of list){
+     for(const item of list){
+       current=item;
+       const {file}=item;
        if(generation!==id)return;
        const chunk=new Uint8Array(await file.arrayBuffer());
        if(generation!==id)return;
+       current=null;
        const addr=api.reserve_source(chunk.length);
        new Uint8Array(api.memory.buffer,addr,chunk.length).set(chunk);
        lines+=api.count_lines();
@@ -67,6 +83,7 @@
      displayEstimate();
      btn.disabled=false;
    }catch(e){
+     if(id===generation&&current)failed(current,current.path+' を読み込めません。');
      if(id===generation)output.textContent='事前確認に失敗しました。再選択してください。 / Preflight failed. Select files again.';
    }
  }
@@ -79,6 +96,35 @@
    return displayNames[id]||displayNames[k]||k[0].toUpperCase()+k.slice(1);
  }
  for(const [key,p] of Object.entries(profiles))kind.add(new Option(p.label,key));
+ const expression=el('expression'),language=el('math-lang'),save=el('math-save');
+ for(const key of Object.keys(profiles.calc.formats))language.add(new Option(label(key),key));
+ language.value='rust';
+ let revision=0;
+ function resetMath(){
+   revision++;
+   if(save.hasAttribute('href'))URL.revokeObjectURL(save.href);
+   save.removeAttribute('href');
+   save.hidden=true;
+   el('math-result').textContent=el('math-code').textContent='';
+ }
+ expression.oninput=language.onchange=resetMath;
+ el('evaluate').onclick=async()=>{
+   resetMath();
+   const id=revision;
+   try{
+     const {source,result}=formulaProgram(expression.value);
+     const target=language.value,ext=profiles.calc.formats[target].split(',')[0];
+     scanner ||= WebAssembly.instantiate(wasmBytes()).then(r=>r.instance.exports);
+     const api=await scanner;
+     if(id!==revision)return;
+     const code=sampleCode(api,'python',target,ext,source);
+     el('math-result').textContent='結果　'+result;
+     el('math-code').textContent=code;
+     save.download='result.'+ext;
+     save.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}));
+     save.hidden=false;
+   }catch(e){if(id===revision)el('math-result').textContent=e.message}
+ };
  const general=Array.from(route.options).filter(o=>Number(o.dataset.mode)<20);
  const mixes={
    rust:[0,1,4,14,15,16,17,18,19],
@@ -120,6 +166,15 @@
    const d=route.selectedOptions[0].dataset;
    return {mode:Number(d.mode),command:d.command,formats:d.ext.split(' '),title:route.value};
  }
+ function sampleCode(api,seed,key,ext,example){
+   const buf=new TextEncoder().encode(['sample',seed,key,ext,example].join('\n'));
+   const addr=api.reserve_source(buf.length);
+   new Uint8Array(api.memory.buffer,addr,buf.length).set(buf);
+   const size=api.convert(100);
+   const [files,notes]=JSON.parse(new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result_ptr(),size)));
+   if(!files.length)throw Error(notes.join(' '));
+   return files[0][1];
+ }
  el('try-example').onclick=async()=>{
    const p=profiles[kind.value],key=from.value,rev=generation;
    try{
@@ -127,12 +182,7 @@
      const api=await scanner;
      if(rev!==generation)return;
      const ext=p.formats[key].split(',')[0];
-     const buf=new TextEncoder().encode(['sample',p.seed,key,ext,p.example].join('\n'));
-     const addr=api.reserve_source(buf.length);
-     new Uint8Array(api.memory.buffer,addr,buf.length).set(buf);
-     const size=api.convert(100);
-     const [files]=JSON.parse(new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.result_ptr(),size)));
-     const source=files[0][1];
+     const source=sampleCode(api,p.seed,key,ext,p.example);
      select([new File([source],'sample.'+ext)],false);
      el('example-text').textContent=source;
      el('example-view').hidden=false;
@@ -140,19 +190,46 @@
    }catch(e){status.textContent='入力例を生成できませんでした。'}
  };
 
- function refresh(){
+ let candidates=[],page=0;
+ const pageSize=50;
+ function renderFiles(){
+   const start=page*pageSize;
+   el('previous-files').disabled=!page;
+   el('next-files').disabled=start+pageSize>=candidates.length;
+   el('file-page').textContent=candidates.length?(start+1)+'–'+Math.min(start+pageSize,candidates.length)+' / '+candidates.length:'0';
+   const list=el('selection');
+   list.replaceChildren(...candidates.slice(start,start+pageSize).map(item=>{
+     const li=document.createElement('li'),label=document.createElement('label'),box=document.createElement('input');
+     box.type='checkbox';
+     box.checked=!item.excluded;
+     box.onchange=()=>{item.excluded=!box.checked;refresh(true)};
+     label.append(box,' '+item.path+' · '+Math.ceil(item.file.size/1024)+' KiB');
+     li.append(label);
+     return li;
+   }));
+   list.scrollTop=0;
+ }
+ el('previous-files').onclick=()=>{if(page){page--;renderFiles()}};
+ el('next-files').onclick=()=>{if((page+1)*pageSize<candidates.length){page++;renderFiles()}};
+ for(const id of ['all-files','no-files'])el(id).onclick=()=>{
+   for(const item of candidates)item.excluded=id==='no-files';
+   refresh();
+ };
+ function refresh(keepList){
    el('example-view').hidden=true;
    el('example-view').open=false;
    clearResult();
    const {formats,title}=plan();
    el('formats').textContent='対象拡張子　'+formats.map(x=>'.'+x).join('、');
    const parent=!el('choose-project').hidden;
-   entries=all.filter(({path})=>(!parent||project.value&&path.startsWith(project.value+'/'))&&formats.some(ext=>path.toLowerCase().endsWith('.'+ext)));
+   candidates=all.filter(({path})=>(!parent||project.value&&path.startsWith(project.value+'/'))&&formats.some(ext=>path.toLowerCase().endsWith('.'+ext)));
+   entries=candidates.filter(x=>!x.excluded);
+   if(keepList!==true){page=0;renderFiles()}
    const bytes=entries.reduce((n,x)=>n+x.file.size,0);
    const large=bytes>10485760||entries.length>200||entries.some(x=>x.file.size>1048576);
    el('summary').textContent=large?'上限を超えました。対象を絞ってください。':
-     entries.length?entries.length+' 件 · '+Math.ceil(bytes/1024)+' KiB · '+title:
-     parent&&!project.value?'プロジェクトを選択してください。':all.length?'対象のファイルがありません。変換方法を確認してください。':'変換元を選択してください。';
+     entries.length?entries.length+' / '+candidates.length+' 件 · '+Math.ceil(bytes/1024)+' KiB · '+title:
+     candidates.length?'対象にチェックを入れてください。':parent&&!project.value?'プロジェクトを選択してください。':all.length?'対象のファイルがありません。変換方法を確認してください。':'変換元を選択してください。';
    btn.disabled=true;
    required=0;
    displayEstimate();
@@ -162,9 +239,7 @@
      displayEstimate();
      el('estimate').textContent+='\n上限超過のためファイル容量のみで推定 / Size-only estimate: browser limit exceeded.';
    }
-   el('selection').replaceChildren(...entries.slice(0,200).map(x=>{
-     const li=document.createElement('li');li.textContent=x.path;return li;
-   }));
+
  }
  function select(files,parent){
    all=[];const folders=new Set();
@@ -210,7 +285,7 @@
      worker.onerror=()=>stop('変換に失敗しました。入力を確認してください。');
      worker.onmessage=({data})=>{
        if(id!==generation)return;
-       if(data.error)return stop(data.error);
+       if(data.error){stop(data.error);failed(entries[data.index],data.error);return}
        if(data.progress){status.textContent='変換中　'+data.progress;return}
        stop(entries.length+' 件の変換が完了しました。');
        download.href=URL.createObjectURL(new Blob([data.bytes],{type:'application/zip'}));

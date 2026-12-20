@@ -11,6 +11,10 @@
 3. **open-cpu** — Dosya listesini ve tahmini bellek ihtiyacını kontrol edin. %80 eşiğinde uyarı almak için kullanılabilir belleği MiB cinsinden girin. Gerekirse işlemi gruplara ayırın.
 4. **変換する → ZIP** — Dönüşümü başlatın ve ZIP dosyasını indirin. Raporu ve TODO notlarını inceleyip üretilen kodu sınayın.
 
+Dosya seçimi değiştiğinde bellek gereksinimi yeniden hesaplanır. Dosyalardan biri dönüştürülemezse “このファイルを外す” ile o dosyayı seçimden çıkarın, kalanları kontrol edip yeniden deneyin. D modu yalnızca tam sayılarda toplama ve çıkarma işlemlerini destekler.
+
+Formülü girin, dili seçin ve “計算する” düğmesine basın. Kod, önceden hesaplanan kesrin önce payını sonra paydasını gösterir. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Tarayıcı kullanım kılavuzu | pl2pl |
 | --- | --- | --- |
 | A | Tekil dönüşüm | 20 + 10 |

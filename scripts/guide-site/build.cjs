@@ -277,7 +277,7 @@ if(current==='pl2pl'){
   const library=path.join(__dirname,'node_modules/fflate/');
   const worker='/*'+read(library+'LICENSE')+'*/\n'+read(library+'umd/index.js')+'\n'+read(base+'worker.js');
   if(/<\/script/i.test(worker))throw Error('Unexpected script terminator');
-  gui=read(base+'picker.html')+'<script type="text/plain" id="converter-worker">'+worker+'</script><script>'+read(base+'profiles.js')+'\n'+read(base+'client.js')+'</script>';
+  gui=read(base+'picker.html')+'<script type="text/plain" id="converter-worker">'+worker+'</script><script>'+read(base+'formula.js')+'\n'+read(base+'profiles.js')+'\n'+read(base+'client.js')+'</script>';
   gui='<script type="application/octet-stream" id="converter-wasm">'+fs.readFileSync(base+'target/wasm32-unknown-unknown/release/pl2pl_browser.wasm').toString('base64')+'</script>'+gui;
 }
 if(guides.includes(current)) for (const [id,name] of Object.entries(langs)) {

@@ -11,6 +11,10 @@
 3. **open-cpu** — Review the files and estimated RAM. Enter available MiB for a warning at 80% usage. Split the input if memory is tight.
 4. **変換する → ZIP** — Start conversion, then download the ZIP. Review the report and TODOs and test the generated code.
 
+Change the checked files to update the memory estimate. If one file fails in a batch, select “このファイルを外す” to exclude it, review the remaining files and retry. Mode D supports integer addition and subtraction only. Decimals, fractions, multiplication and division are unsupported.
+
+In the formula panel, enter an expression, choose a language and click “計算する”. The code prints the precomputed numerator and denominator in that order. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Browser user guide | pl2pl |
 | --- | --- | --- |
 | A | Individual conversion | 20 + 10 |

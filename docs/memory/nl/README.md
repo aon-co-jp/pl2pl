@@ -11,6 +11,10 @@
 3. **open-cpu** — Controleer de bestanden en het geschatte geheugengebruik. Vul het beschikbare geheugen in MiB in voor een waarschuwing bij 80%. Splits de taak zo nodig op.
 4. **変換する → ZIP** — Start de conversie en download het ZIP-bestand. Controleer het rapport en de TODO-markeringen en test de gegenereerde code.
 
+De geheugenschatting wordt bijgewerkt zodra je de selectie wijzigt. Als de conversie van een bestand mislukt, sluit je het uit met ‘このファイルを外す’. Controleer de overige bestanden en probeer het opnieuw. In modus D kun je alleen gehele getallen optellen en aftrekken.
+
+Voer de formule in, kies de programmeertaal en klik op ‘計算する’. De code toont eerst de teller en dan de noemer van de vooraf berekende breuk. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Handleiding voor de browser | pl2pl |
 | --- | --- | --- |
 | A | Afzonderlijke conversie | 20 + 10 |

@@ -7150,3 +7150,7 @@ For restricted syntax, choose a category, source and target. Click 入力例を�
 | Bound headings | 30 | 870 | Exact templates that display title |
 
 The 2,258 directions count forward and reverse separately, exclude identity conversions and include the ten individual memory routes. Automated tests compare sample output for each direction. They do not verify whole applications or execution in every runtime.
+
+Change the checked files to update the memory estimate. If one file fails in a batch, select “このファイルを外す” to exclude it, review the remaining files and retry. Mode D supports integer addition and subtraction only. Decimals, fractions, multiplication and division are unsupported.
+
+Open the formula panel below the ZIP controls, enter `(1.5 + 1/3) × 2^2`, choose a language and click **計算する**. The browser evaluates the expression locally as an exact fraction. The generated program prints the precomputed numerator `22` and denominator `3` on separate lines, or one line for integers. Use `abs(-3/4)`, parentheses and integer powers from −32 to 32. Each reduced component must fit in nine digits. This feature does not parse expressions in source files.

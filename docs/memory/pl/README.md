@@ -11,6 +11,10 @@
 3. **open-cpu** — Sprawdź listę plików i szacowane zużycie pamięci. Wpisz dostępną pamięć w MiB, aby otrzymać ostrzeżenie przy 80%. W razie potrzeby podziel zadanie na części.
 4. **変換する → ZIP** — Uruchom konwersję i pobierz ZIP. Przejrzyj raport i oznaczenia TODO, a potem przetestuj wygenerowany kod.
 
+Zmiana zaznaczenia powoduje ponowne oszacowanie zapotrzebowania na pamięć. Jeśli konwersja jednego z plików się nie powiedzie, pomiń go przyciskiem „このファイルを外す”, sprawdź pozostałe i spróbuj ponownie. Tryb D obsługuje tylko dodawanie i odejmowanie liczb całkowitych.
+
+Wpisz wzór, wybierz język i kliknij „計算する”. Kod wyświetli licznik, a następnie mianownik obliczonego wcześniej ułamka. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Instrukcja obsługi w przeglądarce | pl2pl |
 | --- | --- | --- |
 | A | Konwersja pojedyncza | 20 + 10 |

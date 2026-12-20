@@ -11,6 +11,10 @@
 3. **open-cpu** — Kontrollera filerna och det uppskattade minnesbehovet. Ange tillgängligt minne i MiB för att få en varning vid 80 %. Dela upp arbetet vid behov.
 4. **変換する → ZIP** — Starta konverteringen och hämta ZIP-filen. Läs rapporten och TODO-markeringarna och testa den genererade koden.
 
+Minnesbehovet beräknas på nytt när du ändrar urvalet. Om en fil inte kan konverteras väljer du ”このファイルを外す” för att utesluta den. Kontrollera resten och försök igen. Läge D stöder bara addition och subtraktion av heltal.
+
+Ange formeln, välj språk och klicka på ”計算する”. Koden visar täljaren och sedan nämnaren i det redan beräknade bråket. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Användarhandbok för webbläsaren | pl2pl |
 | --- | --- | --- |
 | A | Enskild konvertering | 20 + 10 |

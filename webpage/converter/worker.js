@@ -1,5 +1,5 @@
 onmessage=async({data:{entries,mode,command,wasm,routes,from,to,ext,profile}})=>{
-  let file='';
+  let file='',index=-1;
   try {
     const {instance}=await WebAssembly.instantiate(wasm);
     const api=instance.exports, zip=Object.create(null), seen=new Set();
@@ -26,7 +26,8 @@ onmessage=async({data:{entries,mode,command,wasm,routes,from,to,ext,profile}})=>
       return outputs[0]?.[1];
     }
     const titleTemplate=profile==='title'?portable('django',from,'<h1>{{ title|force_escape }}</h1>'):null;
-    for(const item of entries){
+    for(const [i,item] of entries.entries()){
+      index=i;
       file=item.path;
       postMessage({progress:file});
       const source=decoder.decode(await item.file.arrayBuffer());
@@ -63,8 +64,9 @@ onmessage=async({data:{entries,mode,command,wasm,routes,from,to,ext,profile}})=>
       }
       notes.push(...report);
     }
+    index=-1;file='';
     add('PL2PL-REPORT.txt',notes.join('\n'));
     const bytes=fflate.zipSync(zip,{level:4});
     postMessage({bytes},[bytes.buffer]);
-  }catch(e){postMessage({error:file+' — '+e.message})}
+  }catch(e){postMessage({index,error:file+' — '+e.message})}
 };

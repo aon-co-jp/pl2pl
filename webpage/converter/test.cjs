@@ -70,12 +70,13 @@ assert(api.estimate_mib(1048576,1048576,1,50000)>api.estimate_mib(10,10,1,1));
 module.exports.memExamples=memExamples;
 
 const profiles=require('./profiles.js')();
-const convertPortable=(a,b,src)=>{
+const convertPortable=(a,b,src,reject=false)=>{
  const data=Buffer.from(['sample',a,b,'txt',src].join('\n'));
  const ptr=api.reserve_source(data.length);
  new Uint8Array(api.memory.buffer,ptr,data.length).set(data);
  const size=api.convert(100);
  const [files,notes]=JSON.parse(Buffer.from(api.memory.buffer,api.result_ptr(),size).toString());
+ if(reject){assert.equal(files.length,0,src);assert(notes.length);return}
  assert(files.length,a+' → '+b+': '+notes.join(' '));
  return files[0][1];
 };
@@ -91,3 +92,35 @@ for(const [key,p] of Object.entries(profiles)){
  assert.equal(count,{memory:156,calc:1190,heading:42,title:870}[key]);
  console.log(key,count,'directed conversions passed');
 }
+
+// Exercise both signs, zero and multiple prints in every calculator direction.
+const languages=Object.keys(profiles.calc.formats);
+const program='x = 3\nx -= 8\nprint(x)\nx += 5\nprint(x)\nx += 42\nprint(x)';
+const samples=languages.map(id=>convertPortable('python',id,program));
+for(const [i,a] of languages.entries()){
+ for(const [j,b] of languages.entries()){
+   if(a!==b)assert.equal(convertPortable(a,b,samples[i]),samples[j],a+' → '+b);
+ }
+ for(const statement of ['x += 0.5','x *= 3','x /= 2','x += 1/3','x /= 0','x += (1.5 + 2) * 3 / 4','x += 999999999']){
+   convertPortable('python',a,'x = 2\n'+statement+'\nprint(x)',true);
+ }
+}
+assert.equal(convertPortable('rust','python',samples[languages.indexOf('rust')]).trim(),program);
+console.log('1190 signed add/subtract conversions and 245 rejection checks passed');
+
+const formula=require('./formula.js');
+const checks={
+ '0.1+0.2':'3/10','(1.5 + 1/3) × 2^2':'22/3','-2^2':'-4','2**3**2':'512',
+ '(-2)^-3':'-1/8','abs(-3/4) ÷ .5':'3/2','１＋２×３':'7','6/-8':'-3/4',
+ '1/3+2/3':'1','0/7':'0','-999999999/999999998':'-999999999/999999998'
+};
+for(const [expr,expected] of Object.entries(checks)){
+ const {source,result}=formula(expr);
+ assert.equal(result,expected);
+ for(const lang of languages){
+   const code=convertPortable('python',lang,source);
+   assert.equal(convertPortable(lang,'python',code).trim(),source.trim(),lang);
+ }
+}
+for(const invalid of ['','1/0','0^-1','0^0','2^33','2^.5','1 2','(1','1)','1;alert(1)','1/1000000000','1'.repeat(513)])assert.throws(()=>formula(invalid));
+console.log('11 formulas × 35 languages round-tripped, 12 invalid expressions rejected');

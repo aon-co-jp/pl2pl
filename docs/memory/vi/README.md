@@ -11,6 +11,10 @@
 3. **open-cpu** — Kiểm tra danh sách tệp và bộ nhớ ước tính. Nhập bộ nhớ khả dụng theo MiB để nhận cảnh báo khi đạt 80%. Nếu thiếu bộ nhớ, hãy chia nhỏ công việc.
 4. **変換する → ZIP** — Bắt đầu chuyển đổi và tải ZIP. Xem báo cáo và các mục TODO, rồi kiểm thử mã đã tạo.
 
+Khi bạn thay đổi các tệp đã chọn, hệ thống sẽ ước tính lại dung lượng bộ nhớ cần dùng. Nếu không chuyển đổi được một tệp trong nhóm, hãy nhấn “このファイルを外す” để bỏ qua tệp đó, kiểm tra các tệp còn lại rồi thử lại. Chế độ D chỉ hỗ trợ cộng và trừ số nguyên.
+
+Nhập biểu thức, chọn ngôn ngữ rồi nhấn “計算する”. Mã sẽ in lần lượt tử số và mẫu số của phân số đã tính sẵn. `(1.5 + 1/3) × 2^2 = 22/3`
+
 | ID | Hướng dẫn sử dụng trên trình duyệt | pl2pl |
 | --- | --- | --- |
 | A | Chuyển đổi riêng | 20 + 10 |
