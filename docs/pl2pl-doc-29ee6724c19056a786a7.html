@@ -6730,4 +6730,7 @@ pl2pl-portable ejs vue heading.ejs
 <pre><code class="language-sh">python3 -I /opt/site-check/RPoem/check.py /opt/site-check/pl2pl/site.json --all
 journalctl -u site-check@pl2pl.service -n 12
 </code></pre>
+<h2>Liquid</h2>
+<p>The Python rendering test pins <code>python-liquid==2.2.1</code> in <code>tests/render/requirements.txt</code>. Refresh the isolated test environment before checking escaped titles.</p>
+<p>Pythonの描画テストでは <code>tests/render/requirements.txt</code> で <code>python-liquid==2.2.1</code> を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。</p>
 </main></body></html>

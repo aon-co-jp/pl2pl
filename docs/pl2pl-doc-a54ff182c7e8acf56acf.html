@@ -62,4 +62,7 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <p>Use fresh output directories per <a href="pl2pl-doc-6579ce249123876a74d8.html">render test</a>. Keep live inference separate from stub tests. / 毎回新規出力先で検証し、実モデルと模擬試験を区別します。</p>
 <h2>VPS · site-check</h2>
 <p>Test missing content and retries before deployment. / 配備前に欠落と再試行をテストします。</p>
+<h2>Liquid</h2>
+<p>The Python rendering test pins <code>python-liquid==2.2.1</code> in <code>tests/render/requirements.txt</code>. Refresh the isolated test environment before checking escaped titles.</p>
+<p>Pythonの描画テストでは <code>tests/render/requirements.txt</code> で <code>python-liquid==2.2.1</code> を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。</p>
 </main></body></html>
