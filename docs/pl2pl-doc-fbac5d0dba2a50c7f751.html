@@ -34,6 +34,66 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <li>2026-12-20 · <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">Українська / README</a>
 &lt;!-- memory-guides:end --&gt;</li>
 </ul>
+<h2>インストーラーと TEST モード</h2>
+<p><a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe">Windows x64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip">Windows ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb">Linux amd64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb">Linux ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg">Mac Apple Silicon</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg">Mac Intel</a></p>
+<p>Windows ARM64 では ZIP を解凍して installer.exe を起動してください。Linux と macOS は CLI で利用できます。macOS のパッケージは未署名です。</p>
+<h3>GitHub から保存する</h3>
+<p>スタートメニューの <strong>pl2pl GitHub Downloads</strong> で、GitHub の URL または <code>owner/repo</code> を入力します。Git が必要です。星順検索には認証済みの GitHub CLI も必要です。保存先の親フォルダと、プロジェクト名の扱いを選んでください。</p>
+<table>
+<thead>
+<tr>
+<th>選択</th>
+<th>保存先の例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>作成しない</td>
+<td><code>F:\pl2pl\OpenCalc\</code></td>
+</tr>
+<tr>
+<td>カテゴリ名を使う</td>
+<td><code>F:\pl2pl\E-commerce（通販サイト）\OpenCalc\</code></td>
+</tr>
+<tr>
+<td>自由入力</td>
+<td><code>F:\pl2pl\MyProject\OpenCalc\</code></td>
+</tr>
+</tbody>
+</table>
+<p>12カテゴリの対訳を30言語分同梱しています。Windowsの表示言語から自動選択し、手動変更もできます。カテゴリ名の形式は「元の英語名（選択言語の訳名）」です。自由入力とリポジトリ名は翻訳しません。リポジトリ名のフォルダは自動作成し、既存の同名フォルダは上書きしません。通常の Git 作業ツリーを保存し、取得履歴は <code>pl2pl\.pl2pl-db</code> に記録します。作成済みのフォルダは言語を変更しても移動しません。</p>
+<pre><code class="language-powershell">pl2pl github download clementwzk/OpenCalc F:\
+pl2pl github download clementwzk/OpenCalc F:\ &quot;E-commerce（通販サイト）&quot;
+pl2pl github folders F:\
+</code></pre>
+<p>Windows の「DL済み」からパスをコピーして Claude や Codex で開けます。ダウンロード時に作成する <code>OpenCalc.pl2pl.md</code> と <code>OpenCalc.pl2pl.json</code> はリポジトリと同じ階層に置かれます。前者は絶対パス、取得元、コミット、主要ファイルを示し、後者には追跡パスの一覧も含まれます。DB がなくてもソースと案内ファイルを利用できます。既存の作業ツリーには次のコマンドで案内を追加できます。元ファイルは変更しません。</p>
+<pre><code class="language-powershell">pl2pl github guide F:\pl2pl\OpenCalc
+</code></pre>
+<p>スタートメニューの <strong>pl2pl TEST</strong> で、7言語 × 5構成のコード生成・命令順・異常入力の拒否をオフラインで検査します。生成先のコンパイルと実行は行いません。結果は <code>%LOCALAPPDATA%\pl2pl\TEST</code> に毎回別の JSON として保存します。任意の保存先は次のように指定します。</p>
+<pre><code class="language-powershell">pl2pl test --out .\reports
+</code></pre>
+<h2>既存資産の移行と GitHub サンプル</h2>
+<p>単一整数 x の初期化・加減算・出力に限り、次の変換元と変換先を利用できます。書式は src/portable.rs のテンプレートに合わせてください。</p>
+<ul>
+<li>変換元 — <code>cobol</code>, <code>c</code>, <code>cpp</code>, <code>fortran</code>, <code>pascal</code>, <code>php</code>, <code>perl</code></li>
+<li>変換先 — <code>spring</code>, <code>spring-boot</code>, <code>fastapi</code>, <code>axum</code>, <code>poem</code></li>
+</ul>
+<p>GitHub CLI の認証と Git が必要です。GraphQL 検索結果を星順に最大30件、JSON とローカル aruaru-db に保存します。取得は作業ツリーを展開しない浅いクローンです。固定文言だけを React、Vue、Flutter 向けに抽出します。再変換には既存の report.json を使えます。保存先は新規パスを指定し、利用前にライセンスを確認してください。</p>
+<pre><code class="language-powershell">cargo build --locked --bin pl2pl
+$env:PL2PL_AUTO_UPDATE='0'
+target/debug/pl2pl portable cobol spring-boot F:/pl2pl-matrix/seed.cob
+target/debug/pl2pl github list F:/pl2pl-samples
+target/debug/pl2pl github search web F:/pl2pl-samples/portfolio-new.json portfolio
+target/debug/pl2pl github get F:/pl2pl-samples/portfolio-new.json 1 F:/pl2pl-samples/new react
+target/debug/pl2pl github again F:/pl2pl-samples/clementwzk__OpenCalc/preview/report.json vue F:/pl2pl-samples/vue-new
+</code></pre>
+<p><a href="pl2pl-doc-8b84e32d6a7342df9798.html">再開手順</a></p>
+<h3>GitHub 実コードの検証履歴</h3>
+<p>作業ディレクトリの <code>.pl2pl-db</code> に取得したソース、コミット、変換結果と失敗理由を保存します。対象は各言語の星上位30件から抽選した64,000バイト未満のファイルです。整数の代入値を使った最小例の比較はファイル全体の成功とは別です。コンパイルと実行は未検証と表示します。履歴の再生成はテスト処理がDBを使用していないときに行います。</p>
+<pre><code class="language-powershell">Set-Location F:/pl2pl-real
+./real-pl2pl.exe github results
+</code></pre>
+<p><code>results.html</code> を開いて日時とキーワードで絞り込めます。</p>
 <p><strong><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">マウスで操作する図解ガイド</a></strong></p>
 <p><strong>操作説明書（23言語）</strong></p>
 <p><a href="pl2pl-doc-d7a194b3a59478920278.html">日本語</a> · <a href="pl2pl-doc-63f948c6801d7864cb35.html">English</a> · <a href="pl2pl-doc-e8e1cb7c01d862ea7d46.html">العربية</a> · <a href="pl2pl-doc-ce68f9c4ea6962c996e7.html">فارسی</a> · <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">Українська</a> · <a href="pl2pl-doc-bcbaa003cb22c1ed507d.html">Español</a> · <a href="pl2pl-doc-ffef5fe3c81b41035bf3.html">Français</a> · <a href="pl2pl-doc-0eedb1f0d1acffd9a8ed.html">Deutsch</a> · <a href="pl2pl-doc-74b80f82759b79f62d98.html">Português</a> · <a href="pl2pl-doc-dc40020258eefaec220a.html">Italiano</a> · <a href="pl2pl-doc-05b1dbb0a894d30f0ad5.html">简体中文</a> · <a href="pl2pl-doc-e1d8e2140982ed1b84b8.html">繁體中文</a> · <a href="pl2pl-doc-1c4cf81660dbe60178d7.html">한국어</a> · <a href="pl2pl-doc-4d66f4da3f167af9ab5d.html">Русский</a> · <a href="pl2pl-doc-bd5ab34cce024e078d3a.html">हिन्दी</a> · <a href="pl2pl-doc-f89e98886e9bbfc57619.html">Bahasa Indonesia</a> · <a href="pl2pl-doc-0180ac48b088cd7a25f6.html">Tiếng Việt</a> · <a href="pl2pl-doc-ee3ed68e24fdc7de22a5.html">ไทย</a> · <a href="pl2pl-doc-7873bdf211e0551144b5.html">Türkçe</a> · <a href="pl2pl-doc-ca75b62693084b5df766.html">Polski</a> · <a href="pl2pl-doc-5b9a4e6f6e099123b5c1.html">Nederlands</a> · <a href="pl2pl-doc-d7e6cc0a500e1fbb69a3.html">বাংলা</a> · <a href="pl2pl-doc-ba3037c9fffb7ee57f81.html">Svenska</a></p>
