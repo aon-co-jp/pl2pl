@@ -7301,3 +7301,13 @@ The Python rendering test pins `python-liquid==2.2.1` in `tests/render/requireme
 **Resume message / 再開メッセージ**
 - EN: Branch `stars-loop-fix` of `aon-co-jp/pl2pl`. Run `cargo test --release --locked --bin pl2pl` (297 pass). Next: add a Mojo flavour to `src/emit_py.rs` (typed `def`, `var`, no `%`, no top-level `if`), check with `mojo run`; then `scripts/stars-loop.py` for c, c#, javascript; then compile-check converted output. VPS upload is blocked until the owner provides the method.
 - JA: `aon-co-jp/pl2pl` のブランチ `stars-loop-fix`。`cargo test --release --locked --bin pl2pl`（297件合格）を実行。次: `src/emit_py.rs` に Mojo 版（型つき `def`、`var`、`%` なし、トップレベル `if` なし）を足して `mojo run` で確認、続けて c・c#・javascript で `scripts/stars-loop.py`、変換結果のコンパイル検査。VPS への転送は、所有者が方法を示すまで保留です。
+
+
+## rust2mojo 第一歩 / rust2mojo first step (2026-12-21 16:45)
+
+**日本語**: `pl2pl rust2mojo` を追加(Mojo 1.3 向け: 型付き def、var、`{}` の format、`raises`、`_fmtp`/`_f64` 補助)。rustc と `mojo run` の出力比較(`scripts/mojo-diff.sh`、試料 `tests/mojo/`)で **7 件中 6 件一致**(配列を含む)。未了: 構造体(`d1_struct`)、丸めは偶数丸め(ちょうど中間で Rust と差)、`{:.2f}` は Mojo 側が未対応のため補助関数経由。RMojo 側(`rmojo-pycompat` d0765d0)は同じ5件で rustc と一致。**VPS へのアップロードは未実施**(接続情報がこの環境に無い)。
+**English**: Added `pl2pl rust2mojo` (Mojo 1.3: typed def, var, `{}` format, `raises`, `_fmtp`/`_f64` helpers). Differential check rustc vs `mojo run` (`scripts/mojo-diff.sh`, samples in `tests/mojo/`): **6 of 7 match** (arrays included). Not done: structs (`d1_struct`); round-half-even differs from Rust on exact ties; `{:.2f}` unsupported by Mojo so a helper is used. RMojo (`rmojo-pycompat` d0765d0) matches rustc on the same 5. **VPS upload NOT done** (no connection details available here).
+
+**再開メッセージ / Resume message**
+> pl2pl の続き。ブランチ `stars-loop-fix`。次: (1) `d1_struct`(`@fieldwise_init struct`)、(2) `bash scripts/mojo-diff.sh target/release/pl2pl tests/mojo` を全件一致に、(3) `src/util.rs` を rust2mojo で変換し RMojo で実行、(4) VPS 接続方法をユーザーに確認。ビルドは短い `cargo build --release`、重い作業はバックグラウンドで。
+> Continue pl2pl on branch `stars-loop-fix`. Next: struct support, make mojo-diff all-match, convert `src/util.rs` and run it on RMojo, ask the user how to reach the VPS. Keep builds short; run heavy work in the background.

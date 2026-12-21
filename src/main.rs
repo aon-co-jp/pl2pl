@@ -605,6 +605,7 @@ fn main() {
         "rust2go" => run(&input, &out, &["rs"], &mut rep, emit_go::rust2go),
         "c2py" => run(&input, &out, &["c"], &mut rep, emit_py::c2py),
         "rust2py" => run(&input, &out, &["rs"], &mut rep, emit_py::rust2py),
+        "rust2mojo" => run(&input, &out, &["rs"], &mut rep, emit_py::rust2mojo),
         "vba2py" => {
             let n = run(&input, &out, &["bas", "BAS", "cls", "vba"], &mut rep, vba::convert);
             if n > 0 {

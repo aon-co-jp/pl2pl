@@ -2914,7 +2914,7 @@ pub fn parse_rust(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
 
 /// Splits one-line blocks (`if c { return n; }`, `} else { x = 1; }`) into the multi-line form the line parser reads.
 fn expand_one_line_blocks(src: &str) -> String {
-    let re = crate::util::rxc(r"^(\}\s*else\s+if\s+.+?|if\s+.+?|while\s+.+?|\}\s*else|else)\s*\{\s*([^{}]*;)\s*\}$").unwrap();
+    let re = crate::util::rxc(r"^(\}\s*else\s+if\s+.+?|if\s+.+?|while\s+.+?|for\s+.+?|\}\s*else|else)\s*\{\s*([^{}]*;)\s*\}$").unwrap();
     let both = crate::util::rxc(r"^(if\s+.+?)\s*\{\s*([^{}]*;)\s*\}\s*else\s*\{\s*([^{}]*;)\s*\}$").unwrap();
     let mut o = String::with_capacity(src.len() + 64);
     for line in src.lines() {
@@ -2961,7 +2961,7 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
     let ifre = crate::util::rxc(r"^(\}\s*else\s+)?if\s+(.+)\s*\{$").unwrap();
     let elsere = crate::util::rxc(r"^\}\s*else\s*\{$").unwrap();
     let printre = crate::util::rxc(r#"^(println|print)!\s*\(\s*(?:"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?)?\)\s*;$"#).unwrap();
-    let assign = crate::util::rxc(r"^([A-Za-z_]\w*)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
+    let assign = crate::util::rxc(r"^([A-Za-z_]\w*(?:\[[^\]]+\])?)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
     let hole = crate::util::rxc(r"\{(\w*)(?::(\d+)?(?:\.(\d+))?)?\}").unwrap();
     let mut out = vec![];
     let mut vars: HashMap<String, Ty> = preset;
@@ -3040,6 +3040,38 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
         } else if let Some(c) = whilere.captures(&l) {
             out.push(St::While(rust_expr(&c[1])));
             depth += 1;
+        } else if let Some(c) = crate::util::rxc(r"^let\s+(?:mut\s+)?([A-Za-z_]\w*)\s*(?::\s*\[\s*(\w+)\s*;\s*\d+\s*\])?\s*=\s*\[(.*)\]\s*;$").unwrap().captures(&l) {
+            // 固定長配列: `[0i64; 8]`(繰り返し)と `[1, 2, 3]`(列挙)。要素の型は注釈か数値の接尾辞から決める
+            let body = c[3].trim();
+            let (items, len): (Vec<String>, usize) = match body.rsplit_once(';') {
+                Some((v, n)) => match n.trim().parse::<usize>() {
+                    Ok(n) if n > 0 && n <= 4096 => (vec![v.trim().to_string(); n], n),
+                    _ => (vec![], 0),
+                },
+                None => {
+                    let v: Vec<String> = split_args(body).iter().map(|x| x.trim().to_string()).collect();
+                    let n = v.len();
+                    (v, n)
+                }
+            };
+            let first = items.first().cloned().unwrap_or_default();
+            let ty = match c.get(2).map(|m| m.as_str()) {
+                Some("i64" | "u64") => Ty::Long,
+                Some("f64" | "f32") => Ty::Double,
+                Some("bool") => Ty::Bool,
+                Some(_) => Ty::Int,
+                None if first.ends_with("i64") || first.ends_with("u64") => Ty::Long,
+                None if first.ends_with("f64") || first.contains('.') => Ty::Double,
+                None => Ty::Int,
+            };
+            if len == 0 || items.iter().any(|v| v.contains(['"', '[', '('])) {
+                todo(&mut out, rep, "配列", name, i, &l);
+                continue;
+            }
+            let strip = crate::util::rxc(r"(i32|i64|u32|u64|usize|f64|f32|u8|i8|i16)$").unwrap();
+            let init: Vec<String> = items.iter().map(|v| strip.replace(v.trim(), "").to_string()).map(|v| rust_expr(&v)).collect();
+            vars.insert(c[1].to_string(), ty);
+            out.push(St::Array { name: c[1].to_string(), ty, len, init });
         } else if let Some(c) = letre.captures(&l) {
             let n = c[2].to_string();
             let init = c.get(4).map(|m| rust_expr(m.as_str()));

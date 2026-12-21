@@ -25,7 +25,7 @@ pub fn check(path: &std::path::Path, command: &str) {
         "c2rust" => &["c", "cpp", "cc", "cxx"],
         "c2cpp" | "cport" => &["c", "h"],
         "c2f" | "c2go" | "c2py" => &["c"],
-        "rust2c" | "rust2go" | "rust2py" | "rust2f" => &["rs"],
+        "rust2c" | "rust2go" | "rust2py" | "rust2mojo" | "rust2f" => &["rs"],
         "cpp2c" | "vcpp2rust" => &["cpp", "cc", "cxx"],
         "f2rust" | "f2c" => &["f90", "f95", "f03", "f08", "f", "for"],
         "vba2py" => &["bas", "cls", "vba"],
