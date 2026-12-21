@@ -902,6 +902,38 @@ def read(p: String) -> String:
         return ""
 "#;
 
+const MOJO_FILE_WRITE: &str = r#"
+def write(base: String, rel: String, content: String) raises:
+    var p = Path(base) / rel
+    var parent = os.path.dirname(String(p))
+    if parent != "":
+        os.makedirs(parent, exist_ok=True)
+    with open(String(p), "w") as f:
+        f.write(content.replace("\r\n", "\n"))
+"#;
+
+const RMOJO_FILE_WRITE: &str = r#"
+def write(base: String, rel: String, content: String) raises:
+    write_text_file(base, rel, content.replace("\r\n", "\n"))
+"#;
+
+// This Result<()> signature is outside the scalar subset of mini::rust_units.
+// Match the full implementation, including error propagation and newline policy.
+fn native_writer(src: &str) -> bool {
+    let mut lines = src.lines().map(str::trim).filter(|s| !s.is_empty());
+    let Some(sig) = lines.find(|s| s.starts_with("pub fn write(")) else { return false };
+    sig == "pub fn write(out: &Path, rel: &Path, content: &str) -> std::io::Result<()> {"
+        && lines.by_ref().take(6).eq([
+            "let p = out.join(rel);",
+            "if let Some(d) = p.parent() {",
+            "fs::create_dir_all(d)?;",
+            "}",
+            r#"fs::write(p, content.replace("\r\n", "\n"))"#,
+            "}",
+        ])
+        && !lines.any(|s| s.starts_with("pub fn write("))
+}
+
 fn native_reader(src: &str) -> bool {
     let units = mini::rust_units(src);
     let mut readers = units.iter().filter(|u| u.0 == "read");
@@ -924,15 +956,20 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
         return vec![(format!("{}.mojo", mini::base(name)), out)];
     }
     MOJO.with(|m| m.set(true));
-    let reader = matches!(mode, "1" | "rmojo") && native_reader(src);
-    let units = mini::rust_program_except(src, name, rep, reader.then_some("read"));
+    let io = matches!(mode, "1" | "rmojo");
+    let reader = io && native_reader(src);
+    let writer = io && native_writer(src);
+    let units = mini::rust_program_except(src, name, rep, if reader { Some("read") } else { writer.then_some("write") });
     // The small parser skips signatures such as Result<()> and Vec<T>.
     // Report obvious top-level omissions even when there are no TODO statements.
     let sig = crate::util::rxc(r"^(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)\s*[<(]").unwrap();
     for (i, line) in src.lines().enumerate() {
         if let Some(c) = sig.captures(line) {
             let function = &c[1];
-            if !(reader && function == "read") && !units.iter().any(|u| u.0 == function) {
+            if (reader && function == "read") || (writer && function == "write") {
+                continue;
+            }
+            if !units.iter().any(|u| u.0 == function) {
                 rep.push(format!("{name}:{}: rust2mojo 未変換の関数 / omitted function: {function}", i + 1));
             }
         }
@@ -940,6 +977,14 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
     let mut r = emit(units, &[], name, "rust2mojo", rep);
     if reader {
         r[0].1.push_str(if mode == "rmojo" { RMOJO_FILE_READ } else { MOJO_FILE_READ });
+    }
+    if writer {
+        if mode == "rmojo" {
+            r[0].1.push_str(RMOJO_FILE_WRITE);
+        } else {
+            r[0].1.insert_str(0, "from std import os\nfrom std.pathlib import Path\n");
+            r[0].1.push_str(MOJO_FILE_WRITE);
+        }
     }
     MOJO.with(|m| m.set(false));
     r
@@ -956,13 +1001,25 @@ mod tests {
         assert!(out[0].1.contains(MOJO_FILE_READ));
         assert!(out[0].1.contains("def line_of("));
         assert!(!rep.iter().any(|s| s.contains("fs::read")));
-        for f in ["files", "write", "write_report", "rxc"] {
+        for f in ["files", "write_report", "rxc"] {
             assert!(rep.iter().any(|line| line.ends_with(&format!("omitted function: {f}"))));
         }
-        assert_eq!(rep.len(), 4);
+        assert_eq!(rep.len(), 3);
         assert!(!native_reader(&src.replace("'?'", "'!'")));
         assert!(rust2mojo_io(src, "util.rs", &mut vec![], "rmojo")[0].1.contains(RMOJO_FILE_READ));
         assert!(!rust2mojo_io(src, "util.rs", &mut vec![], "")[0].1.contains("read_bytes()"));
+    }
+
+    #[test]
+    fn file_writer_preserves_opt_in_and_rejects_changed_bodies() {
+        let src = include_str!("util.rs");
+        assert!(!native_writer(&src.replace("create_dir_all", "create_dir")));
+        for (mode, expected) in [("1", MOJO_FILE_WRITE), ("rmojo", RMOJO_FILE_WRITE)] {
+            let result = rust2mojo_io(src, "util.rs", &mut vec![], mode);
+            assert!(result[0].1.contains(expected));
+        }
+        let default = rust2mojo_io(src, "util.rs", &mut vec![], "");
+        assert!(!default[0].1.contains("def write("));
     }
 
     #[test]

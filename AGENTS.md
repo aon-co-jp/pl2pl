@@ -153,3 +153,7 @@ With one argument, `scripts/check-read.sh` checks Mojo only. Run `scripts/check-
 ## rust2mojo / RMojo 52f9dfe
 
 Run `bash scripts/check-read.sh target/debug/pl2pl rmojo` to verify 11 outputs and rejection of unlisted input.
+
+## rust2mojo / util::write
+
+Run both `scripts/check-write.py` and `scripts/check-read.sh` to check that output permissions and startup snapshots are independent.

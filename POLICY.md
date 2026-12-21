@@ -6997,3 +6997,7 @@ Read failures return an empty string. Invalid UTF-8 triggers replacement of ever
 ## rust2mojo / RMojo 52f9dfe
 
 RMojo snapshots files listed with `--read-file PATH` at startup. Use small regular files. A different path spelling is rejected. A listed file that cannot be read yields an empty string.
+
+## rust2mojo / util::write
+
+RMojo requires `--write-file PATH` for each destination. Native Mojo writes directly. Both can overwrite existing files, so choose trusted output paths.
