@@ -318,6 +318,14 @@ fn print_stmt(parts: &[Part], nl: bool, c: &mut Ctx) -> Option<String> {
                         o.0
                     }
                     Ty::Double => match prec {
+                        Some(p) if is_mojo() => {
+                            if !w.is_empty() {
+                                return None; // Mojo 版は幅つきの小数を未対応(理由つき TODO になる)
+                            }
+                            c.helpers.insert("_fmtp");
+                            f.push_str("%s");
+                            format!("_fmtp({}, {p})", o.0)
+                        }
                         Some(p) => {
                             f.push_str(&format!("%{w}.{p}f"));
                             o.0
@@ -341,6 +349,11 @@ fn print_stmt(parts: &[Part], nl: bool, c: &mut Ctx) -> Option<String> {
         }
         (false, None) => ", end=\"\"",
     };
+    if is_mojo() && !a.is_empty() {
+        // %d / %s 以外の書式は Mojo 版では未対応。黙って捨てず、理由つきで None を返す
+        let m = mojo_format(&f, &a)?;
+        return Some(format!("print({m}{end})"));
+    }
     Some(if a.is_empty() {
         format!("print({}{end})", quote(&f))
     } else {
@@ -673,9 +686,76 @@ const ARGS: [(&str, Ty, &str); 24] = [
     ("pl_atoi", Ty::Int, "def pl_atoi(i):\n    \"\"\"Leading integer like C atoi, 0 if there is none.\"\"\"\n    s = sys.argv[i].lstrip()\n    n = 0\n    while n < len(s) and (s[n] in \"0123456789\" or (n == 0 and s[n] in \"+-\")):\n        n += 1\n    try:\n        return int(s[:n])\n    except ValueError:\n        return 0\n"),
     ("pl_atof", Ty::Double, "def pl_atof(i):\n    \"\"\"Longest leading number like C atof, 0.0 if there is none.\"\"\"\n    s = sys.argv[i].lstrip()\n    for n in range(len(s), 0, -1):\n        try:\n            return float(s[:n])\n        except ValueError:\n            pass\n    return 0.0\n"),
 ];
+const MOJO_IDIV: &str = "def _idiv(a: Int, b: Int) -> Int:\n    var q = abs(a) // abs(b)\n    if (a < 0) == (b < 0):\n        return q\n    return -q\n";
+const MOJO_IMOD: &str = "def _imod(a: Int, b: Int) -> Int:\n    var r = abs(a) % abs(b)\n    if a >= 0:\n        return r\n    return -r\n";
+const MOJO_F64: &str = "def _f64(x: Float64) -> String:\n    var s = String(x)\n    if s.endswith(\".0\"):\n        return String(s.removesuffix(\".0\"))\n    return s\n";
+// 限界: 丸めは偶数丸め。10 進で丁度中間になる値(0.05 を小数 1 桁など)は Rust と 1 桁ずれることがある。
+const MOJO_FMTP: &str = "def _fmtp(x: Float64, p: Int) -> String:\n    var neg = x < 0\n    var a = x\n    if neg:\n        a = -x\n    var scale = 1\n    for _ in range(p):\n        scale *= 10\n    var n = Int(round(a * Float64(scale)))\n    var r = String(n // scale)\n    if p > 0:\n        var fs = String(n % scale)\n        var pad = String(\"\")\n        for _ in range(p - fs.byte_length()):\n            pad += \"0\"\n        r = r + \".\" + pad + fs\n    if neg:\n        return \"-\" + r\n    return r\n";
 const IDIV: &str = "def _idiv(a, b):\n    \"\"\"Integer division that truncates toward zero, as in C and Rust.\"\"\"\n    q = abs(a) // abs(b)\n    return q if (a < 0) == (b < 0) else -q\n";
 const IMOD: &str = "def _imod(a, b):\n    \"\"\"Remainder that takes the sign of the dividend, as in C and Rust.\"\"\"\n    r = abs(a) % abs(b)\n    return r if a >= 0 else -r\n";
 const F64: &str = "def _f64(x):\n    \"\"\"Shortest round-trip form without an exponent, like Rust's `{}`.\"\"\"\n    s = format(Decimal(repr(float(x))), \"f\")\n    return s[:-2] if s.endswith(\".0\") else s\n";
+
+thread_local! { static MOJO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+
+fn is_mojo() -> bool {
+    MOJO.with(|m| m.get())
+}
+
+fn mojo_ty(t: Ty) -> &'static str {
+    match t {
+        Ty::Int | Ty::Long => "Int",
+        Ty::Double => "Float64",
+        Ty::Bool => "Bool",
+        Ty::Str => "String",
+    }
+}
+
+/// `"a=%d b=%s" % (x, y)` を Mojo の `"a={} b={}".format(x, y)` に直す(%d と %s と %% だけ。他は None)。
+fn mojo_format(f: &str, args: &[String]) -> Option<String> {
+    let mut out = String::new();
+    let mut it = f.chars().peekable();
+    while let Some(ch) = it.next() {
+        if ch != '%' {
+            out.push(if ch == '{' || ch == '}' { return None } else { ch });
+            continue;
+        }
+        match it.next()? {
+            '%' => out.push('%'),
+            'd' | 's' => out.push_str("{}"),
+            _ => return None,
+        }
+    }
+    Some(format!("{}.format({})", quote(&out), args.join(", ")))
+}
+
+/// Mojo は最初の代入に `var` を要求する。関数ごとに、まだ宣言されていない名前への単純代入(`x = ...`)へ `var ` を付ける。
+/// 限界: ブロックの中で宣言した名前を外で使うコードは Mojo のスコープで失敗する(その場合は手で直す)。
+fn mojo_declare(body: &str, params: &[(String, Ty)]) -> String {
+    let mut seen: std::collections::HashSet<String> = params.iter().map(|p| py_name(&p.0)).collect();
+    let mut out = String::new();
+    for line in body.lines() {
+        let t = line.trim_start();
+        let indent = &line[..line.len() - t.len()];
+        let mut done = false;
+        if let Some((lhs, _)) = t.split_once(" = ") {
+            if !lhs.is_empty() && lhs.chars().all(|c| c.is_alphanumeric() || c == '_') && !lhs.starts_with(|c: char| c.is_ascii_digit()) {
+                if seen.insert(lhs.to_string()) {
+                    out.push_str(&format!("{indent}var {t}\n"));
+                    done = true;
+                }
+            }
+        } else if let Some(rest) = t.strip_prefix("for ") {
+            if let Some((v, _)) = rest.split_once(" in ") {
+                seen.insert(v.to_string());
+            }
+        }
+        if !done {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
 
 fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let mut c = Ctx::default();
@@ -709,7 +789,18 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
         let params = plain;
         let ps = params.iter().map(|p| py_name(&p.0)).collect::<Vec<_>>().join(", ");
         let b = body(&sts, name, tag, &params, n == "main", &mut c, rep);
-        funcs.push_str(&format!("\n\ndef {}({ps}):\n{b}", py_name(&n)));
+        if is_mojo() {
+            let tps = params.iter().map(|p| format!("{}: {}", py_name(&p.0), mojo_ty(if c.arrays.contains_key(&p.0) { Ty::Int } else { *c.vars.get(&p.0).unwrap_or(&p.1) }))).collect::<Vec<_>>().join(", ");
+            let b = mojo_declare(&b, &params).replace("raise NotImplementedError(", "raise Error(");
+            // Python の型変換関数は Mojo では型名(大文字)
+            let b = crate::util::rxc(r"\bint\(").unwrap().replace_all(&b, "Int(").to_string();
+            let b = crate::util::rxc(r"\bfloat\(").unwrap().replace_all(&b, "Float64(").to_string();
+            let raises = if b.contains("raise ") || b.contains("_todo(") { " raises" } else { "" };
+            let ret = if n == "main" { raises.to_string() } else { format!(" -> {}{raises}", mojo_ty(*c.funcs.get(&n).unwrap_or(&Ty::Int))) };
+            funcs.push_str(&format!("\n\ndef {}({tps}){ret}:\n{b}", py_name(&n)));
+        } else {
+            funcs.push_str(&format!("\n\ndef {}({ps}):\n{b}", py_name(&n)));
+        }
     }
     let used: Vec<&str> = ARGS.iter().filter(|a| funcs.contains(&format!("{}(", a.0))).map(|a| a.2).collect();
     if !used.is_empty() {
@@ -719,10 +810,12 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
     if c.helpers.contains("sys") {
         o.push_str("import sys\n");
     }
-    if c.helpers.contains("_f64") {
+    if c.helpers.contains("_f64") && !is_mojo() {
         o.push_str("from decimal import Decimal\n");
     }
-    for (h, src) in [("_todo", TODO), ("_idiv", IDIV), ("_imod", IMOD), ("_f64", F64), ("_scan", SCAN)] {
+    let (idiv, imod) = if is_mojo() { (MOJO_IDIV, MOJO_IMOD) } else { (IDIV, IMOD) };
+    let f64h = if is_mojo() { MOJO_F64 } else { F64 };
+    for (h, src) in [("_todo", TODO), ("_idiv", idiv), ("_imod", imod), ("_f64", f64h), ("_fmtp", MOJO_FMTP), ("_scan", SCAN)] {
         if c.helpers.contains(h) {
             o.push_str("\n\n");
             o.push_str(src);
@@ -739,6 +832,10 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
         }
     }
     o.push_str(&funcs);
+    if is_mojo() {
+        // Mojo は最上位に if を置けない。`def main()` が入口になる
+        return vec![(format!("{}.mojo", mini::base(name)), o)];
+    }
     o.push_str("\n\nif __name__ == \"__main__\":\n    main()\n");
     vec![(format!("{}.py", mini::base(name)), o)]
 }
@@ -749,6 +846,14 @@ pub fn c2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String
 
 pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     emit(mini::rust_program(src, name, rep), &[], name, "rust2py", rep)
+}
+
+/// Rust を Mojo に直す最初の一歩(型つき `def`、`.format()`、最上位の `if` なし)。対応は整数・文字列の `println!` まで。
+pub fn rust2mojo(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    MOJO.with(|m| m.set(true));
+    let r = emit(mini::rust_program(src, name, rep), &[], name, "rust2mojo", rep);
+    MOJO.with(|m| m.set(false));
+    r
 }
 
 #[cfg(test)]
