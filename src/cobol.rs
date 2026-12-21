@@ -55,17 +55,17 @@ fn scan_cobol(src: &str, name: &str, rep: &mut Vec<String>) {
         (r"(?i)DISPLAY\s+UPON\s+(SYSOUT|CONSOLE)|ACCEPT\s+.*FROM\s+(SYSIN|CONSOLE)", "SYSIN/SYSOUT/CONSOLE: 環境変数 DD_xxx か標準入出力へ対応させる"),
     ];
     for (pat, msg) in checks {
-        if let Some(m) = Regex::new(pat).unwrap().find(src) {
+        if let Some(m) = crate::util::rxc(pat).unwrap().find(src) {
             rep.push(format!("{name}:{} {msg}", crate::util::line_of(src, m.start())));
         }
     }
-    if let Some(c) = Regex::new(r"(?i)PROGRAM-ID\.\s*([A-Z0-9-]+)").unwrap().captures(src) {
+    if let Some(c) = crate::util::rxc(r"(?i)PROGRAM-ID\.\s*([A-Z0-9-]+)").unwrap().captures(src) {
         rep.push(format!("{name}: PROGRAM-ID {}(JCL の PGM= と同名で bin/ に出力される想定)", &c[1]));
     }
-    for c in Regex::new(r"(?i)SELECT\s+(?:OPTIONAL\s+)?([A-Z0-9-]+)\s+ASSIGN\s+TO\s+(?:[A-Z]+-)?([A-Z0-9-]+)").unwrap().captures_iter(src) {
+    for c in crate::util::rxc(r"(?i)SELECT\s+(?:OPTIONAL\s+)?([A-Z0-9-]+)\s+ASSIGN\s+TO\s+(?:[A-Z]+-)?([A-Z0-9-]+)").unwrap().captures_iter(src) {
         rep.push(format!("{name}: ファイル {} は DD名 {} → 環境変数 `DD_{}`(または `{}`)で実ファイルへ対応させる", &c[1], &c[2], &c[2], &c[2]));
     }
-    if Regex::new(r"[\x00-\x08\x0e-\x1f]").unwrap().is_match(src) {
+    if crate::util::rxc(r"[\x00-\x08\x0e-\x1f]").unwrap().is_match(src) {
         rep.push(format!("{name}: 制御文字を含む。EBCDIC のままの可能性。`iconv -f IBM037 -t UTF-8` で変換してから処理する"));
     }
 }
@@ -114,9 +114,9 @@ pub fn jcl_to_bash(src: &str, name: &str, rep: &mut Vec<String>) -> String {
         }
     }
     let mut o = String::from("#!/bin/bash\n# pl2pl cobol が JCL から生成(骨組み)。DD名は GnuCOBOL の環境変数 DD_<名前> へ対応\nDATA_DIR=\"${DATA_DIR:-./data}\"\nmkdir -p \"$DATA_DIR\" \"$DATA_DIR/_inline\"\nrc=0\n");
-    let step = Regex::new(r"^//(\S*)\s+EXEC\s+(.*)$").unwrap();
-    let dd = Regex::new(r"^//(\S*)\s+DD\s*(.*)$").unwrap();
-    let job = Regex::new(r"^//(\S+)\s+JOB\b").unwrap();
+    let step = crate::util::rxc(r"^//(\S*)\s+EXEC\s+(.*)$").unwrap();
+    let dd = crate::util::rxc(r"^//(\S*)\s+DD\s*(.*)$").unwrap();
+    let job = crate::util::rxc(r"^//(\S+)\s+JOB\b").unwrap();
     let mut cur: Option<Step> = None;
     let mut i = 0;
     while i < lines.len() {
@@ -129,12 +129,12 @@ pub fn jcl_to_bash(src: &str, name: &str, rep: &mut Vec<String>) -> String {
         } else if let Some(c) = step.captures(&l) {
             finish(&mut cur, &mut o);
             let params = c[2].to_string();
-            let pgm = Regex::new(r"PGM=([A-Z0-9#@$]+)").unwrap().captures(&params).map(|x| x[1].to_string());
+            let pgm = crate::util::rxc(r"PGM=([A-Z0-9#@$]+)").unwrap().captures(&params).map(|x| x[1].to_string());
             match pgm {
                 Some(p) => {
                     let stepname = if c[1].is_empty() { "STEP".to_string() } else { c[1].to_string() };
                     let mut ex = vec![];
-                    if let Some(pm) = Regex::new(r"PARM='([^']*)'|PARM=([^,\s]+)").unwrap().captures(&params) {
+                    if let Some(pm) = crate::util::rxc(r"PARM='([^']*)'|PARM=([^,\s]+)").unwrap().captures(&params) {
                         let v = pm.get(1).or(pm.get(2)).unwrap().as_str();
                         ex.push(format!("export PL2PL_PARM={}", shq(v)));
                     }
@@ -171,7 +171,7 @@ pub fn jcl_to_bash(src: &str, name: &str, rep: &mut Vec<String>) -> String {
                 ex.push(format!("export DD_{ddn}=/dev/null"));
             } else if params.contains("SYSOUT=") {
                 ex.push(format!("export DD_{ddn}=/dev/stdout"));
-            } else if let Some(d) = Regex::new(r"DSN=([^,\s]+)").unwrap().captures(&params) {
+            } else if let Some(d) = crate::util::rxc(r"DSN=([^,\s]+)").unwrap().captures(&params) {
                 ex.push(format!("export DD_{ddn}=\"{}\"", dsn_path(&d[1])));
                 if params.contains("DISP=(NEW") || params.contains("DISP=NEW") {
                     ex.push(format!("# DD {ddn}: 新規作成(DISP=NEW)。属性(RECFM/LRECL)は GnuCOBOL 側のファイル定義に合わせる"));
