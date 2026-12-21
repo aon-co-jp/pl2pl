@@ -65,7 +65,7 @@ bash port/check.sh
 <!-- public-guide -->
 ## 移植の手順
 
-小さなファイルのコピーと空の出力フォルダーを用意します。例えば sample.rs を用意して `pl2pl rust2mojo sample.rs --out converted` を実行します。生成ファイルとTODOを確認し、変換前後の関数を同じ入力で呼び出して結果を比較してください。 RMojoの試用には `<p>Tokyo</p>` だけを書いたファイルを使えます。Vueへの変換結果は `<template><p>Tokyo</p></template>` です。 Vue入力は page-vue を指定し、template で囲んでください。
+小さなファイルのコピーと空の出力フォルダーを用意します。例えば sample.rs を用意して `pl2pl rust2mojo sample.rs --out converted` を実行します。生成ファイルとTODOを確認し、変換前後の関数を同じ入力で呼び出して結果を比較してください。 RMojoの試用には `<p>Tokyo</p>` だけを書いたファイルを使えます。Vueへの変換結果は `<template><p>Tokyo</p></template>` です。 Vue入力は page-vue を指定し、template で囲んでください。WSL で `bash port/check-cli.sh` を実行し、HTML から6形式への出力と Vue・Svelte から HTML への出力を確認しました。
 <!-- /public-guide -->
 
 ## GitHub 最新文書
