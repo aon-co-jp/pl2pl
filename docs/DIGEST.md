@@ -25,6 +25,6 @@ VPS は毎回 node scripts/public-guides.cjs でトップと /pl2pl/ の #pl2pl-
 - pl2pl portable page-html page-vue sample.html --rmojo を追加。同じ場所の pl2pl-port が RFaRea 経由で RMojo d0765d0 の parse.mojo と page.mojo を実行。既定はRust。
 - WSL Ubuntu 24.04、Rust、両処理系、Python 3.12 仮想環境で python3 -m pip install -r port/requirements.txt
 - rustup target add wasm32-unknown-unknown の後 bash port/check.sh。各342件一致、FastAPI GraphQL・RFaRea open-cosmo・Tauri 互換コマンド・Hyper/Tokio 表示合格。
-- Node.js WASM 342成功・4拒否、Windows x64 Vue→HTMLとInnoデバッグ版作成成功。インストール未実施。いずれも最後の分離修正前。
-- 再開最優先：軽量版のserde_json依存をsrc/page_runtime.rsに分離。修正後のcargo test --locked --bin pl2pl、bash port/check-cli.sh、Windows再ビルド・VPS公開案内更新を実行。分離前299合格。
+- Node.js WASM 342成功・4拒否、Windows x64 Vue→HTMLとInnoデバッグ版作成成功。インストール未実施。WASM は分離前の結果。
+- 分離後 WSL cargo test --locked --bin pl2pl 299合格、bash port/check-cli.sh 成功。Windows x64 本体・補助CLI再ビルド、Vue→HTML、Innoデバッグ版作成成功。次は隔離環境でインストール後の動作を確認。
 - 従来の util::read、未変換関数の報告、RMojo rmem/iOS/panic=abort、12リポジトリの依存更新も残る。

@@ -3727,7 +3727,7 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**
 - 不具合: 復号後のパスを区切っていたため、引数の中の `%2F` が区切りになり、引数つきのルートが 404 になった。符号化されたままのパスを区切ってから、区切りごとに復号するように直した。
 - `scripts/matrix-ir.sh` に、引数つきの全ルートを `a%2Fb%20%E3%81%82`(`/`・空白・日本語)で呼ぶ確認を追加した。
-- 実測(WSL): 修正前は4見本で計33件が 404。修正後は4見本の全呼び出し(342件)が 501。404・413・`nosniff` と `cargo test`(Windows)も成功。直前の「特殊な文字は未確認」はこれで解消(上の文字の範囲)。
+- 実測(WSL): 修正前は4見本で計33件が 404。修正後は4見本の全呼び出し(114件)が 501。404・413・`nosniff` と `cargo test`(Windows)も成功。直前の「特殊な文字は未確認」はこれで解消(上の文字の範囲)。
 - 注意: 複数の区切りをまたぐ引数(Flask の `<path:..>` など)に一致するかは確認していない。
 
 **English**
@@ -7332,7 +7332,7 @@ echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --
 <!-- public-guide -->
 ## はじめに
 
-Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダウンロードしてください。インストール後、端末で `pl2pl --help` を実行します。変換コマンドを選び、`--help` で入力元と出力先の指定方法を確認してください。 開発版では `pl2pl portable page-html page-vue sample.html --rmojo` が使えます。先に同じソースから作成した `pl2pl-port` を `pl2pl` と同じ場所に置いてください。 開発版はHTML・Vue・Svelteの単一要素に対応します。
+Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダウンロードしてください。インストール後、端末で `pl2pl --help` を実行します。変換コマンドを選び、`--help` で入力元と出力先の指定方法を確認してください。 開発版では `pl2pl portable page-html page-vue sample.html --rmojo` が使えます。先に同じソースから作成した `pl2pl-port` を `pl2pl` と同じ場所に置いてください。 開発版はHTML・Vue・Svelteの単一要素に対応します。開発版の単一要素変換では、HTML・Vue・Svelte を入力できます。
 <!-- /public-guide -->
 
 ## GitHub 最新文書
