@@ -6977,7 +6977,7 @@ Keep `page.convert` versionless and restricted to trusted operations. Reject nes
 <!-- public-guide -->
 ## Protecting your data
 
-Keep credentials and personal data out of examples. Use local copies for private projects. Review generated code before running it. When reporting a problem, share a minimal example with identifying details removed. The RMojo preview accepts a single plain element up to 16,384 bytes. Attributes, expressions and nested elements are rejected. Vue inputs with script or style blocks are unsupported. For single-element conversion, omit attributes, expressions and nested elements.
+Keep credentials and personal data out of examples. Use local copies for private projects. Review generated code before running it. When reporting a problem, share a minimal example with identifying details removed. The RMojo preview accepts a single plain element up to 16,384 bytes. Attributes, expressions and nested elements are rejected. Vue inputs with script or style blocks are unsupported. For single-element conversion, omit attributes, expressions and nested elements. Preserve the generated React layout. JSX expressions and extra statements are unsupported.
 <!-- /public-guide -->
 
 ## Latest documents on GitHub

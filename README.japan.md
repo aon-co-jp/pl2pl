@@ -7332,7 +7332,7 @@ echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --
 <!-- public-guide -->
 ## はじめに
 
-Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダウンロードしてください。インストール後、端末で `pl2pl --help` を実行します。変換コマンドを選び、`--help` で入力元と出力先の指定方法を確認してください。 開発版では `pl2pl portable page-html page-vue sample.html --rmojo` が使えます。先に同じソースから作成した `pl2pl-port` を `pl2pl` と同じ場所に置いてください。 開発版はHTML・Vue・Svelteの単一要素に対応します。開発版の単一要素変換では、HTML・Vue・Svelte を入力できます。
+Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダウンロードしてください。インストール後、端末で `pl2pl --help` を実行します。変換コマンドを選び、`--help` で入力元と出力先の指定方法を確認してください。 開発版では `pl2pl portable page-html page-vue sample.html --rmojo` が使えます。先に同じソースから作成した `pl2pl-port` を `pl2pl` と同じ場所に置いてください。 開発版は HTML・Vue・Svelte と、pl2pl が生成した React の `Page()` を入力できます。
 <!-- /public-guide -->
 
 ## GitHub 最新文書
@@ -7350,6 +7350,8 @@ export CARGO_TARGET_DIR="$PWD/target"
 cargo build --locked --bin pl2pl
 cargo build --locked --manifest-path port/Cargo.toml
 ./target/debug/pl2pl portable page-html page-vue sample.html --rmojo
+./target/debug/pl2pl portable page-html page-react sample.html --rmojo > Page.jsx
+./target/debug/pl2pl portable page-react page-html Page.jsx --rmojo
 bash port/check-cli.sh
 ```
 

@@ -2,8 +2,8 @@
 pub fn run(from: &str, to: &str, path: &str) -> Result<(), String> {
     use std::io::{Read, Write};
     use std::process::{Command, Stdio};
-    if !matches!(from, "page-html" | "page-vue" | "page-svelte") {
-        return Err("--rmojo requires page-html, page-vue or page-svelte input".into());
+    if !matches!(from, "page-html" | "page-vue" | "page-svelte" | "page-react") {
+        return Err("--rmojo requires page-html, page-vue, page-svelte or page-react input".into());
     }
     let target = to.strip_prefix("page-").ok_or("expected page- target")?;
     let mut source = String::new();

@@ -16,4 +16,6 @@ def unwrap_page(kind: String, source: String) raises -> String:
         return source
     if kind == "vue" and source.startswith("<template>") and source.endswith("</template>"):
         return source.removeprefix("<template>").removesuffix("</template>").strip()
+    if kind == "react" and source.startswith("export default function Page() {\n  return ") and source.endswith(";\n}"):
+        return source.removeprefix("export default function Page() {\n  return ").removesuffix(";\n}")
     raise Error("unsupported page input")
