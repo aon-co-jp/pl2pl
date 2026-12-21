@@ -58,3 +58,7 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/AGENTS.md) 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
 
 Windows の同梱物を変更したら、両方の実行ファイルを再ビルドし、`installer/check-installed.ps1` でファイル5件のハッシュ、変換、アンインストールを確認します。
+
+## rust2mojo / util::read
+
+`scripts/check-read.sh` は Mojo 専用です。既定モードの `scripts/check-line-of.sh` も Mojo と RMojo で実行し、互換性を確認します。

@@ -6576,3 +6576,13 @@ cargo build --locked --bin pl2pl
 cargo build --locked --manifest-path port/Cargo.toml
 powershell.exe -NoProfile -File installer/check-installed.ps1
 ```
+
+## rust2mojo / util::read
+
+Put Rust and Mojo 1.2.0 on PATH in WSL. Compare output against Rust on 11 cases including an empty file, a missing file and invalid UTF-8.
+
+```bash
+cargo build --locked --bin pl2pl
+PL2PL_MOJO_NATIVE_IO=1 target/debug/pl2pl rust2mojo src/util.rs --out converted
+bash scripts/check-read.sh target/debug/pl2pl
+```
