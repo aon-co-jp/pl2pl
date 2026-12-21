@@ -2912,7 +2912,46 @@ pub fn parse_rust(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
     parse_rust_with(src, name, rep, HashMap::new())
 }
 
+/// Splits one-line blocks (`if c { return n; }`, `} else { x = 1; }`) into the multi-line form the line parser reads.
+fn expand_one_line_blocks(src: &str) -> String {
+    let re = Regex::new(r"^(\}\s*else\s+if\s+.+?|if\s+.+?|while\s+.+?|\}\s*else|else)\s*\{\s*([^{}]*;)\s*\}$").unwrap();
+    let both = Regex::new(r"^(if\s+.+?)\s*\{\s*([^{}]*;)\s*\}\s*else\s*\{\s*([^{}]*;)\s*\}$").unwrap();
+    let mut o = String::with_capacity(src.len() + 64);
+    for line in src.lines() {
+        let t = line.trim();
+        if !t.contains("//") {
+            if let Some(c) = both.captures(t) {
+                let indent = &line[..line.len() - line.trim_start().len()];
+                o.push_str(&format!("{indent}{} {{\n", c[1].trim()));
+                for st in c[2].split_inclusive(';').map(str::trim).filter(|x| !x.is_empty()) { o.push_str(&format!("{indent}    {st}\n")); }
+                o.push_str(&format!("{indent}}} else {{\n"));
+                for st in c[3].split_inclusive(';').map(str::trim).filter(|x| !x.is_empty()) { o.push_str(&format!("{indent}    {st}\n")); }
+                o.push_str(&format!("{indent}}}\n"));
+                continue;
+            }
+        }
+        if t.contains("//") || t.contains('"') && t.contains("//") { o.push_str(line); o.push('\n'); continue; }
+        match re.captures(t) {
+            Some(c) => {
+                let indent = &line[..line.len() - line.trim_start().len()];
+                let head = c[1].trim().trim_start_matches('}').trim();
+                let had_close = c[1].trim_start().starts_with('}');
+                let head = if head == "else" || head.is_empty() { "else".to_string() } else { head.to_string() };
+                o.push_str(&format!("{indent}{}{head} {{\n", if had_close { "} " } else { "" }));
+                for st in c[2].split_inclusive(';').map(str::trim).filter(|x| !x.is_empty()) {
+                    o.push_str(&format!("{indent}    {st}\n"));
+                }
+                if !had_close || true { o.push_str(&format!("{indent}}}\n")); }
+            }
+            None => { o.push_str(line); o.push('\n'); }
+        }
+    }
+    o
+}
+
 pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, preset: HashMap<String, Ty>) -> Vec<St> {
+    let expanded = expand_one_line_blocks(src);
+    let src = expanded.as_str();
     let retre = Regex::new(r"^return\s*(.*);$").unwrap();
     let mainre = Regex::new(r"^fn\s+main\s*\(\s*\)\s*\{$").unwrap();
     let letre = Regex::new(r"^let\s+(mut\s+)?([A-Za-z_]\w*)\s*(?::\s*(\w+))?\s*(?:=\s*(.+))?;$").unwrap();
@@ -4980,5 +5019,23 @@ mod fn_tests_c2f {
         for w in ["function add(a, b) result(rs_ret)", "rs_ret = a + b", "s = add(3, 4)", "contains"] {
             assert!(f.contains(w), "missing {w}\n{f}");
         }
+    }
+}
+
+#[cfg(test)]
+mod one_line_block_tests {
+    use super::expand_one_line_blocks;
+
+    #[test]
+    fn splits_if_and_else_blocks() {
+        let got = expand_one_line_blocks("fn f(n: i64) -> i64 {\n    if n < 2 { return n; }\n    if n > 5 { n = 1; } else { n = 2; }\n    n\n}\n");
+        assert!(got.contains("    if n < 2 {\n        return n;\n    }\n"), "{got}");
+        assert!(got.contains("if n > 5 {\n        n = 1;\n    }"), "{got}");
+    }
+
+    #[test]
+    fn leaves_multi_line_and_comment_lines_alone() {
+        let src = "if a {\n    b();\n}\nlet x = 1; // if c { d; }\n";
+        assert_eq!(expand_one_line_blocks(src), src);
     }
 }
