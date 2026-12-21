@@ -83,3 +83,9 @@ Test missing content and retries before deployment. / 配備前に欠落と再�
 The Python rendering test pins `python-liquid==2.2.1` in `tests/render/requirements.txt`. Refresh the isolated test environment before checking escaped titles.
 
 Pythonの描画テストでは `tests/render/requirements.txt` で `python-liquid==2.2.1` を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。
+
+## 2026-12-21 · Stars loop / 高星リポジトリ試験
+
+`python3 -I scripts/stars-loop.py PL2PL_BIN WORKDIR --lang python --n 1` picks a random high-star GitHub repo, converts it, runs `cargo check` separately and appends a row for aruaru-db. A step over 60 s is flagged `HANDOFF_LOCAL`: continue development, TEST and DEBUG on the local PC (F:\) instead of the cloud. Local edits to F:\pl2pl may be uncommitted; fetch a branch, never overwrite. / 60秒を超える工程は `HANDOFF_LOCAL` と表示し、クラウドではなくローカルPCで開発・TEST・DEBUGを続けます。F:\pl2pl の未コミット編集は上書きせず、ブランチで受け取ります。
+
+First real-repo findings: py2rust panicked on an unregistered class (fixed, TODO emitted) and recompiled regexes per line (quadratic; 1200 lines 55 s to 1.9 s, cached). A 180-file repo still takes about 94 s: measured, not yet fixed. 295 unit tests pass; compiler check of the converted output is not yet run.
