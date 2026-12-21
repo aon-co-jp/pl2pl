@@ -757,6 +757,30 @@ fn mojo_declare(body: &str, params: &[(String, Ty)]) -> String {
     out
 }
 
+// A UTF-8 continuation byte cannot start a Rust str slice boundary.
+fn mojo_line_counter(params: &[(String, Ty)], body: &[St]) -> Option<&'static str> {
+    let [(s, _), (i, _)] = params else { return None };
+    let [St::Return(expr)] = body else { return None };
+    let expected = format!(r"{s}[..{i}.min({s}.len())].matches('\n').count()+1");
+    if expr.split_whitespace().collect::<String>() != expected { return None; }
+    Some(r#"(src: String, byte: Int) raises -> Int:
+    if byte < 0:
+        raise Error("negative byte offset")
+    var pos = 0
+    var line = 1
+    for ch in src.as_bytes():
+        var b = Int(ch)
+        if pos == byte:
+            if b >= 128 and b < 192:
+                raise Error("invalid UTF-8 boundary")
+            return line
+        if b == 10:
+            line += 1
+        pos += 1
+    return line
+"#)
+}
+
 fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let mut c = Ctx::default();
     for (n, _, r, _) in &units {
@@ -767,6 +791,12 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
     }
     let mut funcs = String::new();
     for (n, params, _, sts) in units {
+        if is_mojo() {
+            if let Some(signature) = mojo_line_counter(&params, &sts) {
+                funcs.push_str(&format!("\n\ndef {}{signature}", py_name(&n)));
+                continue;
+            }
+        }
         mini::summary(rep, name, &sts, tag);
         c.vars.clear();
         c.arrays.clear();
@@ -796,7 +826,7 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
             let b = crate::util::rxc(r"\bint\(").unwrap().replace_all(&b, "Int(").to_string();
             let b = crate::util::rxc(r"\bfloat\(").unwrap().replace_all(&b, "Float64(").to_string();
             let raises = if b.contains("raise ") || b.contains("_todo(") { " raises" } else { "" };
-            let ret = if n == "main" { raises.to_string() } else { format!(" -> {}{raises}", mojo_ty(*c.funcs.get(&n).unwrap_or(&Ty::Int))) };
+            let ret = if n == "main" { raises.to_string() } else { format!("{raises} -> {}", mojo_ty(*c.funcs.get(&n).unwrap_or(&Ty::Int))) };
             funcs.push_str(&format!("\n\ndef {}({tps}){ret}:\n{b}", py_name(&n)));
         } else {
             funcs.push_str(&format!("\n\ndef {}({ps}):\n{b}", py_name(&n)));

@@ -7310,3 +7310,13 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 **毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.
 
 - 2026-12-21: rust2mojo supports integer structs; 7/7 samples match rustc. / rust2mojo が整数 struct に対応、試料 7/7 が rustc と一致。
+
+## rust2mojo の UTF-8 行番号取得
+
+生成した line_of 関数は、指定した UTF-8 バイト位置の手前までの LF を数えます。末尾を超えた位置は末尾として扱い、マルチバイト文字の途中はエラーにします。テストでは生成関数を直接呼び、38 か所の出力を Rust と照合します。src/util.rs の read などは引き続き未対応です。rustc、Mojo、RMojo を PATH に追加し、信頼できるローカル試料を使用してください。
+
+```bash
+cargo build --locked
+bash scripts/check-line-of.sh target/debug/pl2pl
+bash scripts/dev-loop.sh target/debug/pl2pl tests/mojo
+```
