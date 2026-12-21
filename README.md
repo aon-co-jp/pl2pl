@@ -7362,3 +7362,5 @@ cargo build --locked --manifest-path port/Cargo.toml
 ./target/debug/pl2pl portable page-html page-vue sample.html --rmojo
 bash port/check-cli.sh
 ```
+
+The installed Windows x64 debug build of 0.2.4 passed all 35 checks in `pl2pl test --out results`.

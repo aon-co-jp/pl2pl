@@ -1,12 +1,10 @@
 # DIGEST (2026-12-21) 引っ越し再開メッセージ: これだけ読む。作業ごとに上書き(30行以内)
 pl2pl(Rust製ソース変換器)と姉妹 RMojo/RFaRea/RFastAPI/aruaru-db(GitHub aon-co-jp)の続き。チャットは日本語。
-
 ## 決まり
 - pl2pl は新規 clone の `stars-loop-fix` ブランチ。F:\pl2pl は触らない。`git pull` しない(`git fetch`)。
 - `rm -rf` 禁止。`.tmp-*` はコミットしない。秘密は画面にもコミットにも出さない。鍵は読まない。
 - 新 REST は作らない(Connect/gRPC)。「できた」は実測のみ。README.md / README.japan.md は同期。
 - README/PORTING/POLICY は全文を読まない(末尾だけ)。
-
 ## 現状(実測)
 - rust2mojo は試料 7/7 が rustc と一致(Mojo 1.2.0, WSL Ubuntu-24.04)。struct は src/mojo_struct.rs(整数/struct フィールドのみ)。push 済み(3788657)。
 - WSL .NET 10.0.405 + DOTNET_ROOT=$HOME/.dotnet、PATH に同ディレクトリを追加。cargo test --locked --test net_e2e が 2/2 合格。以前の失敗原因は未確定。
@@ -19,12 +17,14 @@ pl2pl(Rust製ソース変換器)と姉妹 RMojo/RFaRea/RFastAPI/aruaru-db(GitHub
 日本語で pl2pl を再開。新しい空の場所で以下を実行し、docs/DIGEST から着手してください。
 git clone --single-branch -b stars-loop-fix https://github.com/aon-co-jp/pl2pl.git
 cd pl2pl
-毎回 README・PORTING・AGENTS・POLICY の日英8ファイルと docs/DIGEST・docs/DIGEST.md を同期、選択コミットして push。
+毎回、終了・中断前に別アカウントでチャット履歴なしに再開できるよう docs/DIGEST を上書き。README・PORTING・AGENTS・POLICY の日英8ファイルと docs/DIGEST・docs/DIGEST.md を同期、選択コミットして push。
 VPS は毎回 node scripts/public-guides.cjs でトップと /pl2pl/ の #pl2pl-public-guides を同期し HTTPS 照合。公開要約と GitHub 直リンクのみ（pl2pl stars-loop-fix 日英8件、姉妹9件 main）。内部情報は除外。
 ## 実測と次にやること
 - pl2pl portable page-html page-vue sample.html --rmojo を追加。同じ場所の pl2pl-port が RFaRea 経由で RMojo d0765d0 の parse.mojo と page.mojo を実行。既定はRust。
 - WSL Ubuntu 24.04、Rust、両処理系、Python 3.12 仮想環境で python3 -m pip install -r port/requirements.txt
 - rustup target add wasm32-unknown-unknown の後 bash port/check.sh。各342件一致、FastAPI GraphQL・RFaRea open-cosmo・Tauri 互換コマンド・Hyper/Tokio 表示合格。
-- Node.js WASM 342成功・4拒否、Windows x64 Vue→HTMLとInnoデバッグ版作成成功。インストール未実施。WASM は分離前の結果。
-- 分離後 WSL cargo test --locked --bin pl2pl 299合格、bash port/check-cli.sh 成功。Windows x64 本体・補助CLI再ビルド、Vue→HTML、Innoデバッグ版作成成功。次は隔離環境でインストール後の動作を確認。
+- Node.js WASM 342成功・4拒否、Windows x64 Vue→HTMLとInnoデバッグ版作成成功。WASM は分離前の結果。
+- 分離後 WSL cargo test --locked --bin pl2pl 299合格、bash port/check-cli.sh 成功。Windows x64 本体・補助CLI再ビルド、Vue→HTML、Innoデバッグ版作成成功。
+- Windows x64 0.2.4 デバッグ版を実インストール済み（元のPCのみ、PATH変更なし）。本体・補助CLIのハッシュ一致。インストール先の pl2pl.exe test --out results は35/35合格、桁あふれ拒否、日本語入力3形式×6出力でRustとRMojoが一致、未対応3件拒否。
+- 次は単一要素の対応構文拡張。まず port/check-cli.sh と port/parse.mojo を確認。別PCではインストール済みと仮定しない。アンインストール・ARM64は今回未検証。
 - 従来の util::read、未変換関数の報告、RMojo rmem/iOS/panic=abort、12リポジトリの依存更新も残る。

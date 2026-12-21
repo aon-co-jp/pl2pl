@@ -73,3 +73,5 @@ bash port/check.sh
 移植例を比較する際は、各プロジェクト名の横のブランチを確認してください。pl2pl は `stars-loop-fix`、姉妹プロジェクトは `main` の最新版を参照します。
 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+Windows x64 のインストール先から日本語の単一要素を変換し、入力3形式と出力6形式の全18通りで Rust と RMojo の出力が一致しました。

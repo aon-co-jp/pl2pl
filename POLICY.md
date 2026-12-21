@@ -6985,3 +6985,5 @@ Keep credentials and personal data out of examples. Use local copies for private
 Only the public summaries and document links belong on the site. Keep internal notes and environment details out of generated HTML. Branch links can change after each push.
 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+The installed Windows x64 debug build rejected three unsupported cases covering attributes, expressions and nesting. This check did not cover ARM64.

@@ -6565,3 +6565,5 @@ Start with a copy of one small file and choose an empty output folder. For examp
 Use the branch shown beside each project when comparing migration examples. pl2pl links follow `stars-loop-fix` and sister projects follow `main`.
 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+On Windows x64, the installed Rust and RMojo paths produced identical output for a Japanese text element across all 18 combinations of three inputs and six targets.
