@@ -132,3 +132,11 @@ First real-repo findings: py2rust panicked on an unregistered class (fixed, TODO
 ## Single-element port
 
 At every handoff, update README, PORTING, AGENTS and POLICY in both languages. Keep `docs/DIGEST` and `docs/DIGEST.md` identical, with a fresh-clone command, results, limits and next steps. Publish only the bilingual public guide to the home and pl2pl pages via the authorized VPS connection. Verify both URLs. Report missing access instead of claiming deployment.
+
+Review the marked sections in all eight files each time. Inspect the output of `node scripts/public-guides.cjs` and replace only `#pl2pl-public-guides` on both pages. Keep handoff notes and environment details outside these sections.
+
+<!-- public-guide -->
+## Working with an AI assistant
+
+Specify the source language, target language or framework, files the assistant may change and expected output. Ask it to list unsupported constructs and report which tests actually ran. Review the diff before accepting changes.
+<!-- /public-guide -->

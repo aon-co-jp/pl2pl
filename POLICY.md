@@ -6973,3 +6973,9 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 ## Single-element port
 
 Keep `page.convert` versionless and restricted to trusted operations. Reject nested markup, attributes, expressions and unknown targets. Never execute input as Mojo source. Keep local AI, personal data and handoff notes off the public site. Record cross-checks separately from device tests.
+
+<!-- public-guide -->
+## Protecting your data
+
+Keep credentials and personal data out of examples. Use local copies for private projects. Review generated code before running it. When reporting a problem, share a minimal example with identifying details removed.
+<!-- /public-guide -->

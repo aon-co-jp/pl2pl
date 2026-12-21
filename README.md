@@ -7338,3 +7338,9 @@ The experimental `port/` CLI converts one plain HTML element to HTML, Svelte, Vu
 ```bash
 echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --manifest-path port/Cargo.toml
 ```
+
+<!-- public-guide -->
+## Getting started
+
+Download the package for your operating system and CPU. The web demo is for evaluation only. After installation, run `pl2pl --help` in a terminal. Choose a conversion command and check its options with `--help` before selecting input and output paths.
+<!-- /public-guide -->
