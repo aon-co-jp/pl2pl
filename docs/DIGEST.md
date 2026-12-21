@@ -22,9 +22,9 @@ cd pl2pl
 毎回 README・PORTING・AGENTS・POLICY の日英8ファイルと docs/DIGEST・docs/DIGEST.md を同期、選択コミットして push。
 VPS は毎回 node scripts/public-guides.cjs でトップと /pl2pl/ の #pl2pl-public-guides を同期し HTTPS 照合。公開要約と GitHub 直リンクのみ（pl2pl stars-loop-fix 日英8件、姉妹9件 main）。内部情報は除外。
 ## 実測と次にやること
-- port/ は既存 CLI と独立。Mojo 1.2.0 と RMojo d0765d0 がビルド時にテンプレートを生成。入力処理は Rust。全移植未完。
+- pl2pl portable page-html page-vue sample.html --rmojo を追加。同じ場所の pl2pl-port が RFaRea 経由で RMojo d0765d0 の parse.mojo と page.mojo を実行。既定はRust。
 - WSL Ubuntu 24.04、Rust、両処理系、Python 3.12 仮想環境で python3 -m pip install -r port/requirements.txt
 - rustup target add wasm32-unknown-unknown の後 bash port/check.sh。各114件一致、FastAPI GraphQL・RFaRea open-cosmo・Tauri 互換コマンド・Hyper/Tokio 表示合格。
-- WASM はビルドのみ。Linux aarch64/armv7/powerpc64le/riscv64gc/s390x は cargo check --lib のみ。
-- 次は RMojo で入力解析・変換を実行し既存 CLI に接続。C++連携、RFastAPI・Reaxt実行、WASM実行、Windows/macOS/Android/iOS/iPadOS/HPC実機は未検証。
+- WASM はビルドのみ。前回の Linux aarch64/armv7/powerpc64le/riscv64gc/s390x は cargo check --lib のみ。
+- bash port/check-cli.sh で6出力一致・3拒否、cargo test --locked --bin pl2pl は299合格。次はWindows同梱、WASM実行、入力形式拡張。モバイル等実機と全移植は未完。
 - 従来の util::read、未変換関数の報告、RMojo rmem/iOS/panic=abort、12リポジトリの依存更新も残る。

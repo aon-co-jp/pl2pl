@@ -1,0 +1,8 @@
+[package]
+name = "rfarea"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+current = { package = "rfarea", version = "=0.1.1", git = "https://github.com/aon-co-jp/RFaRea.git", rev = "a03bc655b4af2e379a0369d2722fed44eb59ba9e", default-features = false }

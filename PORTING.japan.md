@@ -54,7 +54,7 @@ C2Rust形式の出力は移行の第一段階です。C2Rust方針のとおり�
 
 ## 単一要素の移植検証
 
-`port/build.rs` は既定の RMojo または `PL2PL_ENGINE=mojo` で `port/page.mojo` を実行します。Rust が入力を検査しテンプレートに値を入れます。FastAPI で登録済み GraphQL 操作を検証します。ネイティブ CLI は RFaRea の open-cosmo ゲートウェイ、Tauri 互換コマンド登録、Hyper/Tokio 表示を使います。WASM は変換関数だけを公開します。両処理系を PATH に追加し、Python 3.12 仮想環境と WASM ターゲットを用意して実行します。各処理系で Rust と114件を比較します。
+`port/build.rs` は既定の RMojo または `PL2PL_ENGINE=mojo` で `port/page.mojo` を実行します。ネイティブ版は組み込み RMojo で parse.mojo と page.mojo を実行し、Rust が入力を検査します。WASM は生成済みテンプレートを使います。FastAPI で登録済み GraphQL 操作を検証します。ネイティブ CLI は RFaRea の open-cosmo ゲートウェイ、Tauri 互換コマンド登録、Hyper/Tokio 表示を使います。WASM は変換関数だけを公開します。両処理系を PATH に追加し、Python 3.12 仮想環境と WASM ターゲットを用意して実行します。各処理系で Rust と114件を比較します。
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -65,7 +65,7 @@ bash port/check.sh
 <!-- public-guide -->
 ## 移植の手順
 
-小さなファイルのコピーと空の出力フォルダーを用意します。例えば sample.rs を用意して `pl2pl rust2mojo sample.rs --out converted` を実行します。生成ファイルとTODOを確認し、変換前後の関数を同じ入力で呼び出して結果を比較してください。
+小さなファイルのコピーと空の出力フォルダーを用意します。例えば sample.rs を用意して `pl2pl rust2mojo sample.rs --out converted` を実行します。生成ファイルとTODOを確認し、変換前後の関数を同じ入力で呼び出して結果を比較してください。 RMojoの試用には `<p>Tokyo</p>` だけを書いたファイルを使えます。Vueへの変換結果は `<template><p>Tokyo</p></template>` です。
 <!-- /public-guide -->
 
 ## GitHub 最新文書
