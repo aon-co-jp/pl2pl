@@ -135,7 +135,7 @@ Review the marked sections in all eight files each time. Inspect the output of `
 <!-- public-guide -->
 ## Working with an AI assistant
 
-Specify the source language, target language or framework, files the assistant may change and expected output. Ask it to list unsupported constructs and report which tests actually ran. Review the diff before accepting changes. Ask for a comparison with and without `--rmojo`, including rejected inputs. Also verify the standalone portable build. After changing single-element conversion, run `bash port/check-cli.sh` to check rejection of unsupported inputs too.
+Specify the source language, target language or framework, files the assistant may change and expected output. Ask it to list unsupported constructs and report which tests actually ran. Review the diff before accepting changes. Ask for a comparison with and without `--rmojo`, including rejected inputs. Also verify the standalone portable build. After changing single-element conversion, run `bash port/check-cli.sh` to check rejection of unsupported inputs too. Check React round trips with LF and CRLF and reject trailing statements.
 <!-- /public-guide -->
 
 ## Latest documents on GitHub

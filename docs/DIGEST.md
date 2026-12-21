@@ -23,8 +23,8 @@ VPS は毎回 node scripts/public-guides.cjs でトップと /pl2pl/ の #pl2pl-
 - pl2pl portable page-html page-vue sample.html --rmojo を追加。同じ場所の pl2pl-port が RFaRea 経由で RMojo d0765d0 の parse.mojo と page.mojo を実行。既定はRust。
 - WSL Ubuntu 24.04、Rust、両処理系、Python 3.12 仮想環境で python3 -m pip install -r port/requirements.txt
 - rustup target add wasm32-unknown-unknown の後 bash port/check.sh。各342件一致、FastAPI GraphQL・RFaRea open-cosmo・Tauri 互換コマンド・Hyper/Tokio 表示合格。
-- Node.js WASM 342成功・4拒否、Windows x64 Vue→HTMLとInnoデバッグ版作成成功。WASM は分離前の結果。
-- 分離後 WSL cargo test --locked --bin pl2pl 299合格、bash port/check-cli.sh 成功。Windows x64 本体・補助CLI再ビルド、Vue→HTML、Innoデバッグ版作成成功。
-- Windows x64 0.2.4 デバッグ版を実インストール済み（元のPCのみ、PATH変更なし）。本体・補助CLIのハッシュ一致。インストール先の pl2pl.exe test --out results は35/35合格、桁あふれ拒否、日本語入力3形式×6出力でRustとRMojoが一致、未対応3件拒否。
-- 次は単一要素の対応構文拡張。まず port/check-cli.sh と port/parse.mojo を確認。別PCではインストール済みと仮定しない。アンインストール・ARM64は今回未検証。
+- 追加した page-react 入力は pl2pl 生成の Page() 単一要素のみ（LF/CRLF）。式・追加処理は拒否。Node.js WASM 456成功・7拒否。
+- WSL cargo test --locked --bin pl2pl 299合格、port 3合格、bash port/check-cli.sh 24一致・4拒否。Windows x64 再ビルド版 Vue→React→HTML 合格。
+- Windows x64 0.2.4 デバッグ版（React入力追加前）を実インストール済み（元のPCのみ、PATH変更なし）。本体・補助CLIのハッシュ一致。インストール先の pl2pl.exe test --out results は35/35合格、桁あふれ拒否、日本語入力3形式×6出力でRustとRMojoが一致、未対応3件拒否。
+- React 対応 Inno デバッグ版を作成。次は隔離環境で再ビルドして実インストール試験。別PCではインストール済みと仮定しない。アンインストール・ARM64は今回未検証。
 - 従来の util::read、未変換関数の報告、RMojo rmem/iOS/panic=abort、12リポジトリの依存更新も残る。

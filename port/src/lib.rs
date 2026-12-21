@@ -14,7 +14,15 @@ pub fn convert_from(from: &str, source: &str, target: &str) -> Result<String, St
         return Err("single element too large".into());
     }
     let idx = target_index(target)?;
+    let normalized;
     let s = match from {
+        "react" => {
+            normalized = source.replace("\r\n", "\n");
+            normalized.trim()
+                .strip_prefix("export default function Page() {\n  return ")
+                .and_then(|x| x.strip_suffix(";\n}"))
+                .ok_or("expected generated React Page")?
+        }
         "html" | "svelte" => source.trim(),
         "vue" => source
             .trim()
@@ -77,7 +85,7 @@ pub fn runtime_from(from: &str, source: &str, target: &str) -> Result<String, St
     };
     let input = Str(call(
         "unwrap_page",
-        &[Str(from.into()), Str(source.trim().to_owned())],
+        &[Str(from.into()), Str(source.trim().replace("\r\n", "\n"))],
     )?);
     let tag = call("parse_tag", std::slice::from_ref(&input))?;
     let text = call("parse_text", &[input, Str(tag.clone())])?;
@@ -108,11 +116,13 @@ fn parity() {
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
-    for from in ["vue", "svelte"] {
+    for from in ["vue", "svelte", "react"] {
         for tag in TAGS {
             let html = format!("<{tag}>東京 TAG-42!</{tag}>");
             let input = if from == "vue" {
                 format!("<template>\r\n {html} \n</template>")
+            } else if from == "react" {
+                convert(&html, "react").unwrap().replace('\n', "\r\n")
             } else {
                 html
             };
@@ -127,6 +137,15 @@ fn parity() {
                 assert_eq!(runtime_from(from, &input, target).unwrap(), expected);
             }
         }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    for bad in [
+        "export default function Page() {\n  return <p>{x}</p>;\n}",
+        "export default function Page() {\n  return <p>x</p>; run();\n}",
+        "export default function Page() {\n  return <p>x</p>;\n}\nrun();",
+    ] {
+        assert!(runtime_from("react", bad, "html").is_err());
+        assert!(convert_from("react", bad, "html").is_err());
     }
     #[cfg(not(target_arch = "wasm32"))]
     for bad in [

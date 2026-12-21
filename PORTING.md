@@ -6557,7 +6557,7 @@ bash port/check.sh
 <!-- public-guide -->
 ## Converting a project
 
-Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original. For the RMojo preview, try a file containing just `<p>Tokyo</p>`. Expect `<template><p>Tokyo</p></template>` for Vue. For Vue, select page-vue and wrap the element in template tags. On WSL, `bash port/check-cli.sh` verified HTML output from Vue and Svelte and six output formats from HTML.
+Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original. For the RMojo preview, try a file containing just `<p>Tokyo</p>`. Expect `<template><p>Tokyo</p></template>` for Vue. For Vue, select page-vue and wrap the element in template tags. On WSL, `bash port/check-cli.sh` compared all 24 combinations of four inputs and six targets.
 <!-- /public-guide -->
 
 ## Latest documents on GitHub
