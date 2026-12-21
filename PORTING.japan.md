@@ -84,3 +84,13 @@ cargo build --locked --bin pl2pl
 cargo build --locked --manifest-path port/Cargo.toml
 powershell.exe -NoProfile -File installer/check-installed.ps1
 ```
+
+## rust2mojo / util::read
+
+WSL で Rust と Mojo 1.2.0 を PATH に追加します。空ファイル、読み込み失敗、不正な UTF-8 など11例で Rust と出力を比較します。
+
+```bash
+cargo build --locked --bin pl2pl
+PL2PL_MOJO_NATIVE_IO=1 target/debug/pl2pl rust2mojo src/util.rs --out converted
+bash scripts/check-read.sh target/debug/pl2pl
+```

@@ -7358,3 +7358,7 @@ bash port/check-cli.sh
 Windows x64 デバッグ版 0.2.4 では、実インストール後に `pl2pl test --out results` が35件すべて合格しました。
 
 Windows x64 の React 対応デバッグ版を試験用にインストールし、4入力形式から6出力形式への全24通りで Rust と RMojo の出力が一致しました。
+
+## rust2mojo / util::read
+
+`rust2mojo` で `PL2PL_MOJO_NATIVE_IO=1` を指定すると、現在の `src/util.rs` の `read` を Mojo 1.2.0 用に変換します。この出力は RMojo では実行できません。通常の変換ではファイル読み込みは未対応です。

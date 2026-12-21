@@ -145,3 +145,7 @@ Keep the direct branch links in `scripts/public-guides.cjs`. Verify file availab
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
 
 After changing the Windows bundle, rebuild both executables and run `installer/check-installed.ps1` to check five file hashes, conversion and uninstallation.
+
+## rust2mojo / util::read
+
+Use Mojo for `scripts/check-read.sh`. Run `scripts/check-line-of.sh` in default mode with both Mojo and RMojo to check compatibility.

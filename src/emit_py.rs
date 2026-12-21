@@ -879,12 +879,63 @@ pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
 }
 
 /// Rust を Mojo に直す最初の一歩(型つき `def`、`.format()`、最上位の `if` なし)。対応は整数・文字列の `println!` まで。
+// RMojo cannot parse Mojo file contexts yet. Only enable native IO explicitly.
+const MOJO_FILE_READ: &str = r#"
+def read(p: String) -> String:
+    try:
+        with open(p, "r") as f:
+            var data = f.read_bytes()
+            try:
+                return String(from_utf8=data)
+            except:
+                # Rust falls back for the entire buffer, not only invalid sequences.
+                for i in range(len(data)):
+                    if data[i] >= 128:
+                        data[i] = 63
+                return String(from_utf8=data)
+    except:
+        return ""
+"#;
+
+fn native_reader(src: &str) -> bool {
+    let units = mini::rust_units(src);
+    let mut readers = units.iter().filter(|u| u.0 == "read");
+    let Some((_, _, _, lines)) = readers.next() else { return false };
+    if readers.next().is_some() || !src.lines().any(|l| l.trim() == "pub fn read(p: &Path) -> String {") {
+        return false;
+    }
+    lines.iter().map(String::as_str).filter(|s| !s.is_empty()).eq([
+        "let b = fs::read(p).unwrap_or_default();",
+        "String::from_utf8(b.clone()).unwrap_or_else(|_| b.iter().map(|c| if c.is_ascii() { *c as char } else { '?' }).collect())",
+    ])
+}
+
 pub fn rust2mojo(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    rust2mojo_io(src, name, rep, std::env::var("PL2PL_MOJO_NATIVE_IO").as_deref() == Ok("1"))
+}
+
+fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, native: bool) -> Vec<(String, String)> {
     if let Some(out) = crate::mojo_struct::convert(src) {
         return vec![(format!("{}.mojo", mini::base(name)), out)];
     }
     MOJO.with(|m| m.set(true));
-    let r = emit(mini::rust_program(src, name, rep), &[], name, "rust2mojo", rep);
+    let reader = native && native_reader(src);
+    let units = mini::rust_program_except(src, name, rep, reader.then_some("read"));
+    // The small parser skips signatures such as Result<()> and Vec<T>.
+    // Report obvious top-level omissions even when there are no TODO statements.
+    let sig = crate::util::rxc(r"^(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)\s*[<(]").unwrap();
+    for (i, line) in src.lines().enumerate() {
+        if let Some(c) = sig.captures(line) {
+            let function = &c[1];
+            if !(reader && function == "read") && !units.iter().any(|u| u.0 == function) {
+                rep.push(format!("{name}:{}: rust2mojo 未変換の関数 / omitted function: {function}", i + 1));
+            }
+        }
+    }
+    let mut r = emit(units, &[], name, "rust2mojo", rep);
+    if reader {
+        r[0].1.push_str(MOJO_FILE_READ);
+    }
     MOJO.with(|m| m.set(false));
     r
 }
@@ -892,6 +943,22 @@ pub fn rust2mojo(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, S
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_file_reader_is_opt_in_and_checks_the_body() {
+        let src = include_str!("util.rs");
+        let mut rep = vec![];
+        let out = rust2mojo_io(src, "util.rs", &mut rep, true);
+        assert!(out[0].1.contains(MOJO_FILE_READ));
+        assert!(out[0].1.contains("def line_of("));
+        assert!(!rep.iter().any(|s| s.contains("fs::read")));
+        for f in ["files", "write", "write_report", "rxc"] {
+            assert!(rep.iter().any(|line| line.ends_with(&format!("omitted function: {f}"))));
+        }
+        assert_eq!(rep.len(), 4);
+        assert!(!native_reader(&src.replace("'?'", "'!'")));
+        assert!(!rust2mojo_io(src, "util.rs", &mut vec![], false)[0].1.contains("read_bytes()"));
+    }
+
     #[test]
     fn c_integer_division_and_casts() {
         let src = "#include <stdio.h>\nint main(void) {\n    int a = -7;\n    int q = a / 2;\n    int r = a % 2;\n    double d = (double)a / 2.0;\n    q += 1;\n    printf(\"%d %d %.1f\\n\", q, r, d);\n    return 0;\n}\n";

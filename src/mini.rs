@@ -1564,20 +1564,25 @@ fn c_program_units(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
 
 /// Rust のプログラム全体を関数ごとに読む。関数末尾の式は `return` にする。
 pub(crate) fn rust_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
+    rust_program_except(src, name, rep, None)
+}
+
+pub(crate) fn rust_program_except(src: &str, name: &str, rep: &mut Vec<String>, skip: Option<&str>) -> Vec<Unit> {
     let from = rep.len();
-    let units = rust_program_units(src, name, rep);
+    let units = rust_program_units(src, name, rep, skip);
     original_lines(src, &mut rep[from..]);
     units
 }
 
-fn rust_program_units(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit> {
+fn rust_program_units(src: &str, name: &str, rep: &mut Vec<String>, skip: Option<&str>) -> Vec<Unit> {
     let units = rust_units(src);
-    if units.len() < 2 {
+    if units.len() < 2 && skip.is_none() {
         return vec![("main".to_string(), vec![], None, parse_rust(src, name, rep))];
     }
     let preset: HashMap<String, Ty> = units.iter().filter_map(|(n, _, r, _)| r.map(|t| (n.clone(), t))).collect();
     units
         .into_iter()
+        .filter(|u| Some(u.0.as_str()) != skip)
         .map(|(n, params, ret, mut lines)| {
             if let Some(last) = lines.iter().rposition(|x| !x.is_empty()) {
                 let t = lines[last].clone();
