@@ -6960,3 +6960,8 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 **再開メッセージ / Resume message**
 > pl2pl の続き。ブランチ `stars-loop-fix`。次: (1) `d1_struct`(`@fieldwise_init struct`)、(2) `bash scripts/mojo-diff.sh target/release/pl2pl tests/mojo` を全件一致に、(3) `src/util.rs` を rust2mojo で変換し RMojo で実行、(4) VPS 接続方法をユーザーに確認。ビルドは短い `cargo build --release`、重い作業はバックグラウンドで。
 > Continue pl2pl on branch `stars-loop-fix`. Next: struct support, make mojo-diff all-match, convert `src/util.rs` and run it on RMojo, ask the user how to reach the VPS. Keep builds short; run heavy work in the background.
+
+## 2026-12-21 16:58 再開メッセージ / Resume message
+
+**日本語**: 引っ越し用の再開メッセージは [docs/DIGEST.md](docs/DIGEST.md)。作業のたびに書き直す。rust2mojo は7件中6件一致、VPS は接続先不明で未実施。
+**English**: The portable resume message is in [docs/DIGEST.md](docs/DIGEST.md), rewritten after each work step. rust2mojo matches 6 of 7; VPS upload is pending connection details.
