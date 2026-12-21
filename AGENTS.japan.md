@@ -50,3 +50,9 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/AGENTS.md) 
 
 変換元の言語、変換先の言語やフレームワーク、変更を許可するファイル、期待する出力を指定します。未対応の構文と実際に実行したテストを報告してもらい、差分を確認してから変更を取り込んでください。
 <!-- /public-guide -->
+
+## GitHub 最新文書
+
+`scripts/public-guides.cjs` のブランチ直リンクを維持します。言語別のリンクはファイルの存在を確認してから追加し、別ファイルがない場合は共通リンクを使います。
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)

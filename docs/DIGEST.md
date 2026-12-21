@@ -20,7 +20,7 @@ pl2pl(Rust製ソース変換器)と姉妹 RMojo/RFaRea/RFastAPI/aruaru-db(GitHub
 git clone --single-branch -b stars-loop-fix https://github.com/aon-co-jp/pl2pl.git
 cd pl2pl
 毎回 README・PORTING・AGENTS・POLICY の日英8ファイルと docs/DIGEST・docs/DIGEST.md を同期、選択コミットして push。
-VPS は毎回 node scripts/public-guides.cjs の出力を点検しトップと /pl2pl/ の #pl2pl-public-guides に4文書の日英公開欄だけ反映、HTTPS 照合。引き継ぎ・環境情報は掲載しない。
+VPS は毎回 node scripts/public-guides.cjs でトップと /pl2pl/ の #pl2pl-public-guides を同期し HTTPS 照合。公開要約と GitHub 直リンクのみ（pl2pl stars-loop-fix 日英8件、姉妹9件 main）。内部情報は除外。
 ## 実測と次にやること
 - port/ は既存 CLI と独立。Mojo 1.2.0 と RMojo d0765d0 がビルド時にテンプレートを生成。入力処理は Rust。全移植未完。
 - WSL Ubuntu 24.04、Rust、両処理系、Python 3.12 仮想環境で python3 -m pip install -r port/requirements.txt

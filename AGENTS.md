@@ -140,3 +140,9 @@ Review the marked sections in all eight files each time. Inspect the output of `
 
 Specify the source language, target language or framework, files the assistant may change and expected output. Ask it to list unsupported constructs and report which tests actually ran. Review the diff before accepting changes.
 <!-- /public-guide -->
+
+## Latest documents on GitHub
+
+Keep the direct branch links in `scripts/public-guides.cjs`. Verify file availability before adding a language link. Use a shared link where no separate translation exists.
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)

@@ -67,3 +67,9 @@ bash port/check.sh
 
 小さなファイルのコピーと空の出力フォルダーを用意します。例えば sample.rs を用意して `pl2pl rust2mojo sample.rs --out converted` を実行します。生成ファイルとTODOを確認し、変換前後の関数を同じ入力で呼び出して結果を比較してください。
 <!-- /public-guide -->
+
+## GitHub 最新文書
+
+移植例を比較する際は、各プロジェクト名の横のブランチを確認してください。pl2pl は `stars-loop-fix`、姉妹プロジェクトは `main` の最新版を参照します。
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)

@@ -7344,3 +7344,9 @@ echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --
 
 Download the package for your operating system and CPU. The web demo is for evaluation only. After installation, run `pl2pl --help` in a terminal. Choose a conversion command and check its options with `--help` before selecting input and output paths.
 <!-- /public-guide -->
+
+## Latest documents on GitHub
+
+Open **Latest documents on GitHub** on either page. Expand **Related project documents** for the sister projects.
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)

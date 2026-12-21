@@ -7334,3 +7334,9 @@ echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --
 
 Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダウンロードしてください。インストール後、端末で `pl2pl --help` を実行します。変換コマンドを選び、`--help` で入力元と出力先の指定方法を確認してください。
 <!-- /public-guide -->
+
+## GitHub 最新文書
+
+どちらのページでも「GitHub 最新文書」から原文を開けます。関連資料は「姉妹プロジェクトの文書」を展開してください。
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
