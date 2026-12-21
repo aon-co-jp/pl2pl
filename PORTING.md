@@ -3771,7 +3771,7 @@ Research: example GitHub stars (2026-12-04, `gh api`): Next.js 144k, Django 92k,
 **日本語**
 - 不具合: 復号後のパスを区切っていたため、引数の中の `%2F` が区切りになり、引数つきのルートが 404 になった。符号化されたままのパスを区切ってから、区切りごとに復号するように直した。
 - `scripts/matrix-ir.sh` に、引数つきの全ルートを `a%2Fb%20%E3%81%82`(`/`・空白・日本語)で呼ぶ確認を追加した。
-- 実測(WSL): 修正前は4見本で計33件が 404。修正後は4見本の全呼び出し(114件)が 501。404・413・`nosniff` と `cargo test`(Windows)も成功。直前の「特殊な文字は未確認」はこれで解消(上の文字の範囲)。
+- 実測(WSL): 修正前は4見本で計33件が 404。修正後は4見本の全呼び出し(342件)が 501。404・413・`nosniff` と `cargo test`(Windows)も成功。直前の「特殊な文字は未確認」はこれで解消(上の文字の範囲)。
 - 注意: 複数の区切りをまたぐ引数(Flask の `<path:..>` など)に一致するかは確認していない。
 
 **English**
@@ -6546,7 +6546,7 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 
 ## Single-element port
 
-`port/build.rs` runs `port/page.mojo` with RMojo by default or Mojo via `PL2PL_ENGINE=mojo`. Native builds run parse.mojo and page.mojo in embedded RMojo with Rust validation. WASM uses the generated templates. FastAPI hosts the trusted GraphQL test. The native CLI uses RFaRea’s open-cosmo gateway, Tauri-compatible command registry and Hyper/Tokio preview. WASM exports only the converter. With both engines on PATH, Python 3.12 in a virtual environment and the WASM target installed, run the following. Each engine checks 114 cases against Rust.
+`port/build.rs` runs `port/page.mojo` with embedded RMojo by default or Mojo via `PL2PL_ENGINE=mojo`. Native builds run parse.mojo and page.mojo in embedded RMojo with Rust validation. WASM uses the generated templates. FastAPI hosts the trusted GraphQL test. The native CLI uses RFaRea’s open-cosmo gateway, Tauri-compatible command registry and Hyper/Tokio preview. WASM exports only the converter. With both engines on PATH, Python 3.12 in a virtual environment and the WASM target installed, run the following. Each engine checks 342 cases against Rust.
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -6557,7 +6557,7 @@ bash port/check.sh
 <!-- public-guide -->
 ## Converting a project
 
-Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original. For the RMojo preview, try a file containing just `<p>Tokyo</p>`. Expect `<template><p>Tokyo</p></template>` for Vue.
+Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original. For the RMojo preview, try a file containing just `<p>Tokyo</p>`. Expect `<template><p>Tokyo</p></template>` for Vue. For Vue, select page-vue and wrap the element in template tags.
 <!-- /public-guide -->
 
 ## Latest documents on GitHub

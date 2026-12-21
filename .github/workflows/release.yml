@@ -46,6 +46,8 @@ jobs:
         env:
           PL2PL_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           PL2PL_RELEASE_ASSET: pl2pl-windows-${{ matrix.arch }}.exe
+      - name: Build embedded RMojo and RFaRea helper
+        run: cargo build --release --locked --manifest-path port/Cargo.toml --target-dir target --target ${{ matrix.target }}
       - name: Stage standalone CLI for startup updates
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -74,6 +76,11 @@ jobs:
           $d = "$env:RUNNER_TEMP\jt"
           Start-Process dist\installer.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/DIR=$d" -Wait
           if (-not (Test-Path "$d\java_to.exe") -or -not (Test-Path "$d\cobol_to.exe")) { throw "bundled converters missing" }
+          $env:PL2PL_AUTO_UPDATE = "0"
+          $sample = Join-Path $env:RUNNER_TEMP "sample.vue"
+          Set-Content -LiteralPath $sample -Value "<template><p>Tokyo</p></template>" -Encoding ascii
+          $actual = & "$d\pl2pl.exe" portable page-vue page-html $sample --rmojo
+          if ($LASTEXITCODE -ne 0 -or $actual -cne "<p>Tokyo</p>") { throw "RMojo conversion failed" }
           & "$d\pl2pl.exe" test --out "$env:RUNNER_TEMP\test-results"
           if ($LASTEXITCODE) { throw "TEST failed" }
           & "$d\pl2pl.exe" omp tests\samples\hpc --out "$env:RUNNER_TEMP\out"

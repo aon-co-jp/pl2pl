@@ -6,7 +6,11 @@ fn run(operation: &str, input: &str) -> Result<String, String> {
     commands
         .register("convert_page", |json| {
             let data: serde_json::Value = serde_json::from_str(json).map_err(|_| "invalid JSON")?;
-            pl2pl_port::runtime_convert(
+            pl2pl_port::runtime_from(
+                match data.get("from") {
+                    None => "html",
+                    Some(v) => v.as_str().ok_or("invalid source format")?,
+                },
                 data["source"].as_str().ok_or("missing source")?,
                 data["target"].as_str().ok_or("missing target")?,
             )

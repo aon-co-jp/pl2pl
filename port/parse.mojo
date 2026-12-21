@@ -10,3 +10,10 @@ def parse_text(source: String, tag: String) raises -> String:
     if text == "" or text.strip() != text:
         raise Error("invalid text")
     return text
+
+def unwrap_page(kind: String, source: String) raises -> String:
+    if kind == "html" or kind == "svelte":
+        return source
+    if kind == "vue" and source.startswith("<template>") and source.endswith("</template>"):
+        return source.removeprefix("<template>").removesuffix("</template>").strip()
+    raise Error("unsupported page input")
