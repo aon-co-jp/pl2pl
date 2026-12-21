@@ -8,9 +8,19 @@ publish = false
 crate-type = ["rlib","cdylib"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rfarea = { git = "https://github.com/aon-co-jp/RFaRea.git", rev = "a03bc655b4af2e379a0369d2722fed44eb59ba9e" }
+rfarea = { version = "=0.1.1", git = "https://github.com/aon-co-jp/RFaRea.git", rev = "a03bc655b4af2e379a0369d2722fed44eb59ba9e" }
 serde_json = "1"
 tokio = {version="1",features=["rt","net","macros"]}
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.rmojo]
+git = "https://github.com/aon-co-jp/RMojo.git"
+rev = "d0765d068aadb4a7859144121de48225b903f287"
+
+[patch."https://github.com/aon-co-jp/RMojo.git"]
+open-cpu = { git = "https://github.com/aon-co-jp/open-cpu.git", rev = "2295542db32e3d7d3af306a659be35bee831f930" }
+
+[patch."https://github.com/aon-co-jp/RFaRea.git"]
+rfarea = { path = "rfarea-compat" }

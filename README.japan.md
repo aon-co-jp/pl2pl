@@ -7323,7 +7323,7 @@ bash scripts/dev-loop.sh target/debug/pl2pl tests/mojo
 
 ## 単一要素の移植検証
 
-開発版 `port/` CLI は単一のテキスト要素を HTML・Svelte・Vue・React・Reaxt・RFaRea に変換します。Linux または WSL で Rust と RMojo を用意してください。従来の pl2pl CLI は変更していません。末尾に `-- --preview` を付け、表示されたローカル URL を開くと結果を一度確認できます。
+開発版 `port/` CLI は単一のテキスト要素を HTML・Svelte・Vue・React・Reaxt・RFaRea に変換します。Linux または WSL で Rust と RMojo を用意してください。既存コマンドの既定の動作は変わりません。末尾に `-- --preview` を付け、表示されたローカル URL を開くと結果を一度確認できます。
 
 ```bash
 echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --manifest-path port/Cargo.toml
@@ -7332,7 +7332,7 @@ echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --
 <!-- public-guide -->
 ## はじめに
 
-Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダウンロードしてください。インストール後、端末で `pl2pl --help` を実行します。変換コマンドを選び、`--help` で入力元と出力先の指定方法を確認してください。
+Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダウンロードしてください。インストール後、端末で `pl2pl --help` を実行します。変換コマンドを選び、`--help` で入力元と出力先の指定方法を確認してください。 開発版では `pl2pl portable page-html page-vue sample.html --rmojo` が使えます。先に同じソースから作成した `pl2pl-port` を `pl2pl` と同じ場所に置いてください。
 <!-- /public-guide -->
 
 ## GitHub 最新文書
@@ -7340,3 +7340,15 @@ Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダ
 どちらのページでも「GitHub 最新文書」から原文を開けます。関連資料は「姉妹プロジェクトの文書」を展開してください。
 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+## RMojo で単一要素を変換する
+
+リポジトリ直下で実行します。sample.html に `<p>Tokyo</p>` を用意してください。
+
+```bash
+export CARGO_TARGET_DIR="$PWD/target"
+cargo build --locked --bin pl2pl
+cargo build --locked --manifest-path port/Cargo.toml
+./target/debug/pl2pl portable page-html page-vue sample.html --rmojo
+bash port/check-cli.sh
+```

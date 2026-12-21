@@ -6546,7 +6546,7 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 
 ## Single-element port
 
-`port/build.rs` runs `port/page.mojo` with RMojo by default or Mojo via `PL2PL_ENGINE=mojo`. Rust validates input and fills the templates. FastAPI hosts the trusted GraphQL test. The native CLI uses RFaRea’s open-cosmo gateway, Tauri-compatible command registry and Hyper/Tokio preview. WASM exports only the converter. With both engines on PATH, Python 3.12 in a virtual environment and the WASM target installed, run the following. Each engine checks 114 cases against Rust.
+`port/build.rs` runs `port/page.mojo` with RMojo by default or Mojo via `PL2PL_ENGINE=mojo`. Native builds run parse.mojo and page.mojo in embedded RMojo with Rust validation. WASM uses the generated templates. FastAPI hosts the trusted GraphQL test. The native CLI uses RFaRea’s open-cosmo gateway, Tauri-compatible command registry and Hyper/Tokio preview. WASM exports only the converter. With both engines on PATH, Python 3.12 in a virtual environment and the WASM target installed, run the following. Each engine checks 114 cases against Rust.
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -6557,7 +6557,7 @@ bash port/check.sh
 <!-- public-guide -->
 ## Converting a project
 
-Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original.
+Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original. For the RMojo preview, try a file containing just `<p>Tokyo</p>`. Expect `<template><p>Tokyo</p></template>` for Vue.
 <!-- /public-guide -->
 
 ## Latest documents on GitHub

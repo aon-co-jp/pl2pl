@@ -7333,7 +7333,7 @@ bash scripts/dev-loop.sh target/debug/pl2pl tests/mojo
 
 ## Single-element port
 
-The experimental `port/` CLI converts one plain HTML element to HTML, Svelte, Vue, React, Reaxt or RFaRea. Use Rust and RMojo on Linux or WSL. The installed pl2pl CLI is unchanged. Add `-- --preview` to the command to open the printed loopback URL manually for a single preview.
+The experimental `port/` CLI converts one plain HTML element to HTML, Svelte, Vue, React, Reaxt or RFaRea. Use Rust and RMojo on Linux or WSL. Existing commands keep their default behavior. Add `-- --preview` to the command to open the printed loopback URL manually for a single preview.
 
 ```bash
 echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --manifest-path port/Cargo.toml
@@ -7342,7 +7342,7 @@ echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --
 <!-- public-guide -->
 ## Getting started
 
-Download the package for your operating system and CPU. The web demo is for evaluation only. After installation, run `pl2pl --help` in a terminal. Choose a conversion command and check its options with `--help` before selecting input and output paths.
+Download the package for your operating system and CPU. The web demo is for evaluation only. After installation, run `pl2pl --help` in a terminal. Choose a conversion command and check its options with `--help` before selecting input and output paths. The development build adds `pl2pl portable page-html page-vue sample.html --rmojo`. Put the matching `pl2pl-port` executable beside `pl2pl` first.
 <!-- /public-guide -->
 
 ## Latest documents on GitHub
@@ -7350,3 +7350,15 @@ Download the package for your operating system and CPU. The web demo is for eval
 Open **Latest documents on GitHub** on either page. Expand **Related project documents** for the sister projects.
 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+## Convert a single element with RMojo
+
+Run from the repository root with `<p>Tokyo</p>` in sample.html.
+
+```bash
+export CARGO_TARGET_DIR="$PWD/target"
+cargo build --locked --bin pl2pl
+cargo build --locked --manifest-path port/Cargo.toml
+./target/debug/pl2pl portable page-html page-vue sample.html --rmojo
+bash port/check-cli.sh
+```
