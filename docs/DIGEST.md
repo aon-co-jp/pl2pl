@@ -27,4 +27,4 @@ VPS は毎回 node scripts/public-guides.cjs でトップと /pl2pl/ の #pl2pl-
 - WSL cargo test --locked --bin pl2pl 299合格、port 3合格、bash port/check-cli.sh 24一致・4拒否。Windows x64 再ビルド版 Vue→React→HTML 合格。
 - Windows x64 0.2.4 デバッグ版（React入力追加前）を実インストール済み（元のPCのみ、PATH変更なし）。本体・補助CLIのハッシュ一致。インストール先の pl2pl.exe test --out results は35/35合格、桁あふれ拒否、日本語入力3形式×6出力でRustとRMojoが一致、未対応3件拒否。
 - React対応 Windows x64 は別IDで実インストール→内蔵35/35・桁あふれ拒否・24変換一致・4拒否・5ファイル一致→試験版のみ削除。旧版とPATH維持。再現は PORTING.md 末尾の installer/check-installed.ps1。ARM64 未検証。
-- WSL 本体301・RMojo 24合格、Python/Mojo差分0。現行 util::read/write は PL2PL_MOJO_NATIVE_IO=1 (Mojo 1.2.0) または rmojo (RMojo b5a7c61)。PORTING.md 末尾参照。読込11件・書込7回の結果一致。RMojo は --read-file PATH / --write-file PATH を個別指定。次は write_report。files/rxc、RMojo rmem/iOS/panic=abort、12リポジトリ依存更新も残る。
+- WSL 本体302・RMojo 24合格、Python/Mojo差分0。現行 util::read/write/write_report は PL2PL_MOJO_NATIVE_IO=1 (Mojo 1.2.0) または rmojo (RMojo b5a7c61)。PORTING.md 末尾参照。読込11件・書込7回・レポート5件一致（scripts/check-report.py）。RMojo は --read-file PATH / --write-file PATH を個別指定。次は files（収集・除外・並び順）。rxc、RMojo rmem/iOS/panic=abort、12リポジトリ依存更新も残る。

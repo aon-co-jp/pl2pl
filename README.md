@@ -7380,3 +7380,7 @@ For RMojo, use `PL2PL_MOJO_NATIVE_IO=rmojo`. Verified with `52f9dfe` on `rmojo-p
 ## rust2mojo / util::write
 
 Convert the current `write` in `src/util.rs` with `PL2PL_MOJO_NATIVE_IO=1` for Mojo 1.2.0 or `PL2PL_MOJO_NATIVE_IO=rmojo` for RMojo (`b5a7c61` on `rmojo-pycompat`). It creates parent directories and converts CRLF to LF before overwriting the file.
+
+## rust2mojo / util::write_report
+
+Convert the current `src/util.rs` with `PL2PL_MOJO_NATIVE_IO=1` (Mojo 1.2.0) or `PL2PL_MOJO_NATIVE_IO=rmojo` (RMojo `b5a7c61`) to generate `write_report`. It writes `PL2PL-REPORT.md` in the selected directory.

@@ -7001,3 +7001,7 @@ RMojo snapshots files listed with `--read-file PATH` at startup. Use small regul
 ## rust2mojo / util::write
 
 RMojo requires `--write-file PATH` for each destination. Native Mojo writes directly. Both can overwrite existing files, so choose trusted output paths.
+
+## rust2mojo / util::write_report
+
+For RMojo output in `out`, pass `--write-file out/PL2PL-REPORT.md`. An existing report will be overwritten.

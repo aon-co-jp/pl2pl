@@ -117,3 +117,12 @@ cargo build --locked --bin pl2pl
 python3 scripts/check-write.py target/debug/pl2pl "$(command -v rmojo)"
 bash scripts/check-read.sh target/debug/pl2pl rmojo
 ```
+
+## rust2mojo / util::write_report
+
+WSL で Rust、Mojo 1.2.0、RMojo `b5a7c61` を PATH に追加します。空の一覧、日本語と絵文字、複数行、Markdown、12項目の5例で両処理系の出力を Rust とバイト単位で比較します。
+
+```bash
+cargo build --locked --bin pl2pl
+python3 scripts/check-report.py target/debug/pl2pl "$(command -v rmojo)"
+```
