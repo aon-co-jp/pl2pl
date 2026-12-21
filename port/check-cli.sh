@@ -17,6 +17,13 @@ for to in html svelte vue react rfarea reaxt; do
     test -s "$work/actual"
     cmp "$work/original" "$work/actual"
 done
+for from in vue svelte; do
+    sample='<p>Tokyo</p>'
+    if [[ $from == vue ]]; then sample="<template>$sample</template>"; fi
+    printf '%s' "$sample" > "$work/input"
+    "$bin" portable "page-$from" page-html "$work/input" --rmojo > "$work/actual"
+    grep -Fxq '<p>Tokyo</p>' "$work/actual"
+done
 for src in '<p hidden>x</p>' '<p>{code}</p>' '<p><b>x</b></p>'; do
     printf '%s' "$src" > "$work/input"
     if "$bin" portable page-html page-react "$work/input" --rmojo > "$work/actual"; then
@@ -24,4 +31,4 @@ for src in '<p hidden>x</p>' '<p>{code}</p>' '<p><b>x</b></p>'; do
     fi
     test ! -s "$work/actual"
 done
-echo "CLI matched 6 targets and rejected 3 unsupported inputs"
+echo "CLI matched 3 inputs, 6 targets and rejected 3 unsupported inputs"

@@ -6,11 +6,24 @@ const TAGS: &[&str] = &[
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn convert(source: &str, target: &str) -> Result<String, String> {
+    convert_from("html", source, target)
+}
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn convert_from(from: &str, source: &str, target: &str) -> Result<String, String> {
     if source.len() > 16384 {
         return Err("single element too large".into());
     }
     let idx = target_index(target)?;
-    let s = source.trim();
+    let s = match from {
+        "html" | "svelte" => source.trim(),
+        "vue" => source
+            .trim()
+            .strip_prefix("<template>")
+            .and_then(|x| x.strip_suffix("</template>"))
+            .ok_or("expected Vue template")?
+            .trim(),
+        _ => return Err("unsupported page input".into()),
+    };
     for tag in TAGS {
         if let Some(text) = s
             .strip_prefix(&format!("<{tag}>"))
@@ -44,6 +57,10 @@ fn valid_text(text: &str) -> bool {
 }
 #[cfg(not(target_arch = "wasm32"))]
 pub fn runtime_convert(source: &str, target: &str) -> Result<String, String> {
+    runtime_from("html", source, target)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn runtime_from(from: &str, source: &str, target: &str) -> Result<String, String> {
     use rmojo::Value::{Int, Str};
     if source.len() > 16384 {
         return Err("single element too large".into());
@@ -58,7 +75,10 @@ pub fn runtime_convert(source: &str, target: &str) -> Result<String, String> {
         Str(s) => Ok(s),
         _ => Err(String::from("expected string from RMojo")),
     };
-    let input = Str(source.trim().to_owned());
+    let input = Str(call(
+        "unwrap_page",
+        &[Str(from.into()), Str(source.trim().to_owned())],
+    )?);
     let tag = call("parse_tag", std::slice::from_ref(&input))?;
     let text = call("parse_text", &[input, Str(tag.clone())])?;
     if !TAGS.contains(&tag.as_str()) || !valid_text(&text) {
@@ -86,6 +106,36 @@ fn parity() {
                 page_bridge::convert("page-html", &format!("page-{target}"), &input)
             );
         }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    for from in ["vue", "svelte"] {
+        for tag in TAGS {
+            let html = format!("<{tag}>東京 TAG-42!</{tag}>");
+            let input = if from == "vue" {
+                format!("<template>\r\n {html} \n</template>")
+            } else {
+                html
+            };
+            for target in ["html", "svelte", "vue", "react", "rfarea", "reaxt"] {
+                let expected = page_bridge::convert(
+                    &format!("page-{from}"),
+                    &format!("page-{target}"),
+                    &input,
+                )
+                .unwrap();
+                assert_eq!(convert_from(from, &input, target).unwrap(), expected);
+                assert_eq!(runtime_from(from, &input, target).unwrap(), expected);
+            }
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    for bad in [
+        "<p>x</p>",
+        "<template><p>x</p></template><script>x</script>",
+        "<template><p>{{x}}</p></template>",
+    ] {
+        assert!(runtime_from("vue", bad, "html").is_err());
+        assert!(convert_from("vue", bad, "html").is_err());
     }
     for input in [
         "<p></p>",

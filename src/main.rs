@@ -84,7 +84,7 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl test [--out DIR]                  Offline TEST / 35 cases
   pl2pl github download OWNER/REPO PARENT [PROJECT]   Download to pl2pl/[PROJECT]/REPO
   pl2pl github search|get|convert           GitHub samples / サンプル検索・変換
-  pl2pl portable page-html page-<target> <file> --rmojo  RMojo + RFaRea (pl2pl-port)
+  pl2pl portable page-<html|vue|svelte> page-<target> <file> --rmojo  RMojo + RFaRea (pl2pl-port)
   pl2pl portable <from> <to> <file>          整数 x の代入・加減算・出力 / integer x, +/- and print or static/bound h1
   pl2pl rust2c <dir|file> --out <dir>        (最初の一歩)単純な Rust(fn main の let・for・while・if・println!)→ C
   pl2pl rust2f <dir|file> --out <dir>        (最初の一歩)単純な Rust → Fortran
@@ -127,6 +127,7 @@ fn arg(a: &[String], k: &str) -> Option<String> {
     a.iter().position(|x| x == k).and_then(|i| a.get(i + 1).cloned())
 }
 
+mod page_runtime;
 mod preflight;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -174,7 +175,11 @@ fn main() {
         return;
     }
     if cmd == "portable" {
-        if let Err(e) = portable::run(&a[2..]) {
+        let result = match &a[2..] {
+            [from, to, path, flag] if flag == "--rmojo" => page_runtime::run(from, to, path),
+            args => portable::run(args),
+        };
+        if let Err(e) = result {
             eprintln!("{e}");
             std::process::exit(2);
         }
