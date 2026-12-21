@@ -7372,3 +7372,7 @@ After installing the React-enabled Windows x64 debug build for testing, we verif
 ## rust2mojo / util::read
 
 Set `PL2PL_MOJO_NATIVE_IO=1` for `rust2mojo` to convert the current `read` implementation in `src/util.rs` for Mojo 1.2.0. RMojo cannot run this output. Default conversion leaves file reading unsupported.
+
+## rust2mojo / RMojo 52f9dfe
+
+For RMojo, use `PL2PL_MOJO_NATIVE_IO=rmojo`. Verified with `52f9dfe` on `rmojo-pycompat` for the current `read` implementation in `src/util.rs`.

@@ -10,7 +10,7 @@ pl2pl(Rust製ソース変換器)と姉妹 RMojo/RFaRea/RFastAPI/aruaru-db(GitHub
 - WSL .NET 10.0.405 + DOTNET_ROOT=$HOME/.dotnet、PATH に同ディレクトリを追加。cargo test --locked --test net_e2e が 2/2 合格。以前の失敗原因は未確定。
 - scripts/check-line-of.sh で src/util.rs の line_of を直接実行。Rust と Mojo・RMojo が38か所一致、文字途中のエラーも確認。既定モードの read は未対応。
 - 比較テスト: `scripts/mojo-diff.sh <pl2pl> tests/mojo`(MATCH/DIFF 件数だけ見る)。
-- RMojo(`rmojo-pycompat`, d0765d0): str.format 対応、pl2pl 出力5件が rustc と一致。
+- RMojo(`rmojo-pycompat`, 52f9dfe): str.format 対応、pl2pl 出力5件が rustc と一致。
 - 12リポジトリ: `security-deps-2026-12-21` push 済み。auto-merge 設定は未確認、マージ判断はユーザー。
 - cargo check 失敗: open-bar(ALSA不足)、rs-link-fusion(元から)、aruaru-llm(原因未調査)。
 ## 引っ越し再開メッセージ（別のアカウントに貼り付け可）
@@ -27,4 +27,4 @@ VPS は毎回 node scripts/public-guides.cjs でトップと /pl2pl/ の #pl2pl-
 - WSL cargo test --locked --bin pl2pl 299合格、port 3合格、bash port/check-cli.sh 24一致・4拒否。Windows x64 再ビルド版 Vue→React→HTML 合格。
 - Windows x64 0.2.4 デバッグ版（React入力追加前）を実インストール済み（元のPCのみ、PATH変更なし）。本体・補助CLIのハッシュ一致。インストール先の pl2pl.exe test --out results は35/35合格、桁あふれ拒否、日本語入力3形式×6出力でRustとRMojoが一致、未対応3件拒否。
 - React対応 Windows x64 は別IDで実インストール→内蔵35/35・桁あふれ拒否・24変換一致・4拒否・5ファイル一致→試験版のみ削除。旧版とPATH維持。再現は PORTING.md 末尾の installer/check-installed.ps1。ARM64 未検証。
-- WSL 本体300合格。PL2PL_MOJO_NATIVE_IO=1 で現行 util::read を Mojo 1.2.0 用に変換。bash scripts/check-read.sh target/debug/pl2pl 11件一致。次は RMojo のファイル処理対応（現在は非対応）。未変換4関数 files/write/write_report/rxc を行番号付き報告。RMojo rmem/iOS/panic=abort、12リポジトリの依存更新も残る。
+- WSL 本体300合格。現行 util::read は PL2PL_MOJO_NATIVE_IO=1 (Mojo 1.2.0) または rmojo (RMojo 52f9dfe)。bash scripts/check-read.sh target/debug/pl2pl rmojo で各11件一致・未指定拒否。RMojo は --read-file PATH で起動時に指定。次は未変換 files/write/write_report/rxc のうち write の検証。RMojo rmem/iOS/panic=abort、12リポジトリ依存更新も残る。
