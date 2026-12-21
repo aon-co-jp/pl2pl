@@ -45,7 +45,7 @@ fn outside<F: Fn(&str) -> String>(s: &str, f: F) -> String {
 
 /// `function* g() { yield a; }` を、値を集めて返す普通の関数にする(遅延評価ではなく、有限のジェネレーターだけ正しい)。
 fn desugar_generators(src: &str) -> String {
-    let head = Regex::new(r"^(\s*)function\*\s*(\w+)\s*\((.*)\)\s*\{\s*$").unwrap();
+    let head = crate::util::rxc(r"^(\s*)function\*\s*(\w+)\s*\((.*)\)\s*\{\s*$").unwrap();
     let mut out = Vec::new();
     let mut depth_stack: Vec<i32> = Vec::new();
     let mut depth = 0i32;
@@ -132,7 +132,7 @@ fn str_length(e: &str) -> String {
     let names = STRS.with(|v| v.borrow().clone());
     let mut s = e.to_string();
     for n in &names {
-        let len = Regex::new(&format!(r"\b{}\.length\b", regex::escape(n))).unwrap();
+        let len = crate::util::rxc(&format!(r"\b{}\.length\b", regex::escape(n))).unwrap();
         s = len.replace_all(&s, format!("({n}.len() as f64)").as_str()).into_owned();
     }
     s
@@ -246,15 +246,15 @@ fn str_methods(e: &str) -> String {
         (r"\.(?:slice|substring)\(([^(),]+)\)", ".get(($2) as usize..).unwrap_or_default()"),
     ];
     for (re, to) in rules {
-        let re = Regex::new(&format!(r"{id}{re}")).unwrap();
+        let re = crate::util::rxc(&format!(r"{id}{re}")).unwrap();
         let rep = format!("${{1}}{to}");
         s = re.replace_all(&s, rep.as_str()).into_owned();
     }
     let names = VECS.with(|v| v.borrow().clone());
     for n in names {
-        let re = Regex::new(&format!(r"\b{}\.findIndex\(\s*(\w+)\s*=>\s*([^()]*(?:\([^()]*\)[^()]*)*)\)", regex::escape(&n))).unwrap();
+        let re = crate::util::rxc(&format!(r"\b{}\.findIndex\(\s*(\w+)\s*=>\s*([^()]*(?:\([^()]*\)[^()]*)*)\)", regex::escape(&n))).unwrap();
         s = re.replace_all(&s, format!("({n}.iter().position(|&${{1}}| ${{2}}).map(|i| i as f64).unwrap_or(-1.0))").as_str()).into_owned();
-        let re = Regex::new(&format!(r"\b{}\.find\(\s*(\w+)\s*=>\s*([^()]*(?:\([^()]*\)[^()]*)*)\)", regex::escape(&n))).unwrap();
+        let re = crate::util::rxc(&format!(r"\b{}\.find\(\s*(\w+)\s*=>\s*([^()]*(?:\([^()]*\)[^()]*)*)\)", regex::escape(&n))).unwrap();
         s = re.replace_all(&s, format!("({n}.iter().copied().find(|&${{1}}| ${{2}}).map(|v| v.to_string()).unwrap_or(\"undefined\".to_string()))").as_str()).into_owned();
     }
     s
@@ -268,7 +268,7 @@ fn expr_plain(e: &str) -> String {
     let e = &str_methods(e);    let mut s = e.trim().replace("Math.PI", "std::f64::consts::PI");
     s = outside(&s, |t| t.replace("===", "==").replace("!==", "!="));
     s = rewrite_math(&s);
-    let lit = Regex::new(r"(^|[^\w\.])(\d+)([^\w\.]|$)").unwrap();
+    let lit = crate::util::rxc(r"(^|[^\w\.])(\d+)([^\w\.]|$)").unwrap();
     outside(&s, |t| {
         let mut cur = t.to_string();
         for _ in 0..3 {
@@ -287,11 +287,11 @@ fn array_syntax(e: &str) -> String {
     }
     let mut s = e.to_string();
     for n in &names {
-        let len = Regex::new(&format!(r"\b{}\.length\b", regex::escape(n))).unwrap();
+        let len = crate::util::rxc(&format!(r"\b{}\.length\b", regex::escape(n))).unwrap();
         s = len.replace_all(&s, format!("({n}.len() as f64)").as_str()).into_owned();
-        let ix = Regex::new(&format!(r"\b{}\[([^\[\]]+)\]", regex::escape(n))).unwrap();
+        let ix = crate::util::rxc(&format!(r"\b{}\[([^\[\]]+)\]", regex::escape(n))).unwrap();
         s = ix.replace_all(&s, format!("{n}[(${{1}}) as usize]").as_str()).into_owned();
-        let arg = Regex::new(&format!(r"([(,]\s*){}\s*([,)])", regex::escape(n))).unwrap();
+        let arg = crate::util::rxc(&format!(r"([(,]\s*){}\s*([,)])", regex::escape(n))).unwrap();
         for _ in 0..2 {
             s = arg.replace_all(&s, format!("${{1}}&{n}${{2}}").as_str()).into_owned();
         }
@@ -317,7 +317,7 @@ fn log_format(args: &[String]) -> Option<(String, Vec<String>)> {
             fmt.push(lit_body(a));
         } else if a.starts_with('`') && a.ends_with('`') && a.len() >= 2 {
             let body = &a[1..a.len() - 1];
-            let hole = Regex::new(r"\$\{([^{}]+)\}").unwrap();
+            let hole = crate::util::rxc(r"\$\{([^{}]+)\}").unwrap();
             let mut hv = Vec::new();
             let f = hole.replace_all(&body.replace('{', "\u{1}").replace('}', "\u{2}"), "$0").into_owned();
             let _ = f;
@@ -346,7 +346,7 @@ fn log_format(args: &[String]) -> Option<(String, Vec<String>)> {
                 }
             }
             fmt.push(f);
-        } else if Regex::new(r"^[A-Za-z_][\w.]*(\([^()]*(\([^()]*\)[^()]*)*\))+$").unwrap().is_match(a) {
+        } else if crate::util::rxc(r"^[A-Za-z_][\w.]*(\([^()]*(\([^()]*\)[^()]*)*\))+$").unwrap().is_match(a) {
             fmt.push("{}".to_string());
             vals.push(expr(a));
         } else if a.contains('"') || a.contains('\'') || a.contains('`') {
@@ -361,8 +361,8 @@ fn log_format(args: &[String]) -> Option<(String, Vec<String>)> {
 
 /// アロー関数 `const f = (a, b) => expr;` / `=> {` を普通の `function` に書き直す(文字列の中は触らない)。
 fn desugar_arrows(src: &str) -> String {
-    let block = Regex::new(r"^(?:const|let|var)\s+(\w+)\s*=\s*\(?([\w\s,]*)\)?\s*=>\s*\{$").unwrap();
-    let short = Regex::new(r"^(?:const|let|var)\s+(\w+)\s*=\s*\(?([\w\s,]*)\)?\s*=>\s*([^{].*?);?$").unwrap();
+    let block = crate::util::rxc(r"^(?:const|let|var)\s+(\w+)\s*=\s*\(?([\w\s,]*)\)?\s*=>\s*\{$").unwrap();
+    let short = crate::util::rxc(r"^(?:const|let|var)\s+(\w+)\s*=\s*\(?([\w\s,]*)\)?\s*=>\s*([^{].*?);?$").unwrap();
     let mut out = String::new();
     for raw in src.lines() {
         let l = raw.trim();
@@ -382,8 +382,8 @@ fn desugar_arrows(src: &str) -> String {
 /// 各 case が `break` か `return` で終わるものだけ(落ち込み・途中の `break` があれば元のまま残す)。
 fn expand_switch(src: &str) -> String {
     let lines: Vec<&str> = src.lines().collect();
-    let head = Regex::new(r"^\s*switch\s*\((.*)\)\s*\{\s*$").unwrap();
-    let case = Regex::new(r"^\s*case\s+(.+?)\s*:\s*$").unwrap();
+    let head = crate::util::rxc(r"^\s*switch\s*\((.*)\)\s*\{\s*$").unwrap();
+    let case = crate::util::rxc(r"^\s*case\s+(.+?)\s*:\s*$").unwrap();
     let mut out = String::new();
     let mut i = 0;
     while i < lines.len() {
@@ -486,14 +486,14 @@ pub(crate) fn expand_one_line_if_only(src: &str) -> String {
 }
 
 fn expand_blocks(src: &str, dowhile: bool) -> String {
-    let re = Regex::new(r"^(\s*)(if\s*\(.*\)|\}?\s*else\s+if\s*\(.*\)|\}?\s*else)\s*\{\s*(.+?)\s*\}\s*$").unwrap();
+    let re = crate::util::rxc(r"^(\s*)(if\s*\(.*\)|\}?\s*else\s+if\s*\(.*\)|\}?\s*else)\s*\{\s*(.+?)\s*\}\s*$").unwrap();
     let mut out = String::new();
     let mut foreach_open = 0usize;
-    let dow = Regex::new(r"^\s*\}\s*while\s*\((.*)\)\s*;?\s*$").unwrap();
+    let dow = crate::util::rxc(r"^\s*\}\s*while\s*\((.*)\)\s*;?\s*$").unwrap();
     for line in src.lines() {
         if dowhile {
-            let fe_expr = Regex::new(r"^(\s*)(\w+)\.forEach\(\s*(\w+)\s*=>\s*([^{].*)\)\s*;?\s*$").unwrap();
-            let fe_block = Regex::new(r"^(\s*)(\w+)\.forEach\(\s*(\w+)\s*=>\s*\{\s*$").unwrap();
+            let fe_expr = crate::util::rxc(r"^(\s*)(\w+)\.forEach\(\s*(\w+)\s*=>\s*([^{].*)\)\s*;?\s*$").unwrap();
+            let fe_block = crate::util::rxc(r"^(\s*)(\w+)\.forEach\(\s*(\w+)\s*=>\s*\{\s*$").unwrap();
             if let Some(c) = fe_expr.captures(line) {
                 out.push_str(&format!("{}for (const {} of {}) {{\n{};\n}}\n", &c[1], &c[3], &c[2], c[4].trim().trim_end_matches(';')));
                 continue;
@@ -545,7 +545,7 @@ break;
 /// 戻り値は (種類, 出力する行)。種類は配列なら "vec"、数値なら "num"。
 fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
     let v = v.trim();
-    let map = Regex::new(r"^(\w+)\.(map|filter)\(\s*(\w+)\s*=>\s*(.+)\)$").unwrap();
+    let map = crate::util::rxc(r"^(\w+)\.(map|filter)\(\s*(\w+)\s*=>\s*(.+)\)$").unwrap();
     if let Some(c) = map.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
@@ -558,19 +558,19 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
         };
         return Some(("vec", line));
     }
-    let split = Regex::new(r#"^(\w+|"[^"]*")\.split\(\s*("[^"]*")\s*\)$"#).unwrap();
+    let split = crate::util::rxc(r#"^(\w+|"[^"]*")\.split\(\s*("[^"]*")\s*\)$"#).unwrap();
     if let Some(c) = split.captures(v) {
         if c[2] != *"\"\"" {
             return Some(("vec", format!("let mut {name}: Vec<&str> = {}.split({}).collect();\n", &c[1], &c[2])));
         }
-    }    let idx = Regex::new(r"^(\w+)\.indexOf\((.+)\)$").unwrap();
+    }    let idx = crate::util::rxc(r"^(\w+)\.indexOf\((.+)\)$").unwrap();
     if let Some(c) = idx.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
         }
         return Some(("num", format!("let mut {name}: f64 = {}.iter().position(|&e| e == ({})).map(|i| i as f64).unwrap_or(-1.0);\n", &c[1], expr(&c[2]))));
     }
-    let join = Regex::new(r#"^(\w+)\.join\(\s*"([^"]*)"\s*\)$"#).unwrap();
+    let join = crate::util::rxc(r#"^(\w+)\.join\(\s*"([^"]*)"\s*\)$"#).unwrap();
     if let Some(c) = join.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
@@ -578,14 +578,14 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
         STRS.with(|x| x.borrow_mut().push(name.to_string()));
         return Some(("str", format!("let mut {name}: String = {}.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(\"{}\");\n", &c[1], &c[2])));
     }
-    let slice = Regex::new(r"^(\w+)\.slice\(\s*(\d+)\s*,\s*(\d+)\s*\)$").unwrap();
+    let slice = crate::util::rxc(r"^(\w+)\.slice\(\s*(\d+)\s*,\s*(\d+)\s*\)$").unwrap();
     if let Some(c) = slice.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
         }
         return Some(("vec", format!("let mut {name}: Vec<f64> = {}[{}..{}].to_vec();\n", &c[1], &c[2], &c[3])));
     }
-    let popshift = Regex::new(r"^(\w+)\.(pop|shift)\(\s*\)$").unwrap();
+    let popshift = crate::util::rxc(r"^(\w+)\.(pop|shift)\(\s*\)$").unwrap();
     if let Some(c) = popshift.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
@@ -593,14 +593,14 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
         let take = if &c[2] == "pop" { format!("{}.pop().unwrap_or(f64::NAN)", &c[1]) } else { format!("if {0}.is_empty() {{ f64::NAN }} else {{ {0}.remove(0) }}", &c[1]) };
         return Some(("num", format!("let mut {name}: f64 = {take};\n")));
     }
-    let inc = Regex::new(r"^(\w+)\.includes\((.+)\)$").unwrap();
+    let inc = crate::util::rxc(r"^(\w+)\.includes\((.+)\)$").unwrap();
     if let Some(c) = inc.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
         }
         return Some(("bool", format!("let mut {name}: bool = {}.contains(&({}));\n", &c[1], expr(&c[2]))));
     }
-    let sev = Regex::new(r"^(\w+)\.(some|every)\(\s*(\w+)\s*=>\s*(.+)\)$").unwrap();
+    let sev = crate::util::rxc(r"^(\w+)\.(some|every)\(\s*(\w+)\s*=>\s*(.+)\)$").unwrap();
     if let Some(c) = sev.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
@@ -608,7 +608,7 @@ fn array_call(name: &str, v: &str) -> Option<(&'static str, String)> {
         let m = if &c[2] == "some" { "any" } else { "all" };
         return Some(("bool", format!("let mut {name}: bool = {}.iter().copied().{m}(|{}| {});\n", &c[1], &c[3], expr(&c[4]))));
     }
-    let red = Regex::new(r"^(\w+)\.reduce\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>\s*(.+?)\s*,\s*([^,()]+)\)$").unwrap();
+    let red = crate::util::rxc(r"^(\w+)\.reduce\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>\s*(.+?)\s*,\s*([^,()]+)\)$").unwrap();
     if let Some(c) = red.captures(v) {
         if !VECS.with(|x| x.borrow().iter().any(|n| n == &c[1])) {
             return None;
@@ -661,9 +661,9 @@ thread_local! {
 /// クラス本体の `count = 0;`(インスタンスフィールドの宣言)を、コンストラクターの先頭の `this.count = 0;` へ移す。
 /// コンストラクターが無ければ作る。static は触らない。
 fn hoist_class_fields(src: &str) -> String {
-    let head = Regex::new(r"^class\s+\w+(?:\s+extends\s+\w+)?\s*\{$").unwrap();
-    let field = Regex::new(r"^(\w+)\s*=\s*([^{}]+?);?$").unwrap();
-    let ctor = Regex::new(r"^constructor\s*\(.*\)\s*\{$").unwrap();
+    let head = crate::util::rxc(r"^class\s+\w+(?:\s+extends\s+\w+)?\s*\{$").unwrap();
+    let field = crate::util::rxc(r"^(\w+)\s*=\s*([^{}]+?);?$").unwrap();
+    let ctor = crate::util::rxc(r"^constructor\s*\(.*\)\s*\{$").unwrap();
     let lines: Vec<&str> = src.lines().collect();
     let mut out: Vec<String> = Vec::new();
     let mut i = 0;
@@ -719,20 +719,20 @@ fn hoist_class_fields(src: &str) -> String {
 
 fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String) {
     // `#private` は同名の通常のフィールド(`priv_x`)として扱う(Rust 側では外から見えない構造体のフィールドと同じ扱い)
-    let priv_src = Regex::new(r"(?m)(^\s*|\bthis\.)#(\w+)").unwrap().replace_all(src, "${1}priv_${2}").into_owned();
+    let priv_src = crate::util::rxc(r"(?m)(^\s*|\bthis\.)#(\w+)").unwrap().replace_all(src, "${1}priv_${2}").into_owned();
     let hoisted = hoist_class_fields(&priv_src);
     let src = hoisted.as_str();
-    let head = Regex::new(r"^class\s+(\w+)(?:\s+extends\s+(\w+))?\s*\{$").unwrap();
-    let ctor_re = Regex::new(r"^constructor\s*\((.*)\)\s*\{$").unwrap();
-    let meth_re = Regex::new(r"^(?:static\s+|get\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
-    let getter_re = Regex::new(r"^get\s+(\w+)\s*\(\s*\)\s*\{$").unwrap();
+    let head = crate::util::rxc(r"^class\s+(\w+)(?:\s+extends\s+(\w+))?\s*\{$").unwrap();
+    let ctor_re = crate::util::rxc(r"^constructor\s*\((.*)\)\s*\{$").unwrap();
+    let meth_re = crate::util::rxc(r"^(?:static\s+|get\s+)?(\w+)\s*\((.*)\)\s*\{$").unwrap();
+    let getter_re = crate::util::rxc(r"^get\s+(\w+)\s*\(\s*\)\s*\{$").unwrap();
     let mut getters: Vec<String> = Vec::new();
-    let setter_re = Regex::new(r"^set\s+(\w+)\s*\((\w+)\)\s*\{$").unwrap();
+    let setter_re = crate::util::rxc(r"^set\s+(\w+)\s*\((\w+)\)\s*\{$").unwrap();
     let mut setters: Vec<String> = Vec::new();
     let mut statics: Vec<(String, String)> = Vec::new();
     let mut static_fields: Vec<(String, String, String)> = Vec::new();
-    let sfield_re = Regex::new(r"^static\s+(\w+)\s*=\s*(-?[\d\.]+)\s*;?$").unwrap();
-    let this_assign = Regex::new(r"^this\.(\w+)\s*=\s*(.+?);?$").unwrap();
+    let sfield_re = crate::util::rxc(r"^static\s+(\w+)\s*=\s*(-?[\d\.]+)\s*;?$").unwrap();
+    let this_assign = crate::util::rxc(r"^this\.(\w+)\s*=\s*(.+?);?$").unwrap();
     if !src.lines().any(|l| head.is_match(l.trim())) {
         return (String::new(), src.to_string());
     }
@@ -763,7 +763,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         };
         let cname = c[1].to_string();
         let end = block(i);
-        let call_re = Regex::new(&format!(r"new\s+{}\((.*)\)", regex::escape(&cname))).unwrap();
+        let call_re = crate::util::rxc(&format!(r"new\s+{}\((.*)\)", regex::escape(&cname))).unwrap();
         let str_params: Vec<bool> = call_re.captures(src).map(|c| split_args(&c[1], ',').iter().map(|a| a.starts_with('"') || a.starts_with('\'')).collect()).unwrap_or_default();
         let mut fields: Vec<(String, &str)> = Vec::new();
         let mut ctor: Option<(String, Vec<String>)> = None;
@@ -788,7 +788,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                     if let Some(a) = this_assign.captures(b) {
                         if !fields.iter().any(|f| f.0 == a[1]) {
                             let from_str_param = pnames.iter().position(|p| *p == a[2]).is_some_and(|k| str_params.get(k).copied().unwrap_or(false));
-                            let ty = if a[2].trim() == "[]" || Regex::new(r"^\[[\d\s,\.\-]+\]$").unwrap().is_match(a[2].trim()) { "Vec<f64>" } else if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else if &a[2] == "true" || &a[2] == "false" { "bool" } else { "f64" };
+                            let ty = if a[2].trim() == "[]" || crate::util::rxc(r"^\[[\d\s,\.\-]+\]$").unwrap().is_match(a[2].trim()) { "Vec<f64>" } else if a[2].starts_with('"') || a[2].starts_with('\'') || from_str_param { "String" } else if &a[2] == "true" || &a[2] == "false" { "bool" } else { "f64" };
                             fields.push((a[1].to_string(), ty));
                         }
                     }
@@ -825,14 +825,14 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                 if let Some((own_params, own_body)) = ctor.clone() {
                     let mut nb: Vec<String> = Vec::new();
                     for line in &own_body {
-                        if let Some(sc) = Regex::new(r"^super\((.*)\);?$").unwrap().captures(line) {
+                        if let Some(sc) = crate::util::rxc(r"^super\((.*)\);?$").unwrap().captures(line) {
                             if let Some((bp, bb)) = &bc {
                                 let args = split_args(&sc[1], ',');
                                 for bl in bb {
                                     let mut l2 = bl.clone();
                                     for (k, p) in split_args(bp, ',').iter().enumerate() {
                                         if let Some(a) = args.get(k) {
-                                            l2 = Regex::new(&format!(r"\b{}\b", regex::escape(p))).unwrap().replace_all(&l2, a.as_str()).into_owned();
+                                            l2 = crate::util::rxc(&format!(r"\b{}\b", regex::escape(p))).unwrap().replace_all(&l2, a.as_str()).into_owned();
                                         }
                                     }
                                     nb.push(l2);
@@ -856,7 +856,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                     }
                 }
                 for m in &methods {
-                    let body: Vec<String> = m.2.iter().map(|l| Regex::new(r"\bsuper\.(\w+)\(").unwrap().replace_all(l, "this.base_${1}(").into_owned()).collect();
+                    let body: Vec<String> = m.2.iter().map(|l| crate::util::rxc(r"\bsuper\.(\w+)\(").unwrap().replace_all(l, "this.base_${1}(").into_owned()).collect();
                     nm.push((m.0.clone(), m.1.clone(), body));
                 }
                 for m in &nm {
@@ -898,7 +898,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         let init: Vec<String> = fields.iter().map(|(f, t)| format!("{f}: {}", match *t { "String" => "String::new()", "bool" => "false", "Vec<f64>" => "Vec::new()", _ => "0.0" })).collect();
         JS_VEC_FIELDS.with(|v| *v.borrow_mut() = fields.iter().filter(|f| f.1 == "Vec<f64>").map(|f| format!("self.{}", f.0)).collect());
         if let Some((params, body)) = &ctor {
-            let arr_init = Regex::new(r"^this\.(\w+)\s*=\s*\[([\d\s,\.\-]*)\];?$").unwrap();
+            let arr_init = crate::util::rxc(r"^this\.(\w+)\s*=\s*\[([\d\s,\.\-]*)\];?$").unwrap();
             let mut array_lines: Vec<String> = Vec::new();
             for b in body.iter() {
                 if let Some(a) = arr_init.captures(b) {
@@ -923,7 +923,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             }
             for (fname, ft) in &fields {
                 if *ft == "String" {
-                    let r = Regex::new(&format!(r"(self_\.{} = )(.+);", regex::escape(fname))).unwrap();
+                    let r = crate::util::rxc(&format!(r"(self_\.{} = )(.+);", regex::escape(fname))).unwrap();
                     f = r.replace_all(&f, "${1}(${2}).to_string();").into_owned();
                 }
             }
@@ -934,7 +934,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             rust.push_str(&format!("fn new() -> {cname} {{\n{cname} {{ {} }}\n}}\n", init.join(", ")));
         }
         // 直接フィールドを書き換えるメソッドと、それを呼ぶメソッド(推移的)は `&mut self`
-        let direct_mut = Regex::new(r"self\.\w+\s*(\+\+|--|[+\-*/%]?=)[^=]").unwrap();
+        let direct_mut = crate::util::rxc(r"self\.\w+\s*(\+\+|--|[+\-*/%]?=)[^=]").unwrap();
         let mut mut_methods: Vec<String> = methods.iter().filter(|(_, _, b)| direct_mut.is_match(&b.join("\n").replace("this.", "self."))).map(|m| m.0.clone()).collect();
         loop {
             let before = mut_methods.len();
@@ -956,11 +956,11 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
             let g = convert(&js, name, &mut sub).into_iter().next().map(|x| x.1).unwrap_or_default();
             rep.extend(sub);
             let mut f = extract(&g, mname);
-            if f.contains("-> f64") && Regex::new(r"return [^;]*(==|!=|<=|>=|[^-]>|<|&&|\|\|)[^;]*;").unwrap().is_match(&f) {
+            if f.contains("-> f64") && crate::util::rxc(r"return [^;]*(==|!=|<=|>=|[^-]>|<|&&|\|\|)[^;]*;").unwrap().is_match(&f) {
                 f = f.replacen("-> f64", "-> bool", 1);
             }
             {
-                let cat = Regex::new(r#"(?m)^return (.*"[^"]*".*\+.*|.*\+.*"[^"]*".*);$"#).unwrap();
+                let cat = crate::util::rxc(r#"(?m)^return (.*"[^"]*".*\+.*|.*\+.*"[^"]*".*);$"#).unwrap();
                 if f.contains("-> f64") && cat.is_match(&f) {
                     f = cat
                         .replace_all(&f, |c: &regex::Captures| {
@@ -971,7 +971,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                         .replacen("-> f64", "-> String", 1);
                 }
             }
-            if let Some(rf) = Regex::new(r"return self\.(\w+);").unwrap().captures(&f).map(|c| c[1].to_string()) {
+            if let Some(rf) = crate::util::rxc(r"return self\.(\w+);").unwrap().captures(&f).map(|c| c[1].to_string()) {
                 match fields.iter().find(|x| x.0 == rf).map(|x| x.1) {
                     Some("bool") => f = f.replacen("-> f64", "-> bool", 1),
                     Some("String") => f = f.replacen("-> f64", "-> String", 1).replace(&format!("return self.{rf};"), &format!("return self.{rf}.clone();")),
@@ -994,8 +994,8 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
     for (cn, fnm, init) in &static_fields {
         let init = if init.contains('.') { init.clone() } else { format!("{init}.0") };
         let g = format!("{cn}_{fnm}");
-        let stmt = Regex::new(&format!(r"(?m)^(\s*){}\.{}\s*([+\-*/]?=)\s*(.+?);\s*$", regex::escape(cn), regex::escape(fnm))).unwrap();
-        let rd = Regex::new(&format!(r"\b{}\.{}\b", regex::escape(cn), regex::escape(fnm))).unwrap();
+        let stmt = crate::util::rxc(&format!(r"(?m)^(\s*){}\.{}\s*([+\-*/]?=)\s*(.+?);\s*$", regex::escape(cn), regex::escape(fnm))).unwrap();
+        let rd = crate::util::rxc(&format!(r"\b{}\.{}\b", regex::escape(cn), regex::escape(fnm))).unwrap();
         let fix = |text: &str| -> String {
             let a = stmt.replace_all(text, |c: &regex::Captures| format!("{}unsafe {{ {g} {} {}; }}", &c[1], &c[2], &c[3])).into_owned();
             rd.replace_all(&a, format!("(unsafe {{ {g} }})").as_str()).into_owned()
@@ -1005,11 +1005,11 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
         rust = format!("#[allow(non_upper_case_globals)]\nstatic mut {g}: f64 = {init};\n{rust}");
     }
     for (cn, mn) in &statics {
-        let r = Regex::new(&format!(r"\b{}\.{}\(", regex::escape(cn), regex::escape(mn))).unwrap();
+        let r = crate::util::rxc(&format!(r"\b{}\.{}\(", regex::escape(cn), regex::escape(mn))).unwrap();
         rest = r.replace_all(&rest, format!("{cn}::{mn}(").as_str()).into_owned();
     }
     for s in &setters {
-        let ri = Regex::new(&format!(r"(?m)^(\s*)(?:// TODO\(js2rust\)[^\n]*? )?(?:(\w+)\.{n}(\+\+|--)|(\+\+|--)(\w+)\.{n});?\s*$", n = regex::escape(s))).unwrap();
+        let ri = crate::util::rxc(&format!(r"(?m)^(\s*)(?:// TODO\(js2rust\)[^\n]*? )?(?:(\w+)\.{n}(\+\+|--)|(\+\+|--)(\w+)\.{n});?\s*$", n = regex::escape(s))).unwrap();
         rest = ri
             .replace_all(&rest, |c: &regex::Captures| {
                 let (obj, op) = if let Some(o) = c.get(2) { (o.as_str(), &c[3]) } else { (&c[5], &c[4]) };
@@ -1017,13 +1017,13 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
                 format!("{}{obj}.set_{s}({obj}.{s}() {sign} 1.0);", &c[1])
             })
             .into_owned();
-        let rc = Regex::new(&format!(r"(?m)^(\s*)(\w+)\.{}\s*([+\-*/])=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
+        let rc = crate::util::rxc(&format!(r"(?m)^(\s*)(\w+)\.{}\s*([+\-*/])=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
         rest = rc.replace_all(&rest, format!("${{1}}${{2}}.set_{s}(${{2}}.{s}() ${{3}} (${{4}}));").as_str()).into_owned();
-        let r = Regex::new(&format!(r"(?m)^(\s*)(\w+)\.{}\s*=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
+        let r = crate::util::rxc(&format!(r"(?m)^(\s*)(\w+)\.{}\s*=\s*(.+?);?\s*$", regex::escape(s))).unwrap();
         rest = r.replace_all(&rest, format!("${{1}}${{2}}.set_{s}(${{3}});").as_str()).into_owned();
     }
     for g in &getters {
-        let r = Regex::new(&format!(r"\b(\w+)\.{}\b(\s*\()?", regex::escape(g))).unwrap();
+        let r = crate::util::rxc(&format!(r"\b(\w+)\.{}\b(\s*\()?", regex::escape(g))).unwrap();
         let fix = |text: &str| -> String {
             r.replace_all(text, |c: &regex::Captures| if c.get(2).is_some() { c[0].to_string() } else { format!("{}.{}()", &c[1], g) }).into_owned()
         };
@@ -1034,7 +1034,7 @@ fn extract_js_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, 
 }
 /// 関数 `fname` の最初の呼び出しで、`pi` 番目の引数が文字列リテラルか。
 fn str_param(src: &str, fname: &str, pi: usize) -> bool {
-    let call = Regex::new(&format!(r"\b{}\((.*)\)", regex::escape(fname))).unwrap();
+    let call = crate::util::rxc(&format!(r"\b{}\((.*)\)", regex::escape(fname))).unwrap();
     for l in src.lines() {
         let l = l.trim();
         if l.starts_with("function") {
@@ -1049,44 +1049,44 @@ fn str_param(src: &str, fname: &str, pi: usize) -> bool {
 /// `async function` / `async` メソッドと `await` を同期の呼び出しに直す(Promise を使わない単純な逐次の async だけ)。
 /// 注意: 本物の async では `await` のたびに他の処理へ制御が移るので、`await` の外の同期コードとの実行順が変わる場合がある。
 fn strip_async(src: &str, name: &str, rep: &mut Vec<String>) -> String {
-    let has_async = Regex::new(r"\basync\s+(function\b|\w+\s*\()").unwrap().is_match(src);
+    let has_async = crate::util::rxc(r"\basync\s+(function\b|\w+\s*\()").unwrap().is_match(src);
     if !has_async {
         return src.to_string();
     }
-    if Regex::new(r"\b(new\s+Promise|Promise\.|\.then\()").unwrap().is_match(src) {
+    if crate::util::rxc(r"\b(new\s+Promise|Promise\.|\.then\()").unwrap().is_match(src) {
         rep.push(format!("{name}: TODO(js2rust) Promise を使う async は対応外(async/await を同期に直す変換は行わない)"));
         return src.to_string();
     }
     rep.push(format!("{name}: NOTE(js2rust) async/await を同期に直した(await の外の同期コードとの実行順が変わる場合がある)"));
-    let s = Regex::new(r"\basync\s+").unwrap().replace_all(src, "").into_owned();
-    Regex::new(r"\bawait\s+").unwrap().replace_all(&s, "").into_owned()
+    let s = crate::util::rxc(r"\basync\s+").unwrap().replace_all(src, "").into_owned();
+    crate::util::rxc(r"\bawait\s+").unwrap().replace_all(&s, "").into_owned()
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let sync_src = strip_async(src.trim_start_matches('\u{feff}'), name, rep);
     // JS の関数名 `main` は Rust の `fn main` と衝突して自己再帰になるので `js_main` に改名する
-    let sync_src = if Regex::new(r"\bfunction\s+main\s*\(").unwrap().is_match(&sync_src) {
-        Regex::new(r"(^|[^\w\.])main\b").unwrap().replace_all(&sync_src, "${1}js_main").into_owned()
+    let sync_src = if crate::util::rxc(r"\bfunction\s+main\s*\(").unwrap().is_match(&sync_src) {
+        crate::util::rxc(r"(^|[^\w\.])main\b").unwrap().replace_all(&sync_src, "${1}js_main").into_owned()
     } else {
         sync_src
     };
     let desugared = desugar_arrows(&sync_src);
     let expanded = expand_one_line_if(&expand_switch(&desugared));
     let (class_rust, expanded) = extract_js_classes(&expanded, name, rep);
-    let class_names: Vec<String> = Regex::new(r"(?m)^struct (\w+) \{").unwrap().captures_iter(&class_rust).map(|c| c[1].to_string()).collect();
+    let class_names: Vec<String> = crate::util::rxc(r"(?m)^struct (\w+) \{").unwrap().captures_iter(&class_rust).map(|c| c[1].to_string()).collect();
     let mut expanded = expanded;
     for cn in &class_names {
         expanded = expanded.replace(&format!("new {cn}("), &format!("{cn}::new("));
     }
     let expanded = desugar_generators(&expanded);
     let src = expanded.as_str();
-    let func = Regex::new(r"^function\s+(\w+)\s*\((.*)\)\s*\{$").unwrap();
-    let decl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(.+?);?$").unwrap();
-    let for3 = Regex::new(r"^for\s*\(\s*(?:let|var)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*\{$").unwrap();
-    let assign = Regex::new(r"^([\w\.]+)\s*([+\-*/%]?=)\s*(.+?);?$").unwrap();
-    let incr = Regex::new(r"^(\w+)(\+\+|--);?$").unwrap();
-    let log = Regex::new(r"^console\.log\((.*)\);?$").unwrap();
-    let call = Regex::new(r"^\w+\(.*\);?$").unwrap();
+    let func = crate::util::rxc(r"^function\s+(\w+)\s*\((.*)\)\s*\{$").unwrap();
+    let decl = crate::util::rxc(r"^(?:let|const|var)\s+(\w+)\s*=\s*(.+?);?$").unwrap();
+    let for3 = crate::util::rxc(r"^for\s*\(\s*(?:let|var)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*\{$").unwrap();
+    let assign = crate::util::rxc(r"^([\w\.]+)\s*([+\-*/%]?=)\s*(.+?);?$").unwrap();
+    let incr = crate::util::rxc(r"^(\w+)(\+\+|--);?$").unwrap();
+    let log = crate::util::rxc(r"^console\.log\((.*)\);?$").unwrap();
+    let call = crate::util::rxc(r"^\w+\(.*\);?$").unwrap();
     let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_camel_case_types, while_true)]\n");
     out.push_str(&class_rust);
     // 関数が値を返すか(`return expr` を含むか)を先に調べる
@@ -1096,7 +1096,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     {
         let mut cur: Option<String> = None;
         let mut local_arrays: Vec<String> = Vec::new();
-        let local_arr = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[\];?$").unwrap();
+        let local_arr = crate::util::rxc(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[\];?$").unwrap();
         for raw in src.lines() {
             let l = raw.trim();
             if let Some(c) = func.captures(l) {
@@ -1142,7 +1142,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     j += 1;
                 }
                 for p in params {
-                    let used = Regex::new(&format!(r"\b{}(\.length\b|\[)", regex::escape(&p))).unwrap();
+                    let used = crate::util::rxc(&format!(r"\b{}(\.length\b|\[)", regex::escape(&p))).unwrap();
                     if used.is_match(&body) {
                         array_params.push((fname.clone(), p));
                     }
@@ -1228,11 +1228,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
         }
-        if let Some(c) = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(\w+::new\(.*\));?$").unwrap().captures(l) {
+        if let Some(c) = crate::util::rxc(r"^(?:let|const|var)\s+(\w+)\s*=\s*(\w+::new\(.*\));?$").unwrap().captures(l) {
             out.push_str(&format!("let mut {} = {};\n", &c[1], expr(&c[2])));
             continue;
         }
-        if let Some(c) = Regex::new(r"^(\w+)\.(\w+)\((.*)\);?$").unwrap().captures(l).filter(|c| JS_METHODS.with(|m| m.borrow().iter().any(|x| x == &c[2]))) {
+        if let Some(c) = crate::util::rxc(r"^(\w+)\.(\w+)\((.*)\);?$").unwrap().captures(l).filter(|c| JS_METHODS.with(|m| m.borrow().iter().any(|x| x == &c[2]))) {
             let args: Vec<String> = split_args(&c[3], ',').iter().map(|a| expr(a)).collect();
             out.push_str(&format!("{}.{}({});\n", &c[1], &c[2], args.join(", ")));
             continue;
@@ -1252,12 +1252,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        if let Some(c) = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[\s*\.\.\.\s*(\w+)\((.*)\)\s*\];?$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
+        if let Some(c) = crate::util::rxc(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[\s*\.\.\.\s*(\w+)\((.*)\)\s*\];?$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
             note_vec(&c[1]);
             out.push_str(&format!("let mut {}: Vec<f64> = {};\n", &c[1], expr(&format!("{}({})", &c[2], &c[3]))));
             continue;
         }
-        if let Some(c) = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[(.*\.\.\..*)\];?$").unwrap().captures(l) {
+        if let Some(c) = crate::util::rxc(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[(.*\.\.\..*)\];?$").unwrap().captures(l) {
             let items = split_args(&c[2], ',');
             let spread_ok = items.iter().all(|x| {
                 let x = x.trim();
@@ -1279,7 +1279,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
         }
-        let arrdecl = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[(.*)\];?$").unwrap();
+        let arrdecl = crate::util::rxc(r"^(?:let|const|var)\s+(\w+)\s*=\s*\[(.*)\];?$").unwrap();
         if let Some(c) = arrdecl.captures(l) {
             let items = split_args(&c[2], ',');
             if items.iter().any(|x| x.contains('"') || x.contains('\'') || x.contains('`') || x.contains('[') || x.contains('{')) {
@@ -1291,17 +1291,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        if let Some(c) = Regex::new(r"^(?:let|const|var)\s+(\w+)\s*=\s*(\w+)\((.*)\);?$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
+        if let Some(c) = crate::util::rxc(r"^(?:let|const|var)\s+(\w+)\s*=\s*(\w+)\((.*)\);?$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
             note_vec(&c[1]);
             out.push_str(&format!("let mut {}: Vec<f64> = {};\n", &c[1], expr(&format!("{}({})", &c[2], &c[3]))));
             continue;
         }
-        if let Some(c) = Regex::new(r"^for\s*\(\s*(?:let|const|var)\s+(\w+)\s+of\s+(\w+)\((.*)\)\s*\)\s*\{$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
+        if let Some(c) = crate::util::rxc(r"^for\s*\(\s*(?:let|const|var)\s+(\w+)\s+of\s+(\w+)\((.*)\)\s*\)\s*\{$").unwrap().captures(l).filter(|c| vec_returns.contains(&c[2].to_string())) {
             out.push_str(&format!("for {} in {} {{\n", &c[1], expr(&format!("{}({})", &c[2], &c[3]))));
             stack.push(String::new());
             continue;
         }
-        let forof = Regex::new(r"^for\s*\(\s*(?:let|const|var)\s+(\w+)\s+of\s+(\w+)\s*\)\s*\{$").unwrap();
+        let forof = crate::util::rxc(r"^for\s*\(\s*(?:let|const|var)\s+(\w+)\s+of\s+(\w+)\s*\)\s*\{$").unwrap();
         if let Some(c) = forof.captures(l) {
             if VECS.with(|v| v.borrow().iter().any(|x| *x == c[2])) {
                 out.push_str(&format!("for {} in {}.iter().copied() {{\n", &c[1], &c[2]));
@@ -1309,7 +1309,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
         }
-        let idx = Regex::new(r"^(\w+)\[(.+?)\]\s*(\+\+|--|[+\-*/%]?=)\s*(.*?);?$").unwrap();
+        let idx = crate::util::rxc(r"^(\w+)\[(.+?)\]\s*(\+\+|--|[+\-*/%]?=)\s*(.*?);?$").unwrap();
         if let Some(c) = idx.captures(l) {
             if VECS.with(|v| v.borrow().iter().any(|x| *x == c[1])) {
                 let (n, k, op, rhs) = (&c[1], expr(&c[2]), &c[3], c[4].trim());
@@ -1414,7 +1414,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        let vecstmt = Regex::new(r"^([\w\.]+)\.(push|unshift|pop|shift|reverse|splice)\((.*)\)\s*;?$").unwrap();
+        let vecstmt = crate::util::rxc(r"^([\w\.]+)\.(push|unshift|pop|shift|reverse|splice)\((.*)\)\s*;?$").unwrap();
         if let Some(c) = vecstmt.captures(l).filter(|c| VECS.with(|x| x.borrow().iter().any(|n| n == &c[1]))) {
             let (n, args) = (&c[1], split_args(&c[3], ','));
             match (&c[2], args.iter().all(|a| !a.trim().is_empty())) {
@@ -1461,7 +1461,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 _ => {}
             }
         }
-        let sort = Regex::new(r"^(\w+)\.sort\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>\s*(\w+)\s*-\s*(\w+)\s*\)\s*;?$").unwrap();
+        let sort = crate::util::rxc(r"^(\w+)\.sort\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>\s*(\w+)\s*-\s*(\w+)\s*\)\s*;?$").unwrap();
         if let Some(c) = sort.captures(l).filter(|c| VECS.with(|x| x.borrow().iter().any(|n| n == &c[1]))) {
             let (p, q) = (&c[2], &c[3]);
             if &c[4] == p && &c[5] == q {

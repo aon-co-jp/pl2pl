@@ -130,7 +130,7 @@ fn block_line(l: &str, out: &mut Vec<St>) -> Option<String> {
 
 /// `break;` `continue;`、C の 1 行形式 `if (c) break;` を読む。ラベル付きは対象外。
 fn loop_jump(l: &str) -> Option<(Option<String>, St)> {
-    let re = Regex::new(r"^(?:if\s*\((.*)\)\s*)?(break|continue)\s*;?$").unwrap();
+    let re = crate::util::rxc(r"^(?:if\s*\((.*)\)\s*)?(break|continue)\s*;?$").unwrap();
     let c = re.captures(l)?;
     let st = if &c[2] == "break" { St::Break } else { St::Continue };
     Some((c.get(1).map(|m| m.as_str().trim().to_string()), st))
@@ -152,10 +152,10 @@ fn lower_strcmp(src: &str) -> String {
     }
     operand.push_str(&string_call_operands(src));
     let call = format!(r"\bstrcmp\s*\(\s*({operand})\s*,\s*({operand})\s*\)");
-    let compared = Regex::new(&format!(r"{call}\s*([=!]=)\s*0\b")).unwrap();
-    let negated = Regex::new(&format!(r"!\s*{call}")).unwrap();
+    let compared = crate::util::rxc(&format!(r"{call}\s*([=!]=)\s*0\b")).unwrap();
+    let negated = crate::util::rxc(&format!(r"!\s*{call}")).unwrap();
     // 変数どうしの比較は、そのまま `a == b` にすると C のアドレス比較と区別できなくなるので、右辺に印を付ける
-    let variable = Regex::new(r"^[A-Za-z_]\w*$").unwrap();
+    let variable = crate::util::rxc(r"^[A-Za-z_]\w*$").unwrap();
     let equal = |a: &str, op: &str, b: &str| if !b.starts_with('"') && (variable.is_match(a) && variable.is_match(b) || a.ends_with(')') || b.ends_with(')')) { format!("{a} {op} (pl_same({b}))") } else { format!("{a} {op} {b}") };
     let src = compared.replace_all(src, |c: &regex::Captures| equal(&c[1], &c[3], &c[2]));
     negated.replace_all(&src, |c: &regex::Captures| equal(&c[1], "==", &c[2])).into_owned()
@@ -168,15 +168,15 @@ fn lower_strlen(src: &str) -> String {
         operand.push_str(&format!(r"|\b{v}\b"));
     }
     operand.push_str(&string_call_operands(src));
-    let call = Regex::new(&format!(r"\bstrlen\s*\(\s*({operand})\s*\)")).unwrap();
+    let call = crate::util::rxc(&format!(r"\bstrlen\s*\(\s*({operand})\s*\)")).unwrap();
     call.replace_all(src, "pl_len($1)").into_owned()
 }
 
 /// `sprintf` の書式を連結の式にする。扱うのは `%s`・`%c`・`%d`・`%ld`・`%lld`・`%x`・`%X`・`%u`・`%o`(`l`・`ll` 付きも)・
 /// `%f`・`%lf`・`%e`・`%E`・`%g`・`%G`・`%%` と、フラグ(`-` `+` 空白 `0`)・幅・小数の桁(`%f` と `%s`)だけで、他(`*`・`#` など)は `None`。
 fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
-    let text = Regex::new(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
-    let spec = Regex::new(r"%([-+ 0]*)(\d{0,3})(\.\d{0,3})?(lld|ld|d|llx|llX|lx|lX|x|X|llu|lu|u|llo|lo|o|lf|f|le|e|E|lg|g|G|s|c|%)?").unwrap();
+    let text = crate::util::rxc(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
+    let spec = crate::util::rxc(r"%([-+ 0]*)(\d{0,3})(\.\d{0,3})?(lld|ld|d|llx|llX|lx|lX|x|X|llu|lu|u|llo|lo|o|lf|f|le|e|E|lg|g|G|s|c|%)?").unwrap();
     let (mut parts, mut lit, mut last, mut k) = (vec![], String::new(), 0, 0);
     for m in spec.captures_iter(fmt) {
         let w = m.get(0).unwrap();
@@ -259,7 +259,7 @@ fn format_expr(fmt: &str, args: &[String]) -> Option<String> {
 /// `c2f` 用: `%-4d`・`%04d`・`%+d`・`% d`(`int` と `long`)を、値を文字列にする補助関数 `rs_fmtd` の `%s` に置き換える。
 /// 幅だけの `%5d` も、Fortran の `i5` はあふれると `*` になるので同じ補助関数にする。対象が無ければ `None`。
 fn f_flagged_ints(fmt: &str, args: &[String]) -> Option<(String, Vec<String>)> {
-    let spec = Regex::new(r"%([-+ 0#]*)(\d*|\*)(\.\d*|\.\*)?((?:ll|l)?)([a-zA-Z%])").unwrap();
+    let spec = crate::util::rxc(r"%([-+ 0#]*)(\d*|\*)(\.\d*|\.\*)?((?:ll|l)?)([a-zA-Z%])").unwrap();
     let (mut out, mut args, mut last, mut k, mut found) = (String::new(), args.to_vec(), 0, 0, false);
     for c in spec.captures_iter(fmt) {
         let w = c.get(0).unwrap();
@@ -289,7 +289,7 @@ fn f_flagged_ints(fmt: &str, args: &[String]) -> Option<(String, Vec<String>)> {
 /// `printf` の書式のうち、出力先の書式にそのまま写すと C と結果が違う(か読めない)ものがあるか。
 /// フラグ、`%c`・`%x`・`%u`・`%o`・`%e`・`%G`、`%s` の幅と桁、`%g` の桁。
 fn needs_format_expr(fmt: &str) -> bool {
-    let spec = Regex::new(r"%([-+ 0#]*)(\d*|\*)(\.\d*|\.\*)?(?:ll|l)?([a-zA-Z%])").unwrap();
+    let spec = crate::util::rxc(r"%([-+ 0#]*)(\d*|\*)(\.\d*|\.\*)?(?:ll|l)?([a-zA-Z%])").unwrap();
     let found = spec.captures_iter(fmt).any(|c| {
         let sized = !c[2].is_empty() || c.get(3).is_some();
         match &c[4] {
@@ -306,7 +306,7 @@ fn needs_format_expr(fmt: &str) -> bool {
 /// ASCII の文字定数(`'a'` `'\n'` `'\0'` など)を、その文字コードの整数にする。
 /// 文字列とコメントの中は変えない。ASCII 以外と、ほかのエスケープはそのまま残す。
 fn lower_chars(src: &str) -> String {
-    let re = Regex::new(r#"//[^\n]*|/\*(?s:.*?)\*/|"(?:[^"\\\n]|\\.)*"|'(\\[ntr0\\'"]|[ -&(-\[\]-~])'"#).unwrap();
+    let re = crate::util::rxc(r#"//[^\n]*|/\*(?s:.*?)\*/|"(?:[^"\\\n]|\\.)*"|'(\\[ntr0\\'"]|[ -&(-\[\]-~])'"#).unwrap();
     re.replace_all(src, |c: &regex::Captures| match c.get(1).map(|m| m.as_str()) {
         None => c[0].to_string(),
         Some(r"\n") => "10".into(),
@@ -332,17 +332,17 @@ fn lower_unsigned(src: &str) -> String {
         .lines()
         .filter_map(|l| signature.captures(l).filter(|c| c[1].contains("unsigned") && c[1].find("unsigned") < c[1].find(&c[2])).map(|c| c[2].to_string()))
         .filter(|f| {
-            let call = Regex::new(&format!(r"\b{f}[ \t]*\(")).unwrap();
-            let assigned = Regex::new(&format!(r"^[ \t]*(unsigned(?:[ \t]+int)?[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*{f}[ \t]*\([^()]*\)[ \t]*;")).unwrap();
+            let call = crate::util::rxc(&format!(r"\b{f}[ \t]*\(")).unwrap();
+            let assigned = crate::util::rxc(&format!(r"^[ \t]*(unsigned(?:[ \t]+int)?[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*{f}[ \t]*\([^()]*\)[ \t]*;")).unwrap();
             src.lines().filter(|l| call.is_match(l)).all(|l| {
                 signature.captures(l).is_some_and(|c| &c[2] == f.as_str())
                     || printed_only(l, f)
-                    || assigned.captures(l).is_some_and(|c| c.get(1).is_some() || Regex::new(&format!(r"\bunsigned(?:[ \t]+int)?[ \t]+{}\b", &c[2])).unwrap().is_match(src))
+                    || assigned.captures(l).is_some_and(|c| c.get(1).is_some() || crate::util::rxc(&format!(r"\bunsigned(?:[ \t]+int)?[ \t]+{}\b", &c[2])).unwrap().is_match(src))
             })
         })
         .collect();
     let functions = Functions { takes, returns };
-    let strings = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    let strings = crate::util::rxc(r#""(?:[^"\\]|\\.)*""#).unwrap();
     let (mut out, mut unit, mut depth) = (Vec::<String>::new(), Vec::<&str>::new(), 0i32);
     for line in src.split('\n') {
         unit.push(line);
@@ -364,7 +364,7 @@ fn lower_unsigned(src: &str) -> String {
 
 /// 1 行の `printf` を、書式の前・書式・引数・後ろに分ける。引数は括弧の外のカンマで区切る。
 fn printf_parts(line: &str) -> Option<(String, String, Vec<String>, String)> {
-    let print = Regex::new(r#"^([ \t]*printf[ \t]*\([ \t]*)"((?:[^"\\]|\\.)*)"[ \t]*,(.*)\)[ \t]*;([ \t\r]*(?://.*)?)$"#).unwrap();
+    let print = crate::util::rxc(r#"^([ \t]*printf[ \t]*\([ \t]*)"((?:[^"\\]|\\.)*)"[ \t]*,(.*)\)[ \t]*;([ \t\r]*(?://.*)?)$"#).unwrap();
     let c = print.captures(line)?;
     if c[3].contains(['"', '\'']) {
         return None;
@@ -391,21 +391,21 @@ fn printf_parts(line: &str) -> Option<(String, String, Vec<String>, String)> {
 
 /// `printf` の書式の指定。
 fn printf_spec() -> Regex {
-    Regex::new(r"%([-+ 0#]*\d*(?:\.\d*)?)((?:ll|l)?)([a-zA-Z%])").unwrap()
+    crate::util::rxc(r"%([-+ 0#]*\d*(?:\.\d*)?)((?:ll|l)?)([a-zA-Z%])").unwrap()
 }
 
 /// `printf` の行で、`f` の呼び出しがすべて「引数そのもの」で、書式が `%u`・`%x`・`%X`・`%o` か。
 fn printed_only(line: &str, f: &str) -> bool {
     let Some((_, format, args, _)) = printf_parts(line) else { return false };
     let conversions: Vec<String> = printf_spec().captures_iter(&format).filter(|c| &c[3] != "%").map(|c| c[3].to_string()).collect();
-    let call = Regex::new(&format!(r"\b{f}[ \t]*\(")).unwrap();
-    let whole = Regex::new(&format!(r"^{f}[ \t]*\([^()]*\)$")).unwrap();
+    let call = crate::util::rxc(&format!(r"\b{f}[ \t]*\(")).unwrap();
+    let whole = crate::util::rxc(&format!(r"^{f}[ \t]*\([^()]*\)$")).unwrap();
     conversions.len() == args.len() && args.iter().zip(&conversions).all(|(a, s)| !call.is_match(a) || (whole.is_match(a) && matches!(s.as_str(), "u" | "x" | "X" | "o")))
 }
 
 /// `void`・`int`・`unsigned` を返す関数の定義の行。
 fn unsigned_signature() -> Regex {
-    Regex::new(r"^((?:static[ \t]+)?(?:void|int|unsigned(?:[ \t]+int)?)[ \t]+(\w+)[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap()
+    crate::util::rxc(r"^((?:static[ \t]+)?(?:void|int|unsigned(?:[ \t]+int)?)[ \t]+(\w+)[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap()
 }
 
 /// `lower_unsigned` が調べた関数: `unsigned` の引数の位置と、`unsigned` を返す関数の名前。
@@ -416,7 +416,7 @@ struct Functions {
 
 /// `f(a, b)` の形の値で、`f` が `unsigned` を返す関数。引数の `unsigned` の変数は、`unsigned` の引数の位置だけ。
 fn unsigned_call(e: &str, names: &[String], functions: &Functions) -> Option<String> {
-    let call = Regex::new(r"^([A-Za-z_]\w*)[ \t]*\(([^()]*)\)$").unwrap();
+    let call = crate::util::rxc(r"^([A-Za-z_]\w*)[ \t]*\(([^()]*)\)$").unwrap();
     let c = call.captures(e.trim())?;
     (functions.returns.iter().any(|f| f == &c[1]) && unsigned_arguments(&c[1], &c[2], names, functions)).then(|| e.trim().to_string())
 }
@@ -426,7 +426,7 @@ fn unsigned_arguments(f: &str, args: &str, names: &[String], functions: &Functio
     let positions = functions.takes.iter().find(|t| t.0 == f).map(|t| &t.1);
     args.split(',').enumerate().all(|(i, a)| {
         let a = a.trim();
-        let mentions = names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(a));
+        let mentions = names.iter().any(|n| crate::util::rxc(&format!(r"\b{n}\b")).unwrap().is_match(a));
         !mentions || (names.iter().any(|n| n == a) && positions.and_then(|p| p.get(i)) == Some(&true))
     })
 }
@@ -440,7 +440,7 @@ fn unsigned_param(p: &str) -> Option<&str> {
 
 /// `for (unsigned j = ..)` の宣言を関数の先頭へ移す。`j` を使うのが、その宣言をした繰り返しの中だけの場合に限る。
 fn hoist_unsigned_counters(unit: &[&str]) -> Vec<String> {
-    let inline = Regex::new(r"^([ \t]*for[ \t]*\([ \t]*)unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)([ \t]*=.*\{[ \t\r]*(?://.*)?)$").unwrap();
+    let inline = crate::util::rxc(r"^([ \t]*for[ \t]*\([ \t]*)unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)([ \t]*=.*\{[ \t\r]*(?://.*)?)$").unwrap();
     let mut lines: Vec<String> = unit.iter().map(|l| l.to_string()).collect();
     let bare: Vec<String> = unit.iter().map(|l| bare_code(l)).collect();
     let Some(header) = bare.iter().position(|l| l.contains('{')) else { return lines };
@@ -464,7 +464,7 @@ fn hoist_unsigned_counters(unit: &[&str]) -> Vec<String> {
                 }
             }
         }
-        let word = Regex::new(&format!(r"\b{name}\b")).unwrap();
+        let word = crate::util::rxc(&format!(r"\b{name}\b")).unwrap();
         // 文字列は `bare_code` で除いてある
         if bare.iter().zip(&inside).any(|(l, inside)| !inside && !l.starts_with('#') && word.is_match(l)) {
             continue;
@@ -482,16 +482,16 @@ fn hoist_unsigned_counters(unit: &[&str]) -> Vec<String> {
 
 /// 関数 1 つ分の `lower_unsigned`。変数を 1 つ外すと別の行が読めなくなるので、変わらなくなるまで繰り返す。
 fn unsigned_in(unit: &[&str], functions: &Functions) -> String {
-    let decl = Regex::new(r"^[ \t]+unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*[^;,{]+)?;[ \t\r]*(?://.*)?$").unwrap();
+    let decl = crate::util::rxc(r"^[ \t]+unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*[^;,{]+)?;[ \t\r]*(?://.*)?$").unwrap();
     let mut names: Vec<String> = unit.iter().filter_map(|l| decl.captures(l).map(|c| c[1].to_string())).collect();
     let signature = unsigned_signature();
     for c in unit.iter().filter_map(|l| signature.captures(l)) {
         names.extend(c[3].split(',').filter_map(unsigned_param).map(str::to_string));
     }
     let mut returner = unit.iter().filter_map(|l| signature.captures(l)).any(|c| functions.returns.iter().any(|f| f == &c[2]));
-    let returned = Regex::new(r"^([ \t]*return[ \t]+)([^;]+?)[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
+    let returned = crate::util::rxc(r"^([ \t]*return[ \t]+)([^;]+?)[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
     'again: loop {
-        let words: Vec<Regex> = names.iter().map(|n| Regex::new(&format!(r"\b{n}\b")).unwrap()).collect();
+        let words: Vec<Regex> = names.iter().map(|n| crate::util::rxc(&format!(r"\b{n}\b")).unwrap()).collect();
         let (mut lines, mut bad) = (Vec::<String>::new(), Vec::<String>::new());
         for line in unit {
             // `unsigned` を返す関数は、定義の行と `return` を書き換える。読めない `return` があれば型を変えない
@@ -505,7 +505,7 @@ fn unsigned_in(unit: &[&str], functions: &Functions) -> String {
                     continue;
                 }
                 if let Some(c) = signature.captures(line) {
-                    let head = Regex::new(r"unsigned(?:[ \t]+int)?").unwrap().replace(&c[1], "long").into_owned();
+                    let head = crate::util::rxc(r"unsigned(?:[ \t]+int)?").unwrap().replace(&c[1], "long").into_owned();
                     let line = format!("{head}{}{}", &c[3], &c[4]);
                     match unsigned_line(&line, &names, unit, functions) {
                         Some(new) => lines.push(new),
@@ -515,11 +515,11 @@ fn unsigned_in(unit: &[&str], functions: &Functions) -> String {
                 }
             }
             // `#include <stdio.h>` の `h` などは変数ではない
-        let bare = Regex::new(r#"^[ \t]*#.*|"(?:[^"\\]|\\.)*"|//.*"#).unwrap().replace_all(line, "\"\"");
+        let bare = crate::util::rxc(r#"^[ \t]*#.*|"(?:[^"\\]|\\.)*"|//.*"#).unwrap().replace_all(line, "\"\"");
             let used: Vec<&String> = names.iter().zip(&words).filter(|(_, w)| w.is_match(&bare)).map(|(n, _)| n).collect();
             if used.is_empty() {
                 // `unsigned` を返す関数を表示する行は、書式を 64 ビット用にする
-                if functions.returns.iter().any(|f| Regex::new(&format!(r"\b{f}[ \t]*\(")).unwrap().is_match(&bare)) && printf_parts(line).is_some() {
+                if functions.returns.iter().any(|f| crate::util::rxc(&format!(r"\b{f}[ \t]*\(")).unwrap().is_match(&bare)) && printf_parts(line).is_some() {
                     if let Some(new) = unsigned_line(line, &names, unit, functions) {
                         lines.push(new);
                         continue;
@@ -546,7 +546,7 @@ fn unsigned_in(unit: &[&str], functions: &Functions) -> String {
 /// `unsigned` の変数を使う 1 行の書き換え。読めない使い方なら `None`。
 fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functions) -> Option<String> {
     // 引数: `long` にして、関数の先頭で C と同じ下位 32 ビットにする
-    if let Some(c) = unsigned_signature().captures(line).or_else(|| Regex::new(r"^((?:static[ \t]+)?long[ \t]+(\w+)[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap().captures(line)) {
+    if let Some(c) = unsigned_signature().captures(line).or_else(|| crate::util::rxc(r"^((?:static[ \t]+)?long[ \t]+(\w+)[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap().captures(line)) {
         let mut masks = String::new();
         let params: Vec<String> = c[3]
             .split(',')
@@ -561,13 +561,13 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
         return Some(format!("{}{}{}{masks}", &c[1], params.join(", "), &c[4]));
     }
     // 呼び出しの文: 変数は、`unsigned` の引数の位置にそのまま渡す形だけ
-    let call = Regex::new(r"^[ \t]*([A-Za-z_]\w*)[ \t]*\(([^()]*)\)[ \t]*;[ \t\r]*(?://.*)?$").unwrap();
+    let call = crate::util::rxc(r"^[ \t]*([A-Za-z_]\w*)[ \t]*\(([^()]*)\)[ \t]*;[ \t\r]*(?://.*)?$").unwrap();
     if let Some(c) = call.captures(line) {
         if functions.takes.iter().any(|t| t.0 == c[1]) {
             return unsigned_arguments(&c[1], &c[2], names, functions).then(|| line.to_string());
         }
     }
-    let decl = Regex::new(r"^([ \t]+)unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*([^;,{]+?))?[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
+    let decl = crate::util::rxc(r"^([ \t]+)unsigned(?:[ \t]+int)?[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*([^;,{]+?))?[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
     if let Some(c) = decl.captures(line) {
         let init = match c.get(3) {
             Some(e) => format!(" = {}", unsigned_call(e.as_str(), names, functions).or_else(|| unsigned_value(e.as_str(), names, unit))?),
@@ -575,13 +575,13 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
         };
         return names.iter().any(|n| n == &c[2]).then(|| format!("{}long {}{init};{}", &c[1], &c[2], &c[4]));
     }
-    let step = Regex::new(r"^([ \t]*)(?:([A-Za-z_]\w*)[ \t]*(\+\+|--)|(\+\+|--)[ \t]*([A-Za-z_]\w*))[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
+    let step = crate::util::rxc(r"^([ \t]*)(?:([A-Za-z_]\w*)[ \t]*(\+\+|--)|(\+\+|--)[ \t]*([A-Za-z_]\w*))[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
     if let Some(c) = step.captures(line) {
         let v = c.get(2).or_else(|| c.get(5))?.as_str();
         let op = &c.get(3).or_else(|| c.get(4))?.as_str()[..1];
         return names.iter().any(|n| n == v).then(|| format!("{}{v} = {};{}", &c[1], unsigned_wrap(&format!("{v} {op} ((long)1)")), &c[6]));
     }
-    let assign = Regex::new(r"^([ \t]*)([A-Za-z_]\w*)[ \t]*(\+|-|\*|/|%|\^|&|\||>>|<<)?=[ \t]*([^=;][^;]*?)[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
+    let assign = crate::util::rxc(r"^([ \t]*)([A-Za-z_]\w*)[ \t]*(\+|-|\*|/|%|\^|&|\||>>|<<)?=[ \t]*([^=;][^;]*?)[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
     if let Some(c) = assign.captures(line) {
         let v = &c[2];
         if !names.iter().any(|n| n == v) {
@@ -599,15 +599,15 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
     if line.trim_start().starts_with("for") {
         return unsigned_for(line, names, unit);
     }
-    let condition = Regex::new(r"^([ \t]*(?:\}[ \t]*)?(?:else[ \t]+)?(?:if|while)[ \t]*\()(.*)(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
+    let condition = crate::util::rxc(r"^([ \t]*(?:\}[ \t]*)?(?:else[ \t]+)?(?:if|while)[ \t]*\()(.*)(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
     if let Some(c) = condition.captures(line) {
         return Some(format!("{}{}{}", &c[1], unsigned_condition(&c[2], names, unit)?, &c[3]));
     }
     // `printf` の引数は、変数そのものか `v / 7` のような形、または `unsigned` を返す関数の呼び出しで、
     // 書式が `%u`・`%x`・`%X`・`%o` のものだけ
     let (head, format, args, tail) = printf_parts(line)?;
-    let single = Regex::new(r"^([A-Za-z_]\w*)(?:[ \t]*(?:/|%|>>)[ \t]*[1-9]\d*)?$").unwrap();
-    if args.iter().any(|a| a.contains('(') && unsigned_call(a, names, functions).is_none() && names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(a))) {
+    let single = crate::util::rxc(r"^([A-Za-z_]\w*)(?:[ \t]*(?:/|%|>>)[ \t]*[1-9]\d*)?$").unwrap();
+    if args.iter().any(|a| a.contains('(') && unsigned_call(a, names, functions).is_none() && names.iter().any(|n| crate::util::rxc(&format!(r"\b{n}\b")).unwrap().is_match(a))) {
         return None;
     }
     let (mut k, mut ok) = (0, true);
@@ -618,7 +618,7 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
         let arg = args.get(k).map_or("", |a| a.as_str());
         k += 1;
         let ours = single.captures(arg).is_some_and(|a| names.iter().any(|n| n == &a[1])) || unsigned_call(arg, names, functions).is_some();
-        let mentions = names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(arg));
+        let mentions = names.iter().any(|n| crate::util::rxc(&format!(r"\b{n}\b")).unwrap().is_match(arg));
         if ours && matches!(&s[3], "u" | "x" | "X" | "o") {
             return format!("%{}l{}", &s[1], &s[3]);
         }
@@ -632,7 +632,7 @@ fn unsigned_line(line: &str, names: &[String], unit: &[&str], functions: &Functi
 /// 数え上げは `v < B`(`<=` は定数)で `v++`、定数の増分は `B` も定数。数え下げは `v > B`(`>=` は 1 以上の定数)で
 /// `v--`、定数の減分は `B` も定数。`A`・`B` は負でない定数か `unsigned` の変数。
 fn unsigned_for(line: &str, names: &[String], unit: &[&str]) -> Option<String> {
-    let header = Regex::new(r"^([ \t]*for[ \t]*\([ \t]*)(unsigned(?:[ \t]+int)?[ \t]+|int[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*(\w+)[ \t]*;[ \t]*([A-Za-z_]\w*)[ \t]*(<=?|>=?)[ \t]*(\w+)[ \t]*;[ \t]*(?:([A-Za-z_]\w*)[ \t]*(\+\+|--|\+=|-=)[ \t]*(\d*)|(\+\+|--)[ \t]*([A-Za-z_]\w*))[ \t]*(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
+    let header = crate::util::rxc(r"^([ \t]*for[ \t]*\([ \t]*)(unsigned(?:[ \t]+int)?[ \t]+|int[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*(\w+)[ \t]*;[ \t]*([A-Za-z_]\w*)[ \t]*(<=?|>=?)[ \t]*(\w+)[ \t]*;[ \t]*(?:([A-Za-z_]\w*)[ \t]*(\+\+|--|\+=|-=)[ \t]*(\d*)|(\+\+|--)[ \t]*([A-Za-z_]\w*))[ \t]*(\)[ \t]*\{[ \t\r]*(?://.*)?)$").unwrap();
     let c = header.captures(line)?;
     let v = &c[3];
     if &c[5] != v || c.get(8).or_else(|| c.get(12))?.as_str() != v {
@@ -686,8 +686,8 @@ fn unsigned_for(line: &str, names: &[String], unit: &[&str]) -> Option<String> {
         return None;
     }
     // 本体で書き換える変数は、回り込みが起きないと言えない
-    let write = Regex::new(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
-    let declaration = Regex::new(&format!(r"^[ \t]*(?:unsigned(?:[ \t]+int)?|int)[ \t]+{v}\b")).unwrap();
+    let write = crate::util::rxc(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
+    let declaration = crate::util::rxc(&format!(r"^[ \t]*(?:unsigned(?:[ \t]+int)?|int)[ \t]+{v}\b")).unwrap();
     if unit.iter().any(|l| !l.trim_start().starts_with("for") && !declaration.is_match(l) && write.is_match(l)) {
         return None;
     }
@@ -697,9 +697,9 @@ fn unsigned_for(line: &str, names: &[String], unit: &[&str]) -> Option<String> {
 
 /// `unsigned` の変数を使う条件。`&&`・`||` で区切った各項が、比較か、値そのもの(0 かどうか)の形だけ。
 fn unsigned_condition(cond: &str, names: &[String], unit: &[&str]) -> Option<String> {
-    let joint = Regex::new(r"&&|\|\|").unwrap();
-    let compare = Regex::new(r"^(.*?[^<>=! \t])[ \t]*(==|!=|<=|>=|<|>)[ \t]*([^<>=].*)$").unwrap();
-    let ours = |s: &str| names.iter().any(|n| Regex::new(&format!(r"\b{n}\b")).unwrap().is_match(s));
+    let joint = crate::util::rxc(r"&&|\|\|").unwrap();
+    let compare = crate::util::rxc(r"^(.*?[^<>=! \t])[ \t]*(==|!=|<=|>=|<|>)[ \t]*([^<>=].*)$").unwrap();
+    let ours = |s: &str| names.iter().any(|n| crate::util::rxc(&format!(r"\b{n}\b")).unwrap().is_match(s));
     let term = |t: &str| -> Option<String> {
         if !ours(t) {
             return Some(t.to_string());
@@ -722,15 +722,15 @@ fn unsigned_condition(cond: &str, names: &[String], unit: &[&str]) -> Option<Str
 /// 比較の片側。`unsigned` の変数(と `/`・`%`・`>>` 定数)、負でない定数、同じ関数の `int` の変数(C と同じく符号なしにする)。
 fn unsigned_side(s: &str, names: &[String], unit: &[&str]) -> Option<String> {
     let s = s.trim();
-    let value = Regex::new(r"^([A-Za-z_]\w*)(?:[ \t]*(/|%|>>)[ \t]*([1-9]\d*))?$").unwrap();
+    let value = crate::util::rxc(r"^([A-Za-z_]\w*)(?:[ \t]*(/|%|>>)[ \t]*([1-9]\d*))?$").unwrap();
     if let Some(c) = value.captures(s) {
         if names.iter().any(|n| n == &c[1]) {
             return Some(s.to_string());
         }
-        let integer = Regex::new(&format!(r"(?:^|[(,{{;])[ \t]*(?:signed[ \t]+)?int[ \t]+(?:[^;()=]*,[ \t]*)?{}\b[ \t]*(?:[=;,)]|$)", &c[1])).unwrap();
+        let integer = crate::util::rxc(&format!(r"(?:^|[(,{{;])[ \t]*(?:signed[ \t]+)?int[ \t]+(?:[^;()=]*,[ \t]*)?{}\b[ \t]*(?:[=;,)]|$)", &c[1])).unwrap();
         return (c.get(2).is_none() && unit.iter().any(|l| integer.is_match(l))).then(|| format!("(((long){s}) & 4294967295L)"));
     }
-    let number = Regex::new(r"^(\d+)[uU]?$").unwrap();
+    let number = crate::util::rxc(r"^(\d+)[uU]?$").unwrap();
     let n: u32 = number.captures(s)?[1].parse().ok()?;
     (!s.starts_with('0') || n == 0).then(|| if n <= i32::MAX as u32 { n.to_string() } else { format!("{n}L") })
 }
@@ -743,11 +743,11 @@ fn unsigned_wrap(e: &str) -> String {
 /// `unsigned` の変数へ入れる値。`+ - * ^ & |` だけの式は、最後に下位 32 ビットを取れば C と同じ値になる。
 /// `/`・`%`・`>>` は、`unsigned` の変数と正の定数の形だけ。ほかの名前は同じ関数の `int` か `long` に限る。
 fn unsigned_value(e: &str, names: &[String], unit: &[&str]) -> Option<String> {
-    let single = Regex::new(r"^([A-Za-z_]\w*)[ \t]*(/|%|>>)[ \t]*([1-9]\d*)$").unwrap();
+    let single = crate::util::rxc(r"^([A-Za-z_]\w*)[ \t]*(/|%|>>)[ \t]*([1-9]\d*)$").unwrap();
     if let Some(c) = single.captures(e) {
         return names.iter().any(|n| n == &c[1]).then(|| format!("{} {} {}", &c[1], &c[2], &c[3]));
     }
-    let token = Regex::new(r"[ \t]+|(0[xX][0-9a-fA-F]+|\d+)[uUlL]*|([A-Za-z_]\w*)|[-+*^&|()]").unwrap();
+    let token = crate::util::rxc(r"[ \t]+|(0[xX][0-9a-fA-F]+|\d+)[uUlL]*|([A-Za-z_]\w*)|[-+*^&|()]").unwrap();
     let (mut out, mut last) = (String::new(), 0);
     for c in token.captures_iter(e) {
         let m = c.get(0)?;
@@ -774,7 +774,7 @@ fn unsigned_value(e: &str, names: &[String], unit: &[&str]) -> Option<String> {
             if names.iter().any(|n| n == name) {
                 out.push_str(name);
             } else {
-                let integer = Regex::new(&format!(r"\b(?:int|long)[ \t]+(?:[^;()=]*,[ \t]*)?{name}\b[ \t]*(?:[=;,)]|$)")).unwrap();
+                let integer = crate::util::rxc(&format!(r"\b(?:int|long)[ \t]+(?:[^;()=]*,[ \t]*)?{name}\b[ \t]*(?:[=;,)]|$)")).unwrap();
                 if !unit.iter().any(|l| integer.is_match(l)) || e[m.end()..].trim_start().starts_with(['(', '[']) {
                     return None;
                 }
@@ -789,7 +789,7 @@ fn unsigned_value(e: &str, names: &[String], unit: &[&str]) -> Option<String> {
 
 /// 1 行の `putchar(x);` を `printf("%c", x);` にする。
 fn lower_putchar(src: &str) -> String {
-    let re = Regex::new(r"(?m)^([ \t]*)putchar[ \t]*\((.*)\)[ \t]*;[ \t\r]*$").unwrap();
+    let re = crate::util::rxc(r"(?m)^([ \t]*)putchar[ \t]*\((.*)\)[ \t]*;[ \t\r]*$").unwrap();
     re.replace_all(src, "${1}printf(\"%c\", ${2});").into_owned()
 }
 
@@ -799,7 +799,7 @@ fn lower_char_vars(src: &str) -> String {
     let mut out: Vec<String> = vec![];
     let mut unit: Vec<&str> = vec![];
     let mut depth = 0i32;
-    let strings = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    let strings = crate::util::rxc(r#""(?:[^"\\]|\\.)*""#).unwrap();
     for line in src.split('\n') {
         unit.push(line);
         let bare = strings.replace_all(line.split("//").next().unwrap_or(""), "");
@@ -819,14 +819,14 @@ fn lower_char_vars(src: &str) -> String {
 
 /// `v` への書き込みを `pl_char(..)` にする。読めない形の書き込みがあれば `None`。
 fn wrap_char_writes(unit: &str, v: &str, decl: &Regex) -> Option<String> {
-    let other = Regex::new(&format!(r"\b(?:int|long|double|float|bool|unsigned[ \t]+char)[ \t]+{v}\b|(?m:^|[^&])&[ \t]*{v}\b")).unwrap();
+    let other = crate::util::rxc(&format!(r"\b(?:int|long|double|float|bool|unsigned[ \t]+char)[ \t]+{v}\b|(?m:^|[^&])&[ \t]*{v}\b")).unwrap();
     if other.is_match(unit) {
         return None;
     }
-    let write = Regex::new(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
-    let assign = Regex::new(&format!(r"^([ \t]*){v}[ \t]*([-+*]?)=[ \t]*([^=;][^;]*);([ \t\r]*(?://.*)?)$")).unwrap();
-    let step = Regex::new(&format!(r"^([ \t]*)(?:{v}[ \t]*(\+\+|--)|(\+\+|--)[ \t]*{v})[ \t]*;([ \t\r]*(?://.*)?)$")).unwrap();
-    let text = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    let write = crate::util::rxc(&format!(r"\b{v}[ \t]*(?:[-+*/%&|^]|<<|>>)?=(?:[^=]|$)|\b{v}[ \t]*(?:\+\+|--)|(?:\+\+|--)[ \t]*{v}\b")).unwrap();
+    let assign = crate::util::rxc(&format!(r"^([ \t]*){v}[ \t]*([-+*]?)=[ \t]*([^=;][^;]*);([ \t\r]*(?://.*)?)$")).unwrap();
+    let step = crate::util::rxc(&format!(r"^([ \t]*)(?:{v}[ \t]*(\+\+|--)|(\+\+|--)[ \t]*{v})[ \t]*;([ \t\r]*(?://.*)?)$")).unwrap();
+    let text = crate::util::rxc(r#""(?:[^"\\]|\\.)*""#).unwrap();
     let lines: Option<Vec<String>> = unit
         .split('\n')
         .map(|l| {
@@ -853,13 +853,13 @@ fn wrap_char_writes(unit: &str, v: &str, decl: &Regex) -> Option<String> {
 
 /// 関数の `char` の引数は `int` にして入口で回り込ませ、`char` の戻り値は `return` で回り込ませる。
 fn char_signature(unit: &str, decl: &Regex) -> String {
-    let sig = Regex::new(r"(?m)^((?:static[ \t]+)?)((?:signed[ \t]+)?char|int|long long|long|void|double)([ \t]+\w+[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap();
+    let sig = crate::util::rxc(r"(?m)^((?:static[ \t]+)?)((?:signed[ \t]+)?char|int|long long|long|void|double)([ \t]+\w+[ \t]*\()([^()]*)(\)[ \t]*\{[ \t\r]*)$").unwrap();
     let Some(c) = sig.captures(unit) else {
         return unit.to_string();
     };
     let whole = c.get(0).unwrap();
     let mut body = unit[whole.end()..].to_string();
-    let param = Regex::new(r"^([ \t]*)(?:signed[ \t]+)?char[ \t]+([A-Za-z_]\w*)([ \t]*)$").unwrap();
+    let param = crate::util::rxc(r"^([ \t]*)(?:signed[ \t]+)?char[ \t]+([A-Za-z_]\w*)([ \t]*)$").unwrap();
     let mut entry = String::new();
     let params: Vec<String> = c[4]
         .split(',')
@@ -884,7 +884,7 @@ fn char_signature(unit: &str, decl: &Regex) -> String {
     let mut ret = c[2].to_string();
     if ret.ends_with("char") {
         ret = "int".into();
-        let value = Regex::new(r"\breturn\b[ \t]*([^;]+);").unwrap();
+        let value = crate::util::rxc(r"\breturn\b[ \t]*([^;]+);").unwrap();
         body = value.replace_all(&body, "return pl_char(${1});").into_owned();
     }
     format!("{}{ret}{}{}{}{entry}{body}", &unit[..whole.start()], &c[3], params.join(","), &c[5])
@@ -892,7 +892,7 @@ fn char_signature(unit: &str, decl: &Regex) -> String {
 
 /// 関数 1 つ分の中で `lower_char_vars` の書き換えをする。
 fn char_vars_in(unit: &str) -> String {
-    let decl = Regex::new(r"(?m)^([ \t]*)(?:signed[ \t]+)?char[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*([^;,\x22{]+?))?[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
+    let decl = crate::util::rxc(r"(?m)^([ \t]*)(?:signed[ \t]+)?char[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*([^;,\x22{]+?))?[ \t]*;([ \t\r]*(?://.*)?)$").unwrap();
     let mut out = char_signature(unit, &decl);
     let names: Vec<String> = decl.captures_iter(unit).map(|c| c[2].to_string()).collect();
     for v in names {
@@ -901,38 +901,38 @@ fn char_vars_in(unit: &str) -> String {
         }
     }
     // 繰り返しの変数の宣言。範囲を超える回り込みは C でも終わらない形になるので扱わない
-    Regex::new(r"\bfor[ \t]*\([ \t]*char[ \t]+").unwrap().replace_all(&out, "for (int ").into_owned()
+    crate::util::rxc(r"\bfor[ \t]*\([ \t]*char[ \t]+").unwrap().replace_all(&out, "for (int ").into_owned()
 }
 
 /// `getchar()` と `EOF` を `pl_getchar()`(読めなければ -1)にし、`while ((c = getchar()) != EOF) {` の形は
 /// 先頭で読んで条件が外れたら抜ける繰り返しにする。`scanf` と混ぜると読み位置がずれるので変えない。
 fn lower_getchar(src: &str) -> String {
-    let call = Regex::new(r"\bgetchar[ \t]*\([ \t]*\)").unwrap();
-    if !call.is_match(src) || Regex::new(r"\bscanf[ \t]*\(").unwrap().is_match(src) {
+    let call = crate::util::rxc(r"\bgetchar[ \t]*\([ \t]*\)").unwrap();
+    if !call.is_match(src) || crate::util::rxc(r"\bscanf[ \t]*\(").unwrap().is_match(src) {
         return src.to_string();
     }
-    let eof = Regex::new(r#""(?:[^"\\\n]|\\.)*"|\bEOF\b"#).unwrap();
+    let eof = crate::util::rxc(r#""(?:[^"\\\n]|\\.)*"|\bEOF\b"#).unwrap();
     let src = eof.replace_all(src, |c: &regex::Captures| if &c[0] == "EOF" { "-1".to_string() } else { c[0].to_string() });
     let src = call.replace_all(&src, "pl_getchar()");
-    let head = Regex::new(r"(?m)^([ \t]*)while[ \t]*\([ \t]*\([ \t]*([A-Za-z_]\w*)[ \t]*=[ \t]*pl_getchar\(\)[ \t]*\)[ \t]*([!=<>]=?[^{]*)\)[ \t]*\{[ \t\r]*$").unwrap();
+    let head = crate::util::rxc(r"(?m)^([ \t]*)while[ \t]*\([ \t]*\([ \t]*([A-Za-z_]\w*)[ \t]*=[ \t]*pl_getchar\(\)[ \t]*\)[ \t]*([!=<>]=?[^{]*)\)[ \t]*\{[ \t\r]*$").unwrap();
     head.replace_all(&src, "${1}while (1 == 1) {\n${1}    ${2} = pl_getchar();\n${1}    if (!(${2} ${3})) {\n${1}        break;\n${1}    }").into_owned()
 }
 
 /// `fgets(v, 大きさ, stdin)` だけで書き込む文字配列を文字列変数にする。入力の終わりでは C と同じく
 /// 中身を変えないので、`pl_more()` で残りを確かめてから読む。扱えない使い方があれば変えない。
 fn lower_fgets(src: &str) -> String {
-    if Regex::new(r"\bscanf[ \t]*\(").unwrap().is_match(src) {
+    if crate::util::rxc(r"\bscanf[ \t]*\(").unwrap().is_match(src) {
         return src.to_string();
     }
-    let decl = Regex::new(r"\bchar[ \t]+([A-Za-z_]\w*)[ \t]*\[[ \t]*(\d+)[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;").unwrap();
+    let decl = crate::util::rxc(r"\bchar[ \t]+([A-Za-z_]\w*)[ \t]*\[[ \t]*(\d+)[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;").unwrap();
     let mut out = src.to_string();
     for c in decl.captures_iter(src) {
         let (v, size) = (&c[1], &c[2]);
         let call = format!(r"fgets[ \t]*\([ \t]*{v}[ \t]*,[ \t]*(?:sizeof[ \t]*\([ \t]*{v}[ \t]*\)|sizeof[ \t]+{v}|{size})[ \t]*,[ \t]*stdin[ \t]*\)");
-        let cond = Regex::new(&format!(r"(?m)^([ \t]*)(while|if)[ \t]*\([ \t]*{call}[ \t]*(?:!=[ \t]*NULL[ \t]*)?\)[ \t]*\{{[ \t\r]*$")).unwrap();
-        let plain = Regex::new(&format!(r"(?m)^([ \t]*){call}[ \t]*;[ \t\r]*$")).unwrap();
-        let chomp = Regex::new(&format!(r#"(?m)^([ \t]*){v}[ \t]*\[[ \t]*strcspn[ \t]*\([ \t]*{v}[ \t]*,[ \t]*"\\n"[ \t]*\)[ \t]*\][ \t]*=[ \t]*0[ \t]*;[ \t\r]*$"#)).unwrap();
-        let eof = Regex::new(&format!(r"(?m)^([ \t]*)if[ \t]*\([ \t]*{call}[ \t]*==[ \t]*NULL[ \t]*\)[ \t]*\{{[ \t\r]*$")).unwrap();
+        let cond = crate::util::rxc(&format!(r"(?m)^([ \t]*)(while|if)[ \t]*\([ \t]*{call}[ \t]*(?:!=[ \t]*NULL[ \t]*)?\)[ \t]*\{{[ \t\r]*$")).unwrap();
+        let plain = crate::util::rxc(&format!(r"(?m)^([ \t]*){call}[ \t]*;[ \t\r]*$")).unwrap();
+        let chomp = crate::util::rxc(&format!(r#"(?m)^([ \t]*){v}[ \t]*\[[ \t]*strcspn[ \t]*\([ \t]*{v}[ \t]*,[ \t]*"\\n"[ \t]*\)[ \t]*\][ \t]*=[ \t]*0[ \t]*;[ \t\r]*$"#)).unwrap();
+        let eof = crate::util::rxc(&format!(r"(?m)^([ \t]*)if[ \t]*\([ \t]*{call}[ \t]*==[ \t]*NULL[ \t]*\)[ \t]*\{{[ \t\r]*$")).unwrap();
         if !cond.is_match(&out) && !plain.is_match(&out) && !eof.is_match(&out) {
             continue;
         }
@@ -955,12 +955,12 @@ fn lower_fgets(src: &str) -> String {
             format!("{i}if (pl_more() == 1) {{\n{i}    {v} = pl_fgets({size});\n{i}}}")
         });
         let new = chomp.replace_all(&new, format!("${{1}}{v} = pl_chomp({v});").as_str());
-        let other = Regex::new(&format!(r"\b{v}[ \t]*\[[^\]]*\][ \t]*(?:[^\]; \t]|;[ \t]*\S)|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
+        let other = crate::util::rxc(&format!(r"\b{v}[ \t]*\[[^\]]*\][ \t]*(?:[^\]; \t]|;[ \t]*\S)|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
         let rest = new.replace(&c[0], "");
-        if other.is_match(&rest) || Regex::new(&format!(r"\b{v}[ \t]*\[")).unwrap().is_match(&rest) {
+        if other.is_match(&rest) || crate::util::rxc(&format!(r"\b{v}[ \t]*\[")).unwrap().is_match(&rest) {
             continue;
         }
-        let number = Regex::new(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
+        let number = crate::util::rxc(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
         let new = number.replace_all(&new, format!("pl_stoi({v})").as_str());
         out = new.replace(&c[0], &format!("const char *{v} = \"\";"));
     }
@@ -969,17 +969,17 @@ fn lower_fgets(src: &str) -> String {
 
 /// `scanf` の `%s` だけで書き込む文字配列を文字列変数にする。ほかの書き込みや添字があれば変えない。
 fn lower_scan_words(src: &str) -> String {
-    let decl = Regex::new(r"\bchar[ \t]+([A-Za-z_]\w*)[ \t]*\[[ \t]*\w+[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;").unwrap();
+    let decl = crate::util::rxc(r"\bchar[ \t]+([A-Za-z_]\w*)[ \t]*\[[ \t]*\w+[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;").unwrap();
     let mut out = src.to_string();
     for c in decl.captures_iter(src) {
         let v = &c[1];
-        let read = Regex::new(&format!(r#"\bscanf[ \t]*\([ \t]*"[^"\n]*%s[^"\n]*"[^;\n]*,[ \t]*{v}[ \t]*[,)]"#)).unwrap();
+        let read = crate::util::rxc(&format!(r#"\bscanf[ \t]*\([ \t]*"[^"\n]*%s[^"\n]*"[^;\n]*,[ \t]*{v}[ \t]*[,)]"#)).unwrap();
         let rest = out.replace(&c[0], "");
-        let other = Regex::new(&format!(r"\b{v}[ \t]*\[|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
+        let other = crate::util::rxc(&format!(r"\b{v}[ \t]*\[|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
         if !read.is_match(&rest) || other.is_match(&rest) {
             continue;
         }
-        let number = Regex::new(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
+        let number = crate::util::rxc(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
         out = number.replace_all(&out, format!("pl_stoi({v})").as_str()).replace(&c[0], &format!("const char *{v} = \"\";"));
     }
     out
@@ -988,13 +988,13 @@ fn lower_scan_words(src: &str) -> String {
 /// `%c` や幅つきの `%31s` を読む `scanf` を、1 バイトずつ読む呼び出しにする。数値の `scanf` とは読み位置の
 /// 扱いが違うので、プログラム中の `scanf` がすべて 1 項目の `%c`・`%s` の形のときだけ変える。
 fn lower_byte_scans(src: &str) -> String {
-    let triggered = Regex::new(r#"\bscanf[ \t]*\([ \t]*" ?%(?:c|\d+s)""#).unwrap();
+    let triggered = crate::util::rxc(r#"\bscanf[ \t]*\([ \t]*" ?%(?:c|\d+s)""#).unwrap();
     if !triggered.is_match(src) {
         return src.to_string();
     }
     let call = r#"scanf[ \t]*\([ \t]*"( ?)%(c|\d*s)"[ \t]*,[ \t]*(&?)[ \t]*([A-Za-z_]\w*)[ \t]*\)"#;
-    let cond = Regex::new(&format!(r"(?m)^([ \t]*)(while|if)[ \t]*\([ \t]*{call}[ \t]*==[ \t]*1[ \t]*\)[ \t]*\{{[ \t\r]*$")).unwrap();
-    let plain = Regex::new(&format!(r"(?m)^([ \t]*){call}[ \t]*;[ \t\r]*$")).unwrap();
+    let cond = crate::util::rxc(&format!(r"(?m)^([ \t]*)(while|if)[ \t]*\([ \t]*{call}[ \t]*==[ \t]*1[ \t]*\)[ \t]*\{{[ \t\r]*$")).unwrap();
+    let plain = crate::util::rxc(&format!(r"(?m)^([ \t]*){call}[ \t]*;[ \t\r]*$")).unwrap();
     let mut words: Vec<String> = vec![];
     let mut bad = false;
     // (読めるかを調べる式, 読む代入)
@@ -1027,17 +1027,17 @@ fn lower_byte_scans(src: &str) -> String {
         format!("{i}if ({more} == 1) {{\n{i}    {get}\n{i}}}")
     });
     let mut out = new.into_owned();
-    if bad || Regex::new(r"\bscanf[ \t]*\(").unwrap().is_match(&out) {
+    if bad || crate::util::rxc(r"\bscanf[ \t]*\(").unwrap().is_match(&out) {
         return src.to_string();
     }
     for v in words {
-        let decl = Regex::new(&format!(r"\bchar[ \t]+{v}[ \t]*\[[ \t]*\w+[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;")).unwrap();
+        let decl = crate::util::rxc(&format!(r"\bchar[ \t]+{v}[ \t]*\[[ \t]*\w+[ \t]*\][ \t]*(?:=[ \t]*\x22\x22[ \t]*)?;")).unwrap();
         let rest = decl.replace_all(&out, "");
-        let other = Regex::new(&format!(r"\b{v}[ \t]*\[|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
+        let other = crate::util::rxc(&format!(r"\b{v}[ \t]*\[|\b(?:fgets|strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set))[ \t]*\([ \t]*{v}\b")).unwrap();
         if other.is_match(&rest) {
             return src.to_string();
         }
-        let number = Regex::new(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
+        let number = crate::util::rxc(&format!(r"\batoi[ \t]*\([ \t]*{v}[ \t]*\)")).unwrap();
         let new = number.replace_all(&out, format!("pl_stoi({v})").as_str());
         out = decl.replace_all(&new, format!("const char *{v} = \"\";").as_str()).into_owned();
     }
@@ -1085,8 +1085,8 @@ pub(crate) fn enum_constants(src: &str) -> Vec<(String, i64)> {
 /// `enum` の型の名前を `int` にし、定数の一覧を返す。`case` と添字の中の定数は値にする。値が整数か「前の定数 ± 整数」でない定義や、
 /// 定数と同じ名前の変数があるプログラムは変えない(TODO のまま)。
 fn lower_enums(src: &str) -> (String, Vec<(String, i64)>) {
-    let def = Regex::new(r"(?m)^[ \t]*(typedef[ \t\r\n]+)?enum(?:[ \t]+(\w+))?\s*\{([^{}]*)\}[ \t]*(\w*)[ \t]*;[ \t\r]*$").unwrap();
-    let comment = Regex::new(r"//[^\n]*|/\*(?s:.*?)\*/").unwrap();
+    let def = crate::util::rxc(r"(?m)^[ \t]*(typedef[ \t\r\n]+)?enum(?:[ \t]+(\w+))?\s*\{([^{}]*)\}[ \t]*(\w*)[ \t]*;[ \t\r]*$").unwrap();
+    let comment = crate::util::rxc(r"//[^\n]*|/\*(?s:.*?)\*/").unwrap();
     let mut consts: Vec<(String, i64)> = vec![];
     let mut types: Vec<String> = vec![];
     let out = def.replace_all(src, |c: &regex::Captures| {
@@ -1123,7 +1123,7 @@ fn lower_enums(src: &str) -> (String, Vec<(String, i64)>) {
         "\n".repeat(c[0].matches('\n').count())
     });
     let mut out = out.into_owned();
-    let shadowed = consts.iter().any(|(n, _)| Regex::new(&format!(r"\b(?:int|long|double|float|char)[ \t*]+{n}\b")).unwrap().is_match(&out));
+    let shadowed = consts.iter().any(|(n, _)| crate::util::rxc(&format!(r"\b(?:int|long|double|float|char)[ \t*]+{n}\b")).unwrap().is_match(&out));
     if shadowed {
         return (src.to_string(), vec![]);
     }
@@ -1143,9 +1143,9 @@ type Struct = (String, Vec<(String, String)>);
 
 /// 数値の項目だけの構造体の定義を取り出して、本文から除く。
 fn take_structs(src: &str) -> (String, Vec<Struct>) {
-    let def = Regex::new(r"(?m)^[ \t]*(?:typedef[ \t]+struct(?:[ \t]+\w+)?|struct[ \t]+(\w+))\s*\{([^{}]*)\}[ \t]*(\w*)[ \t]*;[ \t\r]*$").unwrap();
-    let comment = Regex::new(r"//[^\n]*|/\*(?s:.*?)\*/").unwrap();
-    let field = Regex::new(r"^(int|long long|long|double)\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)$").unwrap();
+    let def = crate::util::rxc(r"(?m)^[ \t]*(?:typedef[ \t]+struct(?:[ \t]+\w+)?|struct[ \t]+(\w+))\s*\{([^{}]*)\}[ \t]*(\w*)[ \t]*;[ \t\r]*$").unwrap();
+    let comment = crate::util::rxc(r"//[^\n]*|/\*(?s:.*?)\*/").unwrap();
+    let field = crate::util::rxc(r"^(int|long long|long|double)\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)$").unwrap();
     let mut found = vec![];
     let out = def.replace_all(src, |c: &regex::Captures| {
         let tag = c.get(1).map(|t| format!(r"struct[ \t]+{}", t.as_str()));
@@ -1178,7 +1178,7 @@ fn lower_structs(src: &str) -> String {
     if structs.is_empty() {
         return src;
     }
-    let strings = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    let strings = crate::util::rxc(r#""(?:[^"\\]|\\.)*""#).unwrap();
     let mut out: Vec<String> = vec![];
     let mut unit: Vec<&str> = vec![];
     let mut depth = 0i32;
@@ -1201,7 +1201,7 @@ fn lower_structs(src: &str) -> String {
 
 /// 文字列の外だけを置き換える。
 fn outside_strings(src: &str, pattern: &str, new: &str) -> String {
-    let re = Regex::new(&format!(r#"("(?:[^"\\\n]|\\.)*")|{pattern}"#)).unwrap();
+    let re = crate::util::rxc(&format!(r#"("(?:[^"\\\n]|\\.)*")|{pattern}"#)).unwrap();
     re.replace_all(src, |c: &regex::Captures| match c.get(1) {
         Some(s) => s.as_str().to_string(),
         None => new.to_string(),
@@ -1213,7 +1213,7 @@ fn structs_in(unit: &str, structs: &[Struct]) -> String {
     // (変数, 型の番号, 宣言の行, 初期値)
     let mut vars: Vec<(String, usize, String, Option<String>)> = vec![];
     for (k, (spelled, _)) in structs.iter().enumerate() {
-        let decl = Regex::new(&format!(r"(?m)^[ \t]+{spelled}[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*\{{([^{{}}]*)\}})?[ \t]*;[ \t\r]*$")).unwrap();
+        let decl = crate::util::rxc(&format!(r"(?m)^[ \t]+{spelled}[ \t]+([A-Za-z_]\w*)[ \t]*(?:=[ \t]*\{{([^{{}}]*)\}})?[ \t]*;[ \t\r]*$")).unwrap();
         for c in decl.captures_iter(unit) {
             vars.push((c[1].to_string(), k, c[0].to_string(), c.get(2).map(|i| i.as_str().to_string())));
         }
@@ -1222,7 +1222,7 @@ fn structs_in(unit: &str, structs: &[Struct]) -> String {
     // 丸ごと代入 `q = p;` は項目ごとの代入にする
     for (a, k, _, _) in &vars {
         for (b, j, _, _) in vars.iter().filter(|v| v.1 == *k && v.0 != *a) {
-            let copy = Regex::new(&format!(r"(?m)^([ \t]*){a}[ \t]*=[ \t]*{b}[ \t]*;[ \t\r]*$")).unwrap();
+            let copy = crate::util::rxc(&format!(r"(?m)^([ \t]*){a}[ \t]*=[ \t]*{b}[ \t]*;[ \t\r]*$")).unwrap();
             out = copy
                 .replace_all(&out, |c: &regex::Captures| structs[*j].1.iter().map(|(_, f)| format!("{}{a}.{f} = {b}.{f};", &c[1])).collect::<Vec<_>>().join("\n"))
                 .into_owned();
@@ -1235,11 +1235,11 @@ fn structs_in(unit: &str, structs: &[Struct]) -> String {
             plain = outside_strings(&plain, &format!(r"\b{v}\.{f}\b"), "0");
         }
     }
-    let bare = Regex::new(r#""(?:[^"\\\n]|\\.)*"|//[^\n]*"#).unwrap().replace_all(&plain, "").into_owned();
+    let bare = crate::util::rxc(r#""(?:[^"\\\n]|\\.)*"|//[^\n]*"#).unwrap().replace_all(&plain, "").into_owned();
     for (v, k, line, init) in &vars {
         let fields = &structs[*k].1;
         let values: Vec<String> = init.as_deref().map(split_args).unwrap_or_default().iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
-        let used = Regex::new(&format!(r"(?:^|[^.\w]){v}\b")).unwrap();
+        let used = crate::util::rxc(&format!(r"(?:^|[^.\w]){v}\b")).unwrap();
         let twice = vars.iter().filter(|x| x.0 == *v).count() > 1;
         if twice || used.is_match(&bare) || values.len() > fields.len() || values.iter().any(|x| x.starts_with('.')) {
             continue;
@@ -1270,7 +1270,7 @@ fn lower_write(line: &str, v: &str, size: &str) -> Option<String> {
     if args.first().map(String::as_str) != Some(v) {
         return None;
     }
-    let simple = Regex::new(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
+    let simple = crate::util::rxc(r#"^("(?:[^"\\]|\\.)*"|pl_arg\([^()]*\)|[A-Za-z_]\w*)$"#).unwrap();
     let fmt_at = |i: usize| args.get(i)?.strip_prefix('"')?.strip_suffix('"');
     let value = match func.trim() {
         "strcpy" if args.len() == 2 && simple.is_match(&args[1]) => args[1].clone(),
@@ -1323,7 +1323,7 @@ fn lower_strcpy(src: &str) -> String {
 
 /// `pl_fmtd("%-5d", x)`・`pl_fmtx("%04x", x)` などを、`c2f` の補助関数の呼び出しにする。
 fn f_integer_formats(line: &str) -> String {
-    let head = Regex::new(r#"\bpl_fmt(?:[dlf]|l?x)\("%([-+ 0]*)(\d*)(?:\.(\d*))?([dxXof])", "#).unwrap();
+    let head = crate::util::rxc(r#"\bpl_fmt(?:[dlf]|l?x)\("%([-+ 0]*)(\d*)(?:\.(\d*))?([dxXof])", "#).unwrap();
     let mut s = line.to_string();
     // 内側から置き換えると外側の位置がずれないので、後ろから見る
     while let Some(c) = head.captures_iter(&s).last() {
@@ -1371,13 +1371,13 @@ fn f_integer_formats(line: &str) -> String {
 
 /// `plain`(`c2f`)なら、書式の指定が `%s`・`%c`・`%d`・`%ld`・`%u`・`%x`・`%X`・`%o`・`%f`(幅・桁・フラグも)で済む書き込みの配列に限る。
 fn lower_buffer_writes(src: &str, plain: bool) -> String {
-    let decl = Regex::new(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
+    let decl = crate::util::rxc(r"\bchar\s+([A-Za-z_]\w*)\s*\[\s*(\w+)\s*\]\s*;").unwrap();
     let mut out = src.to_string();
     for c in decl.captures_iter(src) {
         let (v, size) = (&c[1], &c[2]);
-        let any = Regex::new(&format!(r"\b(?:strn?(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
+        let any = crate::util::rxc(&format!(r"\b(?:strn?(?:cpy|cat)|sn?printf)\s*\(\s*{v}\s*,")).unwrap();
         // Fortran に無い書式の補助関数
-        let unavailable = Regex::new(r"\bpl_fmt\w*\(").unwrap();
+        let unavailable = crate::util::rxc(r"\bpl_fmt\w*\(").unwrap();
         let mut ok = any.is_match(&out);
         let mut lines: Vec<String> = vec![];
         let mut it = out.split('\n').map(|l| l.trim_end_matches('\r'));
@@ -1410,11 +1410,11 @@ fn string_vars(src: &str) -> Vec<String> {
 
 /// `funcs` は文字列を返す関数の名前(`名前()` の形)。初期値の呼び出しはこれと `pl_arg` だけを認める。
 fn string_vars_with(src: &str, funcs: &[String]) -> Vec<String> {
-    let decl = Regex::new(STRING_DECL).unwrap();
+    let decl = crate::util::rxc(STRING_DECL).unwrap();
     // 宣言の `名前[]` を添字の利用と数えない
     let body = decl.replace_all(src, "$2;");
     // 文字列定数の中の `a==b` などは使い方ではないので、中身を除いて調べる
-    let body = Regex::new(r#""(?:[^"\\\n]|\\.)*""#).unwrap().replace_all(&body, "\"\"");
+    let body = crate::util::rxc(r#""(?:[^"\\\n]|\\.)*""#).unwrap().replace_all(&body, "\"\"");
     decl.captures_iter(src)
         .filter(|c| c[2].starts_with('"') || c[2].starts_with("pl_arg(") || is_string_call(&c[2], funcs))
         .map(|c| c[1].to_string())
@@ -1423,14 +1423,14 @@ fn string_vars_with(src: &str, funcs: &[String]) -> Vec<String> {
             let other = format!(r"\b{v}\s*(\[|\+|-|[=!]=\s*[A-Za-z_])|(\+\+|--|\+|[A-Za-z_\)]\s*[=!]=)\s*{v}\b|(?m:^|[(,=;{{])\s*\*\s*{v}\b");
             // 中身を書き換える標準関数に渡す配列は扱わない
             let write = format!(r"\b(?:strn?cpy|strn?cat|sn?printf|mem(?:cpy|move|set)|f?gets)\s*\(\s*{v}\b");
-            !Regex::new(&other).unwrap().is_match(&body) && !Regex::new(&write).unwrap().is_match(&body)
+            !crate::util::rxc(&other).unwrap().is_match(&body) && !crate::util::rxc(&write).unwrap().is_match(&body)
         })
         .collect()
 }
 
 /// `char *` を返す関数の名前を `名前()` の形で返す。
 fn string_funcs(src: &str) -> Vec<String> {
-    let sig = Regex::new(r"(?m)^(?:const\s+)?char\s*\*\s*(\w+)\s*\([^)]*\)\s*\{").unwrap();
+    let sig = crate::util::rxc(r"(?m)^(?:const\s+)?char\s*\*\s*(\w+)\s*\([^)]*\)\s*\{").unwrap();
     sig.captures_iter(src).map(|c| format!("{}()", &c[1])).collect()
 }
 
@@ -1450,8 +1450,8 @@ fn is_string_call(e: &str, funcs: &[String]) -> bool {
 
 /// 関数の定義行にある `char *` の引数名(使い方の確認は `string_vars` が行う)。
 fn string_params(src: &str) -> Vec<String> {
-    let sig = Regex::new(r"^\s*(?:static\s+)?(?:(?:void|int|long long|double|bool)\s+|(?:const\s+)?char\s*\*\s*)\w+\s*\(([^)]*)\)").unwrap();
-    let param = Regex::new(r"^\s*(?:const\s+)?char\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*$").unwrap();
+    let sig = crate::util::rxc(r"^\s*(?:static\s+)?(?:(?:void|int|long long|double|bool)\s+|(?:const\s+)?char\s*\*\s*)\w+\s*\(([^)]*)\)").unwrap();
+    let param = crate::util::rxc(r"^\s*(?:const\s+)?char\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*$").unwrap();
     src.lines()
         .filter_map(|l| sig.captures(l))
         .flat_map(|c| c[1].split(',').filter_map(|p| param.captures(p).map(|m| m[1].to_string())).collect::<Vec<_>>())
@@ -1461,19 +1461,19 @@ fn string_params(src: &str) -> Vec<String> {
 /// `main(int argc, char *argv[])` の `argc`・`atoi(argv[i])`・`atof(argv[i])` を、
 /// 出力先が補助関数を用意する呼び出しに置き換える。`argv[i]` そのものは `pl_arg(i)`(文字列)になる。
 pub(crate) fn lower_args(src: &str) -> String {
-    let head = Regex::new(r"\bmain\s*\(\s*int\s+argc\s*,\s*(?:const\s+)?char\s*(?:\*\s*argv\s*\[\s*\]|\*\s*\*\s*argv)\s*\)").unwrap();
+    let head = crate::util::rxc(r"\bmain\s*\(\s*int\s+argc\s*,\s*(?:const\s+)?char\s*(?:\*\s*argv\s*\[\s*\]|\*\s*\*\s*argv)\s*\)").unwrap();
     if !head.is_match(src) {
         return src.to_string();
     }
     let src = head.replace(src, "main(void)");
-    let num = Regex::new(r"\b(atoi|atof)\s*\(\s*argv\s*\[([^\[\]]*)\]\s*\)").unwrap();
+    let num = crate::util::rxc(r"\b(atoi|atof)\s*\(\s*argv\s*\[([^\[\]]*)\]\s*\)").unwrap();
     let src = num.replace_all(&src, "pl_${1}(${2})");
     // 残った `argv[i]` は文字列の引数。`argv[i][j]` は文字の扱いになるので変えない
-    let whole = Regex::new(r"\bargv\s*\[([^\[\]]*)\](\s*\[)?").unwrap();
+    let whole = crate::util::rxc(r"\bargv\s*\[([^\[\]]*)\](\s*\[)?").unwrap();
     let src = whole.replace_all(&src, |c: &regex::Captures| if c.get(2).is_some() { c[0].to_string() } else { format!("pl_arg({})", &c[1]) });
     let src = lower_strcmp(&src);
     // 文字列の中の "argc" は書き換えない
-    let word = Regex::new(r#""(?:[^"\\]|\\.)*"|\bargc\b"#).unwrap();
+    let word = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|\bargc\b"#).unwrap();
     word.replace_all(&src, |c: &regex::Captures| if &c[0] == "argc" { "pl_argc()".to_string() } else { c[0].to_string() }).into_owned()
 }
 
@@ -1491,7 +1491,7 @@ pub(crate) fn c_program(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Uni
 
 /// 式の中の `++` / `--` は変換していない。出力にそのまま残る(ビルドできない)か TODO になるので、必ず知らせる。
 fn report_inner_increments(sts: &[St], name: &str, rep: &mut Vec<String>) {
-    let op = Regex::new(r#""(?:[^"\\]|\\.)*"|(\+\+|--)"#).unwrap();
+    let op = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|(\+\+|--)"#).unwrap();
     for s in sts {
         let exprs: Vec<&String> = match s {
             St::Assign { rhs, .. } => vec![rhs],
@@ -1509,7 +1509,7 @@ fn report_inner_increments(sts: &[St], name: &str, rep: &mut Vec<String>) {
 /// レポートの行番号を元のソースの行に合わせる。変換前の書き換え(波括弧の補い、`for` の展開、関数ごとの分割)で
 /// 番号がずれるので、引用した行を元のソースから探し直す。見つからないときは番号を外す(誤った番号は出さない)。
 fn original_lines(src: &str, rep: &mut [String]) {
-    let numbered = Regex::new(r"^([^`]*?):(\d+): ([^`]*`(.*)`.*)$").unwrap();
+    let numbered = crate::util::rxc(r"^([^`]*?):(\d+): ([^`]*`(.*)`.*)$").unwrap();
     let lines: Vec<String> = src.lines().map(bare_code).collect();
     let mut used: HashMap<String, usize> = HashMap::new();
     for r in rep {
@@ -1596,7 +1596,7 @@ fn rust_program_units(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<Unit>
 
 /// `a[3]` / `a[]` と `{..}` の初期値を読む。長さが定数でない・多次元などは `None`。
 fn array_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
-    let c = Regex::new(r"^([A-Za-z_]\w*)\s*\[\s*(\d*)\s*\]$").unwrap().captures(decl)?;
+    let c = crate::util::rxc(r"^([A-Za-z_]\w*)\s*\[\s*(\d*)\s*\]$").unwrap().captures(decl)?;
     let init = match init {
         Some(v) => split_args(v.trim().strip_prefix('{')?.strip_suffix('}')?),
         None => vec![],
@@ -1610,7 +1610,7 @@ fn array_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
 
 /// `g[3][4]` と `{{..}, {..}}` の初期値を読む。波括弧を省いた書き方は `None`。
 fn grid_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
-    let c = Regex::new(r"^([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\]\s*\[\s*(\d+)\s*\]$").unwrap().captures(decl)?;
+    let c = crate::util::rxc(r"^([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\]\s*\[\s*(\d+)\s*\]$").unwrap().captures(decl)?;
     let dims: (usize, usize) = (c[2].parse().ok()?, c[3].parse().ok()?);
     let braced = |v: &str| v.trim().strip_prefix('{')?.strip_suffix('}').map(split_args);
     let mut rows = vec![];
@@ -1632,7 +1632,7 @@ fn grid_decl(decl: &str, ty: Ty, init: Option<&str>) -> Option<St> {
 
 /// 繰り返しの条件が「全部読めた」の `scanf`。
 fn while_scanf(line: &str) -> Option<St> {
-    let re = Regex::new(r"^while\s*\(\s*(scanf\s*\(.*\))\s*==\s*(\d+)\s*\)\s*\{$").unwrap();
+    let re = crate::util::rxc(r"^while\s*\(\s*(scanf\s*\(.*\))\s*==\s*(\d+)\s*\)\s*\{$").unwrap();
     let c = re.captures(line)?;
     let St::Read { vars } = scanf_stmt(&format!("{};", &c[1]))? else { return None };
     (c[2].parse() == Ok(vars.len())).then_some(St::WhileRead { vars })
@@ -1640,7 +1640,7 @@ fn while_scanf(line: &str) -> Option<St> {
 
 /// 数値と単語(`%s`)を読む `scanf`。数値は `&名前`、単語は配列の名前の形に限る。幅の指定は扱わない。
 fn scanf_stmt(line: &str) -> Option<St> {
-    let c = Regex::new(r#"^scanf\s*\(\s*"([^"\\]*)"\s*,(.*)\)\s*;$"#).unwrap().captures(line)?;
+    let c = crate::util::rxc(r#"^scanf\s*\(\s*"([^"\\]*)"\s*,(.*)\)\s*;$"#).unwrap().captures(line)?;
     let types: Vec<Ty> = c[1]
         .split('%')
         .map(str::trim)
@@ -1655,8 +1655,8 @@ fn scanf_stmt(line: &str) -> Option<St> {
             _ => None,
         })
         .collect::<Option<_>>()?;
-    let name = Regex::new(r"^&\s*([A-Za-z_]\w*)$").unwrap();
-    let word = Regex::new(r"^([A-Za-z_]\w*)$").unwrap();
+    let name = crate::util::rxc(r"^&\s*([A-Za-z_]\w*)$").unwrap();
+    let word = crate::util::rxc(r"^([A-Za-z_]\w*)$").unwrap();
     let args = split_args(&c[2]);
     if args.len() != types.len() {
         return None;
@@ -1674,13 +1674,13 @@ fn scanf_stmt(line: &str) -> Option<St> {
 /// 数値の `#define 名前 値` を、使う場所へ書き込む(行数は変えない)。
 /// 引数つきマクロ、数値の式でない値、同じ名前の再定義や `#undef` は書き換えずに知らせる。
 pub(crate) fn expand_defines(src: &str, name: &str, rep: &mut Vec<String>) -> String {
-    let define = Regex::new(r"^\s*#\s*define\s+([A-Za-z_]\w*)(\(?)(.*)$").unwrap();
-    let undef = Regex::new(r"^\s*#\s*undef\s+([A-Za-z_]\w*)").unwrap();
-    let number = Regex::new(r"^(\d+(\.\d+)?|\.\d+)$").unwrap();
-    let simple = Regex::new(r"^[-+*/%()<>|&^~ \t.0-9A-Za-z_]+$").unwrap();
+    let define = crate::util::rxc(r"^\s*#\s*define\s+([A-Za-z_]\w*)(\(?)(.*)$").unwrap();
+    let undef = crate::util::rxc(r"^\s*#\s*undef\s+([A-Za-z_]\w*)").unwrap();
+    let number = crate::util::rxc(r"^(\d+(\.\d+)?|\.\d+)$").unwrap();
+    let simple = crate::util::rxc(r"^[-+*/%()<>|&^~ \t.0-9A-Za-z_]+$").unwrap();
     // 文字列・文字は読み飛ばし、名前だけを置き換える
-    let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d[\w.]*|\b[A-Za-z_]\w*"#).unwrap();
-    let word = Regex::new(r"\b[A-Za-z_]\w*").unwrap();
+    let token = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d[\w.]*|\b[A-Za-z_]\w*"#).unwrap();
+    let word = crate::util::rxc(r"\b[A-Za-z_]\w*").unwrap();
     let src = &strip_conditionals(&strip_block_comments(src), name, rep);
     let mut values: HashMap<String, String> = HashMap::new();
     let mut banned: Vec<String> = undef_names(src, &define, &undef);
@@ -1715,9 +1715,9 @@ pub(crate) fn expand_defines(src: &str, name: &str, rep: &mut Vec<String>) -> St
 /// 式を評価する `#if` や `#elif` は解釈せず、すべての行を残して知らせる。
 /// `_` で始まる名前(コンパイラが定義するもの)は未定義とみなして知らせる。
 fn strip_conditionals(src: &str, name: &str, rep: &mut Vec<String>) -> String {
-    let directive = Regex::new(r"^\s*#\s*(ifdef|ifndef|if|elif|else|endif|define|undef)\b\s*(.*)$").unwrap();
-    let defined_re = Regex::new(r"^(!?)\s*defined\s*\(?\s*([A-Za-z_]\w*)\s*\)?$").unwrap();
-    let ident = Regex::new(r"^[A-Za-z_]\w*").unwrap();
+    let directive = crate::util::rxc(r"^\s*#\s*(ifdef|ifndef|if|elif|else|endif|define|undef)\b\s*(.*)$").unwrap();
+    let defined_re = crate::util::rxc(r"^(!?)\s*defined\s*\(?\s*([A-Za-z_]\w*)\s*\)?$").unwrap();
+    let ident = crate::util::rxc(r"^[A-Za-z_]\w*").unwrap();
     let mut defined: Vec<String> = vec![];
     // (この枝が有効か, 条件を解釈できたか)
     let mut stack: Vec<(bool, bool)> = vec![];
@@ -1810,7 +1810,7 @@ fn parse_c_fortran(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bo
 
 /// コメントと文字列を除いた行。
 fn bare_code(l: &str) -> String {
-    let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+    let quoted = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
     quoted.replace_all(l, "\"\"").split("//").next().unwrap_or("").trim().to_string()
 }
 
@@ -1839,8 +1839,8 @@ fn is_open_header(code: &str) -> bool {
 
 /// `i` 行目から始まる 1 つの文を、本体を必ず波括弧で囲んだ形にして `out` へ足す。次の行の番号を返す。
 fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
-    let one_line = Regex::new(r"^(?:\}\s*)?(?:else\s+)?if\s*\(.*\)\s*[^{}()\s].*;$").unwrap();
-    let plain_else = Regex::new(r"^(\}\s*)?else\s+([^{\s].*;)$").unwrap();
+    let one_line = crate::util::rxc(r"^(?:\}\s*)?(?:else\s+)?if\s*\(.*\)\s*[^{}()\s].*;$").unwrap();
+    let plain_else = crate::util::rxc(r"^(\}\s*)?else\s+([^{\s].*;)$").unwrap();
     let mut line = lines[i].trim().to_string();
     let mut code = bare_code(&line);
     let mut next = i + 1;
@@ -1938,10 +1938,10 @@ fn brace_statement(lines: &[String], i: usize, out: &mut Vec<String>) -> usize {
 /// `} else if (..) {` は中の `if` に開いてから扱う。`return x++;` は自動変数なら増減を捨てる。
 /// `for` などはそのまま残し、レポートに出る。
 fn lower_increments(src: &str) -> String {
-    let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
-    let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?:(\+\+|--)\s*([A-Za-z_]\w*))|(?:\b([A-Za-z_]\w*)(\+\+|--))"#).unwrap();
-    let alone = Regex::new(r"^(?:(?:\+\+|--)\s*[\w\[\]]+|[\w\[\]]+\s*(?:\+\+|--))\s*;$").unwrap();
-    let other = Regex::new(r"^(?:for|while|do|else|case|default|switch|goto)\b|^\}").unwrap();
+    let quoted = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+    let token = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?:(\+\+|--)\s*([A-Za-z_]\w*))|(?:\b([A-Za-z_]\w*)(\+\+|--))"#).unwrap();
+    let alone = crate::util::rxc(r"^(?:(?:\+\+|--)\s*[\w\[\]]+|[\w\[\]]+\s*(?:\+\+|--))\s*;$").unwrap();
+    let other = crate::util::rxc(r"^(?:for|while|do|else|case|default|switch|goto)\b|^\}").unwrap();
     let mut out = String::new();
     // 後置の条件の結果を、増減の前に取っておく変数の番号
     let mut temps = 0;
@@ -1973,13 +1973,13 @@ fn lower_increments(src: &str) -> String {
             if after.starts_with(['[', '.', '(']) || after.starts_with("->") || before.ends_with(['.', '*', '&']) || before.ends_with("->") {
                 return None;
             }
-            let uses = Regex::new(&format!(r"\b{var}\b")).unwrap().find_iter(&code).count();
+            let uses = crate::util::rxc(&format!(r"\b{var}\b")).unwrap().find_iter(&code).count();
             if uses != 1 {
                 return None;
             }
             if !prefix && code.starts_with("return") {
                 // この関数の自動変数なら、戻った後に値は残らないので、後置の増減は捨ててよい
-                let local = Regex::new(&format!(r"(?m)^\s*(?:int|long|double|float|char)\b[^;(]*\b{var}\b")).unwrap();
+                let local = crate::util::rxc(&format!(r"(?m)^\s*(?:int|long|double|float|char)\b[^;(]*\b{var}\b")).unwrap();
                 return local.is_match(src).then(|| format!("{}{var}{}", &t[..all.start()], &t[all.end()..]));
             }
             let body = format!("{}{var}{}", &t[..all.start()], &t[all.end()..]);
@@ -2016,8 +2016,8 @@ fn lower_increments(src: &str) -> String {
 
 /// 条件に `++` / `--` のある `} else if (..) {` は、`} else {` と中の `if` に開く(増減の文を置けるように)。
 fn open_else_if(src: &str) -> String {
-    let head = Regex::new(r"^\}\s*else\s+(if\s*\(.*\)\s*\{)$").unwrap();
-    let op = Regex::new(r"\+\+|--").unwrap();
+    let head = crate::util::rxc(r"^\}\s*else\s+(if\s*\(.*\)\s*\{)$").unwrap();
+    let op = crate::util::rxc(r"\+\+|--").unwrap();
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
     let mut i = 0;
     while i < lines.len() {
@@ -2084,7 +2084,7 @@ fn join_conditions(src: &str) -> Vec<String> {
 
 /// 文字列と `//` コメントの外にある `/* */` を除く。行の数は変えない。
 fn strip_block_comments(src: &str) -> String {
-    let token = Regex::new(r#""(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|//[^\n]*|(?s:/\*.*?\*/)"#).unwrap();
+    let token = crate::util::rxc(r#""(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|//[^\n]*|(?s:/\*.*?\*/)"#).unwrap();
     token
         .replace_all(src, |c: &regex::Captures| match c[0].starts_with("/*") {
             true => format!(" {}", "\n".repeat(c[0].matches('\n').count())),
@@ -2097,7 +2097,7 @@ fn strip_block_comments(src: &str) -> String {
 
 /// 文字列の外にある行末の `//` コメントを除く。
 fn strip_comment(l: &str) -> String {
-    let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|//.*"#).unwrap();
+    let token = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|//.*"#).unwrap();
     token.replace_all(l, |c: &regex::Captures| if c[0].starts_with("//") { String::new() } else { c[0].to_string() }).trim_end().to_string()
 }
 
@@ -2119,14 +2119,14 @@ fn add_braces(src: &str) -> String {
 /// `初期化; while (条件) { 本体; 更新; }` に開く。`continue` の前にも更新を置く。
 /// 本体に内側の繰り返しと `continue` の両方があるなど、安全に開けない形はそのまま残す(TODO になる)。
 fn lower_general_for(src: &str) -> String {
-    let head = Regex::new(r"^for\s*\(([^;]*);([^;]*);([^;]*)\)\s*\{$").unwrap();
-    let init_var = Regex::new(r"^\s*(?:(?:int|long)\s+)?(\w+)\s*=[^=,]+$").unwrap();
-    let range = Regex::new(r"^\s*(\w+)\s*(?:<=|<|>=|>)([^<>=!&|?]+|[^<>=!&|?]*(?:<<|>>)[^<>=!&|?]*)$").unwrap();
-    let step_var = Regex::new(r"^\s*(?:\+\+|--)?\s*(\w+)\s*(?:\+\+|--|\+=.+|-=.+)?\s*$").unwrap();
-    let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
-    let loop_word = Regex::new(r"\b(?:for|while|do)\b").unwrap();
-    let cont = Regex::new(r"\bcontinue\b").unwrap();
-    let one_line_cont = Regex::new(r"^(if\s*\(.*\))\s*continue\s*;$").unwrap();
+    let head = crate::util::rxc(r"^for\s*\(([^;]*);([^;]*);([^;]*)\)\s*\{$").unwrap();
+    let init_var = crate::util::rxc(r"^\s*(?:(?:int|long)\s+)?(\w+)\s*=[^=,]+$").unwrap();
+    let range = crate::util::rxc(r"^\s*(\w+)\s*(?:<=|<|>=|>)([^<>=!&|?]+|[^<>=!&|?]*(?:<<|>>)[^<>=!&|?]*)$").unwrap();
+    let step_var = crate::util::rxc(r"^\s*(?:\+\+|--)?\s*(\w+)\s*(?:\+\+|--|\+=.+|-=.+)?\s*$").unwrap();
+    let quoted = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+    let loop_word = crate::util::rxc(r"\b(?:for|while|do)\b").unwrap();
+    let cont = crate::util::rxc(r"\bcontinue\b").unwrap();
+    let one_line_cont = crate::util::rxc(r"^(if\s*\(.*\))\s*continue\s*;$").unwrap();
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
     let mut i = 0;
     while i < lines.len() {
@@ -2222,28 +2222,28 @@ fn lower_general_for(src: &str) -> String {
 /// `outer` は、この本体の外(関数の引数)で宣言された文字列の名前。
 fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool, outer: &[String], fortran: bool) -> Vec<St> {
     let src = &lower_general_for(&lower_increments(&add_braces(src)));
-    let mainre = Regex::new(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
-    let decl = Regex::new(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
-    let forre = Regex::new(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*(?:\([^()]*\)|[^()]+)|-=\s*(?:\([^()]*\)|[^()]+))\s*\)\s*\{$").unwrap();
-    let whilere = Regex::new(r"^while\s*\((.*)\)\s*\{$").unwrap();
-    let ifre = Regex::new(r"^(\}\s*else\s+)?if\s*\((.*)\)\s*\{$").unwrap();
-    let elsere = Regex::new(r"^\}\s*else\s*\{$").unwrap();
-    let printf = Regex::new(r#"^printf\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?\)\s*;$"#).unwrap();
-    let puts = Regex::new(r#"^puts\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*;$"#).unwrap();
-    let assign = Regex::new(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\]){0,2})\s*(\+|-|\*|/|%|\||&|\^|<<|>>)?=\s*([^=].*);$").unwrap();
-    let incdec = Regex::new(r"^(?:(\w+(?:\[[^\[\]=]*\]){0,2})\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\]){0,2}))\s*;$").unwrap();
-    let spec = Regex::new(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
+    let mainre = crate::util::rxc(r"^int\s+main\s*\(\s*(void)?\s*\)\s*\{$").unwrap();
+    let decl = crate::util::rxc(r"^(int|long long|long|double|float|bool|_Bool)\s+([^;(=]+(?:=[^;]*)?);$").unwrap();
+    let forre = crate::util::rxc(r"^for\s*\(\s*(?:int\s+|long\s+)?(\w+)\s*=\s*([^;]+);\s*(\w+)\s*(<=|<|>=|>)\s*([^;]+);\s*(\w+)\s*(\+\+|--|\+=\s*(?:\([^()]*\)|[^()]+)|-=\s*(?:\([^()]*\)|[^()]+))\s*\)\s*\{$").unwrap();
+    let whilere = crate::util::rxc(r"^while\s*\((.*)\)\s*\{$").unwrap();
+    let ifre = crate::util::rxc(r"^(\}\s*else\s+)?if\s*\((.*)\)\s*\{$").unwrap();
+    let elsere = crate::util::rxc(r"^\}\s*else\s*\{$").unwrap();
+    let printf = crate::util::rxc(r#"^printf\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?\)\s*;$"#).unwrap();
+    let puts = crate::util::rxc(r#"^puts\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*;$"#).unwrap();
+    let assign = crate::util::rxc(r"^([A-Za-z_]\w*(?:\[[^\[\]]*\]){0,2})\s*(\+|-|\*|/|%|\||&|\^|<<|>>)?=\s*([^=].*);$").unwrap();
+    let incdec = crate::util::rxc(r"^(?:(\w+(?:\[[^\[\]=]*\]){0,2})\s*(\+\+|--)|(\+\+|--)\s*(\w+(?:\[[^\[\]=]*\]){0,2}))\s*;$").unwrap();
+    let spec = crate::util::rxc(r"%(-?\d+)?(?:\.(\d+))?(lld|ld|l?f|d|i|g|s|c|%)").unwrap();
     // 文字列変数は、Python・Go へ出すとき(`keep_return`)だけ扱う
     let funcs: Vec<String> = outer.iter().filter(|s| s.ends_with("()")).cloned().collect();
     let mut strings = if keep_return || fortran { string_vars_with(src, &funcs) } else { vec![] };
     strings.extend_from_slice(outer);
-    let string_decl = Regex::new(&format!("^{STRING_DECL}$")).unwrap();
+    let string_decl = crate::util::rxc(&format!("^{STRING_DECL}$")).unwrap();
     let mut out = vec![];
     let mut in_main = false;
     let mut depth = 0usize;
     // `do {` の位置(`out` の添字)
     let mut dos: Vec<usize> = vec![];
-    let dowhile = Regex::new(r"^\}\s*while\s*\((.*)\)\s*;$").unwrap();
+    let dowhile = crate::util::rxc(r"^\}\s*while\s*\((.*)\)\s*;$").unwrap();
     for (i, line) in lower_switches(src, rep, name) {
         let l = line.trim();
         if l.is_empty() || l.starts_with('#') || l.starts_with("/*") || l.starts_with('*') {
@@ -2265,7 +2265,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
                 continue;
             }
         }
-        if Regex::new(r"^do\s*\{$").unwrap().is_match(l) {
+        if crate::util::rxc(r"^do\s*\{$").unwrap().is_match(l) {
             dos.push(out.len());
             out.push(St::While("1 == 1".into()));
             depth += 1;
@@ -2307,7 +2307,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
                 Some(n) if !n.is_empty() && n.chars().all(|ch| ch.is_ascii_digit()) => n,
                 _ => step,
             };
-            let outer = !Regex::new(r"^for\s*\(\s*(?:int|long)\s").unwrap().is_match(&l);
+            let outer = !crate::util::rxc(r"^for\s*\(\s*(?:int|long)\s").unwrap().is_match(&l);
             out.push(St::For { var: v.into(), from: a.into(), to: b.into(), incl: cmp.ends_with('='), down, step, outer });
             depth += 1;
         } else if let Some(c) = ifre.captures(&l) {
@@ -2357,7 +2357,7 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
             let fmt = &c[1];
             let args = c.get(2).map(|m| split_args(m.as_str())).unwrap_or_default();
             // `c2f`: `%x`・`%c` などを含む書式は、連結の式にして Fortran の補助関数で組み立てられる場合に使う
-            let joined = if fortran && Regex::new(r"%[-+ 0]*\d*(?:ll|l)?[xXocu]|%[-+ 0]+\d*(?:\.\d*)?l?f").unwrap().is_match(fmt) {
+            let joined = if fortran && crate::util::rxc(r"%[-+ 0]*\d*(?:ll|l)?[xXocu]|%[-+ 0]+\d*(?:\.\d*)?l?f").unwrap().is_match(fmt) {
                 format_expr(fmt, &args).map(|e| f_integer_formats(&e)).filter(|e| !e.contains("pl_fmt"))
             } else {
                 None
@@ -2426,10 +2426,10 @@ fn parse_c_body(src: &str, name: &str, rep: &mut Vec<String>, keep_return: bool,
             out.push(St::Assign { lhs: v.into(), op: op[..1].into(), rhs: "1".into() });
         } else if let Some(c) = assign.captures(&l) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: c[3].trim().into() });
-        } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| {
+        } else if let Some(c) = crate::util::rxc(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| {
             // 文字列定数の引数は Python・Go へ出すときだけ受け付ける。定数の中の記号は判定しない
-            let bare = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap().replace_all(&c[2], if keep_return || fortran { "0" } else { "\"" });
-            !Regex::new(r#""|&|->|[A-Za-z_\]]\."#).unwrap().is_match(&bare)
+            let bare = crate::util::rxc(r#""(?:[^"\\]|\\.)*""#).unwrap().replace_all(&c[2], if keep_return || fortran { "0" } else { "\"" });
+            !crate::util::rxc(r#""|&|->|[A-Za-z_\]]\."#).unwrap().is_match(&bare)
         } && !["if", "while", "for", "return", "switch", "printf", "puts", "sizeof"].contains(&&c[1])) {
             // 値を使わない関数呼び出し文(`show(a);`)
             let args: Vec<String> = split_args(&c[2]).iter().map(|a| a.trim().to_string()).collect();
@@ -2449,8 +2449,8 @@ fn lower_switches(src: &str, rep: &mut Vec<String>, name: &str) -> Vec<(usize, S
 }
 
 fn expand_switches(lines: &[(usize, String)], rep: &mut Vec<String>, name: &str) -> Vec<(usize, String)> {
-    let head = Regex::new(r"^switch\s*\((.*)\)\s*\{$").unwrap();
-    let quoted = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
+    let head = crate::util::rxc(r"^switch\s*\((.*)\)\s*\{$").unwrap();
+    let quoted = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap();
     let braces = |l: &str| {
         let l = quoted.replace_all(l, "");
         l.matches('{').count() as i32 - l.matches('}').count() as i32
@@ -2492,12 +2492,12 @@ fn expand_switches(lines: &[(usize, String)], rep: &mut Vec<String>, name: &str)
 
 fn switch_to_if(expr: &str, body: &[(usize, String)], braces: &dyn Fn(&str) -> i32) -> Option<Vec<String>> {
     // 条件を何度も評価するので、副作用のない式だけ
-    if !Regex::new(r"^[A-Za-z_]\w*(\s*(%|\+|-|\*|/)\s*(\d+|[A-Za-z_]\w*))?$").unwrap().is_match(expr) {
+    if !crate::util::rxc(r"^[A-Za-z_]\w*(\s*(%|\+|-|\*|/)\s*(\d+|[A-Za-z_]\w*))?$").unwrap().is_match(expr) {
         return None;
     }
-    let label = Regex::new(r"^(?:case\s+(-?\d+)|default)\s*:\s*").unwrap();
-    let brk = Regex::new(r"(^|;|\})\s*break\s*;$").unwrap();
-    let loop_head = Regex::new(r"^(for|while|do)\b").unwrap();
+    let label = crate::util::rxc(r"^(?:case\s+(-?\d+)|default)\s*:\s*").unwrap();
+    let brk = crate::util::rxc(r"(^|;|\})\s*break\s*;$").unwrap();
+    let loop_head = crate::util::rxc(r"^(for|while|do)\b").unwrap();
     struct Arm {
         values: Vec<String>,
         default: bool,
@@ -2558,7 +2558,7 @@ fn switch_to_if(expr: &str, body: &[(usize, String)], braces: &dyn Fn(&str) -> i
             }
         }
         let in_loop = blocks.contains(&true) || loop_head.is_match(l);
-        if !in_loop && Regex::new(r"\bbreak\b").unwrap().is_match(l) {
+        if !in_loop && crate::util::rxc(r"\bbreak\b").unwrap().is_match(l) {
             return None; // if の中の break は switch を抜ける意味になる
         }
         let n = braces(l);
@@ -2663,7 +2663,7 @@ fn split_ternary(e: &str) -> Option<(String, String, String)> {
 
 /// 文字列・文字の外に `?` があるか。
 fn has_ternary(e: &str) -> bool {
-    Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap().replace_all(e, "").contains('?')
+    crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'"#).unwrap().replace_all(e, "").contains('?')
 }
 
 /// 値全体が三項演算子の代入・return を `if / else` にする。分けられなければ `None`。
@@ -2724,7 +2724,7 @@ fn lower_ternaries(sts: Vec<St>, rep: &mut Vec<String>, name: &str) -> Vec<St> {
 // ---------------- Rust → 中間表現 ----------------
 
 fn rust_expr(e: &str) -> String {
-    let cast = Regex::new(r"(\([^()]*\)|[A-Za-z_]\w*|\d+(?:\.\d+)?)\s+as\s+(f64|f32|i32|i64|usize|u32|u64)").unwrap();
+    let cast = crate::util::rxc(r"(\([^()]*\)|[A-Za-z_]\w*|\d+(?:\.\d+)?)\s+as\s+(f64|f32|i32|i64|usize|u32|u64)").unwrap();
     let mut s = e.trim().to_string();
     loop {
         let n = cast
@@ -2743,14 +2743,14 @@ fn rust_expr(e: &str) -> String {
         s = n;
     }
     // 数値の型接尾辞(1i32, 2.0f64, 3_000)
-    let suf = Regex::new(r"\b(\d[\d_]*(?:\.\d+)?)(?:_?(i32|i64|u32|u64|usize|f64|f32))\b").unwrap();
+    let suf = crate::util::rxc(r"\b(\d[\d_]*(?:\.\d+)?)(?:_?(i32|i64|u32|u64|usize|f64|f32))\b").unwrap();
     let s = suf.replace_all(&s, "$1").to_string();
-    Regex::new(r"(\d)_(\d)").unwrap().replace_all(&s, "$1$2").to_string()
+    crate::util::rxc(r"(\d)_(\d)").unwrap().replace_all(&s, "$1$2").to_string()
 }
 
 /// Rust は `& ^ |` が比較より強く、C などは弱い。比較の隣にあるビット演算を括弧で囲み、意味を保つ。
 fn rust_precedence(line: &str) -> String {
-    let head = Regex::new(r"^(\s*(?:(?:else\s+)?if\b|while\b|return\b|else\b)?\s*)(.*?)(\s*)$").unwrap();
+    let head = crate::util::rxc(r"^(\s*(?:(?:else\s+)?if\b|while\b|return\b|else\b)?\s*)(.*?)(\s*)$").unwrap();
     fn walk(c: &[char], i: &mut usize, head: &Regex) -> String {
         let (mut out, mut seg) = (String::new(), String::new());
         let (mut bit, mut after_cmp) = (false, false);
@@ -2824,7 +2824,7 @@ fn rust_precedence(line: &str) -> String {
 /// Rust の `!` は、整数に使うとビット反転。型が整数だと分かる所は `~` に書き換える。
 /// 型が分からない所はそのままにして、`unknown` に返す。
 fn rust_bit_not(line: &str, vars: &HashMap<String, Ty>, unknown: &mut Vec<String>) -> String {
-    let operand = Regex::new(r"^\s*(?:(\d\w*)|([A-Za-z_]\w*))?\s*").unwrap();
+    let operand = crate::util::rxc(r"^\s*(?:(\d\w*)|([A-Za-z_]\w*))?\s*").unwrap();
     let c: Vec<char> = line.chars().collect();
     let mut out: Vec<char> = c.clone();
     let mut quoted = false;
@@ -2889,13 +2889,13 @@ fn infer(e: &str, vars: &HashMap<String, Ty>) -> Ty {
     // シフトは比較ではない
     let e = &e.trim().replace("<<", "+").replace(">>", "+");
     let e = e.as_str();
-    if e == "true" || e == "false" || Regex::new(r"==|!=|<|>|&&|\|\|").unwrap().is_match(e) && !e.contains("?") {
+    if e == "true" || e == "false" || crate::util::rxc(r"==|!=|<|>|&&|\|\|").unwrap().is_match(e) && !e.contains("?") {
         return Ty::Bool;
     }
-    if e.contains("(double)") || Regex::new(r"\d\.\d|\d\.\s|\d\.$").unwrap().is_match(e) {
+    if e.contains("(double)") || crate::util::rxc(r"\d\.\d|\d\.\s|\d\.$").unwrap().is_match(e) {
         return Ty::Double;
     }
-    let ids: Vec<&str> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str()).collect();
+    let ids: Vec<&str> = crate::util::rxc(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str()).collect();
     let tys: Vec<Ty> = ids.iter().filter_map(|i| vars.get(*i).copied()).collect();
     if tys.contains(&Ty::Double) {
         Ty::Double
@@ -2914,8 +2914,8 @@ pub fn parse_rust(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<St> {
 
 /// Splits one-line blocks (`if c { return n; }`, `} else { x = 1; }`) into the multi-line form the line parser reads.
 fn expand_one_line_blocks(src: &str) -> String {
-    let re = Regex::new(r"^(\}\s*else\s+if\s+.+?|if\s+.+?|while\s+.+?|\}\s*else|else)\s*\{\s*([^{}]*;)\s*\}$").unwrap();
-    let both = Regex::new(r"^(if\s+.+?)\s*\{\s*([^{}]*;)\s*\}\s*else\s*\{\s*([^{}]*;)\s*\}$").unwrap();
+    let re = crate::util::rxc(r"^(\}\s*else\s+if\s+.+?|if\s+.+?|while\s+.+?|\}\s*else|else)\s*\{\s*([^{}]*;)\s*\}$").unwrap();
+    let both = crate::util::rxc(r"^(if\s+.+?)\s*\{\s*([^{}]*;)\s*\}\s*else\s*\{\s*([^{}]*;)\s*\}$").unwrap();
     let mut o = String::with_capacity(src.len() + 64);
     for line in src.lines() {
         let t = line.trim();
@@ -2952,17 +2952,17 @@ fn expand_one_line_blocks(src: &str) -> String {
 pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, preset: HashMap<String, Ty>) -> Vec<St> {
     let expanded = expand_one_line_blocks(src);
     let src = expanded.as_str();
-    let retre = Regex::new(r"^return\s*(.*);$").unwrap();
-    let mainre = Regex::new(r"^fn\s+main\s*\(\s*\)\s*\{$").unwrap();
-    let letre = Regex::new(r"^let\s+(mut\s+)?([A-Za-z_]\w*)\s*(?::\s*(\w+))?\s*(?:=\s*(.+))?;$").unwrap();
-    let forre = Regex::new(r"^for\s+(\w+)\s+in\s+(\(?)(.+?)\s*\.\.(=?)\s*(.+?)(\)?)(?:\.rev\(\))?\s*\{$").unwrap();
-    let forrange = Regex::new(r"^for\s+(\w+)\s+in\s+\(\s*(.+?)\s*\.\.(=?)\s*(.+?)\s*\)((?:\s*\.\s*(?:rev\(\)|step_by\([^()]+\)))+)\s*\{$").unwrap();
-    let whilere = Regex::new(r"^while\s+(.+)\s*\{$").unwrap();
-    let ifre = Regex::new(r"^(\}\s*else\s+)?if\s+(.+)\s*\{$").unwrap();
-    let elsere = Regex::new(r"^\}\s*else\s*\{$").unwrap();
-    let printre = Regex::new(r#"^(println|print)!\s*\(\s*(?:"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?)?\)\s*;$"#).unwrap();
-    let assign = Regex::new(r"^([A-Za-z_]\w*)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
-    let hole = Regex::new(r"\{(\w*)(?::(\d+)?(?:\.(\d+))?)?\}").unwrap();
+    let retre = crate::util::rxc(r"^return\s*(.*);$").unwrap();
+    let mainre = crate::util::rxc(r"^fn\s+main\s*\(\s*\)\s*\{$").unwrap();
+    let letre = crate::util::rxc(r"^let\s+(mut\s+)?([A-Za-z_]\w*)\s*(?::\s*(\w+))?\s*(?:=\s*(.+))?;$").unwrap();
+    let forre = crate::util::rxc(r"^for\s+(\w+)\s+in\s+(\(?)(.+?)\s*\.\.(=?)\s*(.+?)(\)?)(?:\.rev\(\))?\s*\{$").unwrap();
+    let forrange = crate::util::rxc(r"^for\s+(\w+)\s+in\s+\(\s*(.+?)\s*\.\.(=?)\s*(.+?)\s*\)((?:\s*\.\s*(?:rev\(\)|step_by\([^()]+\)))+)\s*\{$").unwrap();
+    let whilere = crate::util::rxc(r"^while\s+(.+)\s*\{$").unwrap();
+    let ifre = crate::util::rxc(r"^(\}\s*else\s+)?if\s+(.+)\s*\{$").unwrap();
+    let elsere = crate::util::rxc(r"^\}\s*else\s*\{$").unwrap();
+    let printre = crate::util::rxc(r#"^(println|print)!\s*\(\s*(?:"((?:[^"\\]|\\.)*)"\s*(?:,(.*))?)?\)\s*;$"#).unwrap();
+    let assign = crate::util::rxc(r"^([A-Za-z_]\w*)\s*(\+|-|\*|/|%)?=\s*([^=].*);$").unwrap();
+    let hole = crate::util::rxc(r"\{(\w*)(?::(\d+)?(?:\.(\d+))?)?\}").unwrap();
     let mut out = vec![];
     let mut vars: HashMap<String, Ty> = preset;
     let mut in_main = false;
@@ -3002,9 +3002,9 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
         if let Some(c) = forrange.captures(&l) {
             // for i in (a..b).rev() / (a..=b).step_by(k) / (a..b).step_by(k).rev() など
             let (v, a, incl, b, tail) = (&c[1], rust_expr(&c[2]), !c[3].is_empty(), rust_expr(&c[4]), c[5].replace(' ', ""));
-            let step = Regex::new(r"\.step_by\(([^()]+)\)").unwrap().captures(&tail).map(|x| rust_expr(&x[1]));
+            let step = crate::util::rxc(r"\.step_by\(([^()]+)\)").unwrap().captures(&tail).map(|x| rust_expr(&x[1]));
             let rev = tail.ends_with(".rev()");
-            let rest = Regex::new(r"\.step_by\([^()]+\)|\.rev\(\)").unwrap().replace_all(&tail, "");
+            let rest = crate::util::rxc(r"\.step_by\([^()]+\)|\.rev\(\)").unwrap().replace_all(&tail, "");
             if !rest.is_empty() || (rev && step.is_some()) {
                 // step_by の後の rev は最後の値が端数で決まるので未対応
                 todo(&mut out, rep, "for の範囲", name, i, &l);
@@ -3043,7 +3043,7 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
         } else if let Some(c) = letre.captures(&l) {
             let n = c[2].to_string();
             let init = c.get(4).map(|m| rust_expr(m.as_str()));
-            if init.as_deref().map(|e| Regex::new(r#"\w!|\.\w+\(|"|(?:^|[(,=!+*/%<>|^~-]|&&)\s*&[A-Za-z_(\[]|\[|::"#).unwrap().is_match(e)).unwrap_or(false) {
+            if init.as_deref().map(|e| crate::util::rxc(r#"\w!|\.\w+\(|"|(?:^|[(,=!+*/%<>|^~-]|&&)\s*&[A-Za-z_(\[]|\[|::"#).unwrap().is_match(e)).unwrap_or(false) {
                 todo(&mut out, rep, "式", name, i, &l);
                 continue;
             }
@@ -3107,7 +3107,7 @@ pub(crate) fn parse_rust_with(src: &str, name: &str, rep: &mut Vec<String>, pres
             out.push(St::Return(rust_expr(&c[1])));
         } else if let Some(c) = assign.captures(&l) {
             out.push(St::Assign { lhs: c[1].into(), op: c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default(), rhs: rust_expr(&c[3]) });
-        } else if let Some(c) = Regex::new(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| !Regex::new(r#"\.\w+\(|"|&|\[|::|\w!"#).unwrap().is_match(&c[2]) && !["if", "while", "for", "return", "match"].contains(&&c[1])) {
+        } else if let Some(c) = crate::util::rxc(r"^([A-Za-z_]\w*)\s*\((.*)\)\s*;$").unwrap().captures(&l).filter(|c| !crate::util::rxc(r#"\.\w+\(|"|&|\[|::|\w!"#).unwrap().is_match(&c[2]) && !["if", "while", "for", "return", "match"].contains(&&c[1])) {
             // 値を使わない関数呼び出し文(`show(a);`)。引数は式として変換する
             let args: Vec<String> = split_args(&c[2]).iter().map(|a| rust_expr(a)).collect();
             out.push(St::Call(format!("{}({})", &c[1], args.join(", "))));
@@ -3411,7 +3411,7 @@ fn f_cond(c: &str) -> String {
 /// C の `~x` を Fortran の `not(x)` へ。
 fn f_bit_not(e: &str) -> String {
     let mut s = e.to_string();
-    let head = Regex::new(r"^\s*(\w*)\s*").unwrap();
+    let head = crate::util::rxc(r"^\s*(\w*)\s*").unwrap();
     while let Some(i) = s.rfind('~') {
         let rest = s[i + 1..].to_string();
         let mut end = head.find(&rest).map_or(0, |m| m.end());
@@ -3437,7 +3437,7 @@ fn f_bit_not(e: &str) -> String {
 /// C の書き方の式を Fortran へ(演算子・小数リテラルを倍精度に・型変換)。
 /// C の型変換を Fortran の `real(x, 8)`・`int(x, 8)`・`int(x)` にする。対象は括弧の組か、名前(呼び出し・添字を含む)。
 fn f_casts(s: &str) -> String {
-    let cast = Regex::new(r"\(\s*(double|long long|long|int)\s*\)\s*").unwrap();
+    let cast = crate::util::rxc(r"\(\s*(double|long long|long|int)\s*\)\s*").unwrap();
     let mut s = s.to_string();
     // 内側(右側)から順に置き換える
     let mut limit = s.len();
@@ -3478,7 +3478,7 @@ fn f_casts(s: &str) -> String {
 
 pub fn f_expr(e: &str) -> String {
     // 文字列定数の中身は式の書き換えの対象にしないので、先に取り出しておく
-    let literal = Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    let literal = crate::util::rxc(r#""(?:[^"\\]|\\.)*""#).unwrap();
     let mut literals = vec![];
     let e = literal.replace_all(e, |c: &regex::Captures| {
         literals.push(f_literal(&c[0]));
@@ -3487,19 +3487,19 @@ pub fn f_expr(e: &str) -> String {
     let e = e.as_ref();
     let mut s = f_bits(e).unwrap_or_else(|| e.to_string());
     s = f_casts(&s);
-    s = Regex::new(r"(\([^()]*\)|\w+)\s*%\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "mod($1, $2)").to_string();
+    s = crate::util::rxc(r"(\([^()]*\)|\w+)\s*%\s*(\([^()]*\)|\w+)").unwrap().replace_all(&s, "mod($1, $2)").to_string();
     s = s.replace("&&", " .and. ").replace("||", " .or. ").replace("!=", "/=");
-    s = Regex::new(r"!\s*").unwrap().replace_all(&s, ".not. ").to_string();
+    s = crate::util::rxc(r"!\s*").unwrap().replace_all(&s, ".not. ").to_string();
     s = f_bit_not(&s);
-    s = Regex::new(r"\btrue\b").unwrap().replace_all(&s, ".true.").to_string();
-    s = Regex::new(r"\bfalse\b").unwrap().replace_all(&s, ".false.").to_string();
+    s = crate::util::rxc(r"\btrue\b").unwrap().replace_all(&s, ".true.").to_string();
+    s = crate::util::rxc(r"\bfalse\b").unwrap().replace_all(&s, ".false.").to_string();
     // 1.5 → 1.5d0(倍精度)。指数付き 1e3 → 1d3
-    s = Regex::new(r"\b(\d+\.\d*)([eE]([-+]?\d+))?").unwrap().replace_all(&s, |c: &regex::Captures| format!("{}d{}", &c[1], c.get(3).map(|m| m.as_str()).unwrap_or("0"))).to_string();
+    s = crate::util::rxc(r"\b(\d+\.\d*)([eE]([-+]?\d+))?").unwrap().replace_all(&s, |c: &regex::Captures| format!("{}d{}", &c[1], c.get(3).map(|m| m.as_str()).unwrap_or("0"))).to_string();
     // C の `1000L` `5LL` は 8 バイトの整数
-    s = Regex::new(r"\b(\d+)[lL]{1,2}\b").unwrap().replace_all(&s, "${1}_8").to_string();
+    s = crate::util::rxc(r"\b(\d+)[lL]{1,2}\b").unwrap().replace_all(&s, "${1}_8").to_string();
     // int に収まらない整数リテラルは 8 バイト(_8)に
-    s = Regex::new(r"\b\d{10,}\b").unwrap().replace_all(&s, |c: &regex::Captures| if c[0].parse::<i64>().map(|v| v > i32::MAX as i64).unwrap_or(true) { format!("{}_8", &c[0]) } else { c[0].to_string() }).to_string();
-    let mut s = Regex::new(r"\s+").unwrap().replace_all(s.trim(), " ").to_string();
+    s = crate::util::rxc(r"\b\d{10,}\b").unwrap().replace_all(&s, |c: &regex::Captures| if c[0].parse::<i64>().map(|v| v > i32::MAX as i64).unwrap_or(true) { format!("{}_8", &c[0]) } else { c[0].to_string() }).to_string();
+    let mut s = crate::util::rxc(r"\s+").unwrap().replace_all(s.trim(), " ").to_string();
     for (i, l) in literals.iter().enumerate() {
         s = s.replace(&format!("pLsTr{i}q"), l);
     }
@@ -3514,10 +3514,10 @@ fn f_lower_string_calls(src: &str) -> String {
         operand.push_str(&format!(r"|\b{v}\b"));
     }
     operand.push_str(&string_call_operands(src));
-    let length = Regex::new(&format!(r"\bstrlen\s*\(\s*({operand})\s*\)")).unwrap();
+    let length = crate::util::rxc(&format!(r"\bstrlen\s*\(\s*({operand})\s*\)")).unwrap();
     let call = format!(r"\bstrcmp\s*\(\s*({operand})\s*,\s*({operand})\s*\)");
-    let compared = Regex::new(&format!(r"{call}\s*([=!])=\s*0\b")).unwrap();
-    let negated = Regex::new(&format!(r"!\s*{call}")).unwrap();
+    let compared = crate::util::rxc(&format!(r"{call}\s*([=!])=\s*0\b")).unwrap();
+    let negated = crate::util::rxc(&format!(r"!\s*{call}")).unwrap();
     let src = length.replace_all(src, "rs_len($1)");
     let src = compared.replace_all(&src, |c: &regex::Captures| format!("rs_streq({}, {}) == {}", &c[1], &c[2], if &c[3] == "=" { 1 } else { 0 }));
     negated.replace_all(&src, "rs_streq($1, $2) == 1").into_owned()
@@ -4062,7 +4062,7 @@ pub(crate) fn guard_bounds(sts: &[St], tag: &str, rep: &mut Vec<String>) -> Vec<
     if !matches!(tag, "c2py" | "c2f" | "rust2c" | "rust2go") {
         return out;
     }
-    let word = Regex::new(r"[A-Za-z_]\w*").unwrap();
+    let word = crate::util::rxc(r"[A-Za-z_]\w*").unwrap();
     for (i, s) in sts.iter().enumerate().rev() {
         let St::For { to, step, .. } = s else { continue };
         let mut depth = 1;
@@ -4100,8 +4100,8 @@ pub(crate) fn summary(rep: &mut Vec<String>, name: &str, sts: &[St], tag: &str) 
 
 /// Fortran の出力に(読めない式などで)残ったビット演算(`& | ^ << >>`)を知らせる。
 fn report_f_bits(files: &[(String, String)], tag: &str, rep: &mut Vec<String>) {
-    let text = Regex::new(r"'[^']*'|!.*").unwrap();
-    let op = Regex::new(r"[\w)]\s*(?:&|\||\^|<<|>>)\s*[\w(~-]").unwrap();
+    let text = crate::util::rxc(r"'[^']*'|!.*").unwrap();
+    let op = crate::util::rxc(r"[\w)]\s*(?:&|\||\^|<<|>>)\s*[\w(~-]").unwrap();
     for (name, body) in files {
         for l in body.lines() {
             if op.is_match(&text.replace_all(l, "")) {
@@ -4132,7 +4132,7 @@ fn c2f_converted(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, S
 
 /// 書き換えられず Fortran の式に残った C の文字列関数は、ビルドできないので知らせる。
 fn report_c_library_calls(code: &str, name: &str, rep: &mut Vec<String>) {
-    let call = Regex::new(r#""(?:[^"\n]|"")*"|'(?:[^'\n]|'')*'|\b(str[a-z]+)\s*\("#).unwrap();
+    let call = crate::util::rxc(r#""(?:[^"\n]|"")*"|'(?:[^'\n]|'')*'|\b(str[a-z]+)\s*\("#).unwrap();
     for line in code.lines().filter(|l| !l.trim_start().starts_with('!')) {
         if call.captures_iter(line).any(|c| c.get(1).is_some()) {
             rep.push(format!("{name}: 未対応の C の文字列関数が残っています(c2f) `{}`", line.trim()));
@@ -4191,7 +4191,7 @@ fn c2f_unwrapped(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, S
 
 /// `fn name(a: i32, b: f64) -> i32 { ... }` を含む Rust を C へ(関数ごとに分けて変換)。
 pub(crate) fn rust_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
-    let sig = Regex::new(r"^(?:pub\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*(\w+))?\s*\{\s*$").unwrap();
+    let sig = crate::util::rxc(r"^(?:pub\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*(\w+))?\s*\{\s*$").unwrap();
     let mut units = vec![];
     let mut cur: Option<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> = None;
     let mut depth = 0i32;
@@ -4437,7 +4437,7 @@ pub fn rust2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<Stri
         return None;
     }
     let preset: HashMap<String, Ty> = units.iter().filter_map(|(n, _, r, _)| r.map(|t| (n.clone(), t))).collect();
-    let decl = Regex::new(r"^  \S.* :: \w+(?:\(0:\d+\))?$").unwrap();
+    let decl = crate::util::rxc(r"^  \S.* :: \w+(?:\(0:\d+\))?$").unwrap();
     let mut main_o = String::new();
     let mut funcs = String::new();
     let mut helper = false;
@@ -4516,7 +4516,7 @@ mod fn_tests_f {
 /// 呼ばれる側の `int *p` と `*p` は `int p[]` と `p[0]`、呼ぶ側の `&x` は配列にした `x` になる。
 /// 書き換えられない形はそのまま残し、後の段階で未対応として知らせる。
 fn lower_out_params(src: &str) -> String {
-    let sig = Regex::new(r"^(?:static\s+)?(?:void|int|long long|double|bool)\s+\w+\s*\(([^)]*)\)\s*\{\s*$").unwrap();
+    let sig = crate::util::rxc(r"^(?:static\s+)?(?:void|int|long long|double|bool)\s+\w+\s*\(([^)]*)\)\s*\{\s*$").unwrap();
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
     let (mut start, mut depth) = (None, 0i32);
     for i in 0..lines.len() {
@@ -4540,7 +4540,7 @@ fn lower_out_params(src: &str) -> String {
 
 /// 文字列・文字の外にある名前 `n` を、前後の文字を見て置き換える。
 fn replace_name(line: &str, n: &str, make: &dyn Fn(&str, &str) -> Option<String>) -> String {
-    let token = Regex::new(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b[A-Za-z_]\w*"#).unwrap();
+    let token = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b[A-Za-z_]\w*"#).unwrap();
     let (mut out, mut last) = (String::new(), 0);
     for m in token.find_iter(line).filter(|m| m.as_str() == n) {
         out.push_str(&line[last..m.start()]);
@@ -4565,11 +4565,11 @@ fn box_out_params(f: &mut [String], sig: &Regex) {
     let Some(params) = sig.captures(f[0].trim()).map(|c| c[1].to_string()) else {
         return;
     };
-    let pointer = Regex::new(r"^\s*(int|long long|double|bool)\s*\*\s*([A-Za-z_]\w*)\s*$").unwrap();
+    let pointer = crate::util::rxc(r"^\s*(int|long long|double|bool)\s*\*\s*([A-Za-z_]\w*)\s*$").unwrap();
     for p in params.split(',') {
         let Some(c) = pointer.captures(p) else { continue };
         let n = &c[2];
-        let word = Regex::new(&format!(r"\b{n}\b")).unwrap();
+        let word = crate::util::rxc(&format!(r"\b{n}\b")).unwrap();
         let body = f[1..].join("\n");
         let (mut derefs, mut other) = (0, false);
         for m in word.find_iter(&body) {
@@ -4591,7 +4591,7 @@ fn box_out_params(f: &mut [String], sig: &Regex) {
 }
 
 fn box_addressed_locals(f: &mut [String]) {
-    let address = Regex::new(r"[(,]\s*&\s*([A-Za-z_]\w*)\s*[,)]").unwrap();
+    let address = crate::util::rxc(r"[(,]\s*&\s*([A-Za-z_]\w*)\s*[,)]").unwrap();
     let mut names: Vec<String> = vec![];
     for line in f[1..].iter().filter(|l| !l.contains("scanf")) {
         // 隣り合う引数 `(&a, &b)` は区切りを共有するので、1 文字ずつ進める
@@ -4604,8 +4604,8 @@ fn box_addressed_locals(f: &mut [String]) {
         }
     }
     for n in names {
-        let decl = Regex::new(&format!(r"^(\s*)(int|long long|double|bool)\s+{n}\s*(?:=\s*([^,;]+))?;\s*$")).unwrap();
-        let scanned = Regex::new(&format!(r"scanf.*&\s*{n}\b")).unwrap();
+        let decl = crate::util::rxc(&format!(r"^(\s*)(int|long long|double|bool)\s+{n}\s*(?:=\s*([^,;]+))?;\s*$")).unwrap();
+        let scanned = crate::util::rxc(&format!(r"scanf.*&\s*{n}\b")).unwrap();
         let Some(at) = f.iter().position(|l| decl.is_match(l)) else { continue };
         if f.iter().any(|l| scanned.is_match(l)) {
             continue;
@@ -4636,8 +4636,8 @@ fn pointers_as_arrays(params: &mut [(String, Ty)], body: &[String]) {
         let Some(n) = p.strip_prefix('*').filter(|n| n.chars().all(|c| c.is_alphanumeric() || c == '_')) else {
             continue;
         };
-        let word = Regex::new(&format!(r"\b{n}\b")).unwrap();
-        let test = Regex::new(&format!(r"\b(if|while)\s*\(\s*!?\s*{n}\s*\)|&\s*{n}\b")).unwrap();
+        let word = crate::util::rxc(&format!(r"\b{n}\b")).unwrap();
+        let test = crate::util::rxc(&format!(r"\b(if|while)\s*\(\s*!?\s*{n}\s*\)|&\s*{n}\b")).unwrap();
         let as_array = word.find_iter(&text).all(|m| {
             let (before, after) = (text[..m.start()].trim_end(), text[m.end()..].trim_start());
             after.starts_with('[') || (before.ends_with(['(', ',']) && after.starts_with([',', ')']))
@@ -4649,7 +4649,7 @@ fn pointers_as_arrays(params: &mut [(String, Ty)], body: &[String]) {
 }
 
 pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)> {
-    let sig = Regex::new(r"^(?:(void|int|long long int|long long|long int|long|double|bool)\s+|(?:const\s+)?char\s*\*\s*)(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
+    let sig = crate::util::rxc(r"^(?:(void|int|long long int|long long|long int|long|double|bool)\s+|(?:const\s+)?char\s*\*\s*)(\w+)\s*\(([^)]*)\)\s*\{\s*$").unwrap();
     let ty_of = |t: &str| match t.trim() {
         "long" | "long int" | "long long" | "long long int" => Ty::Long,
         "double" | "float" => Ty::Double,
@@ -4714,7 +4714,7 @@ pub(crate) fn c_units(src: &str) -> Vec<(String, Vec<(String, Ty)>, Option<Ty>, 
 
 /// 関数の中で `long` / `long long` として宣言された名前(引数を含む)。
 fn f_long_names(params: &[(String, Ty)], lines: &[String]) -> Vec<String> {
-    let decl = Regex::new(r"\blong(?:\s+long)?(?:\s+int)?\s+([^;()]+)[;)]").unwrap();
+    let decl = crate::util::rxc(r"\blong(?:\s+long)?(?:\s+int)?\s+([^;()]+)[;)]").unwrap();
     let mut names: Vec<String> = params.iter().filter(|p| p.1 == Ty::Long).map(|p| p.0.clone()).collect();
     for c in lines.iter().flat_map(|l| decl.captures_iter(l)) {
         for v in split_args(&c[1]) {
@@ -4726,7 +4726,7 @@ fn f_long_names(params: &[(String, Ty)], lines: &[String]) -> Vec<String> {
 
 /// 関数の中で `double` として宣言された名前(引数を含む)。
 fn f_double_names(params: &[(String, Ty)], lines: &[String]) -> Vec<String> {
-    let decl = Regex::new(r"\b(?:double|float)\s+([^;()]+)[;)]").unwrap();
+    let decl = crate::util::rxc(r"\b(?:double|float)\s+([^;()]+)[;)]").unwrap();
     let mut names: Vec<String> = params.iter().filter(|p| p.1 == Ty::Double).map(|p| p.0.clone()).collect();
     for c in lines.iter().flat_map(|l| decl.captures_iter(l)) {
         for v in split_args(&c[1]) {
@@ -4757,8 +4757,8 @@ fn f_closes_at_end(a: &str) -> bool {
 /// Fortran は引数の型を自動で変換しないので、C の暗黙の変換をキャストとして書き足す。
 /// `double` の引数には小数の定数と `double` の名前以外すべて、整数の引数には小数を含む式だけ。
 fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles: &[String], longs: &[String]) -> String {
-    let found = Regex::new(r#""(?:[^"\\]|\\.)*"|\b([A-Za-z_]\w*)\s*\("#).unwrap();
-    let decimal = Regex::new(r"^-?(?:\d+\.\d*|\.\d+)$").unwrap();
+    let found = crate::util::rxc(r#""(?:[^"\\]|\\.)*"|\b([A-Za-z_]\w*)\s*\("#).unwrap();
+    let decimal = crate::util::rxc(r"^-?(?:\d+\.\d*|\.\d+)$").unwrap();
     for c in found.captures_iter(line) {
         let Some(sig) = c.get(1).and_then(|n| signatures.iter().find(|s| s.0 == n.as_str())) else { continue };
         let start = c.get(0).unwrap().end();
@@ -4801,7 +4801,7 @@ fn f_cast_args(line: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles
 fn f_int_conversions(lines: &[String], params: &[(String, Ty)], ret: Option<Ty>, signatures: &[(String, Vec<Ty>, Option<Ty>)]) -> Vec<String> {
     let doubles = f_double_names(params, lines);
     let longs = f_long_names(params, lines);
-    let returns = Regex::new(r"\breturn\s+([^;]+);").unwrap();
+    let returns = crate::util::rxc(r"\breturn\s+([^;]+);").unwrap();
     lines
         .iter()
         .map(|l| {
@@ -4816,19 +4816,19 @@ fn f_int_conversions(lines: &[String], params: &[(String, Ty)], ret: Option<Ty>,
 
 /// 式に小数の定数、`double` の名前、`double` を返す関数の呼び出しがあるか。
 fn f_has_double(e: &str, signatures: &[(String, Vec<Ty>, Option<Ty>)], doubles: &[String]) -> bool {
-    let word = |w: &str, after: &str| Regex::new(&format!(r"\b{}\b{after}", regex::escape(w))).unwrap().is_match(e);
-    Regex::new(r"\d\.\d").unwrap().is_match(e) || doubles.iter().any(|d| word(d, "")) || signatures.iter().any(|s| s.2 == Some(Ty::Double) && word(&s.0, r"\s*\("))
+    let word = |w: &str, after: &str| crate::util::rxc(&format!(r"\b{}\b{after}", regex::escape(w))).unwrap().is_match(e);
+    crate::util::rxc(r"\d\.\d").unwrap().is_match(e) || doubles.iter().any(|d| word(d, "")) || signatures.iter().any(|s| s.2 == Some(Ty::Double) && word(&s.0, r"\s*\("))
 }
 
 /// 値を返す C の関数(名前、Fortran の型、直接または呼び先で出力するか)。
 fn f_value_funcs(units: &[(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)]) -> Vec<(String, &'static str, bool)> {
-    let output = Regex::new(r"\b(?:printf|puts|putchar)\s*\(").unwrap();
+    let output = crate::util::rxc(r"\b(?:printf|puts|putchar)\s*\(").unwrap();
     let mut prints: Vec<bool> = units.iter().map(|u| u.3.iter().any(|l| output.is_match(l))).collect();
     loop {
         let mut changed = false;
         for i in 0..units.len() {
             let calls = |j: usize| {
-                let re = Regex::new(&format!(r"\b{}\s*\(", regex::escape(&units[j].0))).unwrap();
+                let re = crate::util::rxc(&format!(r"\b{}\s*\(", regex::escape(&units[j].0))).unwrap();
                 units[i].3.iter().any(|l| re.is_match(l))
             };
             if !prints[i] && (0..units.len()).any(|j| prints[j] && calls(j)) {
@@ -4850,7 +4850,7 @@ fn f_value_funcs(units: &[(String, Vec<(String, Ty)>, Option<Ty>, Vec<String>)])
 
 /// `s` の中の `name(..)` の呼び出し(文字列の外)の範囲。
 fn f_call_spans(s: &str, name: &str) -> Vec<(usize, usize)> {
-    let re = Regex::new(&format!(r"'(?:[^'\n]|'')*'|\b{}\(", regex::escape(name))).unwrap();
+    let re = crate::util::rxc(&format!(r"'(?:[^'\n]|'')*'|\b{}\(", regex::escape(name))).unwrap();
     let mut v = vec![];
     for m in re.find_iter(s).filter(|m| !m.as_str().starts_with('\'')) {
         let (mut depth, mut quote) = (1, false);
@@ -4872,7 +4872,7 @@ fn f_call_spans(s: &str, name: &str) -> Vec<(usize, usize)> {
 
 /// Fortran では関数を `call` できず、出力中の `write` から出力する関数も呼べないので、`block` の一時変数に受ける。
 fn f_fix_calls(code: &str, rets: &[(String, &'static str, bool)], rep: &mut Vec<String>) -> String {
-    let call = Regex::new(r"^( *)call (\w+)\((.*)\)$").unwrap();
+    let call = crate::util::rxc(r"^( *)call (\w+)\((.*)\)$").unwrap();
     let mut out = String::new();
     let mut lines = code.split_inclusive('\n');
     while let Some(line) = lines.next() {
@@ -4918,7 +4918,7 @@ fn f_fix_calls(code: &str, rets: &[(String, &'static str, bool)], rep: &mut Vec<
 /// `&x` を引数にする呼び出しが、このソースで定義した関数(と `scanf`)だけか。
 fn addresses_only_to_defined(src: &str) -> bool {
     let defined: Vec<String> = c_units(src).into_iter().map(|u| u.0).collect();
-    let call = Regex::new(r"\b([A-Za-z_]\w*)\s*\((?:[^()]*,)?\s*&\s*[A-Za-z_]").unwrap();
+    let call = crate::util::rxc(r"\b([A-Za-z_]\w*)\s*\((?:[^()]*,)?\s*&\s*[A-Za-z_]").unwrap();
     let found = call.captures_iter(src).all(|c| matches!(&c[1], "scanf" | "if" | "while") || defined.iter().any(|d| d == &c[1]));
     found
 }
@@ -4931,7 +4931,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
     if units.len() < 2 {
         return None;
     }
-    let decl = Regex::new(r"^  \S.* :: \w+(?:\(0:\d+\))?$").unwrap();
+    let decl = crate::util::rxc(r"^  \S.* :: \w+(?:\(0:\d+\))?$").unwrap();
     let (mut main_o, mut funcs, mut helpers) = (String::new(), String::new(), String::new());
     // 値を返す関数(名前、Fortran の型、中で出力するか)
     let rets = f_value_funcs(&units);
@@ -4988,7 +4988,7 @@ pub fn c2f_units(src: &str, name: &str, rep: &mut Vec<String>) -> Option<String>
                 Some(a) => funcs.push_str(&format!("    {} :: {a}(0:*)\n", f_ty(*t))),
                 None => {
                     // 中で書き換える引数は、C と同じく値の写しにする
-                    let written = Regex::new(&format!(r"(?m)(?:^[ \t]*|\) |\bdo ){p}[ \t]*=[^=]")).unwrap();
+                    let written = crate::util::rxc(&format!(r"(?m)(?:^[ \t]*|\) |\bdo ){p}[ \t]*=[^=]")).unwrap();
                     let attribute = if written.is_match(&stmts) { "value" } else { "intent(in)" };
                     funcs.push_str(&format!("    {}, {attribute} :: {p}\n", f_ty(*t)));
                 }

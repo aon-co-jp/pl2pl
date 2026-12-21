@@ -157,7 +157,7 @@ fn expr(s: &str, cx: &Ctx) -> String {
         }
     }
     // `式.Split('c')` / `式.Split("区切り")` は文字リテラルが字句に分かれる前に処理する
-    if let Some(c) = Regex::new(r#"^(.+?)\.Split\s*\(\s*('.'|"[^"]*")\s*\)$"#).unwrap().captures(s) {
+    if let Some(c) = crate::util::rxc(r#"^(.+?)\.Split\s*\(\s*('.'|"[^"]*")\s*\)$"#).unwrap().captures(s) {
         return format!("{}.split({}).collect::<Vec<&str>>()", expr0(&c[1], cx), &c[2]);
     }
     strfn(&expr0(s, cx))
@@ -181,7 +181,7 @@ fn strfn(s: &str) -> String {
         (r"\.Substring\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)", ".chars().skip(($1) as usize).take(($2) as usize).collect::<String>()"),
     ];
     for (a, b) in rules {
-        s = Regex::new(a).unwrap().replace_all(&s, b).to_string();
+        s = crate::util::rxc(a).unwrap().replace_all(&s, b).to_string();
     }
     s
 }
@@ -230,7 +230,7 @@ fn expr0(s: &str, cx: &Ctx) -> String {
         return format!("vec![{}]", items.join(", "));
     }
     // List.sum xs / List.length xs
-    let lst = Regex::new(r"\bList\.(sum|length|max|min)\s+(\w+)").unwrap();
+    let lst = crate::util::rxc(r"\bList\.(sum|length|max|min)\s+(\w+)").unwrap();
     if lst.is_match(s) {
         let r = lst.replace_all(s, |c: &regex::Captures| match &c[1] {
             "sum" => format!("LSUM_{}", &c[2]),
@@ -239,7 +239,7 @@ fn expr0(s: &str, cx: &Ctx) -> String {
             _ => format!("LMIN_{}", &c[2]),
         });
         let e = expr(&r, cx);
-        let back = Regex::new(r"\bL(SUM|LEN|MAX|MIN)_(\w+)").unwrap();
+        let back = crate::util::rxc(r"\bL(SUM|LEN|MAX|MIN)_(\w+)").unwrap();
         return back
             .replace_all(&e, |c: &regex::Captures| match &c[1] {
                 "SUM" => format!("{}.iter().sum::<i32>()", &c[2]),
@@ -471,7 +471,7 @@ fn printf(rest: &str, nl: bool, cx: &Ctx, rep: &mut Vec<String>) -> String {
         rep.push(format!("TODO(fs2rust): printf の書式が文字列ではない: {rest}"));
         return format!("// TODO: printf {rest}");
     };
-    let re = Regex::new(r"%(\.\d+)?[disfgAOb]").unwrap();
+    let re = crate::util::rxc(r"%(\.\d+)?[disfgAOb]").unwrap();
     let f = re.replace_all(fmt, |c: &regex::Captures| match c.get(1) {
         Some(p) => format!("{{:{}}}", p.as_str()),
         None => "{}".into(),
@@ -486,8 +486,8 @@ fn indent(l: &str) -> usize {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let fdef = Regex::new(r"^let\s+(?:rec\s+)?([A-Za-z_]\w*)\s+(.+?)\s*(?::\s*(\w+))?\s*=\s*(.*)$").unwrap();
-    let param = Regex::new(r"\(\s*(\w+)\s*:\s*(\w+)\s*\)|(\w+)").unwrap();
+    let fdef = crate::util::rxc(r"^let\s+(?:rec\s+)?([A-Za-z_]\w*)\s+(.+?)\s*(?::\s*(\w+))?\s*=\s*(.*)$").unwrap();
+    let param = crate::util::rxc(r"\(\s*(\w+)\s*:\s*(\w+)\s*\)|(\w+)").unwrap();
     let raw: Vec<&str> = src.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//")).collect();
     // 括弧が閉じないまま次の行へ続く式(複数行のラムダ)は1行にまとめる。
     // `let` の行の後ろは F# の `let ... in` と同じ意味なので ` in ` でつなぐ
@@ -533,7 +533,7 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let lines: Vec<&str> = joined.iter().map(|x| x.as_str()).collect();
     let mut cx = Ctx { fns: vec![], recs: vec![], cases: vec![] };
     // レコード `type P = { X: int; Y: int }`(1行)
-    let rec_re = Regex::new(r"^type\s+(\w+)\s*=\s*\{(.*)\}\s*$").unwrap();
+    let rec_re = crate::util::rxc(r"^type\s+(\w+)\s*=\s*\{(.*)\}\s*$").unwrap();
     for l in &lines {
         if let Some(c) = rec_re.captures(l.trim()) {
             let fields: Vec<(String, String)> = c[2]
@@ -563,8 +563,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     // 判別共用体(複数行): `type S =` の次の行から `| Case of int * int` / `| Case`
     let mut skip: Vec<usize> = vec![];
     let mut unions: Vec<(String, Vec<(String, Vec<String>)>)> = vec![];
-    let uhead = Regex::new(r"^type\s+(\w+)\s*=\s*$").unwrap();
-    let ucase = Regex::new(r"^\|\s*(\w+)(?:\s+of\s+(.+))?$").unwrap();
+    let uhead = crate::util::rxc(r"^type\s+(\w+)\s*=\s*$").unwrap();
+    let ucase = crate::util::rxc(r"^\|\s*(\w+)(?:\s+of\s+(.+))?$").unwrap();
     for (i, l) in lines.iter().enumerate() {
         if let Some(c) = uhead.captures(l.trim()) {
             let mut cs = vec![];
@@ -757,11 +757,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let (a, b) = r.split_once('=').unwrap_or((r, "0"));
             out.push(format!("let {} = {};", a.trim(), expr(b, &cx)));
         } else if let Some(r) = l.strip_prefix("for ").and_then(|r| r.strip_suffix(" do")) {
-            let re = Regex::new(r"^(\w+)\s+in\s+(.+?)\s*\.\.\s*(.+)$").unwrap();
-            let re2 = Regex::new(r"^(\w+)\s*=\s*(.+?)\s+to\s+(.+)$").unwrap();
+            let re = crate::util::rxc(r"^(\w+)\s+in\s+(.+?)\s*\.\.\s*(.+)$").unwrap();
+            let re2 = crate::util::rxc(r"^(\w+)\s*=\s*(.+?)\s+to\s+(.+)$").unwrap();
             match re.captures(r).or_else(|| re2.captures(r)) {
                 Some(c) => opens(format!("for {} in ({})..=({}) {{", &c[1], expr(&c[2], &cx), expr(&c[3], &cx)), &mut out),
-                None if Regex::new(r"^\w+\s+in\s+\w+$").unwrap().is_match(r) => {
+                None if crate::util::rxc(r"^\w+\s+in\s+\w+$").unwrap().is_match(r) => {
                     // リストの走査: `for x in xs do`
                     let (v, xs) = r.split_once(" in ").unwrap();
                     opens(format!("for {} in {}.iter().copied() {{", v.trim(), xs.trim()), &mut out)

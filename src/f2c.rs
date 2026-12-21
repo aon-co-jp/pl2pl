@@ -6,21 +6,21 @@ use regex::Regex;
 use std::collections::HashSet;
 
 fn is_int_expr(e: &str, ints: &HashSet<String>) -> bool {
-    let ids: Vec<String> = Regex::new(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
+    let ids: Vec<String> = crate::util::rxc(r"[A-Za-z_]\w*").unwrap().find_iter(e).map(|m| m.as_str().to_string()).collect();
     !e.contains('.') && ids.iter().all(|i| ints.contains(i))
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let prog = Regex::new(r"(?i)^program\s+\w+$").unwrap();
-    let endprog = Regex::new(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
-    let decl = Regex::new(r"(?i)^(integer|real|double\s+precision)(\s*\(\s*\w+\s*\))?\s*(::)?\s*(.+)$").unwrap();
-    let dol = Regex::new(r"(?i)^do\s+(\w+)\s*=\s*([^,]+),\s*([^,]+)(?:,\s*([^,]+))?$").unwrap();
-    let enddo = Regex::new(r"(?i)^end\s*do$").unwrap();
-    let ifl = Regex::new(r"(?i)^(else\s+)?if\s*\((.*)\)\s*then$").unwrap();
-    let els = Regex::new(r"(?i)^else$").unwrap();
-    let endif = Regex::new(r"(?i)^end\s*if$").unwrap();
-    let print = Regex::new(r"(?i)^print\s*\*\s*,\s*(.+)$").unwrap();
-    let assign = Regex::new(r"^\w+\s*=\s*[^=].*$").unwrap();
+    let prog = crate::util::rxc(r"(?i)^program\s+\w+$").unwrap();
+    let endprog = crate::util::rxc(r"(?i)^end\s*program(\s+\w+)?$").unwrap();
+    let decl = crate::util::rxc(r"(?i)^(integer|real|double\s+precision)(\s*\(\s*\w+\s*\))?\s*(::)?\s*(.+)$").unwrap();
+    let dol = crate::util::rxc(r"(?i)^do\s+(\w+)\s*=\s*([^,]+),\s*([^,]+)(?:,\s*([^,]+))?$").unwrap();
+    let enddo = crate::util::rxc(r"(?i)^end\s*do$").unwrap();
+    let ifl = crate::util::rxc(r"(?i)^(else\s+)?if\s*\((.*)\)\s*then$").unwrap();
+    let els = crate::util::rxc(r"(?i)^else$").unwrap();
+    let endif = crate::util::rxc(r"(?i)^end\s*if$").unwrap();
+    let print = crate::util::rxc(r"(?i)^print\s*\*\s*,\s*(.+)$").unwrap();
+    let assign = crate::util::rxc(r"^\w+\s*=\s*[^=].*$").unwrap();
     let mut out = format!("/* {} */\n#include <stdio.h>\n\n", crate::i18n::cm("hdr", &[("tool", "f2c")]));
     let mut ints: HashSet<String> = HashSet::new();
     let (mut depth, mut todo) = (0usize, 0);

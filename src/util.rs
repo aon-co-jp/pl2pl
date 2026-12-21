@@ -49,3 +49,18 @@ pub fn write_report(out: &Path, cmd: &str, rep: &[String]) -> std::io::Result<()
     }
     write(out, Path::new("PL2PL-REPORT.md"), &s)
 }
+
+/// Memoized `Regex::new`. Patterns built inside per-line loops were recompiled on every line, which made real repositories quadratic in size.
+pub(crate) fn rxc(p: &str) -> Result<regex::Regex, regex::Error> {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    thread_local! { static CACHE: RefCell<HashMap<String, regex::Regex>> = RefCell::new(HashMap::new()); }
+    CACHE.with(|c| {
+        if let Some(r) = c.borrow().get(p) {
+            return Ok(r.clone());
+        }
+        let r = regex::Regex::new(p)?;
+        c.borrow_mut().insert(p.to_string(), r.clone());
+        Ok(r)
+    })
+}
