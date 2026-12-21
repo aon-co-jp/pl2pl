@@ -6979,3 +6979,9 @@ Keep `page.convert` versionless and restricted to trusted operations. Reject nes
 
 Keep credentials and personal data out of examples. Use local copies for private projects. Review generated code before running it. When reporting a problem, share a minimal example with identifying details removed.
 <!-- /public-guide -->
+
+## Latest documents on GitHub
+
+Only the public summaries and document links belong on the site. Keep internal notes and environment details out of generated HTML. Branch links can change after each push.
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)

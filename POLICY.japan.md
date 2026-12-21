@@ -55,3 +55,9 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/POLICY.md) 
 
 サンプルに認証情報や個人情報を含めず、非公開のプロジェクトはローカルのコピーで作業してください。生成コードは実行前に確認します。不具合を報告するときは、識別情報を除いた最小限の再現例を共有してください。
 <!-- /public-guide -->
+
+## GitHub 最新文書
+
+サイトには公開用要約と文書リンクだけを掲載します。内部メモや環境情報は生成HTMLに含めません。ブランチへのリンク先は push ごとに更新されます。
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)

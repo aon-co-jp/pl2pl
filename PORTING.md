@@ -6559,3 +6559,9 @@ bash port/check.sh
 
 Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original.
 <!-- /public-guide -->
+
+## Latest documents on GitHub
+
+Use the branch shown beside each project when comparing migration examples. pl2pl links follow `stars-loop-fix` and sister projects follow `main`.
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
