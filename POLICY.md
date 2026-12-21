@@ -6987,3 +6987,5 @@ Only the public summaries and document links belong on the site. Keep internal n
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
 
 The installed Windows x64 debug build rejected three unsupported cases covering attributes, expressions and nesting. This check did not cover ARM64.
+
+Reserve `InstallTestId` for tests. Omit it from distribution builds. The test uses a unique identifier and a dedicated folder and leaves the user PATH unchanged.

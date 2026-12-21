@@ -63,3 +63,5 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/POLICY.md) 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
 
 Windows x64 デバッグ版のインストール試験では、未対応の属性・式・入れ子を含む3例を拒否しました。ARM64 は今回の検証対象外です。
+
+`InstallTestId` は試験専用です。通常の配布では指定しません。試験ではユーザーの PATH を変更せず、一意の識別子と専用フォルダーを使います。

@@ -26,5 +26,5 @@ VPS は毎回 node scripts/public-guides.cjs でトップと /pl2pl/ の #pl2pl-
 - 追加した page-react 入力は pl2pl 生成の Page() 単一要素のみ（LF/CRLF）。式・追加処理は拒否。Node.js WASM 456成功・7拒否。
 - WSL cargo test --locked --bin pl2pl 299合格、port 3合格、bash port/check-cli.sh 24一致・4拒否。Windows x64 再ビルド版 Vue→React→HTML 合格。
 - Windows x64 0.2.4 デバッグ版（React入力追加前）を実インストール済み（元のPCのみ、PATH変更なし）。本体・補助CLIのハッシュ一致。インストール先の pl2pl.exe test --out results は35/35合格、桁あふれ拒否、日本語入力3形式×6出力でRustとRMojoが一致、未対応3件拒否。
-- React 対応 Inno デバッグ版を作成。次は隔離環境で再ビルドして実インストール試験。別PCではインストール済みと仮定しない。アンインストール・ARM64は今回未検証。
+- React対応 Windows x64 は別IDで実インストール→内蔵35/35・桁あふれ拒否・24変換一致・4拒否・5ファイル一致→試験版のみ削除。旧版とPATH維持。再現は PORTING.md 末尾の installer/check-installed.ps1。次は ARM64 検証（未実施）または util::read。
 - 従来の util::read、未変換関数の報告、RMojo rmem/iOS/panic=abort、12リポジトリの依存更新も残る。

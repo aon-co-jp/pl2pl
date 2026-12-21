@@ -75,3 +75,12 @@ bash port/check.sh
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
 
 Windows x64 のインストール先から日本語の単一要素を変換し、入力3形式と出力6形式の全18通りで Rust と RMojo の出力が一致しました。
+
+Windows x64 で Node.js と Inno Setup 6 を用意し、リポジトリのルートから実行します。ログと結果は表示された一時フォルダーに残ります。
+
+```powershell
+$env:CARGO_TARGET_DIR = "$PWD\target"
+cargo build --locked --bin pl2pl
+cargo build --locked --manifest-path port/Cargo.toml
+powershell.exe -NoProfile -File installer/check-installed.ps1
+```

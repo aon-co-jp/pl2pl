@@ -6567,3 +6567,12 @@ Use the branch shown beside each project when comparing migration examples. pl2p
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
 
 On Windows x64, the installed Rust and RMojo paths produced identical output for a Japanese text element across all 18 combinations of three inputs and six targets.
+
+On Windows x64 with Node.js and Inno Setup 6, run from the repository root. The printed temporary directory retains logs and results.
+
+```powershell
+$env:CARGO_TARGET_DIR = "$PWD\target"
+cargo build --locked --bin pl2pl
+cargo build --locked --manifest-path port/Cargo.toml
+powershell.exe -NoProfile -File installer/check-installed.ps1
+```

@@ -7356,3 +7356,5 @@ bash port/check-cli.sh
 ```
 
 Windows x64 デバッグ版 0.2.4 では、実インストール後に `pl2pl test --out results` が35件すべて合格しました。
+
+Windows x64 の React 対応デバッグ版を試験用にインストールし、4入力形式から6出力形式への全24通りで Rust と RMojo の出力が一致しました。

@@ -56,3 +56,5 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/AGENTS.md) 
 `scripts/public-guides.cjs` のブランチ直リンクを維持します。言語別のリンクはファイルの存在を確認してから追加し、別ファイルがない場合は共通リンクを使います。
 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+Windows の同梱物を変更したら、両方の実行ファイルを再ビルドし、`installer/check-installed.ps1` でファイル5件のハッシュ、変換、アンインストールを確認します。
