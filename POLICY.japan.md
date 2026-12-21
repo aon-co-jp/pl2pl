@@ -61,3 +61,5 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/POLICY.md) 
 サイトには公開用要約と文書リンクだけを掲載します。内部メモや環境情報は生成HTMLに含めません。ブランチへのリンク先は push ごとに更新されます。
 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+Windows x64 デバッグ版のインストール試験では、未対応の属性・式・入れ子を含む3例を拒否しました。ARM64 は今回の検証対象外です。

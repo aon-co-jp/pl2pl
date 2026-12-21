@@ -122,16 +122,13 @@ First real-repo findings: py2rust panicked on an unregistered class (fixed, TODO
 
 ## 2026-12-21 16:58 再開メッセージ / Resume message
 
-**日本語**: 引っ越し用の再開メッセージは [docs/DIGEST.md](docs/DIGEST.md)。作業のたびに書き直す。rust2mojo は7件中6件一致、VPS は接続先不明で未実施。
-**English**: The portable resume message is in [docs/DIGEST.md](docs/DIGEST.md), rewritten after each work step. rust2mojo matches 6 of 7; VPS upload is pending connection details.
-
-**毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.
+再開時に [docs/DIGEST](docs/DIGEST) を読みます。 / Start each session with [docs/DIGEST](docs/DIGEST).
 
 - 2026-12-21: rust2mojo supports integer structs; 7/7 samples match rustc. / rust2mojo が整数 struct に対応、試料 7/7 が rustc と一致。
 
 ## Single-element port
 
-At every handoff, update README, PORTING, AGENTS and POLICY in both languages. Keep `docs/DIGEST` and `docs/DIGEST.md` identical, with a fresh-clone command, results, limits and next steps. Publish only the bilingual public guide to the home and pl2pl pages via the authorized VPS connection. Verify both URLs. Report missing access instead of claiming deployment.
+Before ending or pausing each session, overwrite `docs/DIGEST` with a resume message usable from another account without prior chat history. Update README, PORTING, AGENTS and POLICY in both languages. Keep `docs/DIGEST` and `docs/DIGEST.md` identical, with a fresh-clone command, results, limits and next steps. Publish only the bilingual public guide to the home and pl2pl pages via the authorized VPS connection. Verify both URLs. Report missing access instead of claiming deployment.
 
 Review the marked sections in all eight files each time. Inspect the output of `node scripts/public-guides.cjs` and replace only `#pl2pl-public-guides` on both pages. Keep handoff notes and environment details outside these sections.
 

@@ -41,7 +41,7 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/AGENTS.md) 
 
 ## 単一要素の移植検証
 
-毎回 README・PORTING・AGENTS・POLICY の日英両版を更新します。`docs/DIGEST` と `docs/DIGEST.md` は同一内容にし、新規 clone コマンド、結果、制約、次の作業を記載します。許可された VPS 接続でトップと pl2pl ページに日英の公開ガイドだけを反映し、両 URL を確認します。接続できない場合は未反映と報告します。
+作業の終了・中断前に毎回、別アカウントで過去のチャットなしに再開できるメッセージを `docs/DIGEST` に上書きします。README・PORTING・AGENTS・POLICY の日英両版を更新します。`docs/DIGEST` と `docs/DIGEST.md` は同一内容にし、新規 clone コマンド、結果、制約、次の作業を記載します。許可された VPS 接続でトップと pl2pl ページに日英の公開ガイドだけを反映し、両 URL を確認します。接続できない場合は未反映と報告します。
 
 毎回、日英8文書の公開欄を見直し、`node scripts/public-guides.cjs` の出力を確認してから両ページの `#pl2pl-public-guides` だけを差し替えます。引き継ぎや環境情報は公開欄に入れません。
 
