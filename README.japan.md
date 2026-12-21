@@ -7308,3 +7308,5 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 **English**: The portable resume message is in [docs/DIGEST.md](docs/DIGEST.md), rewritten after each work step.
 
 **毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.
+
+- 2026-12-21: rust2mojo supports integer structs; 7/7 samples match rustc. / rust2mojo が整数 struct に対応、試料 7/7 が rustc と一致。
