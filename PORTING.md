@@ -6539,3 +6539,5 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 
 **日本語**: 引っ越し用の再開メッセージは [docs/DIGEST.md](docs/DIGEST.md)。作業のたびに書き直す。rust2mojo は7件中6件一致、VPS は接続先不明で未実施。
 **English**: The portable resume message is in [docs/DIGEST.md](docs/DIGEST.md), rewritten after each work step. rust2mojo matches 6 of 7; VPS upload is pending connection details.
+
+**毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.

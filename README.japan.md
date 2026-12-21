@@ -7306,3 +7306,5 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 
 **日本語**: 引っ越し用の再開メッセージは [docs/DIGEST.md](docs/DIGEST.md)。作業のたびに書き直す。
 **English**: The portable resume message is in [docs/DIGEST.md](docs/DIGEST.md), rewritten after each work step.
+
+**毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.
