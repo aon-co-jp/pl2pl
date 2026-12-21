@@ -77,3 +77,7 @@ RMojo では `--read-file PATH` で指定した小さな通常ファイルだけ
 ## rust2mojo / util::write
 
 RMojo では出力ごとに `--write-file PATH` が必要です。通常の Mojo は直接書き込みます。両方とも既存のファイルを上書きするため、信頼できる出力先を指定します。
+
+## rust2mojo / util::write_report
+
+RMojo で `out` に出力する場合は `--write-file out/PL2PL-REPORT.md` を指定してください。既存のレポートは上書きされます。

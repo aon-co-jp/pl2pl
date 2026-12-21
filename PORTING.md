@@ -6609,3 +6609,12 @@ cargo build --locked --bin pl2pl
 python3 scripts/check-write.py target/debug/pl2pl "$(command -v rmojo)"
 bash scripts/check-read.sh target/debug/pl2pl rmojo
 ```
+
+## rust2mojo / util::write_report
+
+Put Rust, Mojo 1.2.0 and RMojo `b5a7c61` on PATH in WSL. Compare both runtimes with Rust byte for byte using five reports covering an empty list, Japanese with emoji, multiline items, Markdown and a 12-item list.
+
+```bash
+cargo build --locked --bin pl2pl
+python3 scripts/check-report.py target/debug/pl2pl "$(command -v rmojo)"
+```

@@ -7370,3 +7370,7 @@ RMojo 用には `PL2PL_MOJO_NATIVE_IO=rmojo` を使います。`rmojo-pycompat` 
 ## rust2mojo / util::write
 
 現行の `src/util.rs` の `write` は `PL2PL_MOJO_NATIVE_IO=1` で Mojo 1.2.0 用、`PL2PL_MOJO_NATIVE_IO=rmojo` で RMojo（`rmojo-pycompat` の `b5a7c61`）用に変換できます。親フォルダーを作り、CRLF を LF に変換して上書きします。
+
+## rust2mojo / util::write_report
+
+現行の `src/util.rs` から `PL2PL_MOJO_NATIVE_IO=1`（Mojo 1.2.0）または `PL2PL_MOJO_NATIVE_IO=rmojo`（RMojo `b5a7c61`）で `write_report` を生成できます。指定フォルダーに `PL2PL-REPORT.md` を書き出します。

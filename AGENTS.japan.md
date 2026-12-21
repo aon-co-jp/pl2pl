@@ -70,3 +70,7 @@ Windows の同梱物を変更したら、両方の実行ファイルを再ビル
 ## rust2mojo / util::write
 
 `scripts/check-write.py` と `scripts/check-read.sh` の両方を実行し、出力先の指定と起動時の入力が独立していることを確認します。
+
+## rust2mojo / util::write_report
+
+`write` または `write_report` を変更したら `scripts/check-report.py` で書式と出力先を確認します。未対応の実装は未変換として報告します。

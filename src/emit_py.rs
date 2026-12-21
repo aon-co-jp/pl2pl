@@ -934,6 +934,31 @@ fn native_writer(src: &str) -> bool {
         && !lines.any(|s| s.starts_with("pub fn write("))
 }
 
+const MOJO_WRITE_REPORT: &str = r##"
+def write_report(base: String, cmd: String, rep: List[String]) raises:
+    var text = String("# pl2pl レポート / report (") + cmd + ")\n\n項目数 / items: " + String(len(rep)) + "\n\n"
+    for i in range(len(rep)):
+        text += "- " + rep[i] + "\n"
+    write(base, "PL2PL-REPORT.md", text)
+"##;
+
+fn native_report(src: &str) -> bool {
+    // Keep the filename, summary and bullet formatting tied to this exact body.
+    let expected = r##"pub fn write_report(out: &Path, cmd: &str, rep: &[String]) -> std::io::Result<()> {
+    let mut s = format!("# pl2pl レポート / report ({cmd})\n\n項目数 / items: {}\n\n", rep.len());
+    for r in rep {
+        s.push_str(&format!("- {r}\n"));
+    }
+    write(out, Path::new("PL2PL-REPORT.md"), &s)
+}"##;
+    let mut lines = src.lines().map(str::trim).filter(|s| !s.is_empty());
+    let mut body = expected.lines().map(str::trim);
+    let sig = body.next().unwrap();
+    lines.find(|s| s.starts_with("pub fn write_report(")) == Some(sig)
+        && body.all(|s| lines.next() == Some(s))
+        && !lines.any(|s| s.starts_with("pub fn write_report("))
+}
+
 fn native_reader(src: &str) -> bool {
     let units = mini::rust_units(src);
     let mut readers = units.iter().filter(|u| u.0 == "read");
@@ -959,6 +984,7 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
     let io = matches!(mode, "1" | "rmojo");
     let reader = io && native_reader(src);
     let writer = io && native_writer(src);
+    let report = writer && native_report(src);
     let units = mini::rust_program_except(src, name, rep, if reader { Some("read") } else { writer.then_some("write") });
     // The small parser skips signatures such as Result<()> and Vec<T>.
     // Report obvious top-level omissions even when there are no TODO statements.
@@ -966,7 +992,10 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
     for (i, line) in src.lines().enumerate() {
         if let Some(c) = sig.captures(line) {
             let function = &c[1];
-            if (reader && function == "read") || (writer && function == "write") {
+            if (reader && function == "read")
+                || (writer && function == "write")
+                || (report && function == "write_report")
+            {
                 continue;
             }
             if !units.iter().any(|u| u.0 == function) {
@@ -986,6 +1015,9 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
             r[0].1.push_str(MOJO_FILE_WRITE);
         }
     }
+    if report {
+        r[0].1.push_str(MOJO_WRITE_REPORT);
+    }
     MOJO.with(|m| m.set(false));
     r
 }
@@ -1001,10 +1033,10 @@ mod tests {
         assert!(out[0].1.contains(MOJO_FILE_READ));
         assert!(out[0].1.contains("def line_of("));
         assert!(!rep.iter().any(|s| s.contains("fs::read")));
-        for f in ["files", "write_report", "rxc"] {
+        for f in ["files", "rxc"] {
             assert!(rep.iter().any(|line| line.ends_with(&format!("omitted function: {f}"))));
         }
-        assert_eq!(rep.len(), 3);
+        assert_eq!(rep.len(), 2);
         assert!(!native_reader(&src.replace("'?'", "'!'")));
         assert!(rust2mojo_io(src, "util.rs", &mut vec![], "rmojo")[0].1.contains(RMOJO_FILE_READ));
         assert!(!rust2mojo_io(src, "util.rs", &mut vec![], "")[0].1.contains("read_bytes()"));
@@ -1020,6 +1052,28 @@ mod tests {
         }
         let default = rust2mojo_io(src, "util.rs", &mut vec![], "");
         assert!(!default[0].1.contains("def write("));
+    }
+
+    #[test]
+    fn report_requires_the_original_writer_and_layout() {
+        let src = include_str!("util.rs");
+        for mode in ["1", "rmojo"] {
+            let mut rep = vec![];
+            let out = rust2mojo_io(src, "util.rs", &mut rep, mode);
+            assert!(out[0].1.contains(MOJO_WRITE_REPORT));
+            for changed in [
+                src.replace("create_dir_all", "create_dir"),
+                src.replace("PL2PL-REPORT.md", "other.md"),
+                src.replace("項目数", "件数"),
+            ] {
+                rep.clear();
+                let out = rust2mojo_io(&changed, "util.rs", &mut rep, mode);
+                assert!(!out[0].1.contains(MOJO_WRITE_REPORT));
+                assert!(rep.iter().any(|s| s.ends_with("omitted function: write_report")));
+            }
+        }
+        let out = rust2mojo_io(src, "util.rs", &mut vec![], "");
+        assert!(!out[0].1.contains(MOJO_WRITE_REPORT));
     }
 
     #[test]

@@ -157,3 +157,7 @@ Run `bash scripts/check-read.sh target/debug/pl2pl rmojo` to verify 11 outputs a
 ## rust2mojo / util::write
 
 Run both `scripts/check-write.py` and `scripts/check-read.sh` to check that output permissions and startup snapshots are independent.
+
+## rust2mojo / util::write_report
+
+After changing `write` or `write_report`, check formatting and destinations with `scripts/check-report.py`. Report unrecognized implementations as omitted.
