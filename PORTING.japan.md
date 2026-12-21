@@ -61,3 +61,9 @@ rustup target add wasm32-unknown-unknown
 python3 -m pip install -r port/requirements.txt
 bash port/check.sh
 ```
+
+<!-- public-guide -->
+## 移植の手順
+
+小さなファイルのコピーと空の出力フォルダーを用意します。例えば sample.rs を用意して `pl2pl rust2mojo sample.rs --out converted` を実行します。生成ファイルとTODOを確認し、変換前後の関数を同じ入力で呼び出して結果を比較してください。
+<!-- /public-guide -->

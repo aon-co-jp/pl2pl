@@ -6553,3 +6553,9 @@ rustup target add wasm32-unknown-unknown
 python3 -m pip install -r port/requirements.txt
 bash port/check.sh
 ```
+
+<!-- public-guide -->
+## Converting a project
+
+Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original.
+<!-- /public-guide -->

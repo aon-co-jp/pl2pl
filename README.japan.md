@@ -7328,3 +7328,9 @@ bash scripts/dev-loop.sh target/debug/pl2pl tests/mojo
 ```bash
 echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --manifest-path port/Cargo.toml
 ```
+
+<!-- public-guide -->
+## はじめに
+
+Web版はデモ専用です。お使いのOSとCPUに合うパッケージをダウンロードしてください。インストール後、端末で `pl2pl --help` を実行します。変換コマンドを選び、`--help` で入力元と出力先の指定方法を確認してください。
+<!-- /public-guide -->
