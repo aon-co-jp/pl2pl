@@ -6969,3 +6969,7 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 **毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.
 
 - 2026-12-21: rust2mojo supports integer structs; 7/7 samples match rustc. / rust2mojo が整数 struct に対応、試料 7/7 が rustc と一致。
+
+## Single-element port
+
+Keep `page.convert` versionless and restricted to trusted operations. Reject nested markup, attributes, expressions and unknown targets. Never execute input as Mojo source. Keep local AI, personal data and handoff notes off the public site. Record cross-checks separately from device tests.

@@ -7330,3 +7330,11 @@ cargo build --locked
 bash scripts/check-line-of.sh target/debug/pl2pl
 bash scripts/dev-loop.sh target/debug/pl2pl tests/mojo
 ```
+
+## Single-element port
+
+The experimental `port/` CLI converts one plain HTML element to HTML, Svelte, Vue, React, Reaxt or RFaRea. Use Rust and RMojo on Linux or WSL. The installed pl2pl CLI is unchanged. Add `-- --preview` to the command to open the printed loopback URL manually for a single preview.
+
+```bash
+echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --manifest-path port/Cargo.toml
+```

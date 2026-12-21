@@ -15,10 +15,16 @@ pl2pl(Rust製ソース変換器)と姉妹 RMojo/RFaRea/RFastAPI/aruaru-db(GitHub
 - RMojo(`rmojo-pycompat`, d0765d0): str.format 対応、pl2pl 出力5件が rustc と一致。
 - 12リポジトリ: `security-deps-2026-12-21` push 済み。auto-merge 設定は未確認、マージ判断はユーザー。
 - cargo check 失敗: open-bar(ALSA不足)、rs-link-fusion(元から)、aruaru-llm(原因未調査)。
-
-## 次にやること
-1. util.rs の read とファイル入出力 2. 変換で欠落する関数の報告 3. RMojo の rmem / iOS / panic=abort
-4. 12リポジトリ major bump、aruaru-db の libsqlite3-sys 5. scripts/dev-loop.sh は rustc・Mojo・RMojo d0765d0 の3者比較で7/7一致。
-
-## VPS upload(未実施)
-ホスト名/IP、ユーザー名、鍵のパス(中身は不要)、アップロード先(案 /root/repository/pl2pl)をユーザーに聞き、scripts/vps-upload.ps1 を書いてユーザーのPCで実行してもらう。
+## 引っ越し再開メッセージ（別のアカウントに貼り付け可）
+日本語で pl2pl を再開。新しい空の場所で以下を実行し、docs/DIGEST から着手してください。
+git clone --single-branch -b stars-loop-fix https://github.com/aon-co-jp/pl2pl.git
+cd pl2pl
+毎回 README・PORTING・AGENTS・POLICY の日英8ファイルと docs/DIGEST・docs/DIGEST.md を同期、選択コミットして push。
+VPS は公開用ガイドだけをトップと /pl2pl/ に日英で反映し HTTPS で確認。今回は両方反映済み。接続情報・鍵・AI・個人データは移さない。
+## 実測と次にやること
+- port/ は既存 CLI と独立。Mojo 1.2.0 と RMojo d0765d0 がビルド時にテンプレートを生成。入力処理は Rust。全移植未完。
+- WSL Ubuntu 24.04、Rust、両処理系、Python 3.12 仮想環境で python3 -m pip install -r port/requirements.txt
+- rustup target add wasm32-unknown-unknown の後 bash port/check.sh。各114件一致、FastAPI GraphQL・RFaRea open-cosmo・Tauri 互換コマンド・Hyper/Tokio 表示合格。
+- WASM はビルドのみ。Linux aarch64/armv7/powerpc64le/riscv64gc/s390x は cargo check --lib のみ。
+- 次は RMojo で入力解析・変換を実行し既存 CLI に接続。C++連携、RFastAPI・Reaxt実行、WASM実行、Windows/macOS/Android/iOS/iPadOS/HPC実機は未検証。
+- 従来の util::read、未変換関数の報告、RMojo rmem/iOS/panic=abort、12リポジトリの依存更新も残る。

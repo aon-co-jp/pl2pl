@@ -38,3 +38,7 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/AGENTS.md) 
 **Resume message / 再開メッセージ**
 - EN: Branch `stars-loop-fix` of `aon-co-jp/pl2pl`. Run `cargo test --release --locked --bin pl2pl` (297 pass). Next: add a Mojo flavour to `src/emit_py.rs` (typed `def`, `var`, no `%`, no top-level `if`), check with `mojo run`; then `scripts/stars-loop.py` for c, c#, javascript; then compile-check converted output. VPS upload is blocked until the owner provides the method.
 - JA: `aon-co-jp/pl2pl` のブランチ `stars-loop-fix`。`cargo test --release --locked --bin pl2pl`（297件合格）を実行。次: `src/emit_py.rs` に Mojo 版（型つき `def`、`var`、`%` なし、トップレベル `if` なし）を足して `mojo run` で確認、続けて c・c#・javascript で `scripts/stars-loop.py`、変換結果のコンパイル検査。VPS への転送は、所有者が方法を示すまで保留です。
+
+## 単一要素の移植検証
+
+毎回 README・PORTING・AGENTS・POLICY の日英両版を更新します。`docs/DIGEST` と `docs/DIGEST.md` は同一内容にし、新規 clone コマンド、結果、制約、次の作業を記載します。許可された VPS 接続でトップと pl2pl ページに日英の公開ガイドだけを反映し、両 URL を確認します。接続できない場合は未反映と報告します。

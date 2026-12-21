@@ -51,3 +51,13 @@ C2Rust形式の出力は移行の第一段階です。C2Rust方針のとおり�
 **Resume message / 再開メッセージ**
 - EN: Branch `stars-loop-fix` of `aon-co-jp/pl2pl`. Run `cargo test --release --locked --bin pl2pl` (297 pass). Next: add a Mojo flavour to `src/emit_py.rs` (typed `def`, `var`, no `%`, no top-level `if`), check with `mojo run`; then `scripts/stars-loop.py` for c, c#, javascript; then compile-check converted output. VPS upload is blocked until the owner provides the method.
 - JA: `aon-co-jp/pl2pl` のブランチ `stars-loop-fix`。`cargo test --release --locked --bin pl2pl`（297件合格）を実行。次: `src/emit_py.rs` に Mojo 版（型つき `def`、`var`、`%` なし、トップレベル `if` なし）を足して `mojo run` で確認、続けて c・c#・javascript で `scripts/stars-loop.py`、変換結果のコンパイル検査。VPS への転送は、所有者が方法を示すまで保留です。
+
+## 単一要素の移植検証
+
+`port/build.rs` は既定の RMojo または `PL2PL_ENGINE=mojo` で `port/page.mojo` を実行します。Rust が入力を検査しテンプレートに値を入れます。FastAPI で登録済み GraphQL 操作を検証します。ネイティブ CLI は RFaRea の open-cosmo ゲートウェイ、Tauri 互換コマンド登録、Hyper/Tokio 表示を使います。WASM は変換関数だけを公開します。両処理系を PATH に追加し、Python 3.12 仮想環境と WASM ターゲットを用意して実行します。各処理系で Rust と114件を比較します。
+
+```bash
+rustup target add wasm32-unknown-unknown
+python3 -m pip install -r port/requirements.txt
+bash port/check.sh
+```

@@ -45,3 +45,7 @@ Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/POLICY.md) 
 **Resume message / 再開メッセージ**
 - EN: Branch `stars-loop-fix` of `aon-co-jp/pl2pl`. Run `cargo test --release --locked --bin pl2pl` (297 pass). Next: add a Mojo flavour to `src/emit_py.rs` (typed `def`, `var`, no `%`, no top-level `if`), check with `mojo run`; then `scripts/stars-loop.py` for c, c#, javascript; then compile-check converted output. VPS upload is blocked until the owner provides the method.
 - JA: `aon-co-jp/pl2pl` のブランチ `stars-loop-fix`。`cargo test --release --locked --bin pl2pl`（297件合格）を実行。次: `src/emit_py.rs` に Mojo 版（型つき `def`、`var`、`%` なし、トップレベル `if` なし）を足して `mojo run` で確認、続けて c・c#・javascript で `scripts/stars-loop.py`、変換結果のコンパイル検査。VPS への転送は、所有者が方法を示すまで保留です。
+
+## 単一要素の移植検証
+
+`page.convert` はバージョン番号を付けず登録済み操作だけを許可します。入れ子・属性・式・未知の変換先は拒否し、入力を Mojo ソースとして実行しません。ローカル AI・個人データ・引き継ぎはサイトに掲載しません。クロスチェックと実機テストを区別します。

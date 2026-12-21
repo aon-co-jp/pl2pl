@@ -7320,3 +7320,11 @@ cargo build --locked
 bash scripts/check-line-of.sh target/debug/pl2pl
 bash scripts/dev-loop.sh target/debug/pl2pl tests/mojo
 ```
+
+## 単一要素の移植検証
+
+開発版 `port/` CLI は単一のテキスト要素を HTML・Svelte・Vue・React・Reaxt・RFaRea に変換します。Linux または WSL で Rust と RMojo を用意してください。従来の pl2pl CLI は変更していません。末尾に `-- --preview` を付け、表示されたローカル URL を開くと結果を一度確認できます。
+
+```bash
+echo '{"source":"<p>東京</p>","target":"vue"}' | cargo run --quiet --locked --manifest-path port/Cargo.toml
+```
