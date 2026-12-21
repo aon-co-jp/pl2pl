@@ -880,6 +880,11 @@ pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
 
 /// Rust を Mojo に直す最初の一歩(型つき `def`、`.format()`、最上位の `if` なし)。対応は整数・文字列の `println!` まで。
 // RMojo cannot parse Mojo file contexts yet. Only enable native IO explicitly.
+const RMOJO_FILE_READ: &str = r#"
+def read(p: String) raises -> String:
+    return read_utf8_or_ascii(p)
+"#;
+
 const MOJO_FILE_READ: &str = r#"
 def read(p: String) -> String:
     try:
@@ -911,15 +916,15 @@ fn native_reader(src: &str) -> bool {
 }
 
 pub fn rust2mojo(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    rust2mojo_io(src, name, rep, std::env::var("PL2PL_MOJO_NATIVE_IO").as_deref() == Ok("1"))
+    rust2mojo_io(src, name, rep, std::env::var("PL2PL_MOJO_NATIVE_IO").as_deref().unwrap_or(""))
 }
 
-fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, native: bool) -> Vec<(String, String)> {
+fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec<(String, String)> {
     if let Some(out) = crate::mojo_struct::convert(src) {
         return vec![(format!("{}.mojo", mini::base(name)), out)];
     }
     MOJO.with(|m| m.set(true));
-    let reader = native && native_reader(src);
+    let reader = matches!(mode, "1" | "rmojo") && native_reader(src);
     let units = mini::rust_program_except(src, name, rep, reader.then_some("read"));
     // The small parser skips signatures such as Result<()> and Vec<T>.
     // Report obvious top-level omissions even when there are no TODO statements.
@@ -934,7 +939,7 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, native: bool) -> V
     }
     let mut r = emit(units, &[], name, "rust2mojo", rep);
     if reader {
-        r[0].1.push_str(MOJO_FILE_READ);
+        r[0].1.push_str(if mode == "rmojo" { RMOJO_FILE_READ } else { MOJO_FILE_READ });
     }
     MOJO.with(|m| m.set(false));
     r
@@ -947,7 +952,7 @@ mod tests {
     fn native_file_reader_is_opt_in_and_checks_the_body() {
         let src = include_str!("util.rs");
         let mut rep = vec![];
-        let out = rust2mojo_io(src, "util.rs", &mut rep, true);
+        let out = rust2mojo_io(src, "util.rs", &mut rep, "1");
         assert!(out[0].1.contains(MOJO_FILE_READ));
         assert!(out[0].1.contains("def line_of("));
         assert!(!rep.iter().any(|s| s.contains("fs::read")));
@@ -956,7 +961,8 @@ mod tests {
         }
         assert_eq!(rep.len(), 4);
         assert!(!native_reader(&src.replace("'?'", "'!'")));
-        assert!(!rust2mojo_io(src, "util.rs", &mut vec![], false)[0].1.contains("read_bytes()"));
+        assert!(rust2mojo_io(src, "util.rs", &mut vec![], "rmojo")[0].1.contains(RMOJO_FILE_READ));
+        assert!(!rust2mojo_io(src, "util.rs", &mut vec![], "")[0].1.contains("read_bytes()"));
     }
 
     #[test]

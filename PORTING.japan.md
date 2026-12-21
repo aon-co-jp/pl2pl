@@ -94,3 +94,16 @@ cargo build --locked --bin pl2pl
 PL2PL_MOJO_NATIVE_IO=1 target/debug/pl2pl rust2mojo src/util.rs --out converted
 bash scripts/check-read.sh target/debug/pl2pl
 ```
+
+## rust2mojo / RMojo 52f9dfe
+
+WSL で Rust、Mojo 1.2.0、RMojo（`rmojo-pycompat` の `52f9dfe`）を PATH に追加します。生成した関数を呼ぶ例と、両処理系を Rust と比較する試験です。
+
+```bash
+cargo build --locked --bin pl2pl
+PL2PL_MOJO_NATIVE_IO=rmojo target/debug/pl2pl rust2mojo src/util.rs --out converted
+cp converted/util.mojo converted/example.mojo
+printf '\ndef main() raises:\n    print(read("Cargo.toml"))\n' >> converted/example.mojo
+rmojo run --read-file Cargo.toml converted/example.mojo
+bash scripts/check-read.sh target/debug/pl2pl rmojo
+```

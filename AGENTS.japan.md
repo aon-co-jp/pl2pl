@@ -61,4 +61,8 @@ Windows の同梱物を変更したら、両方の実行ファイルを再ビル
 
 ## rust2mojo / util::read
 
-`scripts/check-read.sh` は Mojo 専用です。既定モードの `scripts/check-line-of.sh` も Mojo と RMojo で実行し、互換性を確認します。
+`scripts/check-read.sh` は引数が1つなら Mojo のみを検証します。既定モードの `scripts/check-line-of.sh` も Mojo と RMojo で実行し、互換性を確認します。
+
+## rust2mojo / RMojo 52f9dfe
+
+`bash scripts/check-read.sh target/debug/pl2pl rmojo` で11件の出力と未指定入力の拒否を確認してください。

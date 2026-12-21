@@ -148,4 +148,8 @@ After changing the Windows bundle, rebuild both executables and run `installer/c
 
 ## rust2mojo / util::read
 
-Use Mojo for `scripts/check-read.sh`. Run `scripts/check-line-of.sh` in default mode with both Mojo and RMojo to check compatibility.
+With one argument, `scripts/check-read.sh` checks Mojo only. Run `scripts/check-line-of.sh` in default mode with both Mojo and RMojo to check compatibility.
+
+## rust2mojo / RMojo 52f9dfe
+
+Run `bash scripts/check-read.sh target/debug/pl2pl rmojo` to verify 11 outputs and rejection of unlisted input.

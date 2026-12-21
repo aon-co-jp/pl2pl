@@ -6586,3 +6586,16 @@ cargo build --locked --bin pl2pl
 PL2PL_MOJO_NATIVE_IO=1 target/debug/pl2pl rust2mojo src/util.rs --out converted
 bash scripts/check-read.sh target/debug/pl2pl
 ```
+
+## rust2mojo / RMojo 52f9dfe
+
+On WSL put Rust, Mojo 1.2.0 and RMojo (`52f9dfe` on `rmojo-pycompat`) on PATH. Call the generated function and compare both runtimes with Rust.
+
+```bash
+cargo build --locked --bin pl2pl
+PL2PL_MOJO_NATIVE_IO=rmojo target/debug/pl2pl rust2mojo src/util.rs --out converted
+cp converted/util.mojo converted/example.mojo
+printf '\ndef main() raises:\n    print(read("Cargo.toml"))\n' >> converted/example.mojo
+rmojo run --read-file Cargo.toml converted/example.mojo
+bash scripts/check-read.sh target/debug/pl2pl rmojo
+```

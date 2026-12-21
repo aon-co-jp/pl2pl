@@ -6993,3 +6993,7 @@ Reserve `InstallTestId` for tests. Omit it from distribution builds. The test us
 ## rust2mojo / util::read
 
 Read failures return an empty string. Invalid UTF-8 triggers replacement of every non-ASCII byte in the file with `?`. Omission reports scan simple function declarations at the start of a line and may miss others.
+
+## rust2mojo / RMojo 52f9dfe
+
+RMojo snapshots files listed with `--read-file PATH` at startup. Use small regular files. A different path spelling is rejected. A listed file that cannot be read yields an empty string.
