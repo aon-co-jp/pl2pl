@@ -6599,3 +6599,13 @@ printf '\ndef main() raises:\n    print(read("Cargo.toml"))\n' >> converted/exam
 rmojo run --read-file Cargo.toml converted/example.mojo
 bash scripts/check-read.sh target/debug/pl2pl rmojo
 ```
+
+## rust2mojo / util::write
+
+On WSL put Rust, Mojo 1.2.0 and RMojo `b5a7c61` on PATH. Compare the generated writers with Rust in temporary directories and check rejection of unlisted RMojo outputs.
+
+```bash
+cargo build --locked --bin pl2pl
+python3 scripts/check-write.py target/debug/pl2pl "$(command -v rmojo)"
+bash scripts/check-read.sh target/debug/pl2pl rmojo
+```

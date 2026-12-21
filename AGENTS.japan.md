@@ -66,3 +66,7 @@ Windows の同梱物を変更したら、両方の実行ファイルを再ビル
 ## rust2mojo / RMojo 52f9dfe
 
 `bash scripts/check-read.sh target/debug/pl2pl rmojo` で11件の出力と未指定入力の拒否を確認してください。
+
+## rust2mojo / util::write
+
+`scripts/check-write.py` と `scripts/check-read.sh` の両方を実行し、出力先の指定と起動時の入力が独立していることを確認します。

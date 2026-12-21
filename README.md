@@ -7376,3 +7376,7 @@ Set `PL2PL_MOJO_NATIVE_IO=1` for `rust2mojo` to convert the current `read` imple
 ## rust2mojo / RMojo 52f9dfe
 
 For RMojo, use `PL2PL_MOJO_NATIVE_IO=rmojo`. Verified with `52f9dfe` on `rmojo-pycompat` for the current `read` implementation in `src/util.rs`.
+
+## rust2mojo / util::write
+
+Convert the current `write` in `src/util.rs` with `PL2PL_MOJO_NATIVE_IO=1` for Mojo 1.2.0 or `PL2PL_MOJO_NATIVE_IO=rmojo` for RMojo (`b5a7c61` on `rmojo-pycompat`). It creates parent directories and converts CRLF to LF before overwriting the file.

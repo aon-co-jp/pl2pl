@@ -7366,3 +7366,7 @@ Windows x64 の React 対応デバッグ版を試験用にインストールし�
 ## rust2mojo / RMojo 52f9dfe
 
 RMojo 用には `PL2PL_MOJO_NATIVE_IO=rmojo` を使います。`rmojo-pycompat` の `52f9dfe` で確認しました。現行の `src/util.rs` の `read` が対象です。
+
+## rust2mojo / util::write
+
+現行の `src/util.rs` の `write` は `PL2PL_MOJO_NATIVE_IO=1` で Mojo 1.2.0 用、`PL2PL_MOJO_NATIVE_IO=rmojo` で RMojo（`rmojo-pycompat` の `b5a7c61`）用に変換できます。親フォルダーを作り、CRLF を LF に変換して上書きします。
