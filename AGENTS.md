@@ -143,3 +143,5 @@ Specify the source language, target language or framework, files the assistant m
 Keep the direct branch links in `scripts/public-guides.cjs`. Verify file availability before adding a language link. Use a shared link where no separate translation exists.
 
 [https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+After changing the Windows bundle, rebuild both executables and run `installer/check-installed.ps1` to check five file hashes, conversion and uninstallation.

@@ -7366,3 +7366,5 @@ bash port/check-cli.sh
 ```
 
 The installed Windows x64 debug build of 0.2.4 passed all 35 checks in `pl2pl test --out results`.
+
+After installing the React-enabled Windows x64 debug build for testing, we verified identical Rust and RMojo output across all 24 combinations of four inputs and six targets.

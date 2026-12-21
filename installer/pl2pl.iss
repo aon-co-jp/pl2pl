@@ -11,7 +11,11 @@
 #endif
 
 [Setup]
+#ifdef InstallTestId
+AppId=pl2pl-test-{#InstallTestId}
+#else
 AppId={{9C3E7B52-1A64-4D08-8F2B-6B7D0E4A93C1}
+#endif
 AppName=pl2pl
 AppVersion={#AppVersion}
 AppPublisher=aon-co-jp
