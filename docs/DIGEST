@@ -1,0 +1,30 @@
+# DIGEST (2026-12-21) 引っ越し再開メッセージ: これだけ読む。作業ごとに上書き(30行以内)
+pl2pl(Rust製ソース変換器)と姉妹 RMojo/RFaRea/RFastAPI/aruaru-db(GitHub aon-co-jp)の続き。チャットは日本語。
+
+## 決まり
+- pl2pl は新規 clone の `stars-loop-fix` ブランチ。F:\pl2pl は触らない。`git pull` しない(`git fetch`)。
+- `rm -rf` 禁止。`.tmp-*` はコミットしない。秘密は画面にもコミットにも出さない。鍵は読まない。
+- 新 REST は作らない(Connect/gRPC)。「できた」は実測のみ。README.md / README.japan.md は同期。
+- README/PORTING/POLICY は全文を読まない(末尾だけ)。
+
+## 現状(実測)
+- rust2mojo は試料 7/7 が rustc と一致(Mojo 1.2.0, WSL Ubuntu-24.04)。struct は src/mojo_struct.rs(整数/struct フィールドのみ)。push 済み(3788657)。
+- WSL .NET 10.0.405 + DOTNET_ROOT=$HOME/.dotnet、PATH に同ディレクトリを追加。cargo test --locked --test net_e2e が 2/2 合格。以前の失敗原因は未確定。
+- scripts/check-line-of.sh で src/util.rs の line_of を直接実行。Rust と Mojo・RMojo が38か所一致、文字途中のエラーも確認。read は TODO。
+- 比較テスト: `scripts/mojo-diff.sh <pl2pl> tests/mojo`(MATCH/DIFF 件数だけ見る)。
+- RMojo(`rmojo-pycompat`, d0765d0): str.format 対応、pl2pl 出力5件が rustc と一致。
+- 12リポジトリ: `security-deps-2026-12-21` push 済み。auto-merge 設定は未確認、マージ判断はユーザー。
+- cargo check 失敗: open-bar(ALSA不足)、rs-link-fusion(元から)、aruaru-llm(原因未調査)。
+## 引っ越し再開メッセージ（別のアカウントに貼り付け可）
+日本語で pl2pl を再開。新しい空の場所で以下を実行し、docs/DIGEST から着手してください。
+git clone --single-branch -b stars-loop-fix https://github.com/aon-co-jp/pl2pl.git
+cd pl2pl
+毎回 README・PORTING・AGENTS・POLICY の日英8ファイルと docs/DIGEST・docs/DIGEST.md を同期、選択コミットして push。
+VPS は公開用ガイドだけをトップと /pl2pl/ に日英で反映し HTTPS で確認。今回は両方反映済み。接続情報・鍵・AI・個人データは移さない。
+## 実測と次にやること
+- port/ は既存 CLI と独立。Mojo 1.2.0 と RMojo d0765d0 がビルド時にテンプレートを生成。入力処理は Rust。全移植未完。
+- WSL Ubuntu 24.04、Rust、両処理系、Python 3.12 仮想環境で python3 -m pip install -r port/requirements.txt
+- rustup target add wasm32-unknown-unknown の後 bash port/check.sh。各114件一致、FastAPI GraphQL・RFaRea open-cosmo・Tauri 互換コマンド・Hyper/Tokio 表示合格。
+- WASM はビルドのみ。Linux aarch64/armv7/powerpc64le/riscv64gc/s390x は cargo check --lib のみ。
+- 次は RMojo で入力解析・変換を実行し既存 CLI に接続。C++連携、RFastAPI・Reaxt実行、WASM実行、Windows/macOS/Android/iOS/iPadOS/HPC実機は未検証。
+- 従来の util::read、未変換関数の報告、RMojo rmem/iOS/panic=abort、12リポジトリの依存更新も残る。

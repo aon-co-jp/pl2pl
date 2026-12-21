@@ -6543,3 +6543,13 @@ Pythonの描画テストでは `tests/render/requirements.txt` で `python-liqui
 **毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.
 
 - 2026-12-21: rust2mojo supports integer structs; 7/7 samples match rustc. / rust2mojo が整数 struct に対応、試料 7/7 が rustc と一致。
+
+## Single-element port
+
+`port/build.rs` runs `port/page.mojo` with RMojo by default or Mojo via `PL2PL_ENGINE=mojo`. Rust validates input and fills the templates. FastAPI hosts the trusted GraphQL test. The native CLI uses RFaRea’s open-cosmo gateway, Tauri-compatible command registry and Hyper/Tokio preview. WASM exports only the converter. With both engines on PATH, Python 3.12 in a virtual environment and the WASM target installed, run the following. Each engine checks 114 cases against Rust.
+
+```bash
+rustup target add wasm32-unknown-unknown
+python3 -m pip install -r port/requirements.txt
+bash port/check.sh
+```

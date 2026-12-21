@@ -1,0 +1,3 @@
+fastapi==0.168.3
+graphql-core==3.3.2
+httpx==0.29.0

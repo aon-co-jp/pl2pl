@@ -128,3 +128,7 @@ First real-repo findings: py2rust panicked on an unregistered class (fixed, TODO
 **毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.
 
 - 2026-12-21: rust2mojo supports integer structs; 7/7 samples match rustc. / rust2mojo が整数 struct に対応、試料 7/7 が rustc と一致。
+
+## Single-element port
+
+At every handoff, update README, PORTING, AGENTS and POLICY in both languages. Keep `docs/DIGEST` and `docs/DIGEST.md` identical, with a fresh-clone command, results, limits and next steps. Publish only the bilingual public guide to the home and pl2pl pages via the authorized VPS connection. Verify both URLs. Report missing access instead of claiming deployment.
