@@ -850,6 +850,9 @@ pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
 
 /// Rust を Mojo に直す最初の一歩(型つき `def`、`.format()`、最上位の `if` なし)。対応は整数・文字列の `println!` まで。
 pub fn rust2mojo(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    if let Some(out) = crate::mojo_struct::convert(src) {
+        return vec![(format!("{}.mojo", mini::base(name)), out)];
+    }
     MOJO.with(|m| m.set(true));
     let r = emit(mini::rust_program(src, name, rep), &[], name, "rust2mojo", rep);
     MOJO.with(|m| m.set(false));
