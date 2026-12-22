@@ -20,3 +20,6 @@ No new REST. Keep README and README.japan synchronized when primary docs change.
 - 実行結果: `cargo test --bin pl2pl util_files_tests` 3 passed / `cargo test --bin pl2pl emit_py::tests` 10 passed。
 - 未実施: 権限エラーのテスト、大規模ディレクトリのベンチマーク、Mojo 4点確認(Mojo 経路は未変更のため再実行せず)、全体 cargo test。
 - 次: 上記未実施項目。 .tmp-* はコミットしない。
+
+- 07:45 確認: util.rs の files() は std の sort_by(安定ソート)を使用。2000件の決定性テストは通過済み。大規模ベンチは未実施。権限エラーは walkdir の filter_map で黙って無視される仕様(Windows では未読ディレクトリの再現が困難なため未テスト)。Mojo側の挿入ソート置換可否は未判断。
+
