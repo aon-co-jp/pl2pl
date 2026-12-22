@@ -6638,3 +6638,7 @@ For each stage, preserve the previous stage as the behavioral reference. Record 
 - The stage builds and starts from a clean checkout using documented commands.
 - Output comparisons against the preceding stage pass on the shared fixture set.
 - Stage-specific dependencies and limitations are documented in English and Japanese.
+
+## 2026-12-23 (Claude Code) files() tests and verification / files() テストと検証
+- EN: Added src/util_files_tests.rs (5 tests; util.rs untouched). Verified: Windows host 4 passed, emit_py::tests 10 passed, Mojo four-check matched 10 cases, WSL non-root 5 passed. Not done: Mojo-side benchmark, full cargo test, Android (no adb), VPS upload (pl2pl has no VPS clone).
+- JA: src/util_files_tests.rs を追加(5テスト、util.rs は無変更)。検証: Windows本体 4 passed、emit_py::tests 10 passed、Mojo4チェック 10ケース一致、WSL非root 5 passed。未実施: Mojo側ベンチ、全体cargo test、Android(adbなし)、VPSアップロード(VPS cloneなし)。
