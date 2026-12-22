@@ -959,6 +959,75 @@ fn native_report(src: &str) -> bool {
         && !lines.any(|s| s.starts_with("pub fn write_report("))
 }
 
+const MOJO_FILES: &str = r#"
+
+def _collect_files(directory: String, prefix: String, exts: List[String], mut result: List[Tuple[String, String]]) raises:
+    var excluded: List[String] = ["target", ".git", "node_modules", "build", "__pycache__", "venv", ".venv", "site-packages"]
+    if String(Path(directory).name()) in excluded:
+        return
+    try:
+        var entries = os.listdir(directory)
+        for i in range(1, len(entries)):
+            var j = i
+            while j > 0 and entries[j] < entries[j - 1]:
+                var tmp = entries[j]
+                entries[j] = entries[j - 1]
+                entries[j - 1] = tmp
+                j -= 1
+        for name in entries:
+            var path = String(Path(directory) / name)
+            var relative = prefix + name
+            if os.path.islink(path):
+                continue
+            if Path(path).is_dir():
+                _collect_files(path, relative + "/", exts, result)
+            elif Path(path).is_file():
+                var ext = String(Path(path).suffix()).strip(".").lower()
+                if ext in exts:
+                    result.append((path, relative))
+    except:
+        return
+
+def files(input: String, exts: List[String]) raises -> List[Tuple[String, String]]:
+    var result = List[Tuple[String, String]]()
+    if Path(input).is_file():
+        result.append((input, String(Path(input).name())))
+    else:
+        _collect_files(input, "", exts, result)
+    return result^
+"#;
+
+fn native_files(src: &str) -> bool {
+    let expected = r#"pub fn files(input: &Path, exts: &[&str]) -> Vec<(PathBuf, PathBuf)> {
+    // (実ファイル, 出力側の相対パス)
+    let mut v = vec![];
+    if input.is_file() {
+        v.push((input.to_path_buf(), PathBuf::from(input.file_name().unwrap())));
+        return v;
+    }
+    let w = walkdir::WalkDir::new(input).into_iter().filter_entry(|e| {
+        let n = e.file_name().to_string_lossy();
+        !(e.file_type().is_dir() && matches!(n.as_ref(), "target" | ".git" | "node_modules" | "build" | "__pycache__" | "venv" | ".venv" | "site-packages"))
+    });
+    for e in w.filter_map(|e| e.ok()).filter(|e| e.file_type().is_file()) {
+        let ext = e.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if exts.iter().any(|x| *x == ext) {
+            let rel = e.path().strip_prefix(input).unwrap().to_path_buf();
+            v.push((e.path().to_path_buf(), rel));
+        }
+    }
+    // 並びはファイルシステムで変わるので、出力が同じになるようにそろえる
+    v.sort_by(|a, b| a.1.cmp(&b.1));
+    v
+}"#;
+    let mut lines = src.lines().map(str::trim).filter(|s| !s.is_empty());
+    let mut body = expected.lines().map(str::trim);
+    let sig = body.next().unwrap();
+    lines.find(|s| s.starts_with("pub fn files(")) == Some(sig)
+        && body.all(|s| lines.next() == Some(s))
+        && !lines.any(|s| s.starts_with("pub fn files("))
+}
+
 fn native_reader(src: &str) -> bool {
     let units = mini::rust_units(src);
     let mut readers = units.iter().filter(|u| u.0 == "read");
@@ -985,6 +1054,7 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
     let reader = io && native_reader(src);
     let writer = io && native_writer(src);
     let report = writer && native_report(src);
+    let file_list = mode == "1" && native_files(src);
     let units = mini::rust_program_except(src, name, rep, if reader { Some("read") } else { writer.then_some("write") });
     // The small parser skips signatures such as Result<()> and Vec<T>.
     // Report obvious top-level omissions even when there are no TODO statements.
@@ -994,6 +1064,7 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
             let function = &c[1];
             if (reader && function == "read")
                 || (writer && function == "write")
+                || (file_list && function == "files")
                 || (report && function == "write_report")
             {
                 continue;
@@ -1018,6 +1089,12 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
     if report {
         r[0].1.push_str(MOJO_WRITE_REPORT);
     }
+    if file_list {
+        if !writer {
+            r[0].1.insert_str(0, "from std import os\nfrom std.pathlib import Path\n");
+        }
+        r[0].1.push_str(MOJO_FILES);
+    }
     MOJO.with(|m| m.set(false));
     r
 }
@@ -1026,6 +1103,19 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
 mod tests {
     use super::*;
     #[test]
+    fn files_requires_exact_body_and_native_mode() {
+        let src = include_str!("util.rs");
+        let changed = src.replace("v.sort_by", "v.reverse(); v.sort_by");
+        let duplicate = format!("{src}\n{src}");
+        for (input, mode) in [(src, ""), (src, "rmojo"), (&changed, "1"), (&duplicate, "1")] {
+            let mut rep = vec![];
+            let out = rust2mojo_io(input, "util.rs", &mut rep, mode);
+            assert!(!out[0].1.contains("def files("));
+            assert!(rep.iter().any(|s| s.ends_with("omitted function: files")));
+        }
+    }
+
+    #[test]
     fn native_file_reader_is_opt_in_and_checks_the_body() {
         let src = include_str!("util.rs");
         let mut rep = vec![];
@@ -1033,10 +1123,9 @@ mod tests {
         assert!(out[0].1.contains(MOJO_FILE_READ));
         assert!(out[0].1.contains("def line_of("));
         assert!(!rep.iter().any(|s| s.contains("fs::read")));
-        for f in ["files", "rxc"] {
-            assert!(rep.iter().any(|line| line.ends_with(&format!("omitted function: {f}"))));
-        }
-        assert_eq!(rep.len(), 2);
+        assert_eq!(out[0].1.matches("def files(").count(), 1);
+        assert_eq!(rep.len(), 1, "{rep:?}");
+        assert!(rep[0].ends_with("omitted function: rxc"));
         assert!(!native_reader(&src.replace("'?'", "'!'")));
         assert!(rust2mojo_io(src, "util.rs", &mut vec![], "rmojo")[0].1.contains(RMOJO_FILE_READ));
         assert!(!rust2mojo_io(src, "util.rs", &mut vec![], "")[0].1.contains("read_bytes()"));
