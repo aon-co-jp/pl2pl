@@ -71,9 +71,15 @@ fn unreadable_dir_is_skipped() {
     fs::write(d.join("locked").join("a.rs"), "x").unwrap();
     fs::write(d.join("b.rs"), "x").unwrap();
     fs::set_permissions(d.join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
+    // root では権限ビットが無視されるため、実際に読めないか事前に確認する。
+    let perms_effective = fs::read_dir(d.join("locked")).is_err();
     let r = files(&d, &["rs"]);
     fs::set_permissions(d.join("locked"), fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(r.len() <= 2 && r.iter().any(|x| x.1.ends_with("b.rs")));
+    if perms_effective {
+        assert!(r.len() == 1 && r[0].1.ends_with("b.rs"));
+    } else {
+        assert!(r.len() <= 2 && r.iter().any(|x| x.1.ends_with("b.rs")));
+    }
     let _ = fs::remove_dir_all(&d);
 }
 
