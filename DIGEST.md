@@ -23,3 +23,8 @@ No new REST. Keep README and README.japan synchronized when primary docs change.
 
 - 07:45 確認: util.rs の files() は std の sort_by(安定ソート)を使用。2000件の決定性テストは通過済み。大規模ベンチは未実施。権限エラーは walkdir の filter_map で黙って無視される仕様(Windows では未読ディレクトリの再現が困難なため未テスト)。Mojo側の挿入ソート置換可否は未判断。
 
+
+### 2026-12-23 07:55 追記 (Claude Code)
+- util_files_tests: 4/4 pass (Windows debug)。files() 20000件=1.72s。unreadable_dir_is_skipped は cfg(unix) のため未実行(WSLで未検証)。
+- emit_py::tests 10/10 pass。
+- Mojo側挿入ソートの置換は未決定(Mojo側は未ベンチ)。Mojo4チェックの再実行は未実施。
