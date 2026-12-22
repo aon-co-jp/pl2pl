@@ -1,0 +1,110 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/memory/tr/README.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/tr/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · Tarayıcı kullanım kılavuzu · README</h1>
+<p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>Tarayıcı kullanım kılavuzu</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">Dönüştürücüyü aç</a> · Sayfa yüklendikten sonra çevrimdışı çalışabilirsiniz. Kaynak dosyalar bilgisayarınızda kalır.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — Dosyaları, klasörü veya üst klasörü seçin. Üst klasörü seçtiyseniz bir alt düzeydeki projeyi seçin. Sistemin erişebildiği ağ klasörlerini de kullanabilirsiniz.</li>
+<li><strong>変換方法</strong> — Tablodan bir mod seçin. B, kaynak dili uzantıdan belirler. C–F için iki biçimi de seçip örneği deneyin.</li>
+<li><strong>open-cpu</strong> — Dosya listesini ve tahmini bellek ihtiyacını kontrol edin. %80 eşiğinde uyarı almak için kullanılabilir belleği MiB cinsinden girin. Gerekirse işlemi gruplara ayırın.</li>
+<li><strong>変換する → ZIP</strong> — Dönüşümü başlatın ve ZIP dosyasını indirin. Raporu ve TODO notlarını inceleyip üretilen kodu sınayın.</li>
+</ol>
+<p>Dosya seçimi değiştiğinde bellek gereksinimi yeniden hesaplanır. Dosyalardan biri dönüştürülemezse “このファイルを外す” ile o dosyayı seçimden çıkarın, kalanları kontrol edip yeniden deneyin. D modu yalnızca tam sayılarda toplama ve çıkarma işlemlerini destekler.</p>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">🖱️</a> “数式を計算” seçeneğine tıklayın, dili seçin ve sırasıyla “計算する” ve “コードを保存” düğmelerine tıklayın. <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Tarayıcı kullanım kılavuzu</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Tekil dönüşüm</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Karma klasör</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Bellek işlemleri</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Tamsayı hesabı</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Sabit başlık</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Değişkene bağlı başlık</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>Dosyalar ayrı ayrı dönüştürülür. Bağımlılıkları ayrıca taşıyıp uygulamanın tamamını sınayın.</p>
+<h3>B · Karma klasör</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · Tamsayı hesabı · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
+<p>pl2pl desteklenen bellek işlemlerini dönüştürür. RMojo yerleşik rmem modülünü kullanır. Diğer diller RMojo-Memory kütüphanesinin C ABI arayüzünü tamsayı tanıtıcılarıyla çağırır.</p>
+<p>2RFaRea dört bayt okur ve değeri RFaRea ile gösteren Rust kodu üretir.</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!(&quot;{direct}&quot;);
+    Ok(())
+}
+</code></pre>
+<p><a href="pl2pl-doc-7873bdf211e0551144b5.html">README</a> · <a href="pl2pl-doc-cba57e56a90b9503e756.html">PORTING</a> · <a href="pl2pl-doc-6d6058291b7c6cc48638.html">AGENTS</a> · <a href="pl2pl-doc-fcaf4748337884649975.html">POLICY</a></p>
+</main></body></html>

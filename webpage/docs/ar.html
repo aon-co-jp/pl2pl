@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pl2pl · تحويل عمليات الذاكرة · العربية</title>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pl2pl · دليل الاستخدام في المتصفح · العربية</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
 @media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
@@ -19,11 +19,17 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
 </style></head>
 <body id="top">
-<header><a href="../" dir="ltr">pl2pl</a><a href="index.html">Docs / 文書</a></header>
+<header><a href="../" dir="ltr">pl2pl</a><a href="pl2pl-catalog.html">Docs / 文書</a></header>
 <details><summary>🌐 العربية · 23</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="ja.html">日本語</a>
 <a dir="auto" lang="en" hreflang="en" href="en.html">English</a>
 <a dir="auto" lang="ar" hreflang="ar" href="ar.html" aria-current="page">العربية</a>
@@ -47,23 +53,79 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <a dir="auto" lang="nl" hreflang="nl" href="nl.html">Nederlands</a>
 <a dir="auto" lang="bn" hreflang="bn" href="bn.html">বাংলা</a>
 <a dir="auto" lang="sv" hreflang="sv" href="sv.html">Svenska</a></div></details>
-<nav dir="ltr"><a href="ar.html" aria-current="page">pl2pl</a>
-<a href="RFaRea-ar.html">RFaRea</a>
-<a href="RMojo-Memory-ar.html">RMojo-Memory</a>
-<a href="2RFaRea-ar.html">2RFaRea</a></nav>
-<h1><bdi>pl2pl</bdi> · تحويل عمليات الذاكرة</h1>
-<nav><a href="#usage">دليل الاستخدام</a><a href="#development">دليل التطوير</a></nav>
+<nav dir="ltr"><a href="ar.html" aria-current="page">pl2pl</a> <a href="RFaRea-ar.html">RFaRea</a> <a href="RMojo-Memory-ar.html">RMojo-Memory</a> <a href="2RFaRea-ar.html">2RFaRea</a></nav>
+<h1><bdi>pl2pl</bdi> · دليل الاستخدام في المتصفح</h1>
+<nav><a href="#usage">دليل الاستخدام</a><a href="#development">دليل التطوير</a><a href="#security">الأمان</a></nav>
 <section id="usage">
 <h2>01 · دليل الاستخدام</h2>
-<p>نفّذ الأوامر من المجلد الرئيسي للمستودع وتحقق من الناتج.</p>
-<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
-<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
-rustc --edition 2021 sample.rs -o sample
-./sample
-# → 90, -1, 120, 305419896</code></pre>
-<article id="README"><h3 dir="ltr">README</h3>
+
+<article id="README"><h3 dir="ltr">README</h3><h2>دليل الاستخدام في المتصفح</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">فتح أداة التحويل</a> · يمكنك العمل دون اتصال بعد تحميل الصفحة. تبقى ملفات المصدر على جهازك.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — اختر الملفات أو المجلد أو المجلد الأب. إذا اخترت المجلد الأب، فحدّد مشروعًا ضمنه مباشرة. يمكنك أيضًا استخدام مجلد مشترك متاح لنظام التشغيل.</li>
+<li><strong>変換方法</strong> — اختر وضعًا من الجدول. يحدّد B المصدر من امتداد الملف. في الأوضاع من C إلى F حدّد صيغتي المصدر والهدف وجرّب المثال.</li>
+<li><strong>open-cpu</strong> — راجع قائمة الملفات والذاكرة المقدّرة. أدخل الذاكرة المتاحة بوحدة MiB لتلقّي تحذير عند بلوغ 80% منها. قسّم الملفات إلى دفعات عند الحاجة.</li>
+<li><strong>変換する → ZIP</strong> — ابدأ التحويل ثم نزّل ملف ZIP. راجع التقرير وملاحظات TODO واختبر الشيفرة الناتجة.</li>
+</ol>
+<p>يتحدّث تقدير الذاكرة عند تغيير الملفات المحددة. إذا تعذّر تحويل ملف ضمن مجموعة، اضغط على «このファイルを外す» لاستبعاده، ثم راجع بقية الملفات وأعد المحاولة. يقتصر الوضع D على جمع الأعداد الصحيحة وطرحها.</p>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">🖱️</a> انقر على «数式を計算»، واختر لغة ثم اضغط على «計算する» واحفظ الشيفرة بالنقر على «コードを保存». <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>دليل الاستخدام في المتصفح</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>تحويل فردي</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>مجلد متعدد اللغات</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>عمليات الذاكرة</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>حساب الأعداد الصحيحة</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>عنوان ثابت</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>عنوان مرتبط بمتغيّر</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>يُحوَّل كل ملف على حدة. انقل التبعيات بشكل مستقل واختبر التطبيق كاملًا.</p>
+<h3>B · مجلد متعدد اللغات</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · حساب الأعداد الصحيحة · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>يحوّل pl2pl عمليات الذاكرة المدعومة. يستخدم RMojo وحدة rmem المدمجة، وتستدعي اللغات الأخرى واجهة C ABI لمكتبة RMojo-Memory باستخدام معرّفات عددية صحيحة.</p>
-<p>يقرأ 2RFaRea أربعة بايتات ويولّد شيفرة Rust تعرض القيمة باستخدام RFaRea.</p><div class="label" dir="ltr">RFaRea · memory</div><pre dir="ltr" tabindex="0"><code>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+<p>يقرأ 2RFaRea أربعة بايتات ويولّد شيفرة Rust تعرض القيمة باستخدام RFaRea.</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
 
 fn main() -&gt; Result&lt;(), MemoryError&gt; {
     let mut data = [0_u8; 5];
@@ -74,29 +136,47 @@ fn main() -&gt; Result&lt;(), MemoryError&gt; {
     buffer.write_le(1, 305419896)?;
     let managed = buffer.render_le(1)?;
     assert_eq!(direct, managed);
-    println!("{direct}");
+    println!(&quot;{direct}&quot;);
     Ok(())
-}</code></pre><footer><a href="#top">↑ العربية</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/README.md">GitHub · README.md ↗</a></footer></article>
+}
+</code></pre>
+<footer><a href="#top">↑ العربية</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/README.md">GitHub · README</a></footer></article>
+<p>نفّذ الأوامر من المجلد الرئيسي للمستودع وتحقق من الناتج.</p>
+<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
+<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
+rustc --edition 2021 sample.rs -o sample
+./sample
+# → 90, -1, 120, 305419896</code></pre>
+
 </section>
 <section id="development">
 <h2>02 · دليل التطوير</h2>
-<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a> <a href="#POLICY">POLICY</a></nav>
-<article id="PORTING"><h3 dir="ltr">PORTING</h3>
-<p>استخدم memmove عند تداخل النطاقات. قارن البايتات والقيمة المقروءة قبل النقل وبعده.</p><div class="label" dir="ltr">2RFaRea</div><pre dir="ltr" tabindex="0"><code>78 56 34 12 → u32le → 305419896
+<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a></nav>
+<article id="PORTING"><h3 dir="ltr">PORTING</h3><p>استخدم memmove عند تداخل النطاقات. قارن البايتات والقيمة المقروءة قبل النقل وبعده.</p>
+<p>2RFaRea</p>
+<pre><code class="language-text">78 56 34 12 → u32le → 305419896
 80 00 00 01 → i16be → -32768, 1
--32768, 1 → --reverse --batch --format i16be → 80 00 00 01</code></pre><footer><a href="#top">↑ العربية</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/PORTING.md">GitHub · PORTING.md ↗</a></footer></article>
-<article id="AGENTS"><h3 dir="ltr">AGENTS</h3>
-<p>اختبر القراءة خارج الحدود وتداخل النطاقات. سجّل نتائج التحويل والترجمة والتنفيذ كلًّا على حدة.</p><div class="label" dir="ltr">Rust</div><pre dir="ltr" tabindex="0"><code># pl2pl
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01
+</code></pre>
+<footer><a href="#top">↑ العربية</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/PORTING.md">GitHub · PORTING</a></footer></article>
+<article id="AGENTS"><h3 dir="ltr">AGENTS</h3><p>اختبر القراءة خارج الحدود وتداخل النطاقات. سجّل نتائج التحويل والترجمة والتنفيذ كلًّا على حدة.</p>
+<p>Rust</p>
+<pre><code class="language-sh"># pl2pl
 cargo test --locked --bin pl2pl
 # RFaRea
 cargo test --locked --lib --no-default-features --features memory
 # RMojo-Memory
 cargo test --locked
 # 2RFaRea
-cargo test --locked</code></pre><footer><a href="#top">↑ العربية</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/AGENTS.md">GitHub · AGENTS.md ↗</a></footer></article>
-<article id="POLICY"><h3 dir="ltr">POLICY</h3>
-<p>لا تمرّر مؤشرات خام عبر ABI. ارفض التحويل إذا تعذّر تحديد الحدود. اختبر Mojo الرسمي وRMojo بشكل مستقل.</p><div class="label" dir="ltr">RMojo-Memory</div><pre dir="ltr" tabindex="0"><code>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
-rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
-rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</code></pre><footer><a href="#top">↑ العربية</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/POLICY.md">GitHub · POLICY.md ↗</a></footer></article>
+cargo test --locked
+</code></pre>
+<footer><a href="#top">↑ العربية</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/AGENTS.md">GitHub · AGENTS</a></footer></article>
 </section>
+<section id="security"><h2>03 · الأمان</h2><article id="POLICY"><h3 dir="ltr">POLICY</h3><p>لا تمرّر مؤشرات خام عبر ABI. ارفض التحويل إذا تعذّر تحديد الحدود. اختبر Mojo الرسمي وRMojo بشكل مستقل.</p>
+<p>RMojo-Memory</p>
+<pre><code class="language-text">rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)
+</code></pre>
+<footer><a href="#top">↑ العربية</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/POLICY.md">GitHub · POLICY</a></footer></article></section>
 </body></html>

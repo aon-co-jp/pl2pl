@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RPoRea · docs/WEB-STACK.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RPoRea-catalog.html#other">その他 / Other</a><a href="https://github.com/aon-co-jp/RPoRea/blob/main/docs/WEB-STACK.md">GitHub</a></nav><main dir="auto"><h1>RPoRea / RPoem と Rust 版 HTML5+CSS3+TypeScript(2026-11-19、ユーザー指示)</h1>
+<p><strong>前提</strong>: RPoRea と RPoem は基本 <strong>Rust から</strong>使い、Web サイト・Web アプリ・アプリを作ります。開発中の <strong>HTML5+CSS3+TypeScript の Rust 版</strong>と一緒に使う想定です。</p>
+<h2>方針</h2>
+<ol>
+<li><strong>HTML5 / CSS3 の使用量は極力少なく</strong>する。画面は Reaxt の部品(VNode)から組み、素の HTML/CSS は最小(外枠・必要なスタイルだけ)。</li>
+<li><strong>tokio と WASM は適材適所</strong>。サーバー側の非同期は tokio、ブラウザ内の動きは WASM。全部を WASM にもしない。</li>
+<li><strong>REST は使わない</strong>。ブラウザ/<code>curl</code> からは Connect(POST + JSON)、サービス間は gRPC / gRPC-web。</li>
+<li><strong>JavaScript の Rust 版も進めるが、TypeScript の Rust 版を優先</strong>する(ユーザー指示)。</li>
+</ol>
+<h2>部品(すべて <code>aon-co-jp</code>)と現状(2026-11-19 調査)</h2>
+<table>
+<thead>
+<tr>
+<th>リポジトリ</th>
+<th>役割</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/aon-co-jp/rhtml5"><code>rhtml5</code></a></td>
+<td>HTML5 のパーサー/DOM</td>
+<td>トークナイザのみ(約 775 行)。DOM 木・レイアウトは未着手</td>
+</tr>
+<tr>
+<td><a href="https://github.com/aon-co-jp/rcss3"><code>rcss3</code></a></td>
+<td>CSS3 のパーサー/カスケード/スタイル計算</td>
+<td>パーサー+カスケード(約 440 行)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/aon-co-jp/RTypeScript"><code>RTypeScript</code></a></td>
+<td>TypeScript → JavaScript(型の除去と実行時構文の展開)</td>
+<td><strong>本日拡張</strong>(<code>import type</code>・<code>declare</code>・<code>namespace</code>・<code>implements</code>・<code>abstract</code>・複数宣言子・<code>satisfies</code> など、Node で実行確認)。型チェックは対象外</td>
+</tr>
+<tr>
+<td><a href="https://github.com/aon-co-jp/RJavaScript"><code>RJavaScript</code></a></td>
+<td>JavaScript の構文解析・実行エンジン</td>
+<td>雛形のみ(11 行)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/aon-co-jp/RHTML"><code>RHTML</code></a> / <a href="https://github.com/aon-co-jp/RCSS"><code>RCSS</code></a></td>
+<td>HTML/CSS の Rust+Poem(+WASM)版</td>
+<td>既存(小規模)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/aon-co-jp/RJSON"><code>RJSON</code></a></td>
+<td>JSON(安全+高速)</td>
+<td>既存</td>
+</tr>
+</tbody>
+</table>
+<p><code>RS-React</code> は廃止済み(Reaxt に統合)。</p>
+<h2>つなぎ方の想定(未実装)</h2>
+<ul>
+<li><strong>ビルド時</strong>: <code>.ts</code> を <code>RTypeScript</code> で JS にし、<code>rhtml5</code>/<code>rcss3</code> で HTML/CSS を検査・最小化して、Reaxt のアセットとして <code>rporea_asset</code> / <code>App::asset</code> に載せる。</li>
+<li><strong>サーバー側</strong>: Reaxt の SSR(VNode → HTML)+ RPoem(tokio)。</li>
+<li><strong>ブラウザ側</strong>: Reaxt の WASM(VNode のハイドレーション)。素の JS/TS は、WASM で書けない部分(DOM の薄い橋渡し)だけ。</li>
+<li>次に作る具体物の候補: (1) <code>RTypeScript</code> のソースマップ・Wasm 向け出力、(2) <code>rhtml5</code> の DOM 木、(3) RPoRea のビルド手順(<code>.ts</code> → JS → アセット登録)を自動化する CLI。いずれも未着手。</li>
+</ul>
+</main></body></html>

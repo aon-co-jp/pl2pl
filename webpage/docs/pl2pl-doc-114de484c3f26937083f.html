@@ -1,0 +1,94 @@
+<!doctype html><html lang="ar"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/i18n/ar/CLAUDE.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#development">開発編 / Development</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/ar/CLAUDE.md">GitHub</a></nav><main dir="auto"><blockquote>
+<p>ملاحظة: ملف CLAUDE.md الياباني في جذر المستودع هو الأصل. هذه النسخة ترجمها الذكاء الاصطناعي وراجعها الذكاء الاصطناعي لضمان سلاسة اللغة؛ ولم يراجعها بعدُ متحدث أصلي من البشر.</p>
+</blockquote>
+<h1>ملاحظات تطوير pl2pl</h1>
+<ul>
+<li><strong>المهمة</strong>: أداة تعيد كتابة الشيفرة بين اللغات والأطر (frameworks) وأنظمة التشغيل (مكتوبة بـ Rust، في <code>src/</code>). اللغات المصدرية مسرودة في <code>docs/LANGUAGES.md</code>، والتركيبات في <code>docs/COMBINATIONS.md</code>. يكتب المالك التصميم في <code>docs/DESIGN.md</code> شيئًا فشيئًا. <strong>لا تختلق المواصفات نيابةً عنه أبدًا.</strong></li>
+<li><strong>الاتجاه</strong>: إعادة كتابة «من كثير إلى كثير» بين اللغات المعروفة. لا نبني كل شيء دفعة واحدة؛ نبدأ بما نختاره. الموقع الإلكتروني فيه الشروحات والتنزيلات فقط. أما إعادة الكتابة فتجري في تطبيق الحاسوب.</li>
+<li><strong>القواعد</strong>: ما لا يمكن إعادة كتابته يبقى <code>TODO</code> ويُبلَّغ عنه (لا يُخفى أبدًا). كن حذرًا (إذا احتُمل وجود اعتماديات أو آثار جانبية فلا تغيّر). شغّله فعليًّا قبل أن تقول «تم». لا REST جديد. الرد بالياباني فقط.</li>
+<li><strong>الشكل المشترك (IR)</strong>: <code>src/ir.rs</code> (الأنواع وأجسام الدوال والنماذج والوسائط البرمجية والقوالب) وجانب الكتابة في <code>src/ir_emit.rs</code>. جانب الإدخال (PHP وPython وJava) وجانب الإخراج (JSON وOpenAPI وFastAPI) منفصلان لتسهيل إضافة تركيبات جديدة. و<code>pl2pl php</code> يمرّ أيضًا عبر أداة الكتابة نفسها؛ وأي تغيير يجب ألا يبدّل المخرجات يُثبَت بأن الفرق (diff) بين المخرجات قبله وبعده فارغ. أبلغ عن الملفات التي لم يُعثر فيها على أي مسار (route). وتحقّق من المخرجات فعليًّا، مثلًا بـ <code>py_compile</code>.</li>
+<li><strong>PHP</strong>: <code>src/php.rs</code> و<code>src/blade.rs</code> و<code>src/middleware.rs</code>. الاختبار الشامل: <code>tests/run-php.sh</code> (FastAPI وSQLite وJinja2 حقيقية). اختبارات الوحدات: <code>cargo test --release</code>. في WSL: <code>wsl -d Ubuntu -- bash &lt;file&gt;</code>.</li>
+<li><strong>اللحاق التلقائي</strong>: <code>pl2pl watch</code> (<code>src/watch.rs</code> و<code>registry/ecosystem.toml</code>). البنود التي أمر التحقق فيها فارغ تُعرض «غير مفحوصة» فقط ولا تُحدَّث تلقائيًّا أبدًا. تمرّ التنبيهات عبر <code>--notify-file</code> في version-control.</li>
+<li><strong>النشر</strong>: صفحة الشرح هي <code>webpage/index.html</code>. على VPS: <code>/root/easy-web.tokyo/pl2pl</code> (يُحدَّث بـ <code>git pull</code>؛ وهو ثابت فلا حاجة لإعادة التشغيل)، و<code>pl2pl-web.service</code> على المنفذ 8142، وقد أُضيف إلى <code>domains.toml</code>.</li>
+<li><strong>المطبّات</strong>: اكتب الملفات التي فيها يابانية بـ Python مع <code>-X utf8</code>. أبقِ سكربتات الصَّدَفة (shell) بنهايات أسطر LF. يعيد Git Bash كتابة المسارات <code>/mnt/...</code>. وللنصوص الكثيرة العلامات الاقتباسية أو <code>\</code> استخدم أداتَي Write / Edit لا heredoc.</li>
+<li><strong>COBOL_to / Java_to</strong>: دُمجا في <code>converters/</code>. حذف المستودعين الأصليين لا رجعة فيه، فاطلب موافقة نهائية أولًا.</li>
+<li><strong>نظام الترجمة</strong> (للُّغة البشرية) منفصل عن المحوِّلات. والمحوِّلات لا تعتمد على LLM.</li>
+<li><strong>لغات الوثائق</strong>: الملفات اليابانية هي الأصل. أُعيدت كتابة الملفات الإنجليزية بكلمات بسيطة. أما اللغات الثماني الأخرى (<code>docs/i18n/</code>) فهي ترجمات بالذكاء الاصطناعي للمحتوى نفسه (لم يراجعها متحدثون أصليون من البشر بعدُ). وتاريخ الأمور السابقة في <code>docs/HISTORY-ja.md</code>.</li>
+</ul>
+<h2>الجديد في v0.2.1 (2026-11-20)</h2>
+<ul>
+<li>عند اختيار <code>rpoem</code> / <code>rporea</code> في <code>pl2pl web --backend</code> تظهر تنبيهات (باليابانية والإنجليزية): RPoem يتضمّن أصلًا ميزات متوافقة مع Tauri ومع WunderGraph Cosmo، إضافةً إلى tokio وWASM، فلا تختَرْها؛ ويُستخدم HTML5 وCSS3 لكن بأقل قدر ممكن؛ ولا تُستخدم JavaScript ولا TypeScript ولا Node.js ولا REST بحكم التصميم. وما يُضاف بـ <code>--also</code> وهو مضمَّن أصلًا يُرفض (رمز الخروج 2)؛ وما هو مضمَّن لكنه لم ينضج بعدُ يبقى قابلًا للاختيار مع تحذير.</li>
+<li>يحكم <code>pl2pl maturity [--repo DIR] [--llm URL] [--apply]</code> على هذا النضج بتشغيل اختبارات فحص (السجل: <code>registry/maturity.toml</code>). ورأي الذكاء الاصطناعي من aruaru-llm لا يغيّر الحكم وحده أبدًا.</li>
+<li>مع التركيبات غير RPoem / RPoRea يُقبل <code>--also nodejs</code> (أو <code>next.js</code>) مع تنبيه: نحن لا نفرض سياستنا في عدم استخدام Node.js، لكننا لا ننصح به. وتُعرض بدائل للّغة المختارة (RPoem / RPoRea + Reaxt، وFastAPI + Jinja2، وRNode.js، وأخرى لم نتحقق منها).</li>
+<li>المستودعات الشقيقة تُطوَّر معًا: Reaxt وRPoRea وRPoem وRMojo وopen-cosmo وRTypeScript وRJavaScript وRNode.js وpl2pl. وعند تغيّر أحدها تُفحص البقية في اليوم نفسه.</li>
+<li>يشرح <code>pl2pl info [ui|nojs|json|connect|shared] [--lang ...]</code> و<code>webpage/info.html</code> مبادئ تصميم RPoRea / RPoem مع المزايا والعيوب بـ 11 لغة.</li>
+<li>بقي <code>COBOL_to</code> / <code>Java_to</code> الأصليان (لم يُحذفا)؛ وأعطت النسخ المدمجة في <code>converters/</code> مخرجات مطابقة.</li>
+</ul>
+<h2>الجديد (من 2026-11-22 إلى 2026-11-23)</h2>
+<ul>
+<li>COBOL (<code>converters/cobol_to</code>): أُضيفت <code>SORT</code> (<code>USING</code> / <code>GIVING</code> و<code>INPUT</code> / <code>OUTPUT PROCEDURE</code> و<code>RELEASE</code> و<code>RETURN</code>) و<code>MERGE</code> و<code>SEARCH</code> / <code>SEARCH ALL</code> و<code>INSPECT ... LEADING</code> / <code>CHARACTERS</code>. كما أصبحت صيغتا الاستخدام <code>COMP-3</code> و<code>COMP</code> مقروءتين.</li>
+<li>SQL المضمَّن: <code>EXEC SQL</code> (المؤشرات و<code>FETCH</code> و<code>SELECT ... INTO</code>) و<code>WHENEVER</code> والمتغيرات المؤشِّرة (بما فيها صيغة الكلمة المفتاحية <code>INDICATOR</code>) و<code>SQLSTATE</code> و<code>EXECUTE IMMEDIATE</code> و<code>PREPARE</code> / <code>EXECUTE ... USING</code>. جرى تشغيل شيفرة Python المولَّدة فعلًا؛ أما جانب Rust فلم يُفحص إلا بمعالج تجريبي.</li>
+<li><code>EXEC CICS</code> (حدٌّ أدنى): <code>SEND TEXT</code> تعرض نصًّا، و<code>RETURN</code> / <code>ABEND</code> تُنهيان البرنامج. تبقى بقية الأوامر على هيئة <code>TODO</code>. ولا تُحوَّل خرائط الشاشة BMS.</li>
+<li>Java (<code>converters/java_to</code>): مراجع الدوال و<code>Comparator</code> و<code>Collectors</code> والأصناف المجهولة (تُحفظ كل الدوال). في جانب Rust تعمل عمليات List (<code>Vec</code> و<code>push</code> والوصول بالفهرس و<code>for</code>)، وتجتاز شيفرة Rust المولَّدة <code>cargo check</code> مع spring وjaxrs وservlet وspark.</li>
+<li>تجربة على Spring PetClinic REST (مشروع ينطلق من OpenAPI): ارتفع عدد المسارات المكتشفة من 1 إلى 37؛ وفي شيفرة Python المولَّدة 0 أخطاء نحوية؛ وتعمل الاستعلامات المشتقة (<code>Or</code> و<code>Like</code> والمقارنات و<code>OrderBy</code> وغيرها) على مستودع في الذاكرة؛ ويمكن استيراد التطبيق (41 مسارًا)؛ وقد توحّدت أسماء <code>this.field</code>، فصار الاستدعاء يمر بالمتحكّم ثم الخدمة ثم المستودع.</li>
+<li>ما يزال مفتوحًا: توليد المستودع والمُحوِّل MapStruct (تتوقف الاستدعاءات عند <code>TODO</code>)، وقاعدة بيانات حقيقية، وتشغيل حقيقي لـ FastAPI المولَّد، وخرائط CICS وملفاتها، وأجسام Rust التي تحوي Map أو Stream. اختبارات pl2pl: نجح 55.</li>
+</ul>
+<h2>2026-11-25 الوضع الحالي والمتبقي</h2>
+<p>الوضع: أداة تعيد كتابة البرامج القديمة (COBOL وC وC++ وFortran وJava وغيرها) إلى اللغة وإطار العمل (framework) اللذين تختارهما. أدخلنا مؤخرًا دعم PetClinic من Java_to (ResponseEntity وMapper وفئات البيانات الأم)، وزامنّا الوثائق متعددة اللغات. المتبقي: التحقق على جهازَي Mac وiPhone حقيقيين (لا تتوفر لدينا هذه الأجهزة هنا). الترجمة: ترجمها الذكاء الاصطناعي (عدا اليابانية والإنجليزية)، ولم يتحقق منها بعدُ متحدثون أصليون.</p>
+<h2>2026-11-25 إضافة: مزامنة المحوِّلات</h2>
+<p>دمجنا في <code>converters/cobol_to</code> ما أضافه COBOL_to من تحويل <code>EXEC CICS LINK/XCTL</code> إلى <code>CALL</code> (<code>7d67bbf</code>)، ودمجنا في <code>converters/java_to</code> ما أضافه Java_to من المعامل الثلاثي في أجسام Rust (<code>e9ac300</code>). الاختبارات: Java_to ‏39 وCOBOL_to ‏25 وpl2pl ‏55، وكلها ناجحة. المتبقي: أجهزة Mac وiPhone الحقيقية، وتشغيل تطبيقات FastAPI المولَّدة على قاعدة بيانات حقيقية.</p>
+<h2>2026-11-25 إضافة: تثبيت طريقة اختيار التنفيذ عند تعدّدها باختبار</h2>
+<p>حين تكون لواجهة المستودع (repository) عدة تنفيذات، فإن المولِّد يفضّل أصلًا التنفيذ الذي لا يحوي اسمه Jdbc أو Jpa (أي الذي يعمل في الذاكرة)، وإن لم يوجد أخذ الأول (فالملاحظة السابقة «غير مدعوم» قديمة). وقد ثبّتناها الآن باختبار الوحدة <code>multiple_impls_prefer_non_db_one</code> (Java_to: نجح 40). المتبقي: مُحوِّلات MapStruct المعقدة، والتشغيل على قاعدة بيانات حقيقية.</p>
+<h2>2026-11-25 إضافة: دعم @Mapping في MapStruct</h2>
+<p>صار <code>@Mapping(target=..., source=&quot;a.b&quot;)</code> (مع مصدر متداخل) و<code>ignore=true</code> و<code>constant=&quot;...&quot;</code> الموضوعة على دوال المُحوِّل (Mapper) تُمرَّر إلى <code>MapperBase._to(cls, src, rename, ignore, const)</code> في شيفرة Python المولَّدة. يغطيها اختبار الوحدة <code>mapstruct_mapping_annotations</code> (Java_to: نجح 41) وفحص أثناء التشغيل (<code>owner.name</code> إلى <code>fullName</code>، وignore، والثابت). المتبقي: الصيغة المتداخلة <code>@Mappings({...})</code>، و<code>expression=</code>، و<code>@MappingTarget</code>، والتشغيل على قاعدة بيانات حقيقية.</p>
+<p>&lt;!-- directive-20261125-1130 --&gt;</p>
+<h2>2026-11-25 توجيه (دون حاجة إلى تأكيد حتى 11:30)</h2>
+<p>حتى 2026-11-25 الساعة 11:30، تُكمَل الأعمال المتبقية حتى النهاية تلقائيًّا دون سؤال. وحتى لو بدا الطلب عليها قليلًا أو الحاجة إليها ضعيفة، أو لزمت إعادة بناء كبيرة من الصفر، فلا نكتفي بطريقة أخرى بديلة؛ بل نعيد البناء بالطريقة الصحيحة. المشاريع التي تُطوَّر معًا: COBOL_to وJava_to وRFastAPI و2RFastAPI (يحوّل من لغات وأطر أخرى إلى شيفرة متوافقة مع RFastAPI؛ وNode.js وTypeScript استثناء اختياري، ويجوز ألا نختار أيًّا منهما) وRMojo وRPoRea (دمج RPoem وReaxt) و2RPoRea (يحوّل من لغات وأطر أخرى إلى RPoRea) وReaxt (دمج React وNext.js وNuxt.js وNest.js). عند تغيير أحدها تُفحص البقية، وتُحدَّث README وCLAUDE وPORTING وPOLICY باليابانية والإنجليزية في اليوم نفسه.</p>
+<p>&lt;!-- directive-20261125-mojo --&gt;</p>
+<h2>2026-11-25 إضافة: يجب أن يكون RFastAPI قابلًا للاستخدام من Mojo</h2>
+<p>يحافظ RFastAPI على <strong>مواصفة إمكان استخدامه من Mojo</strong> (صيغة Python ونواة Rust ودعم Mojo؛ وفي Windows يُستخدم Mojo الحقيقي داخل WSL عبر <code>compat/wsl-bridge</code> الخاص بـ RMojo). ويجب أن تكون مخرجات 2RFastAPI قابلة للاستخدام من Mojo أيضًا. الوضع الحالي: <code>mojo/</code> تنفيذ مرجعي، وخادما المرحلتين B وC تجريبيان. لا نكتب «تم التحقق» إلا عمّا جرى تشغيله فعلًا. نواصل تلقائيًّا دون تأكيد حتى 11:30.</p>
+<h2>سياسة Versionless API (2026-11-25)</h2>
+<p>واجهات برمجة التطبيقات (API) في هذا المستودع <strong>Versionless</strong> (دون رقم إصدار): لا نضع <code>v1</code> ونحوه في عناوين URL ولا في أسماء الحزم، وتتطور الواجهات بالإضافة فقط دون كسر التوافق. نُضيف الحقول فقط، والحقول المضافة اختيارية، ونتجاهل الحقول غير المعروفة، وعند تغيير اسم نُضيف الاسم الجديد ونعلن الاسم القديم متقادمًا (الأجل الافتراضي 6 أشهر أو أكثر، ولا نحذف إلا بعد التأكد من أن الاستخدام صفر)، ونقبل القيم غير المعروفة في enum، والاستثناء هو الإصلاحات الأمنية العاجلة. تبقى أسماء <code>.v1</code> الحالية في الوقت الحاضر كي لا ينكسر المستدعون، ونضيف اسمًا بديلًا بلا رقم إصدار ثم نتخلص من <code>.v1</code> على مراحل. التفاصيل والمصادر في آخر ملف <a href="https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md"><code>runo/API-POLICY.md</code></a>. يجري التطبيق تباعًا من الآن.</p>
+<h2>سياسة API: إلغاء REST كليًّا والانتقال إلى gRPC / Connect</h2>
+<p><strong>لا نُنشئ أي REST API جديدة</strong> في هذا المستودع. الواجهات التي تُستدعى من المتصفح أو <code>curl</code> تستخدم <strong>استدعاءات Connect البسيطة</strong> (<code>POST /&lt;package&gt;.&lt;Service&gt;/&lt;Method&gt;</code> مع <code>content-type: application/json</code>)، والاتصال بين الخدمات يستخدم <strong>gRPC / gRPC-web</strong>. وGraphQL للقراءة فقط. وتُنقل واجهات REST القديمة عند تعديلها، ويُحذف المسار القديم بعد نقلها. وتُقرأ بيانات JSON بـ RJSON (<code>from_str_secure</code> / <code>parse_secure</code>). والاستثناء الوحيد هو ما يحدّد معيارُ الطرف الآخر شكلَه (ACME وعمليات رد النداء في OAuth/OIDC وWebhook الجهات الخارجية وفحوص الصحة والملفات الثابتة وOTLP). وعند الشك نستخدم Connect. المرجع الأصلي: <a href="https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md"><code>runo/API-POLICY.md</code></a>.</p>
+<h2>2026-12-02 تحديث: BASIC وملفات معالجات النصوص وs390x وFortran</h2>
+<ul>
+<li>يحوّل الأمر <code>pl2pl basic2rust</code> لغة BASIC ذات أرقام الأسطر (الجزء المشترك بين N88-BASIC وMSX-BASIC وFujitsu F-BASIC) إلى Rust. يدعم المصفوفات ذات البعد الواحد والبعدين (<code>DIM</code>) و<code>DATA</code> / <code>READ</code> / <code>RESTORE</code> و<code>DEF FN</code> و<code>INPUT</code> و<code>SWAP</code> والبرامج المكتوبة بلا مسافات (<code>FORI=1TO3</code>). وعند استخدام <code>--dialect n88|fbasic|msx|hitachi</code> تُذكر في التقرير الأوامر الخاصة بكل طراز بدلًا من تحويلها. لم تتم المقارنة بعدُ مع BASIC حقيقي.</li>
+<li>ملفات معالجات النصوص: ينسخ <code>pl2pl wp-backup</code> الملفات بايتًا ببايت ويتحقق منها (قائمة SHA-256 في <code>WP-MANIFEST.tsv</code>). ويستخرج <code>pl2pl wp-extract</code> الملفات من صور الأقراص المرنة (FAT12 وD88، ومع <code>--fbasic</code> أقراص Fujitsu F-BASIC). ويحوّل <code>pl2pl wp-text</code> نص Shift_JIS إلى UTF-8، ويكتب RTF (<code>--rtf</code>) وdocx (<code>--docx</code>)، ويقرأ RTF وdocx مرة أخرى. أما الصيغ الخاصة بالأجهزة المخصصة (Shoin وOASYS وRupo) فلا تُقرأ بعد.</li>
+<li>يعيد <code>pl2pl basic-detok --format msx</code> وقارئ F-BASIC ملفات BASIC المخزنة بالرمز الوسيط إلى نص عادي. لم تُجرَّب بعدُ على صور أقراص حقيقية.</li>
+<li>جرى فحص s390x (IBM Z، ترتيب البايتات big-endian) على QEMU: 45 مثالًا من <code>c2rust</code> ومخرجات <code>basic2rust</code> و<code>f2rust</code> (17 من 17) والبناء المتقاطع لـ COBOL (<code>CROSS=s390x-linux-gnu bash build.sh</code>، 9 أمثلة) كلها تطابق نتائج x86_64. لم يُفحص جهاز IBM Z الحقيقي ولا z/OS.</li>
+<li>صار <code>f2rust</code> يدعم DO مع خطوة، والحلقات المتداخلة والحلقات التي لا تُنفَّذ أبدًا، وإخراج <code>real</code> / <code>double precision</code>، و<code>**</code>، والمصفوفات ذات البعد الواحد والبعدين، و<code>parameter</code>، والتعبيرات التي تخلط الأعداد الحقيقية بالصحيحة، والدوال المدمجة، و<code>do while</code>، و<code>exit</code> / <code>cycle</code>، و<code>logical</code>. الأمثلة f1 حتى f17 تطابق gfortran. لم يُدعم بعدُ: <code>character</code> والإجراءات الفرعية والدوال والإخراج المنسَّق.</li>
+<li>تنجح 88 اختبار وحدة. ما زال مفتوحًا: قراءة ملفات N88-BASIC بالرمز الوسيط (يلزم جدول الرموز وملفات محفوظة حقيقية).</li>
+</ul>
+<h2>2026-12-02 py2rust (من Python إلى Rust)</h2>
+<ul>
+<li>يعمل <code>src/py2rust.rs</code> سطرًا بسطر، ويحدّد الإزاحة (indentation) مواضع <code>{}</code>. الأمثلة في <code>tests/samples/py2rust/</code> ويُتحقَّق منها بمقارنة مخرجات python3 وrustc (WSL Ubuntu-24.04).</li>
+<li>فخّ: كتابة تعبير نمطي (regex) عبر sed أو perl تُسقط الشرطات المائلة العكسية. أصلِح هذه الأسطر بأداة Edit.</li>
+<li>أُنجز اليوم أيضًا: <code>where</code> ثنائي الأبعاد في <code>f2rust</code> (f63) و<code>va_copy</code> في <code>c2rust</code> (c_variadic5). المفتوح: <code>where</code> ثلاثي الأبعاد، وتمرير <code>va_list</code> إلى <code>vprintf</code>، والوراثة في py2rust.</li>
+</ul>
+</main></body></html>

@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RPoRea · docs/BINDINGS.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RPoRea-catalog.html#other">その他 / Other</a><a href="https://github.com/aon-co-jp/RPoRea/blob/main/docs/BINDINGS.md">GitHub</a></nav><main dir="auto"><h1>他の言語から使う(C ABI)</h1>
+<p>RPoRea は基本 <strong>Rust から</strong>使います(<code>rporea</code> crate)。Rust 以外の言語からは、共有ライブラリ <code>rporea-ffi</code> の C ABI(<code>include/rporea.h</code>)を呼びます。
+関数は少なく(作る→静的応答を登録→Connect メソッドを登録→起動)、API は REST を持たず Connect(POST + JSON)のみです。</p>
+<table>
+<thead>
+<tr>
+<th>言語</th>
+<th>状態</th>
+<th>使い方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust</td>
+<td>動作・試験あり</td>
+<td><code>rporea::serve(app, addr)</code> / <code>rporea::start</code></td>
+</tr>
+<tr>
+<td>C / C++</td>
+<td>動作(試験は Rust 側のコールバックで実施、C のサンプルは未作成)</td>
+<td><code>include/rporea.h</code></td>
+</tr>
+<tr>
+<td>Python</td>
+<td><strong>動作確認済み</strong>(Windows・Linux〈WSL Ubuntu〉、Python 3.14 64bit)</td>
+<td><code>bindings/python/rporea.py</code>(標準ライブラリの ctypes のみ)。試験 <code>bindings/python/test_rporea.py</code></td>
+</tr>
+<tr>
+<td>Mojo</td>
+<td><strong>未検証</strong>(この PC に Mojo が無い)</td>
+<td>Mojo の <code>OwnedDLHandle</code> で同じ共有ライブラリの関数を呼ぶ想定。下に雛形</td>
+</tr>
+<tr>
+<td>RMojo</td>
+<td><strong>未検証</strong></td>
+<td>RMojo は Python 構文なので <code>rporea.py</code> をそのまま使える可能性が高いが、確認していない</td>
+</tr>
+</tbody>
+</table>
+<h2>ビルド</h2>
+<pre><code class="language-powershell">cargo build -p rporea-ffi --release   # target/release/rporea_ffi.dll (Windows) / librporea_ffi.so (Linux)
+py -3 bindings/python/test_rporea.py
+</code></pre>
+<p>Python は共有ライブラリを <code>RPOREA_LIB</code> 環境変数、または <code>target/{release,debug}</code> から探します。</p>
+<h2>Python の例</h2>
+<pre><code class="language-python">import rporea
+app = rporea.App(&quot;My site&quot;)
+app.asset(&quot;/&quot;, &quot;text/html; charset=utf-8&quot;, &quot;&lt;h1&gt;Hello&lt;/h1&gt;&quot;)
+app.method(&quot;demo.v1.Echo&quot;, &quot;Say&quot;, lambda body: '{&quot;ok&quot;: true}')   # POST /demo.v1.Echo/Say
+app.serve(8080)
+</code></pre>
+<p>コールバックが例外を投げると HTTP 500(プロセスは落ちない)、<code>(403, &quot;msg&quot;)</code> のタプルを返すとそのステータスになります。</p>
+<h2>Mojo の雛形(未検証)</h2>
+<pre><code class="language-mojo">from sys.ffi import OwnedDLHandle
+# lib = OwnedDLHandle(&quot;target/release/rporea_ffi.dll&quot;)
+# new = lib.get_function[fn(UnsafePointer[UInt8]) -&gt; UnsafePointer[NoneType]](&quot;rporea_new&quot;)
+</code></pre>
+<p>実際の型・コールバックの渡し方は Mojo の FFI の版によって違うので、Mojo を入れた環境で確認してから文書を確定します。</p>
+<h2>対応する OS</h2>
+<ul>
+<li>いま: <strong>Windows と Linux</strong>(Windows は実機、Linux は WSL の Ubuntu で確認)。</li>
+<li>リリースが完成してから: <strong>Mac・Android・iPhone・iPad・スーパーコンピューター</strong>(Linux 系の HPC)。それぞれ共有ライブラリ(<code>.dylib</code>/<code>.so</code>/静的ライブラリ)のビルドと、言語側の結合の確認が要ります。いずれも未着手。</li>
+</ul>
+</main></body></html>

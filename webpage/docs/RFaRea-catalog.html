@@ -1,0 +1,155 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RFaRea · 文書 / Docs</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+</style><body><a href="../">pl2pl</a><h1>RFaRea · 文書 / Docs</h1><nav><a href="pl2pl-catalog.html">pl2pl</a> <a href="RFaRea-catalog.html">RFaRea</a> <a href="RMojo-Memory-catalog.html">RMojo-Memory</a> <a href="2RFaRea-catalog.html">2RFaRea</a> <a href="RMojo-catalog.html">RMojo</a> <a href="RFastAPI-catalog.html">RFastAPI</a> <a href="RPoem-catalog.html">RPoem</a> <a href="RPoRea-catalog.html">RPoRea</a></nav><p>a03bc655b4af · 101 documents</p><nav><a href="#usage">操作説明書 / User guide (26)</a> <a href="#development">開発編 / Development (27)</a> <a href="#security">セキュリティ / Security (24)</a> <a href="#porting">移植・変換 / Porting (24)</a> <a href="#history">更新履歴 / History (0)</a> <a href="#other">その他 / Other (0)</a></nav><aside class="walk"><div><svg viewBox="0 0 200 100" role="img" aria-label="マウスの左側の青いボタンを1回押す">
+<g stroke="#173959" stroke-width="3" fill="#f8fbff"><rect x="68" y="9" width="64" height="84" rx="31"/><path fill="#1686e2" d="M100 9Q68 9 68 42V46H100Z"/><path d="M100 9V46M68 46H132"/><rect x="95" y="20" width="10" height="20" rx="5"/></g>
+<path stroke="#1686e2" stroke-width="4" stroke-linecap="round" d="M44 12l11 9m-19 9 14 2M62 4l3 10"/>
+<text x="144" y="47" font-size="23" font-weight="bold" fill="currentColor">×1</text></svg><b>1　項目をクリック</b><br>「操作説明書」など、読みたい分類を選びます。</div><div><svg viewBox="0 0 200 100" role="img" aria-label="中央のホイールで一覧を上下に動かし、必要なファイルにチェックを付ける">
+<g stroke="#183957" stroke-width="3" fill="#f8fbff"><rect x="24" y="10" width="57" height="81" rx="28"/><path d="M52 10V47M24 47H81"/><rect x="46" y="21" width="12" height="19" rx="6" fill="#ffb332"/><rect x="119" y="19" width="61" height="62" rx="6"/><path d="M145 37H169M145 61H169"/></g>
+<path fill="none" stroke="#1686e2" stroke-width="4" d="M99 20V80M91 30L99 20L107 30M91 70L99 80L107 70M126 36L131 41L139 30"/><rect x="127" y="55" width="11" height="11" stroke="#56748c" stroke-width="2" fill="none"/></svg><b>2　一覧をスクロール</b><br>ホイールを回し、日付と文書名を確認します。</div><div><svg viewBox="0 0 200 100" role="img" aria-label="リンクをクリック"><rect x="16" y="17" width="158" height="57" rx="9" fill="#e5f2ff" stroke="#095ba7" stroke-width="2"/><path d="M34 37H145M34 52H96" stroke="#095ba7" stroke-width="5"/><path d="M111 43L149 65L134 68L142 86L132 91L124 73L111 83Z" fill="white" stroke="#173959" stroke-width="3"/></svg><b>3　文書名をクリック</b><br>文書の上にある分類名を押すと一覧に戻れます。</div></aside><p><a href="ja.html#mouse-help">pl2pl の図解付き操作説明書 / Illustrated controls</a></p><details><summary>pl2pl · 23 languages / 23言語</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="RFaRea-ja.html">日本語</a>
+<a dir="auto" lang="en" hreflang="en" href="RFaRea-en.html">English</a>
+<a dir="auto" lang="ar" hreflang="ar" href="RFaRea-ar.html">العربية</a>
+<a dir="auto" lang="fa" hreflang="fa" href="RFaRea-fa.html">فارسی</a>
+<a dir="auto" lang="uk" hreflang="uk" href="RFaRea-uk.html">Українська</a>
+<a dir="auto" lang="es" hreflang="es" href="RFaRea-es.html">Español</a>
+<a dir="auto" lang="fr" hreflang="fr" href="RFaRea-fr.html">Français</a>
+<a dir="auto" lang="de" hreflang="de" href="RFaRea-de.html">Deutsch</a>
+<a dir="auto" lang="pt" hreflang="pt" href="RFaRea-pt.html">Português</a>
+<a dir="auto" lang="it" hreflang="it" href="RFaRea-it.html">Italiano</a>
+<a dir="auto" lang="zh-CN" hreflang="zh-CN" href="RFaRea-zh-CN.html">简体中文</a>
+<a dir="auto" lang="zh-TW" hreflang="zh-TW" href="RFaRea-zh-TW.html">繁體中文</a>
+<a dir="auto" lang="ko" hreflang="ko" href="RFaRea-ko.html">한국어</a>
+<a dir="auto" lang="ru" hreflang="ru" href="RFaRea-ru.html">Русский</a>
+<a dir="auto" lang="hi" hreflang="hi" href="RFaRea-hi.html">हिन्दी</a>
+<a dir="auto" lang="id" hreflang="id" href="RFaRea-id.html">Bahasa Indonesia</a>
+<a dir="auto" lang="vi" hreflang="vi" href="RFaRea-vi.html">Tiếng Việt</a>
+<a dir="auto" lang="th" hreflang="th" href="RFaRea-th.html">ไทย</a>
+<a dir="auto" lang="tr" hreflang="tr" href="RFaRea-tr.html">Türkçe</a>
+<a dir="auto" lang="pl" hreflang="pl" href="RFaRea-pl.html">Polski</a>
+<a dir="auto" lang="nl" hreflang="nl" href="RFaRea-nl.html">Nederlands</a>
+<a dir="auto" lang="bn" hreflang="bn" href="RFaRea-bn.html">বাংলা</a>
+<a dir="auto" lang="sv" hreflang="sv" href="RFaRea-sv.html">Svenska</a></div></details><section id="usage"><h2>操作説明書 / User guide</h2><ul class="doclist"><li><a href="RFaRea-doc-fbac5d0dba2a50c7f751.html"><bdi>RFaRea</bdi><small dir="ltr">2026-12-20 · README.japan.md</small></a></li>
+<li><a href="RFaRea-doc-b335630551682c19a781.html"><bdi>RFaRea</bdi><small dir="ltr">2026-12-20 · README.md</small></a></li>
+<li><a href="RFaRea-doc-9006193a83bc27a31683.html"><bdi>Interoperability guides / 相互変換ガイド</bdi><small dir="ltr">2026-12-19 · 0-LATEST-GUIDES.md</small></a></li>
+<li><a href="RFaRea-doc-e8e1cb7c01d862ea7d46.html"><bdi>RFaRea · تحويل عمليات الذاكرة · README</bdi><small dir="ltr">2026-12-19 · docs/memory/ar/README.md</small></a></li>
+<li><a href="RFaRea-doc-d7e6cc0a500e1fbb69a3.html"><bdi>RFaRea · বাফার অপারেশন রূপান্তর · README</bdi><small dir="ltr">2026-12-19 · docs/memory/bn/README.md</small></a></li>
+<li><a href="RFaRea-doc-0eedb1f0d1acffd9a8ed.html"><bdi>RFaRea · Pufferoperationen übersetzen · README</bdi><small dir="ltr">2026-12-19 · docs/memory/de/README.md</small></a></li>
+<li><a href="RFaRea-doc-63f948c6801d7864cb35.html"><bdi>RFaRea · Buffer conversion · README</bdi><small dir="ltr">2026-12-19 · docs/memory/en/README.md</small></a></li>
+<li><a href="RFaRea-doc-bcbaa003cb22c1ed507d.html"><bdi>RFaRea · Conversión de operaciones con búferes · README</bdi><small dir="ltr">2026-12-19 · docs/memory/es/README.md</small></a></li>
+<li><a href="RFaRea-doc-ce68f9c4ea6962c996e7.html"><bdi>RFaRea · تبدیل عملیات حافظه · README</bdi><small dir="ltr">2026-12-19 · docs/memory/fa/README.md</small></a></li>
+<li><a href="RFaRea-doc-ffef5fe3c81b41035bf3.html"><bdi>RFaRea · Conversion des opérations sur les tampons · README</bdi><small dir="ltr">2026-12-19 · docs/memory/fr/README.md</small></a></li>
+<li><a href="RFaRea-doc-bd5ab34cce024e078d3a.html"><bdi>RFaRea · बफ़र संक्रियाओं का रूपांतरण · README</bdi><small dir="ltr">2026-12-19 · docs/memory/hi/README.md</small></a></li>
+<li><a href="RFaRea-doc-f89e98886e9bbfc57619.html"><bdi>RFaRea · Konversi operasi buffer · README</bdi><small dir="ltr">2026-12-19 · docs/memory/id/README.md</small></a></li>
+<li><a href="RFaRea-doc-dc40020258eefaec220a.html"><bdi>RFaRea · Conversione delle operazioni sui buffer · README</bdi><small dir="ltr">2026-12-19 · docs/memory/it/README.md</small></a></li>
+<li><a href="RFaRea-doc-d7a194b3a59478920278.html"><bdi>RFaRea · バッファの変換 · README</bdi><small dir="ltr">2026-12-19 · docs/memory/ja/README.md</small></a></li>
+<li><a href="RFaRea-doc-1c4cf81660dbe60178d7.html"><bdi>RFaRea · 버퍼 연산 변환 · README</bdi><small dir="ltr">2026-12-19 · docs/memory/ko/README.md</small></a></li>
+<li><a href="RFaRea-doc-5b9a4e6f6e099123b5c1.html"><bdi>RFaRea · Bufferbewerkingen omzetten · README</bdi><small dir="ltr">2026-12-19 · docs/memory/nl/README.md</small></a></li>
+<li><a href="RFaRea-doc-ca75b62693084b5df766.html"><bdi>RFaRea · Konwersja operacji na buforach · README</bdi><small dir="ltr">2026-12-19 · docs/memory/pl/README.md</small></a></li>
+<li><a href="RFaRea-doc-74b80f82759b79f62d98.html"><bdi>RFaRea · Conversão de operações em buffers · README</bdi><small dir="ltr">2026-12-19 · docs/memory/pt/README.md</small></a></li>
+<li><a href="RFaRea-doc-4d66f4da3f167af9ab5d.html"><bdi>RFaRea · Преобразование операций с буферами · README</bdi><small dir="ltr">2026-12-19 · docs/memory/ru/README.md</small></a></li>
+<li><a href="RFaRea-doc-ba3037c9fffb7ee57f81.html"><bdi>RFaRea · Konvertera buffertoperationer · README</bdi><small dir="ltr">2026-12-19 · docs/memory/sv/README.md</small></a></li>
+<li><a href="RFaRea-doc-ee3ed68e24fdc7de22a5.html"><bdi>RFaRea · การแปลงคำสั่งจัดการบัฟเฟอร์ · README</bdi><small dir="ltr">2026-12-19 · docs/memory/th/README.md</small></a></li>
+<li><a href="RFaRea-doc-7873bdf211e0551144b5.html"><bdi>RFaRea · Tampon işlemlerini dönüştürme · README</bdi><small dir="ltr">2026-12-19 · docs/memory/tr/README.md</small></a></li>
+<li><a href="RFaRea-doc-8e3c0a6a6f25f43e4576.html"><bdi>RFaRea · Перетворення операцій із буферами · README</bdi><small dir="ltr">2026-12-19 · docs/memory/uk/README.md</small></a></li>
+<li><a href="RFaRea-doc-0180ac48b088cd7a25f6.html"><bdi>RFaRea · Chuyển đổi thao tác trên bộ đệm · README</bdi><small dir="ltr">2026-12-19 · docs/memory/vi/README.md</small></a></li>
+<li><a href="RFaRea-doc-05b1dbb0a894d30f0ad5.html"><bdi>RFaRea · 缓冲区操作转换 · README</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-CN/README.md</small></a></li>
+<li><a href="RFaRea-doc-e1d8e2140982ed1b84b8.html"><bdi>RFaRea · 緩衝區操作轉換 · README</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-TW/README.md</small></a></li></ul></section>
+<section id="development"><h2>開発編 / Development</h2><ul class="doclist"><li><a href="RFaRea-doc-a54ff182c7e8acf56acf.html"><bdi>RFaRea — Claude / ChatGPT / Gemini / DeepSeek</bdi><small dir="ltr">2026-12-19 · AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-6cdf00d2d9b402b9cb8b.html"><bdi>RFaRea · تحويل عمليات الذاكرة · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/ar/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-48317ab2620cdd6b75a6.html"><bdi>RFaRea · বাফার অপারেশন রূপান্তর · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/bn/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-1dca79a02bfbc208474f.html"><bdi>RFaRea · Pufferoperationen übersetzen · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/de/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-ef2e1dca49c52b3b59e3.html"><bdi>RFaRea · Buffer conversion · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/en/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-17e2459dd728f500e3f6.html"><bdi>RFaRea · Conversión de operaciones con búferes · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/es/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-dc71d08508de76c2d922.html"><bdi>RFaRea · تبدیل عملیات حافظه · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/fa/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-8ab12ac80207453f8706.html"><bdi>RFaRea · Conversion des opérations sur les tampons · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/fr/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-7deeabe25e204c45f64b.html"><bdi>RFaRea · बफ़र संक्रियाओं का रूपांतरण · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/hi/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-933f7c397527d45b38d9.html"><bdi>RFaRea · Konversi operasi buffer · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/id/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-aea63b77166c976efeed.html"><bdi>RFaRea · Conversione delle operazioni sui buffer · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/it/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-d81c9531277b479eca8c.html"><bdi>RFaRea · バッファの変換 · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/ja/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-945903814229857552ae.html"><bdi>RFaRea · 버퍼 연산 변환 · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/ko/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-c4ac49fec3982e7246d2.html"><bdi>RFaRea · Bufferbewerkingen omzetten · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/nl/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-03d40eadab7b6e5a6dd0.html"><bdi>RFaRea · Konwersja operacji na buforach · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/pl/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-eeffada21def63e043b6.html"><bdi>RFaRea · Conversão de operações em buffers · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/pt/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-ce5171903862f8a85ec5.html"><bdi>RFaRea · Преобразование операций с буферами · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/ru/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-bb6411b04af3e55e0862.html"><bdi>RFaRea · Konvertera buffertoperationer · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/sv/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-18c781802b33b7733d70.html"><bdi>RFaRea · การแปลงคำสั่งจัดการบัฟเฟอร์ · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/th/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-6d6058291b7c6cc48638.html"><bdi>RFaRea · Tampon işlemlerini dönüştürme · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/tr/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-5058ad088e6fbd4a98ad.html"><bdi>RFaRea · Перетворення операцій із буферами · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/uk/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-47caf87e14209f6b713e.html"><bdi>RFaRea · Chuyển đổi thao tác trên bộ đệm · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/vi/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-1af1316f22204f3a69ac.html"><bdi>RFaRea · 缓冲区操作转换 · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-CN/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-4d1b515f91d910f5c805.html"><bdi>RFaRea · 緩衝區操作轉換 · AGENTS</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-TW/AGENTS.md</small></a></li>
+<li><a href="RFaRea-doc-1ca18108547308258fb0.html"><bdi>RFaRea — Claude / ChatGPT / Gemini / DeepSeek</bdi><small dir="ltr">2026-12-17 · AI.md</small></a></li>
+<li><a href="RFaRea-doc-6ebdb617a8104a7756d0.html"><bdi>RFaRea — Claude / ChatGPT / Gemini / DeepSeek</bdi><small dir="ltr">2026-12-17 · CLAUDE.md</small></a></li>
+<li><a href="RFaRea-doc-399080f41ccf73c6004e.html"><bdi>RFaRea — Claude / ChatGPT / Gemini / DeepSeek</bdi><small dir="ltr">2026-12-15 · GEMINI.md</small></a></li></ul></section>
+<section id="security"><h2>セキュリティ / Security</h2><ul class="doclist"><li><a href="RFaRea-doc-7bccec245164b8770638.html"><bdi>RFaRea — Development policy</bdi><small dir="ltr">2026-12-19 · POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-8fe6d8658bfc28579c2b.html"><bdi>RFaRea · تحويل عمليات الذاكرة · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/ar/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-320830a824ad77f7de68.html"><bdi>RFaRea · বাফার অপারেশন রূপান্তর · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/bn/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-4a8ec9bbc823b81072cf.html"><bdi>RFaRea · Pufferoperationen übersetzen · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/de/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-614f457071ecf1af2650.html"><bdi>RFaRea · Buffer conversion · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/en/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-900a44a4d97bd6be68d4.html"><bdi>RFaRea · Conversión de operaciones con búferes · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/es/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-db180b8f533ef1f07b2c.html"><bdi>RFaRea · تبدیل عملیات حافظه · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/fa/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-acc9da3ccd564f1d18bb.html"><bdi>RFaRea · Conversion des opérations sur les tampons · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/fr/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-dca824100afd8e489a67.html"><bdi>RFaRea · बफ़र संक्रियाओं का रूपांतरण · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/hi/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-acec42dee5a55e462ed0.html"><bdi>RFaRea · Konversi operasi buffer · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/id/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-ea8e1aa3eab0114e2a1d.html"><bdi>RFaRea · Conversione delle operazioni sui buffer · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/it/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-929f3fb3ba75e206857c.html"><bdi>RFaRea · バッファの変換 · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/ja/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-61de2215dd76cd871ad2.html"><bdi>RFaRea · 버퍼 연산 변환 · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/ko/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-76bca04f9e4dee5dd895.html"><bdi>RFaRea · Bufferbewerkingen omzetten · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/nl/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-f6f66956fb81403a06fb.html"><bdi>RFaRea · Konwersja operacji na buforach · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/pl/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-2112bac89ca72d39ee77.html"><bdi>RFaRea · Conversão de operações em buffers · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/pt/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-8a1a541677114f052ac5.html"><bdi>RFaRea · Преобразование операций с буферами · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/ru/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-8d901b88797be6a157e9.html"><bdi>RFaRea · Konvertera buffertoperationer · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/sv/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-927d74f6ffe194e2b6c3.html"><bdi>RFaRea · การแปลงคำสั่งจัดการบัฟเฟอร์ · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/th/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-fcaf4748337884649975.html"><bdi>RFaRea · Tampon işlemlerini dönüştürme · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/tr/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-9ae2f6ed43051754d026.html"><bdi>RFaRea · Перетворення операцій із буферами · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/uk/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-e18000c70661bc2bb836.html"><bdi>RFaRea · Chuyển đổi thao tác trên bộ đệm · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/vi/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-b337eec164e4811612b7.html"><bdi>RFaRea · 缓冲区操作转换 · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-CN/POLICY.md</small></a></li>
+<li><a href="RFaRea-doc-4eee8f1ae2ba4c9abd4b.html"><bdi>RFaRea · 緩衝區操作轉換 · POLICY</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-TW/POLICY.md</small></a></li></ul></section>
+<section id="porting"><h2>移植・変換 / Porting</h2><ul class="doclist"><li><a href="RFaRea-doc-29ee6724c19056a786a7.html"><bdi>RFaRea 移植ガイド / Porting guide</bdi><small dir="ltr">2026-12-19 · PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-20ec61f60add069f6bd3.html"><bdi>RFaRea · تحويل عمليات الذاكرة · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/ar/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-81bb5eff1afe53abd44a.html"><bdi>RFaRea · বাফার অপারেশন রূপান্তর · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/bn/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-03d49e96f9b1e85834f2.html"><bdi>RFaRea · Pufferoperationen übersetzen · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/de/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-c3cfa1d484d99bd28d9f.html"><bdi>RFaRea · Buffer conversion · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/en/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-8db2a1e63f3be0c04a9a.html"><bdi>RFaRea · Conversión de operaciones con búferes · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/es/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-a117265da47bfa94e986.html"><bdi>RFaRea · تبدیل عملیات حافظه · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/fa/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-4f0c3c6f893e063bd184.html"><bdi>RFaRea · Conversion des opérations sur les tampons · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/fr/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-0ad38798a700d0627965.html"><bdi>RFaRea · बफ़र संक्रियाओं का रूपांतरण · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/hi/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-08df280d825abfe5cb99.html"><bdi>RFaRea · Konversi operasi buffer · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/id/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-36d6409402d01105e465.html"><bdi>RFaRea · Conversione delle operazioni sui buffer · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/it/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-81343aef09a58159a7c2.html"><bdi>RFaRea · バッファの変換 · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/ja/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-6def35978e7d66110f0c.html"><bdi>RFaRea · 버퍼 연산 변환 · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/ko/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-7994b1a9f671b2629de5.html"><bdi>RFaRea · Bufferbewerkingen omzetten · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/nl/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-e988dd6a5724cab8ed01.html"><bdi>RFaRea · Konwersja operacji na buforach · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/pl/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-a9f929837676b880decf.html"><bdi>RFaRea · Conversão de operações em buffers · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/pt/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-fe3c30d60bf4fee51d36.html"><bdi>RFaRea · Преобразование операций с буферами · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/ru/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-920726524016c367a4b8.html"><bdi>RFaRea · Konvertera buffertoperationer · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/sv/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-6f5e52c416469dd47e1f.html"><bdi>RFaRea · การแปลงคำสั่งจัดการบัฟเฟอร์ · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/th/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-cba57e56a90b9503e756.html"><bdi>RFaRea · Tampon işlemlerini dönüştürme · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/tr/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-bdde27ac89f933783a71.html"><bdi>RFaRea · Перетворення операцій із буферами · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/uk/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-b5d5cc96a5e6442852cf.html"><bdi>RFaRea · Chuyển đổi thao tác trên bộ đệm · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/vi/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-b1a764f12e117e423c6c.html"><bdi>RFaRea · 缓冲区操作转换 · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-CN/PORTING.md</small></a></li>
+<li><a href="RFaRea-doc-571ae85d90b64411d386.html"><bdi>RFaRea · 緩衝區操作轉換 · PORTING</bdi><small dir="ltr">2026-12-19 · docs/memory/zh-TW/PORTING.md</small></a></li></ul></section>
+<section id="history"><h2>更新履歴 / History</h2><ul class="doclist"></ul></section>
+<section id="other"><h2>その他 / Other</h2><ul class="doclist"></ul></section></body></html>

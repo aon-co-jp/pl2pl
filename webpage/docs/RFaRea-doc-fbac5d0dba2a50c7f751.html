@@ -1,0 +1,508 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RFaRea · README.japan.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RFaRea-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/RFaRea/blob/main/README.japan.md">GitHub</a></nav><main dir="auto"><p>&lt;!-- memory-guides:start --&gt;
+<strong><a href="RFaRea-doc-9006193a83bc27a31683.html">23言語の相互変換ガイド</a></strong> · <a href="RFaRea-doc-d7a194b3a59478920278.html">README</a> · <a href="RFaRea-doc-81343aef09a58159a7c2.html">PORTING</a> · <a href="RFaRea-doc-d81c9531277b479eca8c.html">AGENTS</a> · <a href="RFaRea-doc-929f3fb3ba75e206857c.html">POLICY</a></p>
+<p>最近更新されたガイド · <a href="RFaRea-doc-9006193a83bc27a31683.html">全92件を更新順で見る</a></p>
+<ul>
+<li>2026-12-19 · <a href="RFaRea-doc-d7a194b3a59478920278.html">日本語 / README</a></li>
+<li>2026-12-19 · <a href="RFaRea-doc-81343aef09a58159a7c2.html">日本語 / PORTING</a></li>
+<li>2026-12-19 · <a href="RFaRea-doc-d81c9531277b479eca8c.html">日本語 / AGENTS</a></li>
+<li>2026-12-19 · <a href="RFaRea-doc-929f3fb3ba75e206857c.html">日本語 / POLICY</a></li>
+<li>2026-12-19 · <a href="RFaRea-doc-63f948c6801d7864cb35.html">English / README</a>
+&lt;!-- memory-guides:end --&gt;</li>
+</ul>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/RFaRea-catalog.html">操作説明書・開発編・セキュリティ</a></p>
+<h1>RFaRea</h1>
+<p><a href="#rust-%E3%81%AE%E3%83%A1%E3%83%A2%E3%83%AA%E6%93%8D%E4%BD%9C%E3%82%92%E4%BB%96%E8%A8%80%E8%AA%9E%E3%81%8B%E3%82%89%E4%BD%BF%E3%81%86">他言語からの利用</a> · Rust のメモリ操作と相互変換 · <a href="RFaRea-doc-d7a194b3a59478920278.html">日本語</a> · <a href="RFaRea-doc-63f948c6801d7864cb35.html">English</a> · <a href="RFaRea-doc-e8e1cb7c01d862ea7d46.html">العربية</a> · <a href="RFaRea-doc-ce68f9c4ea6962c996e7.html">فارسی</a> · <a href="RFaRea-doc-8e3c0a6a6f25f43e4576.html">Українська</a> · <a href="RFaRea-doc-bcbaa003cb22c1ed507d.html">Español</a> · <a href="RFaRea-doc-ffef5fe3c81b41035bf3.html">Français</a> · <a href="RFaRea-doc-0eedb1f0d1acffd9a8ed.html">Deutsch</a> · <a href="RFaRea-doc-74b80f82759b79f62d98.html">Português</a> · <a href="RFaRea-doc-dc40020258eefaec220a.html">Italiano</a> · <a href="RFaRea-doc-05b1dbb0a894d30f0ad5.html">简体中文</a> · <a href="RFaRea-doc-e1d8e2140982ed1b84b8.html">繁體中文</a> · <a href="RFaRea-doc-1c4cf81660dbe60178d7.html">한국어</a> · <a href="RFaRea-doc-4d66f4da3f167af9ab5d.html">Русский</a> · <a href="RFaRea-doc-bd5ab34cce024e078d3a.html">हिन्दी</a> · <a href="RFaRea-doc-f89e98886e9bbfc57619.html">Bahasa Indonesia</a> · <a href="RFaRea-doc-0180ac48b088cd7a25f6.html">Tiếng Việt</a> · <a href="RFaRea-doc-ee3ed68e24fdc7de22a5.html">ไทย</a> · <a href="RFaRea-doc-7873bdf211e0551144b5.html">Türkçe</a> · <a href="RFaRea-doc-ca75b62693084b5df766.html">Polski</a> · <a href="RFaRea-doc-5b9a4e6f6e099123b5c1.html">Nederlands</a> · <a href="RFaRea-doc-d7e6cc0a500e1fbb69a3.html">বাংলা</a> · <a href="RFaRea-doc-ba3037c9fffb7ee57f81.html">Svenska</a></p>
+<h2>RFaRea でメモリを読み取る</h2>
+<p>オプションの <code>memory</code> 機能を有効にすると、リトルエンディアンの符号なし32ビット整数を10進数で表示できます。どちらの方法も指定位置から4バイトを読み、<code>Text</code> で描画します。RMojo-Memory は特定のコミットに固定しており、サーバーは不要です。</p>
+<table>
+<thead>
+<tr>
+<th>判断基準</th>
+<th>Rust のスライスを借用</th>
+<th>整数ハンドルを使用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>適した場面</td>
+<td>パケットやファイルの内容など、Rust 側ですでにバイト列を持っている。</td>
+<td>同じ RMojo-Memory の管理領域を使う外部言語と連携する。または自動解放されるバッファを所有したい。</td>
+</tr>
+<tr>
+<td>機能</td>
+<td><code>render_le(&amp;data, offset)</code> で直接読み取る。<code>bytes</code> モジュールで埋め込み、コピー、移動、比較もできる。</td>
+<td><code>Buffer::new</code> でゼロ初期化し、<code>write_le</code> と <code>render_le</code> で読み書きする。既存のハンドルには <code>render_handle</code> を使う。</td>
+</tr>
+<tr>
+<td>メリット</td>
+<td>入力の登録、別バッファの確保、管理領域のロックが不要。Rust が借用期間を検査する。</td>
+<td>生のアドレスを渡さず、整数で他言語からバッファを参照できる。呼び出すたびにハンドルと範囲を検査する。</td>
+</tr>
+<tr>
+<td>デメリット</td>
+<td>呼び出し側でデータを保持し、書き込みとの競合を避ける必要がある。Rust のスライスをそのまま C ABI に渡せない。</td>
+<td>確保、ハンドル検索、共有ロックの負荷がある。書き込みと読み取りの間に別の操作が入ることがある。</td>
+</tr>
+<tr>
+<td>寿命</td>
+<td>読み取りが終わると借用も終了する。</td>
+<td><code>Buffer</code> は破棄時に自動解放する。借りたハンドルは元の所有者が利用中の有効性を保ち、最後に一度だけ解放する。</td>
+</tr>
+</tbody>
+</table>
+<p>Rust 側にデータがある場合はスライスがおすすめです。両方式とも表示用の文字列を確保するため、常にメモリ使用量が減るとは限りません。ハンドルは発行元の管理領域でのみ有効です。同じプロセスでも、別途ロードした共有ライブラリと静的リンクしたクレートでは管理領域が異なる場合があります。外部から受け取ったハンドル番号だけでアクセスを許可しないでください。</p>
+<p>無効なハンドルや管理領域の障害は <code>MemoryError(-2)</code>、範囲外は <code>MemoryError(-3)</code>、容量不足は <code>MemoryError(-5)</code> です。領域が重なる移動には <code>bytes::move_bytes(&amp;mut data, 1, 0..3, true)</code> を使います。<code>false</code> を渡すと重複を拒否します。次の例はオフセット1から読み、<code>305419896</code> を表示します。</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!(&quot;{direct}&quot;);
+    Ok(())
+}
+</code></pre>
+<pre><code class="language-sh">cargo run --locked --no-default-features --features memory --example memory
+cargo test --locked --no-default-features --features memory --lib
+</code></pre>
+<h2>RGraphQL の統合と互換性 / RGraphQL integration and compatibility</h2>
+<p><code>rfarea::cosmo::Gateway</code> は登録したフィールドをコールバックに振り分けます。RPoRea と異なり、独立したプロセス内の実装です。</p>
+<p><code>rfarea::cosmo::Gateway</code> dispatches registered fields to a callback. Its in-process implementation is independent of RPoRea.</p>
+<table>
+<thead>
+<tr>
+<th>基盤 / Project</th>
+<th>機能・互換性 / Integration</th>
+<th>利点 / Benefit</th>
+<th>制約 / Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RGraphQL</td>
+<td>公開 API と構文解析 / Parsing and public API</td>
+<td>実行環境に依存しない事前検証 / Framework-independent checks</td>
+<td>型検証と実行は範囲外 / No schema validation or execution</td>
+</tr>
+<tr>
+<td>open-cosmo</td>
+<td>登録前に同梱ソースを実行 / Bundled source runs on registration</td>
+<td>不正な文書の保存を防ぐ / Reject invalid documents before storage</td>
+<td>更新ごとに同期が必要 / Copies must track upstream</td>
+</tr>
+<tr>
+<td>RPoem</td>
+<td>同じ登録処理をソースで同梱 / Same registration path in source</td>
+<td>サーバー側でも同じ判定 / Consistent server decisions</td>
+<td>別の依存環境でも要試験 / Separate dependency graph to test</td>
+</tr>
+<tr>
+<td>RPoRea</td>
+<td>RPoem の登録処理を再公開 / Re-export RPoem registration</td>
+<td>パーサーの重複なし / No extra parser copy</td>
+<td>兄弟リポジトリの配置が必要 / Requires sibling checkouts</td>
+</tr>
+<tr>
+<td>RFaRea</td>
+<td>open-cosmo のコア・合成・履歴のみ / Core, composition and registry only</td>
+<td>WASM にサーバー依存を含めない / No server dependencies in WASM</td>
+<td>RGraphQL の自動検査は未接続 / No automatic RGraphQL checks</td>
+</tr>
+</tbody>
+</table>
+<p>Query、Mutation、Subscription の構文を扱います。open-cosmo と RPoem は自動登録と明示登録に同じ検査を適用します。既存のハッシュ参照や直接実行には追加検査を行いません。完全な GraphQL 互換性や性能向上は未確認です。</p>
+<p>RGraphQL parses query, mutation and subscription syntax. Both registration paths in open-cosmo and RPoem share the same checks. Existing hash lookups and direct execution are unchanged. Full conformance and performance gains remain unverified.</p>
+<p><a href="https://github.com/aon-co-jp/RGraphQL">RGraphQL</a> · <a href="RFaRea-doc-29ee6724c19056a786a7.html">移植と試験 / Porting and tests</a> · <a href="RFaRea-doc-7bccec245164b8770638.html">運用方針 / Policy</a></p>
+<p>Rust で FastAPI 風の入力検証、React 風のコンポーネント、Next.js 風のサーバー描画、Nest.js 風の依存性注入を組み合わせる試作です。RFastAPI と Reaxt は直接使用しません。4製品との完全互換性、性能、安全性は未検証です。</p>
+<p>A Rust prototype combining FastAPI-style input validation, React-inspired components, Next.js-style server rendering and Nest.js-inspired dependency injection. It has no direct RFastAPI or Reaxt dependency. Full compatibility, performance and security remain unverified.</p>
+<h2>実行方式 / Runtime policy</h2>
+<p>非対話ページはクライアントコードのない静的 HTML を優先し、リクエストごとのデータ・認証・秘密情報を扱う処理は Hyper + Tokio に置きます。通常の対話操作は JavaScript モジュールを使い、オフライン処理または高頻度操作だけを WASM にします。WASM はフレームごとの通信をなくすために端末内で操作し、確定操作だけをサーバーへ送ります。ブラウザー向けにはビルド済みの同一オリジン JS/WASM glue を配信し、WASM 不可または起動失敗時は登録済み JavaScript にフォールバックします。明示指定を自動選択より優先します。60 FPS は保証ではなく、端末別の入力遅延・フレーム落ちを計測する目標です。プレビューはループバック接続に限定します。</p>
+<p>Prefer static HTML without client code for non-interactive pages. Keep request-specific data, authentication and secrets in Hyper + Tokio. Use JavaScript modules for ordinary interactions and WASM only for offline or high-frequency work. WASM handles those interactions locally without per-frame network calls; submit committed changes to the server. Browsers receive compiled same-origin JavaScript/WASM glue, with a registered JavaScript fallback when WASM is unavailable or fails to start. Explicit choices override automatic selection. 60 FPS is a measurement target, not a guarantee. Measure input delay and dropped frames on representative devices. The preview is limited to loopback.</p>
+<h2>通信方針 / VersionLessAPI</h2>
+<p>内部と外部の REST API を禁止します。open-cosmo 経由の登録済み GraphQL 操作と単一の後方互換スキーマを前提とします。構造化データには <a href="https://github.com/aon-co-jp/RJSON">RJSON</a> light を優先します。ローカルの HTML プレビューには API を設けていません。</p>
+<p>No REST clients or endpoints, including third-party integrations. Plan for trusted GraphQL operations through open-cosmo and one backward-compatible schema. Prefer <a href="https://github.com/aon-co-jp/RJSON">RJSON</a> light for structured data. The local HTML preview exposes no API.</p>
+<h2>open-cosmo の同梱範囲 / Bundled open-cosmo components</h2>
+<p><a href="https://github.com/aon-co-jp/open-cosmo/tree/1ba813a2ae9dbf1355e341e33db0599b1fc3f32a">open-cosmo</a> のうち、下記の3クレートを <a href="https://github.com/aon-co-jp/RFaRea/blob/main/vendor/open-cosmo">vendor/open-cosmo</a> にソースで同梱しています。ネイティブ版の既定の依存です。WASM には含めません。REST 専用の単体ルーターは起動しません。</p>
+<p>The native build includes three source crates from <a href="https://github.com/aon-co-jp/open-cosmo/tree/1ba813a2ae9dbf1355e341e33db0599b1fc3f32a">open-cosmo</a> under <a href="https://github.com/aon-co-jp/RFaRea/blob/main/vendor/open-cosmo">vendor/open-cosmo</a>. WASM excludes them. The standalone REST router is never launched.</p>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>実装範囲</th>
+<th>Current scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>open-runo-core</code></td>
+<td>共有型とエラー</td>
+<td>Shared types and errors</td>
+</tr>
+<tr>
+<td><code>open-runo-federation</code></td>
+<td>SDL から型名とフィールド名を抽出し、合成と削除検出を行う</td>
+<td>Extract, merge and check type and field names for removals</td>
+</tr>
+<tr>
+<td><code>open-runo-schema-registry</code></td>
+<td>プロセス内でローカルの履歴を管理</td>
+<td>In-memory schema history for the local stage</td>
+</tr>
+</tbody>
+</table>
+<h3>登録から実行まで / Registration and dispatch</h3>
+<h4>日本語</h4>
+<ol>
+<li><code>Gateway::register</code> で信頼済み SDL を登録します。既存の型・フィールド名が消える更新は拒否し、旧状態を維持します。</li>
+<li><code>trust_query</code> で操作 ID、サービス、引数のないスカラー項目を結び付けます。この形に適合することは登録側で確認します。</li>
+<li><code>dispatch</code> は登録済み ID からサービスとクエリを選び、呼び出し側の関数に渡します。認証、権限確認、実際の通信は呼び出し側の責任です。</li>
+</ol>
+<h4>English</h4>
+<ol>
+<li>Register trusted SDL with <code>Gateway::register</code>. Removing previously known type or field names fails without replacing the previous state.</li>
+<li>Use <code>trust_query</code> to bind an operation ID to a service and a no-argument scalar field. The registrant must verify this field shape.</li>
+<li><code>dispatch</code> gives the selected service and query to a callback for a registered ID. The caller handles authentication, authorization and transport.</li>
+</ol>
+<pre><code class="language-sh">cargo run --locked --example gateway
+</code></pre>
+<pre><code class="language-text">calendar -&gt; query { currentYear }
+</code></pre>
+<p><a href="https://github.com/aon-co-jp/RFaRea/blob/main/examples/gateway.rs">実行例 / Example</a> · <a href="https://github.com/aon-co-jp/RFaRea/blob/main/tests/cosmo.rs">統合試験 / Integration tests</a> · <a href="RFaRea-doc-29ee6724c19056a786a7.html">移植手順 / Porting</a></p>
+<h2>設計比較 / Design comparison</h2>
+<p><strong>現時点の推奨</strong>　端末内の処理は Rust または WASM で実行します。複数サービスでスキーマを共有する場合は open-cosmo を使い、ローカル専用アプリ向けには同梱ソースを残したまま Cargo 機能で依存を外せる方式を次の検証候補とします。</p>
+<p><strong>Current recommendation</strong> — Use Rust or WASM for local work and open-cosmo for shared service schemas. Evaluate a Cargo feature that lets local applications skip compiling the bundled components.</p>
+<h3>通信と実行場所 / Communication and execution</h3>
+<table>
+<thead>
+<tr>
+<th>方式 / Approach</th>
+<th>適する用途 / Best fit</th>
+<th>メリット / Benefit</th>
+<th>デメリット / Trade-off</th>
+<th>状態 / Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust 直接呼び出し / Direct calls</td>
+<td>入力検証・計算 / Validation and computation</td>
+<td>通信・変換が不要 / No transport or encoding</td>
+<td>他言語には接続層が必要 / Other languages need bindings</td>
+<td>実装済み / Implemented</td>
+</tr>
+<tr>
+<td>Rust WASM</td>
+<td>端末内の描画計算 / Local layout</td>
+<td>オフラインで再利用 / Reusable offline</td>
+<td>ホストとのデータ受け渡しが必要 / Requires a host interface</td>
+<td>グリッド位置計算のみ / Grid positioning only</td>
+</tr>
+<tr>
+<td>Hyper + Tokio</td>
+<td>サーバー描画 / Server rendering</td>
+<td>サーバー側でデータを処理 / Data can stay on the server</td>
+<td>サーバー運用と接続管理が必要 / Requires server and connection management</td>
+<td>ローカル HTML プレビュー / Local HTML preview</td>
+</tr>
+<tr>
+<td>open-cosmo + GraphQL</td>
+<td>複数サービスの情報を画面別に取得 / Select fields across services</td>
+<td>共通スキーマと操作 ID を共有 / Shared schema and operation IDs</td>
+<td>認可・負荷制限・互換性検査が必要 / Requires authorization, cost limits and compatibility checks</td>
+<td>登録・合成・振り分けのみ / Registration, composition and dispatch only</td>
+</tr>
+<tr>
+<td>gRPC / ConnectRPC</td>
+<td>サービス間通信 / Service calls</td>
+<td>型付きコードを生成可能 / Typed client generation</td>
+<td>コード生成と配布の管理が必要 / Generation and distribution overhead</td>
+<td>検討中 / Proposed</td>
+</tr>
+</tbody>
+</table>
+<p>Hyper + Tokio と GraphQL は併用できます。前者は通信と非同期処理を支え、後者は取得するデータの形を定めます。REST API は対象外です。</p>
+<p>Hyper + Tokio can provide transport and asynchronous execution for GraphQL, which defines the data a client requests. REST APIs are excluded.</p>
+<h3>open-cosmo の同梱方式 / Packaging open-cosmo</h3>
+<table>
+<thead>
+<tr>
+<th>選択肢 / Option</th>
+<th>メリット / Benefit</th>
+<th>デメリット / Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>現行のネイティブ標準同梱 / Native default</td>
+<td>同じ版をすぐ利用可能 / Ready to use at a fixed revision</td>
+<td>ローカル専用アプリも依存をビルド / Local-only apps compile extra dependencies</td>
+</tr>
+<tr>
+<td>提案・Cargo 機能で切替 / Proposed Cargo feature</td>
+<td>ソースを同梱しつつ用途別に依存を削減 / Keep bundled source and omit unused dependencies</td>
+<td>有効・無効の両方を要検証 / Test both configurations</td>
+</tr>
+<tr>
+<td>提案・別プロセス / Proposed standalone gateway</td>
+<td>複数アプリで運用を集約 / Centralize operations across apps</td>
+<td>通信・認証・障害対応が増加 / More transport, authentication and failure handling</td>
+</tr>
+</tbody>
+</table>
+<h3>実測比較 / Measured comparison</h3>
+<table>
+<thead>
+<tr>
+<th>Windows x64</th>
+<th style="text-align:right">同梱前 / Before (<code>6a6b4fb</code>)</th>
+<th style="text-align:right">同梱後 / Bundled</th>
+<th>解釈 / Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>通常依存の名前数 / Unique normal dependency names</td>
+<td style="text-align:right">24</td>
+<td style="text-align:right">37</td>
+<td>自身を含み13増 / Includes root, up by 13</td>
+</tr>
+<tr>
+<td>Release WASM</td>
+<td style="text-align:right">403 B</td>
+<td style="text-align:right">403 B</td>
+<td>サーバー依存を除外 / Server dependencies excluded</td>
+</tr>
+<tr>
+<td>Release DLL</td>
+<td style="text-align:right">9,216 B</td>
+<td style="text-align:right">9,216 B</td>
+<td>未使用コードは除去され得る / Unused code may be stripped</td>
+</tr>
+<tr>
+<td>サーバー応答時間・メモリ / Server latency and memory</td>
+<td style="text-align:right">未測定 / Unmeasured</td>
+<td style="text-align:right">未測定 / Unmeasured</td>
+<td>実運用に近い負荷試験が必要 / Requires representative traffic</td>
+</tr>
+</tbody>
+</table>
+<h3>多言語対応 / Language integration</h3>
+<table>
+<thead>
+<tr>
+<th>利用側 / Consumer</th>
+<th>接続案 / Interface</th>
+<th>メリット / Benefit</th>
+<th>デメリット / Trade-off</th>
+<th>状態 / Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust</td>
+<td><code>rfarea</code> crate</td>
+<td>型を直接共有 / Shared Rust types</td>
+<td>Rust のビルド環境が必要 / Requires Rust toolchain</td>
+<td>実装済み / Implemented</td>
+</tr>
+<tr>
+<td>TypeScript / RTypeScript</td>
+<td>WASM + 生成型 / WASM and generated types</td>
+<td>UI と計算を分離 / Separate UI and computation</td>
+<td>型定義の同期が必要 / Type definitions must track exports</td>
+<td>WASM あり、SDK 未実装 / WASM available, SDK pending</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>ctypes + C ABI</td>
+<td>既存処理から呼び出せる / Callable from existing workflows</td>
+<td>OS 別のビルド / Platform builds</td>
+<td><code>render_text</code>, <code>grid_cell</code></td>
+</tr>
+<tr>
+<td>Mojo / RMojo</td>
+<td>std.python / Rust</td>
+<td>Rust の計算処理を共有 / Reuse Rust computation</td>
+<td>実行系による違い / Runtime differences</td>
+<td><code>render_text</code>, <code>grid_cell</code></td>
+</tr>
+</tbody>
+</table>
+<h3>制約と次の検証 / Limits and next checks</h3>
+<p>戻り値の型、必須引数、null 許容性の変更は検出できません。履歴は終了時に失われます。完全な GraphQL 実行、永続化、分散クエリ計画、TypeScript・RTypeScript・Python・Mojo・RMojo の共通 SDK は未実装です。Rust の <code>Operation</code> による入力検証は独立した機能です。</p>
+<p>Return types, required arguments and nullability changes are unchecked. History is lost at shutdown. Full GraphQL execution, persistence, distributed query planning and shared SDKs for TypeScript, RTypeScript, Python, Mojo and RMojo are pending. Rust <code>Operation</code> input validation is separate.</p>
+<h2>技術選択 / Technology selection</h2>
+<p>Claude、ChatGPT、Gemini、DeepSeek で <a href="RFaRea-doc-1ca18108547308258fb0.html">AI.md</a> を共通のプロジェクト指示として使用します。自動で読み込まれない場合は添付してください。AI は初回にまとめて選択を促します。指定がなければ用途別に選びます。以下は必要時の優先順位です。コンパイラやフレームワークの実行互換性は未検証です。</p>
+<p>Use <a href="RFaRea-doc-1ca18108547308258fb0.html">AI.md</a> with Claude, ChatGPT, Gemini and DeepSeek. Attach it to project instructions when automatic discovery is unavailable. The assistant requests one initial choice when appropriate. Use task defaults otherwise. The following fallback preferences are implemented as selection rules. Compiler and framework interoperability has yet to be tested.</p>
+<ul>
+<li>RHTML &gt; HTML5</li>
+<li>RCSS &gt; CSS3</li>
+<li>RTypeScript &gt; TypeScript &gt; RJavaScript &gt; JavaScript</li>
+<li>RBootStrap &gt; Bootstrap</li>
+</ul>
+<h2>検証 / Verification</h2>
+<pre><code class="language-sh">rustup target add wasm32-unknown-unknown
+cargo test --locked
+cargo clippy --all-targets --locked -- -D warnings
+cargo build --locked --release --target wasm32-unknown-unknown
+</code></pre>
+<h2>Python・Mojo・RMojo からの利用 / Python, Mojo and RMojo</h2>
+<p>Linux での例です。Python と Mojo は同じ共有ライブラリを使います。RMojo の内蔵モジュール対応版は Rust コードを直接呼び出すため、共有ライブラリと Python は不要です。</p>
+<p>On Linux, Python and Mojo use the same shared library. RMojo builds with native <code>rfarea</code> support call Rust directly without a shared library or Python.</p>
+<pre><code class="language-sh">cargo build --locked --no-default-features
+export RFAREA_LIB=&quot;$PWD/target/debug/librfarea.so&quot;
+export PYTHONPATH=&quot;$PWD/python&quot;
+python3 tests/framework.py
+mojo tests/framework.mojo
+rmojo run tests/framework.mojo
+</code></pre>
+<p><code>render_text</code> は最大 1 MiB の UTF-8 文字列を HTML テキスト用にエスケープします。属性値やスクリプトには使用しないでください。<code>grid_cell</code> は無効な座標に対して <code>-1</code> を返します。既定のビルドにはサーバー機能が含まれます。</p>
+<p><code>render_text</code> escapes up to 1 MiB of UTF-8 for HTML text nodes. Do not use it for attributes or scripts. <code>grid_cell</code> returns <code>-1</code> for invalid coordinates. Default builds include server support.</p>
+<h2>2026-12-16 / Compatibility checks / 互換性検証</h2>
+<p>Windows passed seven Rust tests and two Python binding tests. For Python set PYTHONPATH to python and RFAREA_LIB to the absolute path of the built shared library.</p>
+<p>Windows で Rust 7件と Python バインディング2件が合格しました。Python では PYTHONPATH に python、RFAREA_LIB に生成した共有ライブラリの絶対パスを設定します。</p>
+<pre><code class="language-sh">cargo test --locked
+cargo build --locked --no-default-features
+python tests/test_bindings.py
+</code></pre>
+<h2>2026-12-16 / Work paused / 作業停止時点の記録</h2>
+<p>At <code>970e19e</code>, seven Rust tests and two Python tests passed. RMojo pins this revision. The static heading generated by pl2pl passed Rust type checking.</p>
+<p><code>970e19e</code> で Rust 7件と Python 2件が合格しました。RMojo はこのコミットを固定参照します。pl2pl が生成した静的見出しも Rust の型検査に合格しました。</p>
+<h2>2026-12-16 / Verification on drive F / F ドライブでの再検証</h2>
+<p>On drive F, seven default tests, four tests without default features and two Python tests passed using the rebuilt DLL.</p>
+<p>F ドライブで既定構成7件、既定機能を外した構成4件、再ビルドした DLL を使う Python 2件が合格しました。</p>
+<h2>2026-12-17 / Android device check</h2>
+<p>NDK で Android ARM64 版をビルドし、接続済みの Android 15（API 35）実機で実行しました。Rust の文字列エスケープ、グリッド境界値、公開 C ABI のテストが合格しました。</p>
+<h2>互換性の確認</h2>
+<p><code>choose</code> の既定値は、非対話ページの静的 HTML、リクエスト依存処理の Hyper + Tokio、通常操作の JavaScript、オフラインまたは明示した高頻度処理の WASM です。既定値、明示指定、JavaScript フォールバックを検証します。</p>
+<p><a href="RFaRea-doc-29ee6724c19056a786a7.html">PORTING.md</a> · <a href="RFaRea-doc-7bccec245164b8770638.html">POLICY.md</a> · <a href="RFaRea-doc-a54ff182c7e8acf56acf.html">AGENTS.md</a></p>
+<h2>設計案</h2>
+<p>タスク単位の <code>choose</code> の既定値を維持します。生成済み HTML の配信と WASM 部品の起動を個別に判断し、C 境界の <code>rfarea_render_text</code> を点検します。</p>
+<p><a href="https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md">Reaxt</a> · <a href="https://github.com/aon-co-jp/Rnpm">Rnpm</a> · <a href="https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md">RStd</a></p>
+<h2>未決の選択肢</h2>
+<p>自動選択は設定を減らせます。明示指定は性能を予測しやすい反面、継続的な見直しが必要です。</p>
+<p><strong>試行案</strong> — タスク別の既定値を維持し、低速回線とオフライン起動で明示指定と比較して例外の根拠を残します。</p>
+<h2>VPS · aruaru-db</h2>
+<p>VPS の通常運用では aruaru-db だけを使います。MongoDB は接続確認用に設定済みで、通常は停止しています。二重書き込みは無効です。</p>
+<p>The VPS uses aruaru-db alone. MongoDB is configured for connection tests and stays stopped during normal operation. Dual writes are disabled.</p>
+<h2>VersionLessAPI 方針</h2>
+<p>/v1 などの版付き経路を追加せず、既存利用者との互換性を保ちながら公開 API を進化させます。任意フィールドや操作を追加し、既存フィールドと動作を維持します。削除前に非推奨化し、利用状況で使用ゼロを確認して移行手順を文書化します。パッケージのリリース番号と通信契約の版は分けます。既存の版付き識別子は段階移行中の互換名として維持します。サービス通信では、関係するリポジトリにおいて open-cosmo の許可済み GraphQL 操作または生成済み ConnectRPC/gRPC を使います。REST ハンドラーとクライアントは追加しません。詳細は POLICY.md と PORTING.md を参照してください。</p>
+<h2>ハイブリッド構成の役割 / 実行配置</h2>
+<p>目標は各層を組み合わせ、サーバーの待ち受け担当を1つにする構成です。Reaxt は型付き UI の構成とページごとの描画方針、RPoem は Hyper + Tokio のアプリケーションサーバーと open-cosmo 部品の同梱、RPoRea は RPoem と Reaxt の統合を担当します。RFastAPI は Python から使う FastAPI 風 API と Rust 実装部品を提供し、対応する RPoem/Connect または FFI アダプター経由で連携します。RFaRea は Hyper + Tokio と WASM、選択した open-cosmo 部品を持つ独立ビルド可能な層です。これは連携目標であり、全製品をすべてのバイナリーにリンクする要件ではありません。</p>
+<p>公開され安定した内容には事前生成した静的 HTML を優先します。リクエストごとのデータ、認可、秘密情報には Hyper + Tokio を使います。通常のブラウザー操作には JavaScript モジュールを使い、Rust WASM はオフライン処理または明確に識別した高頻度操作に限ります。ポインター移動、アニメーションなどフレーム時間に敏感な処理は端末内で行い、確定した状態だけを許可済み GraphQL 操作または生成済み ConnectRPC/gRPC で送ります。アニメーションの各フレームで通信しません。60 FPS は1フレーム約16.7ミリ秒を目安に実機で測る目標であり、フレームワークの保証値ではありません。</p>
+<p>RGraphQL は Rust 側の構文解析と検査を担い、open-cosmo はフェデレーションスキーマ、許可済み操作、スキーマ管理、ゲートウェイルーティングを担います。構文検査だけではスキーマ妥当性や認可を保証しません。RHTML、RCSS、RJavaScript、RTypeScript、RJSON、RBootStrap は対応するコンパイラーとアダプターがある場合に標準技術と併用します。ブラウザーには互換性のある HTML、CSS、JavaScript モジュール、WASM glue を配信し、任意の JavaScript が WASM に変換できるとは想定しません。細粒度の状態管理には Signals を優先し、既存 Hooks API は互換性のため維持します。Rnpm の移植は選択的に進め、ブラウザー専用ライブラリーには監査済み JavaScript ラッパーも選択肢として残します。Tauri v2 と同じ invoke 呼び出し形のブリッジを含みますが、Tauri 自体は使いません。ホストが許可リスト付きの IPC/RPC transport を注入します。REST API は追加しません。</p>
+<h2>Tauri v2互換 invoke アダプター / Tauri v2-compatible invoke adapter</h2>
+<p>このアダプターは Tauri v2 の invoke(command, args) 呼び出し形との互換性を提供しますが、Tauri v2 を導入・起動せず、Tauri のグローバル変数も参照しません。createTauriV2Compat(allowlist, transport) は明示的な許可リストを検証し、ホストが注入する IPC または ConnectRPC transport に処理を渡します。transport がないブラウザーでは誤って HTTP 通信せず、初期化時にエラーになります。RFaRea の TauriV2Commands は Rust 側のコマンド登録と引数サイズ制限を提供します。認証・認可・JSON の解析・transport の実装はホスト側の責任です。</p>
+<p>例:</p>
+<pre><code class="language-js">import { createTauriV2Compat } from &quot;/_adaptive/tauri.mjs&quot;;
+const desktop = createTauriV2Compat([&quot;save_draft&quot;], transport);
+await desktop.saveDraft({ id: &quot;draft-42&quot; });
+</code></pre>
+<p>ブリッジの試験は node --test tests/tauri.test.mjs で実行します。Tauri のないブラウザーでは利用不可エラーを返すため、用途に応じて登録済み GraphQL または ConnectRPC に切り替えてください。</p>
+<h2>通常の Web ホストで使う Tauri 互換コマンド</h2>
+<p><code>createReaxtConnectTransport(routes, options)</code> を使うと、VPS から配信する通常のブラウザーでも <code>createTauriV2Compat</code> を利用できます。許可した各コマンドを明示的に登録済みの Reaxt Connect 形式の単項メソッドに対応付け、同一オリジンの <code>fetch</code>、Cookie、JSON、CSRF 用 <code>x-reaxt: 1</code> ヘッダーで呼び出します。Tauri は使わず、REST API も作りません。VPS 側では対応するメソッドを登録し、認証・認可を実施してください。ブラウザー内の許可リストはセキュリティ境界ではありません。既定の接続先は現在のオリジンで、<code>baseUrl</code> にパス接頭辞を指定できます。</p>
+<pre><code class="language-js">import { createReaxtConnectTransport, createTauriV2Compat } from &quot;/_adaptive/tauri.mjs&quot;;
+const routes = { saveDraft: { service: &quot;drafts.DraftService&quot;, method: &quot;Save&quot; } };
+const transport = createReaxtConnectTransport(routes);
+const commands = createTauriV2Compat(Object.keys(routes), transport);
+await commands.invoke(&quot;saveDraft&quot;, { id: &quot;draft-42&quot; });
+</code></pre>
+<p>RFaRea の <code>serve_adaptive</code> はループバック専用のプレビューサーバーです。VPS で公開する場合は、本番用 RPoem ホストに Reaxt アプリをマウントし、対応する Connect 形式のメソッドをそこで登録します。このアダプターは通常の Web ページから利用できますが、それだけで Tauri の Rust コマンドを公開するものではありません。</p>
+<h2>Rust のメモリ操作を他言語から使う</h2>
+<p>手元の4バイトを読むだけなら、各言語の標準機能で十分です。複数の処理で Rust 側のバッファを使い回したい場合は、RMojo-Memory を呼び出します。呼び出しのたびに境界検査とロックが入るので、1バイトずつ処理するより、まとめてコピーする方が呼び出し回数を減らせます。</p>
+<table>
+<thead>
+<tr>
+<th>言語・環境</th>
+<th>手元のデータを直接扱う方法</th>
+<th>Rust と連携する方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RFastAPI・Python</td>
+<td>4バイトあることを確認し、<code>int.from_bytes(data, &quot;little&quot;)</code> で読む。</td>
+<td>Python の処理関数から rmem.py の ctypes ラッパーを呼ぶ。下の例では例外時も解放する。RFastAPI の読み込みと同一プロセスでの呼び出しを確認済み。サーバーの負荷試験は未実施。</td>
+</tr>
+<tr>
+<td>RMojo</td>
+<td>組み込みの rmem を使う。</td>
+<td>examples/rmojo.mojo を参照。組み込みのハンドルを外部ライブラリに渡さない。</td>
+</tr>
+<tr>
+<td>公式 Mojo</td>
+<td>自分で保持する配列の範囲を確認して読む。</td>
+<td>rmem.mojo の Memory が OwnedDLHandle で Rust の共有ライブラリをロードする。examples/demo.mojo の正常終了時の解放に加え、実運用では例外時にも解放する。</td>
+</tr>
+<tr>
+<td>PHP</td>
+<td>4バイトを <code>unpack('V', $data)[1]</code> で読む。</td>
+<td>examples/php/smoke.php は FFI::cdef を使い、finally で解放する。FFI の有効化は信頼できる実行環境に限定する。</td>
+</tr>
+<tr>
+<td>Perl</td>
+<td><code>unpack('V', $data)</code> で読む。</td>
+<td>examples/perl/smoke.pl は FFI::Platypus で各引数と戻り値を sint64 に指定する。</td>
+</tr>
+<tr>
+<td>Java</td>
+<td>ByteBuffer に LITTLE_ENDIAN を設定し、Integer.toUnsignedLong で符号なしに変換する。</td>
+<td>examples/java/MemoryDemo.java は JDK 21 のプレビュー版 FFM を使用する。Arena を閉じる前に finally でハンドルを解放する。</td>
+</tr>
+<tr>
+<td>C・C++・Ruby・C#・F#</td>
+<td>各言語のバイト配列やスライスを使う。</td>
+<td>include/rmojo_memory.h と examples/ の各例を参照。C ABI の引数と戻り値は符号付き64ビット整数。</td>
+</tr>
+</tbody>
+</table>
+<p>Linux では RMojo-Memory のルートから次のコマンドを実行します。PHP と Perl は 65、Java は 305419896 を表示します。Java の確認範囲はライブラリ呼び出しです。pl2pl の Java コード生成は未検証です。</p>
+<pre><code class="language-sh">cargo build --release --locked
+export RMEM_LIBRARY=&quot;$PWD/target/release/librmojo_memory.so&quot;
+php -d ffi.enable=1 examples/php/smoke.php
+perl examples/perl/smoke.pl
+javac --enable-preview --release 21 -d target examples/java/MemoryDemo.java
+java --enable-preview --enable-native-access=ALL-UNNAMED -cp target MemoryDemo
+</code></pre>
+<p>同じディレクトリで Python を実行します。共有ライブラリのパスは管理者が設定してください。プロセス間では数値やバイト列を渡し、ハンドルは共有しません。</p>
+<pre><code class="language-python">import rmem
+
+def read_word():
+    with rmem.buffer(4) as h:
+        rmem.write_u32_le(h, 0, 305419896)
+        return rmem.read_u32_le(h, 0)
+
+print(read_word())
+</code></pre>
+<p><a href="https://github.com/aon-co-jp/RMojo-Memory/tree/main/examples">RMojo-Memory examples</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+</main></body></html>

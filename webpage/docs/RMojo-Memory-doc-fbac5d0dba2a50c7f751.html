@@ -1,0 +1,205 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RMojo-Memory · README.japan.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RMojo-Memory-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/README.japan.md">GitHub</a></nav><main dir="auto"><p>&lt;!-- memory-guides:start --&gt;
+<strong><a href="RMojo-Memory-doc-9006193a83bc27a31683.html">23言語の相互変換ガイド</a></strong> · <a href="RMojo-Memory-doc-d7a194b3a59478920278.html">README</a> · <a href="RMojo-Memory-doc-81343aef09a58159a7c2.html">PORTING</a> · <a href="RMojo-Memory-doc-d81c9531277b479eca8c.html">AGENTS</a> · <a href="RMojo-Memory-doc-929f3fb3ba75e206857c.html">POLICY</a></p>
+<p>最近更新されたガイド · <a href="RMojo-Memory-doc-9006193a83bc27a31683.html">全92件を更新順で見る</a></p>
+<ul>
+<li>2026-12-19 · <a href="RMojo-Memory-doc-d7a194b3a59478920278.html">日本語 / README</a></li>
+<li>2026-12-19 · <a href="RMojo-Memory-doc-81343aef09a58159a7c2.html">日本語 / PORTING</a></li>
+<li>2026-12-19 · <a href="RMojo-Memory-doc-d81c9531277b479eca8c.html">日本語 / AGENTS</a></li>
+<li>2026-12-19 · <a href="RMojo-Memory-doc-929f3fb3ba75e206857c.html">日本語 / POLICY</a></li>
+<li>2026-12-19 · <a href="RMojo-Memory-doc-63f948c6801d7864cb35.html">English / README</a>
+&lt;!-- memory-guides:end --&gt;</li>
+</ul>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/RMojo-Memory-catalog.html">操作説明書・開発編・セキュリティ</a></p>
+<h1>RMojo-Memory</h1>
+<p><a href="#rust-%E3%81%AE%E3%83%A1%E3%83%A2%E3%83%AA%E6%93%8D%E4%BD%9C%E3%82%92%E4%BB%96%E8%A8%80%E8%AA%9E%E3%81%8B%E3%82%89%E4%BD%BF%E3%81%86">他言語からの利用</a> · Rust のメモリ操作と相互変換 · <a href="RMojo-Memory-doc-d7a194b3a59478920278.html">日本語</a> · <a href="RMojo-Memory-doc-63f948c6801d7864cb35.html">English</a> · <a href="RMojo-Memory-doc-e8e1cb7c01d862ea7d46.html">العربية</a> · <a href="RMojo-Memory-doc-ce68f9c4ea6962c996e7.html">فارسی</a> · <a href="RMojo-Memory-doc-8e3c0a6a6f25f43e4576.html">Українська</a> · <a href="RMojo-Memory-doc-bcbaa003cb22c1ed507d.html">Español</a> · <a href="RMojo-Memory-doc-ffef5fe3c81b41035bf3.html">Français</a> · <a href="RMojo-Memory-doc-0eedb1f0d1acffd9a8ed.html">Deutsch</a> · <a href="RMojo-Memory-doc-74b80f82759b79f62d98.html">Português</a> · <a href="RMojo-Memory-doc-dc40020258eefaec220a.html">Italiano</a> · <a href="RMojo-Memory-doc-05b1dbb0a894d30f0ad5.html">简体中文</a> · <a href="RMojo-Memory-doc-e1d8e2140982ed1b84b8.html">繁體中文</a> · <a href="RMojo-Memory-doc-1c4cf81660dbe60178d7.html">한국어</a> · <a href="RMojo-Memory-doc-4d66f4da3f167af9ab5d.html">Русский</a> · <a href="RMojo-Memory-doc-bd5ab34cce024e078d3a.html">हिन्दी</a> · <a href="RMojo-Memory-doc-f89e98886e9bbfc57619.html">Bahasa Indonesia</a> · <a href="RMojo-Memory-doc-0180ac48b088cd7a25f6.html">Tiếng Việt</a> · <a href="RMojo-Memory-doc-ee3ed68e24fdc7de22a5.html">ไทย</a> · <a href="RMojo-Memory-doc-7873bdf211e0551144b5.html">Türkçe</a> · <a href="RMojo-Memory-doc-ca75b62693084b5df766.html">Polski</a> · <a href="RMojo-Memory-doc-5b9a4e6f6e099123b5c1.html">Nederlands</a> · <a href="RMojo-Memory-doc-d7e6cc0a500e1fbb69a3.html">বাংলা</a> · <a href="RMojo-Memory-doc-ba3037c9fffb7ee57f81.html">Svenska</a></p>
+<p>RMojo-Memoryは、上限付きバイトバッファを提供するRustライブラリです。安定した整数ハンドル形式のC ABIを備え、プログラム間で渡すのはハンドル、オフセット、値、長さだけです。Rustへ呼び出し側の生ポインターを渡しません。pl2plは対応するバッファプログラムを各言語へ変換する際、このABIを共有メモリ操作モデルとして利用します。</p>
+<h2>言語別の接続経路</h2>
+<table>
+<thead>
+<tr>
+<th>言語</th>
+<th>接続方法</th>
+<th>状況</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust</td>
+<td>Rust API / C ABI</td>
+<td>実装済み・試験済み</td>
+</tr>
+<tr>
+<td>Python 3</td>
+<td><code>rmem.py</code> / <code>ctypes</code></td>
+<td>実装済み・試験済み</td>
+</tr>
+<tr>
+<td>RMojo</td>
+<td>組み込み<code>rmem</code>モジュール</td>
+<td>実装済み・試験済み</td>
+</tr>
+<tr>
+<td>公式Mojo</td>
+<td><code>rmem.mojo</code> / <code>OwnedDLHandle</code></td>
+<td>Linux上でModular Mojo 1.3.0を実行確認</td>
+</tr>
+<tr>
+<td>C、C++</td>
+<td><code>include/rmojo_memory.h</code></td>
+<td>Linux上で実行確認</td>
+</tr>
+<tr>
+<td>VC++</td>
+<td><code>include/rmojo_memory.h</code></td>
+<td>ヘッダーと例あり・MSVC実行は未確認</td>
+</tr>
+<tr>
+<td>C#、F#</td>
+<td>P/Invoke</td>
+<td>Linux上で.NET 8を使って実行確認</td>
+</tr>
+<tr>
+<td>PHP</td>
+<td>FFI</td>
+<td>PHP FFIを有効にして実行確認</td>
+</tr>
+<tr>
+<td>Perl</td>
+<td>FFI::Platypus</td>
+<td>FFI::Platypusを導入して実行確認</td>
+</tr>
+<tr>
+<td>Ruby</td>
+<td>Fiddle</td>
+<td>Linux上で実行確認</td>
+</tr>
+<tr>
+<td>COBOL</td>
+<td>エクスポートしたCシンボルへのネイティブ<code>CALL</code></td>
+<td>Linux上でGnuCOBOLを使って実行確認</td>
+</tr>
+<tr>
+<td>Java 21</td>
+<td>FFM プレビュー</td>
+<td>Linux 実行確認済み</td>
+</tr>
+<tr>
+<td>Kotlin、Go、Swift、Objective-C、JavaScript、TypeScript、Dart、Julia、R、Lua、Fortran、Zig</td>
+<td>JNI/JNA、cgo、Cモジュール、Node addon、FFI、<code>ccall</code>、ISO_C_BINDING、C ABI</td>
+<td>ABI経路を記載・専用アダプターと実行試験は未完了</td>
+</tr>
+</tbody>
+</table>
+<p>共有ライブラリを呼び出す各アダプターは同じRust実装を利用します。pl2plのソース間変換範囲は別の、より小さいサブセットです。詳細は<a href="RMojo-Memory-doc-29ee6724c19056a786a7.html">PORTING.md</a>を参照してください。バインディングが存在することは、コンパイラーや生成変換コードを試験済みであることを意味しません。</p>
+<p>共有ライブラリ試験はWSL Ubuntu 24.04で行いました。公式Mojo 1.3.0から<code>OwnedDLHandle</code>でRustの<code>cdylib</code>を読み込み、<code>90</code>、<code>-1</code>、<code>120</code>、<code>305419896</code>を出力しました。別途、pl2plの2入力マトリクスはPython、Rust、RMojo、C、C++、C#、F#、PHP、Perl、Ruby、GnuCOBOLで実行に成功しました。このマトリクスでは公式Mojoによる生成コードのコンパイルは行っていません。VC++、Go、その他のABI経路は未確認です。</p>
+<h2>操作と上限</h2>
+<ul>
+<li>確保、解放、値での充填、コピー、重複範囲に対応する移動、辞書順のバイト比較、境界検査付き読み出しに対応します。</li>
+<li>1バッファは最大20,000,000バイト、確保中の合計は最大64 MiB、ハンドルは最大4,096個です。</li>
+<li><code>memcpy</code>は重複範囲を拒否します。重なる可能性がある場合は<code>memmove</code>を使います。</li>
+<li><code>memcmp</code>は-1、0、1を返します。負のエラーコードは<code>include/rmojo_memory.h</code>に記載しています。</li>
+<li><code>MaybeUninit</code>、生ポインターAPI、<code>bytemuck</code>／<code>zerocopy</code>の型キャストを、未検査の外部ポインターとして公開しません。初期化済み範囲とエンディアンを明示した直列化を使ってください。</li>
+<li><code>finally</code>やスコープガードを使える言語では、必ず<code>free</code>を呼び出してください。</li>
+</ul>
+<h2>ビルドと試験</h2>
+<pre><code class="language-sh">cargo test --locked
+cargo build --release --locked
+python -m unittest -v test_memory.py
+</code></pre>
+<p>ビルド成果物: Linux/Androidは<code>target/release/librmojo_memory.so</code>、macOSは<code>librmojo_memory.dylib</code>、Windowsは<code>rmojo_memory.dll</code>です。</p>
+<h2>READMEの20言語版</h2>
+<p>このREADMEは20言語で管理します。<a href="RMojo-Memory-doc-b335630551682c19a781.html">English</a> · <a href="RMojo-Memory-doc-fbac5d0dba2a50c7f751.html">日本語</a> · <a href="RMojo-Memory-doc-42010a55cd1784b825a3.html">Español</a> · <a href="RMojo-Memory-doc-167f176fa7dee347bdb8.html">Français</a> · <a href="RMojo-Memory-doc-cf91861605ecdca5d152.html">Deutsch</a> · <a href="RMojo-Memory-doc-822bdbb1cbe31bcc1afd.html">Português</a> · <a href="RMojo-Memory-doc-43030d4f0cc723689765.html">Italiano</a> · <a href="RMojo-Memory-doc-13f564fa6ce92394f842.html">简体中文</a> · <a href="RMojo-Memory-doc-062ba17e5e26526baade.html">繁體中文</a> · <a href="RMojo-Memory-doc-86fa6921bcebf260d55d.html">한국어</a> · <a href="RMojo-Memory-doc-fb460bf71153d8224708.html">Русский</a> · <a href="RMojo-Memory-doc-b9ef0a3f0ae2b8bd8f09.html">العربية</a> · <a href="RMojo-Memory-doc-8ad1d7f249d56c66db9d.html">हिन्दी</a> · <a href="RMojo-Memory-doc-435b82fea0b6da8c19e7.html">Bahasa Indonesia</a> · <a href="RMojo-Memory-doc-301d8c84eee3cf002a75.html">Tiếng Việt</a> · <a href="RMojo-Memory-doc-65ec54741b229ddb0be9.html">ไทย</a> · <a href="RMojo-Memory-doc-bff416fa359fbcbeec3f.html">Türkçe</a> · <a href="RMojo-Memory-doc-96bdbe41b8183b2d73fa.html">Polski</a> · <a href="RMojo-Memory-doc-afa524294c4393c5fb2c.html">Nederlands</a> · <a href="RMojo-Memory-doc-f4ef0267eacfcecb0c05.html">বাংলা</a></p>
+<p>言語アダプターや変換器を変更する前に、<a href="RMojo-Memory-doc-a54ff182c7e8acf56acf.html">AGENTS.md</a>、<a href="RMojo-Memory-doc-7bccec245164b8770638.html">POLICY.md</a>、<a href="RMojo-Memory-doc-29ee6724c19056a786a7.html">PORTING.md</a>、<a href="RMojo-Memory-doc-d0349a15857d8a3c9578.html">RESUME.md</a>を確認してください。</p>
+<h2>Rust のメモリ操作を他言語から使う</h2>
+<p>手元の4バイトを読むだけなら、各言語の標準機能で十分です。複数の処理で Rust 側のバッファを使い回したい場合は、RMojo-Memory を呼び出します。呼び出しのたびに境界検査とロックが入るので、1バイトずつ処理するより、まとめてコピーする方が呼び出し回数を減らせます。</p>
+<table>
+<thead>
+<tr>
+<th>言語・環境</th>
+<th>手元のデータを直接扱う方法</th>
+<th>Rust と連携する方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RFastAPI・Python</td>
+<td>4バイトあることを確認し、<code>int.from_bytes(data, &quot;little&quot;)</code> で読む。</td>
+<td>Python の処理関数から rmem.py の ctypes ラッパーを呼ぶ。下の例では例外時も解放する。RFastAPI の読み込みと同一プロセスでの呼び出しを確認済み。サーバーの負荷試験は未実施。</td>
+</tr>
+<tr>
+<td>RMojo</td>
+<td>組み込みの rmem を使う。</td>
+<td>examples/rmojo.mojo を参照。組み込みのハンドルを外部ライブラリに渡さない。</td>
+</tr>
+<tr>
+<td>公式 Mojo</td>
+<td>自分で保持する配列の範囲を確認して読む。</td>
+<td>rmem.mojo の Memory が OwnedDLHandle で Rust の共有ライブラリをロードする。examples/demo.mojo の正常終了時の解放に加え、実運用では例外時にも解放する。</td>
+</tr>
+<tr>
+<td>PHP</td>
+<td>4バイトを <code>unpack('V', $data)[1]</code> で読む。</td>
+<td>examples/php/smoke.php は FFI::cdef を使い、finally で解放する。FFI の有効化は信頼できる実行環境に限定する。</td>
+</tr>
+<tr>
+<td>Perl</td>
+<td><code>unpack('V', $data)</code> で読む。</td>
+<td>examples/perl/smoke.pl は FFI::Platypus で各引数と戻り値を sint64 に指定する。</td>
+</tr>
+<tr>
+<td>Java</td>
+<td>ByteBuffer に LITTLE_ENDIAN を設定し、Integer.toUnsignedLong で符号なしに変換する。</td>
+<td>examples/java/MemoryDemo.java は JDK 21 のプレビュー版 FFM を使用する。Arena を閉じる前に finally でハンドルを解放する。</td>
+</tr>
+<tr>
+<td>C・C++・Ruby・C#・F#</td>
+<td>各言語のバイト配列やスライスを使う。</td>
+<td>include/rmojo_memory.h と examples/ の各例を参照。C ABI の引数と戻り値は符号付き64ビット整数。</td>
+</tr>
+</tbody>
+</table>
+<p>Linux では RMojo-Memory のルートから次のコマンドを実行します。PHP と Perl は 65、Java は 305419896 を表示します。Java の確認範囲はライブラリ呼び出しです。pl2pl の Java コード生成は未検証です。</p>
+<pre><code class="language-sh">cargo build --release --locked
+export RMEM_LIBRARY=&quot;$PWD/target/release/librmojo_memory.so&quot;
+php -d ffi.enable=1 examples/php/smoke.php
+perl examples/perl/smoke.pl
+javac --enable-preview --release 21 -d target examples/java/MemoryDemo.java
+java --enable-preview --enable-native-access=ALL-UNNAMED -cp target MemoryDemo
+</code></pre>
+<p>同じディレクトリで Python を実行します。共有ライブラリのパスは管理者が設定してください。プロセス間では数値やバイト列を渡し、ハンドルは共有しません。</p>
+<pre><code class="language-python">import rmem
+
+def read_word():
+    with rmem.buffer(4) as h:
+        rmem.write_u32_le(h, 0, 305419896)
+        return rmem.read_u32_le(h, 0)
+
+print(read_word())
+</code></pre>
+<p><a href="https://github.com/aon-co-jp/RMojo-Memory/tree/main/examples">RMojo-Memory examples</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+</main></body></html>

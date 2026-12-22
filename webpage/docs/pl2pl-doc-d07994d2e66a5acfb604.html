@@ -1,0 +1,51 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · PORTING.japan.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#porting">移植・変換 / Porting</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/PORTING.japan.md">GitHub</a></nav><main dir="auto"><h1>pl2pl 移植・相互変換ガイド</h1>
+<p>Rust のメモリ操作と相互変換 · <a href="pl2pl-doc-81343aef09a58159a7c2.html">日本語</a> · <a href="pl2pl-doc-c3cfa1d484d99bd28d9f.html">English</a> · <a href="pl2pl-doc-20ec61f60add069f6bd3.html">العربية</a> · <a href="pl2pl-doc-a117265da47bfa94e986.html">فارسی</a> · <a href="pl2pl-doc-bdde27ac89f933783a71.html">Українська</a> · <a href="pl2pl-doc-8db2a1e63f3be0c04a9a.html">Español</a> · <a href="pl2pl-doc-4f0c3c6f893e063bd184.html">Français</a> · <a href="pl2pl-doc-03d49e96f9b1e85834f2.html">Deutsch</a> · <a href="pl2pl-doc-a9f929837676b880decf.html">Português</a> · <a href="pl2pl-doc-36d6409402d01105e465.html">Italiano</a> · <a href="pl2pl-doc-b1a764f12e117e423c6c.html">简体中文</a> · <a href="pl2pl-doc-571ae85d90b64411d386.html">繁體中文</a> · <a href="pl2pl-doc-6def35978e7d66110f0c.html">한국어</a> · <a href="pl2pl-doc-fe3c30d60bf4fee51d36.html">Русский</a> · <a href="pl2pl-doc-0ad38798a700d0627965.html">हिन्दी</a> · <a href="pl2pl-doc-08df280d825abfe5cb99.html">Bahasa Indonesia</a> · <a href="pl2pl-doc-b5d5cc96a5e6442852cf.html">Tiếng Việt</a> · <a href="pl2pl-doc-6f5e52c416469dd47e1f.html">ไทย</a> · <a href="pl2pl-doc-cba57e56a90b9503e756.html">Türkçe</a> · <a href="pl2pl-doc-e988dd6a5724cab8ed01.html">Polski</a> · <a href="pl2pl-doc-7994b1a9f671b2629de5.html">Nederlands</a> · <a href="pl2pl-doc-81bb5eff1afe53abd44a.html">বাংলা</a> · <a href="pl2pl-doc-920726524016c367a4b8.html">Svenska</a></p>
+<p>この文書は <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING.md</a> の日本語向け作業ガイドです。既存の変換器の履歴と細かな仕様は英語版PORTINGを参照してください。</p>
+<h2>変換工程</h2>
+<ol>
+<li>入力プロジェクトの言語、フレームワーク、ビルドマニフェスト、ネイティブ拡張、FFI、プロセス呼び出しを棚卸しします。</li>
+<li>実行可能なホストコード、Go/Rustなどの依存部品、ビルド時ツール、実行環境を分類します。見つからないABIや型・長さ・所有権情報は推測せず診断します。</li>
+<li>対応する構文を中間表現へ写し、元のホスト言語から別のホスト／サーバー構成へ移す部分と、既存Go/Rustモジュールを呼び続ける境界を別々に出力します。</li>
+<li>一つのサービスにつき主サーバーを一つ選びます。サービス間はGraphQL Federation、ConnectRPC/gRPC、イベントを使い、RESTは新設しません。</li>
+<li>C ABI/JNI/PyO3などのバインディング、各コンパイラー実行、出力比較を個別に検証します。未実行のターゲットは未確認と記録します。</li>
+</ol>
+<h2>主要な移行先</h2>
+<ul>
+<li>DjangoからはDjangoの設定・ORM・ミドルウェアを持つPythonアプリとして扱います。FastAPI/RFastAPIへ移す場合は別のサーバー設計として変換します。</li>
+<li>FastAPIとRFastAPIは別ランタイムです。互換検証に合格した機能だけを移植対象とします。</li>
+<li>RustサービスはAxum、Poem、RPoemから一つを選択できます。RPoReaはRPoem+Reaxtの統合先として扱い、同梱する姉妹依存の版と動作を確認します。</li>
+<li>Mojo+RFaRea、RMojo+RFaReaはクライアント側GraphQL合成です。RFaReaはサーバーではありません。</li>
+<li>RMojo+RFastAPIはPython互換コードをRustサーバーへ接続する構成です。CPythonモジュールの動作をRMojoでも確認できるまではConnect/gRPCなど明示的な境界を使います。</li>
+<li>Java/PHP/PythonからGo/Rustを使う既存アプリでは、ネイティブモジュールを残した混在移行を可能にします。全面的な言語置換とは区別します。</li>
+</ul>
+<h2>低メモリ操作の移植</h2>
+<p><code>memcpy</code>、<code>memmove</code>、<code>memset</code>、<code>memcmp</code>、初期化状態、構造体レイアウトを個別に識別します。安全な範囲情報を得られるときだけスライスや配列へ変換します。範囲が不明な生ポインターは明示的な危険箇所として残します。他言語からRust処理を使う場合は検査付き整数ハンドルABIを優先します。</p>
+<p>現在の正規メモリスニペット対応・試験状態は <a href="pl2pl-doc-663bfb2742a8df07e8b9.html">連携構成カタログ</a> に記録します。往復変換の成功と各ターゲットの実行成功は別の証拠です。</p>
+<h2>CからRustへの変換</h2>
+<p>C2Rust形式の出力は移行の第一段階です。C2Rust方針のとおり、生成結果がコンパイル可能でもメモリ安全とは限りません。元のCとRustを同じfixtureで実行し、出力を比較してから段階的に安全なRustへ改善します。</p>
+</main></body></html>

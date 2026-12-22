@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RMojo-Memory · AGENTS.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RMojo-Memory-catalog.html#development">開発編 / Development</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/AGENTS.md">GitHub</a></nav><main dir="auto"><h1>Agent instructions</h1>
+<p>Rust memory interoperability · <a href="RMojo-Memory-doc-d81c9531277b479eca8c.html">日本語</a> · <a href="RMojo-Memory-doc-ef2e1dca49c52b3b59e3.html">English</a> · <a href="RMojo-Memory-doc-6cdf00d2d9b402b9cb8b.html">العربية</a> · <a href="RMojo-Memory-doc-dc71d08508de76c2d922.html">فارسی</a> · <a href="RMojo-Memory-doc-5058ad088e6fbd4a98ad.html">Українська</a> · <a href="RMojo-Memory-doc-17e2459dd728f500e3f6.html">Español</a> · <a href="RMojo-Memory-doc-8ab12ac80207453f8706.html">Français</a> · <a href="RMojo-Memory-doc-1dca79a02bfbc208474f.html">Deutsch</a> · <a href="RMojo-Memory-doc-eeffada21def63e043b6.html">Português</a> · <a href="RMojo-Memory-doc-aea63b77166c976efeed.html">Italiano</a> · <a href="RMojo-Memory-doc-1af1316f22204f3a69ac.html">简体中文</a> · <a href="RMojo-Memory-doc-4d1b515f91d910f5c805.html">繁體中文</a> · <a href="RMojo-Memory-doc-945903814229857552ae.html">한국어</a> · <a href="RMojo-Memory-doc-ce5171903862f8a85ec5.html">Русский</a> · <a href="RMojo-Memory-doc-7deeabe25e204c45f64b.html">हिन्दी</a> · <a href="RMojo-Memory-doc-933f7c397527d45b38d9.html">Bahasa Indonesia</a> · <a href="RMojo-Memory-doc-47caf87e14209f6b713e.html">Tiếng Việt</a> · <a href="RMojo-Memory-doc-18c781802b33b7733d70.html">ไทย</a> · <a href="RMojo-Memory-doc-6d6058291b7c6cc48638.html">Türkçe</a> · <a href="RMojo-Memory-doc-03d40eadab7b6e5a6dd0.html">Polski</a> · <a href="RMojo-Memory-doc-c4ac49fec3982e7246d2.html">Nederlands</a> · <a href="RMojo-Memory-doc-48317ab2620cdd6b75a6.html">বাংলা</a> · <a href="RMojo-Memory-doc-bb6411b04af3e55e0862.html">Svenska</a></p>
+<ul>
+<li>Read <code>POLICY.md</code> and <code>PORTING.md</code> before changing ABI or converter behavior.</li>
+<li>Keep <code>README.md</code> and <code>README.japan.md</code> equivalent in meaning, examples, commands and supported-status claims.</li>
+<li>Never claim a binding or generated target is tested unless its compiler/runtime was actually run. Label build, conversion, and execution results separately.</li>
+<li>Keep the foreign ABI integer-only. Do not add caller pointers, unchecked buffer views, or a REST service.</li>
+<li>Preserve handle limits, checked ranges, overlap rules, and release behavior in every adapter.</li>
+<li>Test Rust unit tests and Python tests for ABI changes; test each available foreign compiler for its adapter. Record unavailable toolchains.</li>
+<li>Update <code>RESUME.md</code> with the revision, completed checks, blockers and next concrete action.</li>
+</ul>
+<h2>エージェント向け指示</h2>
+<ul>
+<li>ABIや変換動作を変更する前に<code>POLICY.md</code>と<code>PORTING.md</code>を読む。</li>
+<li><code>README.md</code>と<code>README.japan.md</code>は意味、例、コマンド、対応状況を一致させる。</li>
+<li>コンパイラー／ランタイムで実行していないバインディングや生成先を「試験済み」としない。ビルド・変換・実行結果を分けて記録する。</li>
+<li>外部ABIは整数のみとする。呼び出し側ポインター、未検査バッファビュー、RESTサービスを追加しない。</li>
+<li>ハンドル上限、境界検査、重複コピー規則、解放処理を各アダプターで維持する。</li>
+<li>ABI変更ではRust単体試験とPython試験を実行し、利用可能な各言語コンパイラーでアダプターを試験する。利用できないツールチェーンは記録する。</li>
+<li>リビジョン、完了した試験、障害、次の具体的な作業を<code>RESUME.md</code>に更新する。</li>
+</ul>
+</main></body></html>

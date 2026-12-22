@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RMojo-Memory · README.zh-CN.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RMojo-Memory-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/README.zh-CN.md">GitHub</a></nav><main dir="auto"><h1>RMojo-Memory</h1>
+<p>RMojo-Memory 是 Rust 字节缓冲区库，提供有界分配和稳定的整数句柄 C ABI。程序只交换句柄、偏移、数值和长度，不会把调用方的原始指针传给 Rust。pl2pl 使用此 ABI 作为受支持内存操作的通用契约。</p>
+<h2>语言接口</h2>
+<p>下述测试实际运行了 Rust、Python 3、RMojo、C、C++、C#、F#、PHP、Perl、Ruby 和 GnuCOBOL。Linux 上的 Modular Mojo 1.3.0 通过 <code>OwnedDLHandle</code> 加载了 Rust 库。VC++ 有头文件和示例，但未测试 MSVC。Java、Go 和其他 ABI 路径仅有文档说明。</p>
+<h2>操作与限制</h2>
+<ul>
+<li>分配、释放、填充、不重叠复制、支持重叠的移动、字节比较，以及小端 <code>u32</code> 读写。</li>
+<li>每个缓冲区最多 20,000,000 字节；总量最多 64 MiB；最多 4,096 个句柄。</li>
+<li><code>memcpy</code> 拒绝重叠区域；可能重叠时使用 <code>memmove</code>。<code>memcmp</code> 返回 -1、0 或 1。</li>
+<li>ABI 不公开 Rust 原始指针、<code>MaybeUninit</code> 或未经检查的布局转换。每个缓冲区都应调用 <code>free</code> 释放。</li>
+</ul>
+<h2>构建与测试</h2>
+<pre><code class="language-sh">cargo test --locked
+cargo build --release --locked
+python -m unittest -v test_memory.py
+</code></pre>
+<p>库测试在 WSL Ubuntu 24.04 中运行。Mojo 1.3.0 通过 <code>OwnedDLHandle</code> 加载 Rust <code>cdylib</code>，输出 <code>90</code>、<code>-1</code>、<code>120</code>、<code>305419896</code>。pl2pl 两输入矩阵通过了 Python、Rust、RMojo、C、C++、C#、F#、PHP、Perl、Ruby 和 GnuCOBOL；该矩阵没有用官方 Mojo 编译器编译生成代码。VC++、Java、Go 和其他平台仍未验证。</p>
+<p>参见 <a href="RMojo-Memory-doc-b335630551682c19a781.html">README.md</a>、<a href="RMojo-Memory-doc-fbac5d0dba2a50c7f751.html">README.japan.md</a>、<a href="RMojo-Memory-doc-a54ff182c7e8acf56acf.html">AGENTS.md</a>、<a href="RMojo-Memory-doc-7bccec245164b8770638.html">POLICY.md</a>、<a href="RMojo-Memory-doc-29ee6724c19056a786a7.html">PORTING.md</a> 和 <a href="RMojo-Memory-doc-d0349a15857d8a3c9578.html">RESUME.md</a>。</p>
+</main></body></html>

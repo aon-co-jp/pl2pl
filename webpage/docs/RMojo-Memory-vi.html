@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RMojo-Memory · Chuyển đổi thao tác trên bộ đệm · Tiếng Việt</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
@@ -19,11 +19,17 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
 </style></head>
 <body id="top">
-<header><a href="../" dir="ltr">pl2pl</a><a href="index.html">Docs / 文書</a></header>
+<header><a href="../" dir="ltr">pl2pl</a><a href="RMojo-Memory-catalog.html">Docs / 文書</a></header>
 <details><summary>🌐 Tiếng Việt · 23</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="RMojo-Memory-ja.html">日本語</a>
 <a dir="auto" lang="en" hreflang="en" href="RMojo-Memory-en.html">English</a>
 <a dir="auto" lang="ar" hreflang="ar" href="RMojo-Memory-ar.html">العربية</a>
@@ -47,14 +53,13 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <a dir="auto" lang="nl" hreflang="nl" href="RMojo-Memory-nl.html">Nederlands</a>
 <a dir="auto" lang="bn" hreflang="bn" href="RMojo-Memory-bn.html">বাংলা</a>
 <a dir="auto" lang="sv" hreflang="sv" href="RMojo-Memory-sv.html">Svenska</a></div></details>
-<nav dir="ltr"><a href="vi.html">pl2pl</a>
-<a href="RFaRea-vi.html">RFaRea</a>
-<a href="RMojo-Memory-vi.html" aria-current="page">RMojo-Memory</a>
-<a href="2RFaRea-vi.html">2RFaRea</a></nav>
+<nav dir="ltr"><a href="vi.html">pl2pl</a> <a href="RFaRea-vi.html">RFaRea</a> <a href="RMojo-Memory-vi.html" aria-current="page">RMojo-Memory</a> <a href="2RFaRea-vi.html">2RFaRea</a></nav>
 <h1><bdi>RMojo-Memory</bdi> · Chuyển đổi thao tác trên bộ đệm</h1>
-<nav><a href="#usage">Hướng dẫn sử dụng</a><a href="#development">Hướng dẫn phát triển</a></nav>
+<nav><a href="#usage">Hướng dẫn sử dụng</a><a href="#development">Hướng dẫn phát triển</a><a href="#security">Bảo mật</a></nav>
 <section id="usage">
 <h2>01 · Hướng dẫn sử dụng</h2>
+
+
 <p>Chạy các lệnh trong thư mục gốc của kho mã và kiểm tra kết quả.</p>
 <a href="https://github.com/aon-co-jp/RMojo-Memory">GitHub · RMojo-Memory</a>
 <pre dir="ltr" tabindex="0"><code>cargo build --release --locked
@@ -65,9 +70,10 @@ with rmem.buffer(4) as h:
     print(rmem.read_u32_le(h, 0))
 PY
 # → 305419896</code></pre>
-<article id="README"><h3 dir="ltr">README</h3>
-<p>pl2pl chuyển đổi các thao tác bộ nhớ được hỗ trợ. RMojo dùng mô-đun rmem tích hợp. Các ngôn ngữ khác gọi ABI C của RMojo-Memory bằng mã định danh kiểu số nguyên.</p>
-<p>2RFaRea đọc bốn byte và tạo mã Rust để hiển thị giá trị bằng RFaRea.</p><div class="label" dir="ltr">RFaRea · memory</div><pre dir="ltr" tabindex="0"><code>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+<article id="README"><h3 dir="ltr">README</h3><p>pl2pl chuyển đổi các thao tác bộ nhớ được hỗ trợ. RMojo dùng mô-đun rmem tích hợp. Các ngôn ngữ khác gọi ABI C của RMojo-Memory bằng mã định danh kiểu số nguyên.</p>
+<p>2RFaRea đọc bốn byte và tạo mã Rust để hiển thị giá trị bằng RFaRea.</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
 
 fn main() -&gt; Result&lt;(), MemoryError&gt; {
     let mut data = [0_u8; 5];
@@ -78,29 +84,40 @@ fn main() -&gt; Result&lt;(), MemoryError&gt; {
     buffer.write_le(1, 305419896)?;
     let managed = buffer.render_le(1)?;
     assert_eq!(direct, managed);
-    println!("{direct}");
+    println!(&quot;{direct}&quot;);
     Ok(())
-}</code></pre><footer><a href="#top">↑ Tiếng Việt</a><a dir="ltr" href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/vi/README.md">GitHub · README.md ↗</a></footer></article>
+}
+</code></pre>
+<footer><a href="#top">↑ Tiếng Việt</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/vi/README.md">GitHub · README</a></footer></article>
 </section>
 <section id="development">
 <h2>02 · Hướng dẫn phát triển</h2>
-<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a> <a href="#POLICY">POLICY</a></nav>
-<article id="PORTING"><h3 dir="ltr">PORTING</h3>
-<p>Dùng memmove khi các vùng nhớ chồng lấn. So sánh chuỗi byte và giá trị đọc được trước và sau khi chuyển đổi.</p><div class="label" dir="ltr">2RFaRea</div><pre dir="ltr" tabindex="0"><code>78 56 34 12 → u32le → 305419896
+<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a></nav>
+<article id="PORTING"><h3 dir="ltr">PORTING</h3><p>Dùng memmove khi các vùng nhớ chồng lấn. So sánh chuỗi byte và giá trị đọc được trước và sau khi chuyển đổi.</p>
+<p>2RFaRea</p>
+<pre><code class="language-text">78 56 34 12 → u32le → 305419896
 80 00 00 01 → i16be → -32768, 1
--32768, 1 → --reverse --batch --format i16be → 80 00 00 01</code></pre><footer><a href="#top">↑ Tiếng Việt</a><a dir="ltr" href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/vi/PORTING.md">GitHub · PORTING.md ↗</a></footer></article>
-<article id="AGENTS"><h3 dir="ltr">AGENTS</h3>
-<p>Kiểm thử việc đọc ngoài phạm vi và các vùng nhớ chồng lấn. Ghi riêng kết quả chuyển đổi, biên dịch và thực thi.</p><div class="label" dir="ltr">Rust</div><pre dir="ltr" tabindex="0"><code># pl2pl
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01
+</code></pre>
+<footer><a href="#top">↑ Tiếng Việt</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/vi/PORTING.md">GitHub · PORTING</a></footer></article>
+<article id="AGENTS"><h3 dir="ltr">AGENTS</h3><p>Kiểm thử việc đọc ngoài phạm vi và các vùng nhớ chồng lấn. Ghi riêng kết quả chuyển đổi, biên dịch và thực thi.</p>
+<p>Rust</p>
+<pre><code class="language-sh"># pl2pl
 cargo test --locked --bin pl2pl
 # RFaRea
 cargo test --locked --lib --no-default-features --features memory
 # RMojo-Memory
 cargo test --locked
 # 2RFaRea
-cargo test --locked</code></pre><footer><a href="#top">↑ Tiếng Việt</a><a dir="ltr" href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/vi/AGENTS.md">GitHub · AGENTS.md ↗</a></footer></article>
-<article id="POLICY"><h3 dir="ltr">POLICY</h3>
-<p>Không truyền con trỏ thô qua ABI. Từ chối chuyển đổi khi chưa xác định được giới hạn. Kiểm tra riêng Mojo chính thức và RMojo.</p><div class="label" dir="ltr">RMojo-Memory</div><pre dir="ltr" tabindex="0"><code>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
-rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
-rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</code></pre><footer><a href="#top">↑ Tiếng Việt</a><a dir="ltr" href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/vi/POLICY.md">GitHub · POLICY.md ↗</a></footer></article>
+cargo test --locked
+</code></pre>
+<footer><a href="#top">↑ Tiếng Việt</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/vi/AGENTS.md">GitHub · AGENTS</a></footer></article>
 </section>
+<section id="security"><h2>03 · Bảo mật</h2><article id="POLICY"><h3 dir="ltr">POLICY</h3><p>Không truyền con trỏ thô qua ABI. Từ chối chuyển đổi khi chưa xác định được giới hạn. Kiểm tra riêng Mojo chính thức và RMojo.</p>
+<p>RMojo-Memory</p>
+<pre><code class="language-text">rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)
+</code></pre>
+<footer><a href="#top">↑ Tiếng Việt</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/vi/POLICY.md">GitHub · POLICY</a></footer></article></section>
 </body></html>

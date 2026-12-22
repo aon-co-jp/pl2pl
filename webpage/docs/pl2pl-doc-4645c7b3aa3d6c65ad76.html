@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/PHP.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#other">その他 / Other</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/PHP.md">GitHub</a></nav><main dir="auto"><h1>PHP 変換の対応範囲(pl2pl php)</h1>
+<ul>
+<li><strong>ルート</strong>: Laravel の <code>Route::get/post/put/patch/delete/any/resource/apiResource/view</code>、<code>prefix</code> グループ、Symfony の <code>#[Route]</code>。</li>
+<li><strong>本体</strong>: クロージャとコントローラの単純な <code>return</code>、複数文(取得 → 更新・保存・削除 → 返却)、<code>response()-&gt;json($x, 201)</code>、<code>noContent()</code>。</li>
+<li><strong>Eloquent → SQLAlchemy</strong>: <code>db.py</code>・<code>models.py</code> を生成。列はマイグレーションの <code>Schema::create</code> か <code>$fillable</code> から取り、無い項目は <code>extra</code>(JSON)へ入れる。接続先は環境変数 <code>DATABASE_URL</code>(既定は SQLite)。</li>
+<li><strong>クエリビルダ</strong>: <code>where / orWhere / whereIn / orderBy / latest / oldest / limit / take / offset / skip</code> と、<code>paginate / simplePaginate / cursorPaginate</code>(cursor は件数位置ベースの近似、<code>?page=N</code>、Laravel と同じ JSON の形、Blade の <code>$users-&gt;links()</code>・<code>-&gt;total()</code>)、<code>$request-&gt;query('k', 既定値)</code> と、<code>get / first / firstOrFail / count / exists / delete</code>。<code>orWhere</code> は左から順に評価(Laravel の括弧グループとは異なる)。</li>
+<li><strong>Blade → Jinja2</strong>(<code>templates/</code>): 出力・<code>@if</code>・<code>@foreach</code>・<code>@forelse</code>・<code>@for</code>・<code>@extends/@section/@yield/@include</code>・<code>@push/@stack</code>・<code>@auth/@guest</code>(Authorization ヘッダーの有無による簡易判定)・<code>@switch/@case</code>・<code>@checked/@selected/@disabled</code>・<code>@json</code>・<code>@props</code> と無名コンポーネント <code>&lt;x-name attr=&quot;v&quot;&gt;本文&lt;/x-name&gt;</code>(名前付きスロット対応、<code>components/</code> のテンプレートを include)など。同じスタックへの <code>@push</code> は1回だけ。<code>view()</code>・<code>compact</code>・<code>-&gt;with</code>・<code>Route::view</code> は <code>TemplateResponse</code> へ。</li>
+<li><strong>ミドルウェア → <code>Depends</code></strong>(<code>middleware.py</code>): <code>auth</code>(Bearer と環境変数 <code>API_TOKENS</code> の簡易判定。<strong>本物の認証へ差し替えること</strong>)、<code>guest</code>、<code>throttle:N,M</code>(メモリ上の簡易版)、独自ミドルウェアの「条件で拒否 → <code>return $next($request)</code>」の形と、<code>$r = $next($request); $r-&gt;header('K','V'); return $r;</code> の形(ヘッダー追加のみ。<code>Response</code> を直接返すルートには付かない)。</li>
+<li><strong>リレーション</strong>: <code>hasMany</code> / <code>hasOne</code> / <code>belongsTo</code> / <code>belongsToMany</code>(中間表を自動生成)/ <code>morphMany</code> / <code>morphOne</code> / <code>morphTo</code>(型の列には持ち主のクラス名を保存。Laravel の完全修飾名とは異なる)。<code>$u-&gt;posts</code>、<code>$p-&gt;user</code>、<code>$u-&gt;posts()-&gt;create([...])</code>、<code>attach / detach / sync</code>、<code>with('posts')</code>(<code>with('posts.comments')</code> のネストも可)、<code>whereHas('posts', fn($q) =&gt; $q-&gt;where(...))</code>、<code>has('posts')</code>・<code>whereDoesntHave</code>・<code>doesntHave</code> に対応。外部キー列が無ければ追加する。</li>
+<li><strong>認可</strong>: <code>@can</code> / <code>@cannot</code> / <code>@canany</code> は、<code>request.state.abilities</code>(権限名の一覧)を見る簡易版(無ければ全て拒否)。Gate/Policy へ差し替えること。</li>
+<li><strong>未対応(TODO として報告)</strong>: クラスベースの Blade コンポーネント(<code>@component</code>)・<code>$attributes</code>。</li>
+</ul>
+</main></body></html>

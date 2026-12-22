@@ -1,0 +1,68 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RMojo-Memory · PORTING.japan.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RMojo-Memory-catalog.html#porting">移植・変換 / Porting</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/PORTING.japan.md">GitHub</a></nav><main dir="auto"><h1>移植とpl2plの対応範囲</h1>
+<p>Rust のメモリ操作と相互変換 · <a href="RMojo-Memory-doc-81343aef09a58159a7c2.html">日本語</a> · <a href="RMojo-Memory-doc-c3cfa1d484d99bd28d9f.html">English</a> · <a href="RMojo-Memory-doc-20ec61f60add069f6bd3.html">العربية</a> · <a href="RMojo-Memory-doc-a117265da47bfa94e986.html">فارسی</a> · <a href="RMojo-Memory-doc-bdde27ac89f933783a71.html">Українська</a> · <a href="RMojo-Memory-doc-8db2a1e63f3be0c04a9a.html">Español</a> · <a href="RMojo-Memory-doc-4f0c3c6f893e063bd184.html">Français</a> · <a href="RMojo-Memory-doc-03d49e96f9b1e85834f2.html">Deutsch</a> · <a href="RMojo-Memory-doc-a9f929837676b880decf.html">Português</a> · <a href="RMojo-Memory-doc-36d6409402d01105e465.html">Italiano</a> · <a href="RMojo-Memory-doc-b1a764f12e117e423c6c.html">简体中文</a> · <a href="RMojo-Memory-doc-571ae85d90b64411d386.html">繁體中文</a> · <a href="RMojo-Memory-doc-6def35978e7d66110f0c.html">한국어</a> · <a href="RMojo-Memory-doc-fe3c30d60bf4fee51d36.html">Русский</a> · <a href="RMojo-Memory-doc-0ad38798a700d0627965.html">हिन्दी</a> · <a href="RMojo-Memory-doc-08df280d825abfe5cb99.html">Bahasa Indonesia</a> · <a href="RMojo-Memory-doc-b5d5cc96a5e6442852cf.html">Tiếng Việt</a> · <a href="RMojo-Memory-doc-6f5e52c416469dd47e1f.html">ไทย</a> · <a href="RMojo-Memory-doc-cba57e56a90b9503e756.html">Türkçe</a> · <a href="RMojo-Memory-doc-e988dd6a5724cab8ed01.html">Polski</a> · <a href="RMojo-Memory-doc-7994b1a9f671b2629de5.html">Nederlands</a> · <a href="RMojo-Memory-doc-81bb5eff1afe53abd44a.html">বাংলা</a> · <a href="RMojo-Memory-doc-920726524016c367a4b8.html">Svenska</a></p>
+<h2>共通契約</h2>
+<p>標準操作は、確保、値での充填、重複しないコピー、重複範囲に対応する移動、符号なし辞書順比較、1バイト読み出し、リトルエンディアン<code>u32</code>の読み書きです。Pythonの<code>bytearray</code>とRustの<code>Vec&lt;u8&gt;</code>は境界検査付きのネイティブ操作を使います。RMojoは組み込み<code>rmem</code>モジュールを呼び、その他の言語アダプターは整数ハンドルだけを受け取るC ABIを使います。</p>
+<h2>変換・実行状況</h2>
+<table>
+<thead>
+<tr>
+<th>経路</th>
+<th>状況</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RMojo ↔ Python ↔ Rustの安全なスライス</td>
+<td>2入力の変換・実行マトリクスに合格</td>
+</tr>
+<tr>
+<td>Rustの<code>write_bytes</code>、<code>copy_nonoverlapping</code>、<code>copy</code></td>
+<td><code>pl2pl-fix/src/memport.rs</code>の限定された標準表記のみ認識し、境界検査付き操作へ変換</td>
+</tr>
+<tr>
+<td>C、C++、C#、F#、PHP、Perl、Ruby、GnuCOBOL</td>
+<td>WSL Ubuntu 24.04で整数専用C ABIを使う2入力マトリクスに合格</td>
+</tr>
+<tr>
+<td>公式Mojo</td>
+<td>Modular Mojo 1.3.0で<code>examples/demo.mojo</code>を実行し、<code>OwnedDLHandle</code>からRust共有ライブラリを呼ぶことを確認。pl2pl生成Mojoの公式コンパイラー試験は未実施</td>
+</tr>
+<tr>
+<td>VC++、Java、Go、その他の記載言語</td>
+<td>接続例または経路の記載のみ。各コンパイラー／ランタイム試験は未確認</td>
+</tr>
+<tr>
+<td><code>MaybeUninit</code>、任意のポインター演算、<code>bytemuck</code>／<code>zerocopy</code>の型キャスト</td>
+<td>初期化、範囲、レイアウト、エンディアンの同値性を証明できない限り拒否</td>
+</tr>
+</tbody>
+</table>
+<h2>試験</h2>
+<p><code>pl2pl-fix</code>内で<code>cargo test --locked --bin pl2pl</code>を実行し、次に<code>python tests/test_buffers.py &lt;pl2pl-binary&gt; &lt;rmojo-binary&gt;</code>を実行します。後者はRust生成物をコンパイルし、利用可能な各経路で2入力の結果を照合します。COBOLは符号付き固定幅表示を使うため、数値として正規化して比較します。</p>
+<p>公式Mojoの別個のスモーク試験は、<code>RMojo-Memory</code>内でRust共有ライブラリをビルドし、<code>mojo run -I . examples/demo.mojo</code>を実行します。成功時の出力は<code>90</code>、<code>-1</code>、<code>120</code>、<code>305419896</code>です。スニペットの実行は、言語全体やプラットフォーム全体の互換性・メモリ安全性を証明しません。</p>
+</main></body></html>

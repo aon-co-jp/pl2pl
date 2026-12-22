@@ -1,0 +1,35 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2RFaRea · POLICY.japan.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="2RFaRea-catalog.html#security">セキュリティ / Security</a><a href="https://github.com/aon-co-jp/2RFaRea/blob/main/POLICY.japan.md">GitHub</a></nav><main dir="auto"><h1>2RFaRea · バッファの変換 · POLICY</h1>
+<p>Rust のメモリ操作と相互変換 · <a href="2RFaRea-doc-929f3fb3ba75e206857c.html">日本語</a> · <a href="2RFaRea-doc-614f457071ecf1af2650.html">English</a> · <a href="2RFaRea-doc-8fe6d8658bfc28579c2b.html">العربية</a> · <a href="2RFaRea-doc-db180b8f533ef1f07b2c.html">فارسی</a> · <a href="2RFaRea-doc-9ae2f6ed43051754d026.html">Українська</a> · <a href="2RFaRea-doc-900a44a4d97bd6be68d4.html">Español</a> · <a href="2RFaRea-doc-acc9da3ccd564f1d18bb.html">Français</a> · <a href="2RFaRea-doc-4a8ec9bbc823b81072cf.html">Deutsch</a> · <a href="2RFaRea-doc-2112bac89ca72d39ee77.html">Português</a> · <a href="2RFaRea-doc-ea8e1aa3eab0114e2a1d.html">Italiano</a> · <a href="2RFaRea-doc-b337eec164e4811612b7.html">简体中文</a> · <a href="2RFaRea-doc-4eee8f1ae2ba4c9abd4b.html">繁體中文</a> · <a href="2RFaRea-doc-61de2215dd76cd871ad2.html">한국어</a> · <a href="2RFaRea-doc-8a1a541677114f052ac5.html">Русский</a> · <a href="2RFaRea-doc-dca824100afd8e489a67.html">हिन्दी</a> · <a href="2RFaRea-doc-acec42dee5a55e462ed0.html">Bahasa Indonesia</a> · <a href="2RFaRea-doc-e18000c70661bc2bb836.html">Tiếng Việt</a> · <a href="2RFaRea-doc-927d74f6ffe194e2b6c3.html">ไทย</a> · <a href="2RFaRea-doc-fcaf4748337884649975.html">Türkçe</a> · <a href="2RFaRea-doc-f6f66956fb81403a06fb.html">Polski</a> · <a href="2RFaRea-doc-76bca04f9e4dee5dd895.html">Nederlands</a> · <a href="2RFaRea-doc-320830a824ad77f7de68.html">বাংলা</a> · <a href="2RFaRea-doc-8d901b88797be6a157e9.html">Svenska</a></p>
+<p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<p>生ポインターを ABI に渡さず、境界を確認できない変換は拒否します。公式 Mojo と RMojo は個別に検証します。</p>
+<p>RMojo-Memory</p>
+<pre><code class="language-text">rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)
+</code></pre>
+</main></body></html>

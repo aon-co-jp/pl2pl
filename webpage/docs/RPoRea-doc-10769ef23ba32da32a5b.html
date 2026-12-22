@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RPoRea · docs/BEHIND-APACHE-NGINX.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RPoRea-catalog.html#other">その他 / Other</a><a href="https://github.com/aon-co-jp/RPoRea/blob/main/docs/BEHIND-APACHE-NGINX.md">GitHub</a></nav><main dir="auto"><h1>Apache・nginx・open-web-server の背後で動かす / Running behind Apache, nginx or open-web-server</h1>
+<h2>日本語</h2>
+<p><strong>役割</strong>: <code>open-web-server</code> = Apache 相当(前面のWebサーバー)、RPoRea(RPoem+Reaxt) = Tomcat 相当(アプリケーションサーバー)。この2つはセットで使うが、<strong>本物の Apache や nginx の背後にも置ける</strong>(リバースプロキシ)。AJPは使わず、HTTP(必要ならh2c)で転送する。
+<strong>本当のクライアント情報</strong>: <code>rporea::behind_proxy::resolve(peer, ヘッダ取得関数, 信頼プロキシ一覧)</code> は、<strong>直接つながった相手が信頼プロキシ(CIDR)のときだけ</strong> <code>X-Forwarded-For/Proto/Host/Prefix</code> を信じる(Tomcat の RemoteIpValve 相当)。<code>X-Forwarded-For</code> は右から、信頼プロキシを飛ばして最初の信頼できない相手をクライアントとする。不正な値・<code>..</code> を含む接頭辞は無視。<code>strip_prefix</code> で、プロキシが付けたURL接頭辞(コンテキストパス相当)を外す。
+<strong>nginx の例</strong>:</p>
+<pre><code>location /app/ {
+    proxy_pass http://127.0.0.1:8080/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Prefix /app;
+}
+</code></pre>
+<p><strong>Apache の例</strong>(<code>mod_proxy</code>、<code>mod_proxy_http</code>):</p>
+<pre><code>ProxyPreserveHost On
+RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+RequestHeader set X-Forwarded-Prefix &quot;/app&quot;
+ProxyPass        /app/ http://127.0.0.1:8080/
+ProxyPassReverse /app/ http://127.0.0.1:8080/
+</code></pre>
+<p>(Apache は <code>X-Forwarded-For</code> を <code>mod_proxy</code> が自動で付ける。)RPoRea 側は <code>127.0.0.1</code>(同居)か社内のプロキシのCIDRだけを信頼プロキシにする。<strong>公開インターネットからの直接接続を信頼しない</strong>こと。
+<strong>未了</strong>: RPoRea の <code>serve</code> への自動組み込み(いまは部品のみ)、WebSocket・h2c 転送の実測、実際の Apache/nginx での通し試験(この PC に無い)、<code>open-runo-appserver</code>(プロセス監視・テナント)との接続。</p>
+<h2>English</h2>
+<p><strong>Roles</strong>: <code>open-web-server</code> ≈ Apache (front web server) and RPoRea (RPoem + Reaxt) ≈ Tomcat (application server). They are used as a set, but RPoRea can also sit <strong>behind a real Apache or nginx</strong> as a reverse proxy. No AJP; plain HTTP (h2c if needed).
+<strong>Real client information</strong>: <code>rporea::behind_proxy::resolve(peer, header_getter, trusted_proxies)</code> honours <code>X-Forwarded-For/Proto/Host/Prefix</code> <strong>only when the directly connected peer is a trusted proxy (CIDR)</strong>, like Tomcat's RemoteIpValve. <code>X-Forwarded-For</code> is read from the right, skipping trusted proxies; the first untrusted hop is the client. Malformed values and prefixes containing <code>..</code> are ignored. <code>strip_prefix</code> removes the URL prefix mounted by the proxy (the context-path equivalent).
+<strong>Examples</strong>: see the nginx and Apache snippets above (Apache's <code>mod_proxy</code> adds <code>X-Forwarded-For</code> itself). Trust only <code>127.0.0.1</code> (same host) or your internal proxy CIDRs; <strong>never trust direct connections from the public internet</strong>.
+<strong>Open</strong>: wiring this into <code>serve</code> automatically (today it is a building block), measuring WebSocket and h2c forwarding, a real Apache/nginx end-to-end run (not available on this PC), and linking with <code>open-runo-appserver</code> (process supervision, tenants).</p>
+</main></body></html>

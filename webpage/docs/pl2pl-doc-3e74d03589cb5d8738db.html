@@ -1,0 +1,100 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/i18n/en/PORTING.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#porting">移植・変換 / Porting</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/en/PORTING.md">GitHub</a></nav><main dir="auto"><blockquote>
+<p>Note: the Japanese PORTING.md in the repository root is the original. This English version uses plain words. It was translated by AI and then reviewed by AI for natural English. A human native speaker has not checked it yet.</p>
+</blockquote>
+<h1>pl2pl hand-over</h1>
+<p>(Older, detailed notes are in <code>docs/HISTORY-ja.md</code>, in Japanese.)</p>
+<h2>Where we are (2026-11-19)</h2>
+<ul>
+<li>Version 0.1.0 is out, with installers for Windows, Linux and Mac, and tests in CI.</li>
+<li>PHP → FastAPI is tested end to end with real FastAPI: routes, Eloquent, query builder, Blade, middleware, relations and the <code>@can</code> family.</li>
+<li><code>pl2pl web</code> also spots PHP now.</li>
+<li><code>pl2pl watch</code> finds new versions, tests them, fixes problems, and sends an alert if nothing works. GitHub also tests with the newest versions every night and every morning.</li>
+<li><code>pl2pl ir</code> (a test version) puts the routes of PHP, Python and Java (Spring, JAX-RS, Servlet, Spark) into one shared shape, and writes JSON, OpenAPI or a FastAPI starter. The IR also carries typed parameters, function bodies, models, middleware and templates, and <code>pl2pl php</code> now writes its output through the shared emitter in <code>src/ir_emit.rs</code> (output unchanged from before; 49 end-to-end checks pass).</li>
+<li>The guide and download page is live: <a href="https://easy-web.tokyo/pl2pl/">https://easy-web.tokyo/pl2pl/</a> (on the VPS, static). There is also a card on the easy-web.tokyo top page.</li>
+<li>COBOL_to and Java_to are merged into <code>converters/</code>.</li>
+</ul>
+<h2>Still to do (most important first)</h2>
+<ol>
+<li><strong>Check</strong>: a real e-mail arriving (<code>version-control --test-notify</code>; this PC has no SMTP settings), automatic fixing through version-control <code>--loop</code>, and a test on the newest fastapi (the nightly run on GitHub will check it).</li>
+<li>Put types and function bodies into the IR. Send the current FastAPI output (<code>pl2pl php</code>) through the IR. If route finding misses things, think about tree-sitter.</li>
+<li><code>watch</code> was tried with a real new version: with fastapi 0.165.0 (starlette 1.10), <code>tests/run-php.sh</code> passed 49 checks, so the registry's tested version moved to 0.165. Still open: the new laravel 13 / django 6.1 / spring-boot 4.1 stay &quot;unchecked&quot; because the end-to-end tests do not use the real frameworks (report only until such tests exist).</li>
+<li>Set up the nightly and morning runs on a PC (not done: the check command does not work on this PC and would give false alarms; see the top of <code>scripts/pl2pl-watch.cmd</code> for an example).</li>
+<li>(Done) A pl2pl card is on the easy-web.tokyo top page and live in production (open-easy-web <code>95cb1e7</code>; the old binary is <code>server/target/release/open-easy-web-server.before-pl2pl-card-20261119</code>).</li>
+<li>PHP (done, with limits): Blade <code>@php</code> now handles assignments and <code>++</code> <code>--</code> <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>.=</code> as <code>{% set %}</code>; <code>$attributes</code> works as output, <code>-&gt;merge</code> (string values or convertible expressions), <code>-&gt;class([...])</code> (a list of strings), <code>-&gt;only</code> and <code>-&gt;except</code>; <code>morphToMany</code> (type column in the pivot table); and class-based Blade components (<code>app/View/Components/*.php</code>: constructor arguments become defaults and <code>_props</code>, and a <code>view('x.y')</code> in <code>render()</code> is followed) (55 end-to-end checks, 41 unit tests). Still open: public methods of a component class (a <code>{{ $method() }}</code> in its template stays a TODO, and the report counts them), keyed (conditional) <code>-&gt;class()</code>, and <code>@php</code> with if/foreach or function calls (stays a TODO).</li>
+<li>aruaru-llm link-up (done): on 2026-11-19 we pulled in aruaru-llm v0.2.5 and ran a real <code>pl2pl llm setup</code>. The automatic pick, 3B, failed because its weights are split into shards, so setup now falls back to the next smaller model (not when you pin one). <code>GenerateQwen</code> returns text with qwen2.5-1.5b-instruct (about 2.9 GB, on CPU). <strong><code>pl2pl php --explain</code></strong> (optional; <code>--explain-max N</code>, default 3) adds an AI note under each TODO item of the report. Measured: about 2 minutes per item on CPU, and <strong>the quality is poor and sometimes wrong</strong> (1 of 2 was off the mark), so it is off by default. A restarted aruaru-llm has no model selected and answers with an error (400), so pl2pl selects an installed model first. <strong>A bigger model (about 12 GB)</strong>: the largest in aruaru-llm's catalog is 3B (about 6.2 GB), and 3B and 7B ship as several shard files that the current installer cannot fetch. Shard support (in aruaru-llm) and CPU speed (it is already this slow at 1.5B) come first. Kokkos on the GPU and kernels on open-cuda / open-directx are still unchecked. <strong>GPU (checked 2026-11-19)</strong>: on a GeForce GT 730 (2 GB, sm_35, driver 475 = CUDA 11.4 class) we installed the CUDA 11.8 nvcc without admin rights through micromamba (NVIDIA's conda channel), ran a plain CUDA kernel and the output of <code>pl2pl gpu --target open-cuda</code> (<code>vec_loop12.cu</code>) on the real GPU, and saw 0 mismatches against the CPU (<code>tests/gpu-check.ps1</code>). Pitfalls: MSVC 14.44 needs <code>-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH</code> and <code>-allow-unsupported-compiler</code>; PyPI has no Windows nvcc; CUDA 12 cannot target sm_35. <strong>Still unchecked</strong>: the Kokkos CUDA backend, and running on open-cuda (the Rust implementation) and open-directx.</li>
+<li>Delete the original COBOL_to and Java_to (<strong>this cannot be undone, so ask for a final OK first</strong>).</li>
+<li>The owner writes <code>docs/DESIGN.md</code>. We re-read <code>docs/LANGUAGES.md</code> on 2026-11-19 and found nothing out of line with the current state (Java and COBOL have converters). It is still a knowledge-based list, not checked against a fresh web search.</li>
+</ol>
+<h2>Tests</h2>
+<p><code>bash tests/run-all.sh</code> (WSL) / <code>bash tests/run-php.sh</code> (PHP end to end) / <code>cargo test --release</code></p>
+<h2>Message for starting again</h2>
+<p>“Resume F:\pl2pl. Work through ‘Still to do’ in PORTING.md from the top. Never hide what cannot be rewritten; leave a TODO. Check by really running before saying it is done. Reply in Japanese only. Commit and push at each step, and update the VPS too.”</p>
+<h2>What's new in v0.2.1 (2026-11-20)</h2>
+<ul>
+<li>Pick <code>rpoem</code> / <code>rporea</code> in <code>pl2pl web --backend</code> and it shows notices (Japanese and English): RPoem already includes Tauri-compatible and WunderGraph Cosmo-compatible features, tokio and WASM, so do not pick those; HTML5 and CSS3 are used but kept small; JavaScript, TypeScript, Node.js and REST are not used by design. Things added with <code>--also</code> that are already included are declined (exit code 2); things included but not yet mature stay selectable, with a caution.</li>
+<li><code>pl2pl maturity [--repo DIR] [--llm URL] [--apply]</code> judges that maturity by running probe tests (ledger: <code>registry/maturity.toml</code>). The AI opinion from aruaru-llm never changes the verdict by itself.</li>
+<li>With stacks other than RPoem / RPoRea, <code>--also nodejs</code> (or <code>next.js</code>) is accepted with a notice: we do not impose our no-Node.js policy, but we do not recommend it. Alternatives for the chosen language are listed (RPoem / RPoRea + Reaxt, FastAPI + Jinja2, RNode.js, and others we have not verified).</li>
+<li>Sister repositories developed together: Reaxt, RPoRea, RPoem, RMojo, open-cosmo, RTypeScript, RJavaScript, RNode.js and pl2pl. When one changes, the others are checked the same day.</li>
+<li><code>pl2pl info [ui|nojs|json|connect|shared] [--lang ...]</code> and <code>webpage/info.html</code> explain the design principles of RPoRea / RPoem with pros and cons in 11 languages.</li>
+<li>The original <code>COBOL_to</code> / <code>Java_to</code> are kept (not deleted); the merged copies in <code>converters/</code> gave identical output.</li>
+</ul>
+<h2>What's new (2026-11-22 to 2026-11-23)</h2>
+<ul>
+<li>COBOL (<code>converters/cobol_to</code>): added <code>SORT</code> (<code>USING</code> / <code>GIVING</code>, <code>INPUT</code> / <code>OUTPUT PROCEDURE</code>, <code>RELEASE</code>, <code>RETURN</code>), <code>MERGE</code>, <code>SEARCH</code> / <code>SEARCH ALL</code>, and <code>INSPECT ... LEADING</code> / <code>CHARACTERS</code>. <code>COMP-3</code> and <code>COMP</code> usages are now read.</li>
+<li>Embedded SQL: <code>EXEC SQL</code> (cursors, <code>FETCH</code>, <code>SELECT ... INTO</code>), <code>WHENEVER</code>, indicator variables (including the <code>INDICATOR</code> keyword form), <code>SQLSTATE</code>, <code>EXECUTE IMMEDIATE</code>, and <code>PREPARE</code> / <code>EXECUTE ... USING</code>. The generated Python was really run; the Rust side is checked only with a fake handler.</li>
+<li><code>EXEC CICS</code> (minimal): <code>SEND TEXT</code> shows text, and <code>RETURN</code> / <code>ABEND</code> end the program. Other commands stay as a <code>TODO</code>. BMS maps are not reproduced.</li>
+<li>Java (<code>converters/java_to</code>): method references, <code>Comparator</code>, <code>Collectors</code>, and anonymous classes (every method is kept). On the Rust side, List operations (<code>Vec</code>, <code>push</code>, index access, <code>for</code>) work, and the generated Rust passes <code>cargo check</code> for spring, jaxrs, servlet and spark.</li>
+<li>Trial on Spring PetClinic REST (a project that starts from OpenAPI): routes found went from 1 to 37; the generated Python has 0 syntax errors; derived queries (<code>Or</code>, <code>Like</code>, comparisons, <code>OrderBy</code> and so on) run on an in-memory repository; the app can be imported (41 routes); and <code>this.field</code> names now match, so a call goes controller → service → repository.</li>
+<li>Still open: repository and MapStruct mapper generation (calls stop at a <code>TODO</code>), a real database, a real run of the generated FastAPI, CICS maps and files, and Rust bodies with Map or Stream. pl2pl tests: 55 pass.</li>
+</ul>
+<h2>2026-11-25 Status and open items</h2>
+<p>Status: a tool that rewrites old programs (COBOL, C, C++, Fortran, Java and more) into the language and framework you choose. Recently it took in Java_to's PetClinic support (ResponseEntity, Mapper, parent data classes), and the translated docs were synced. Open: checks on a real Mac and iPhone (we have no such devices here). Translations: AI-translated (other than ja/en); not yet checked by native speakers.</p>
+<h2>2026-11-25 Addendum: converter sync</h2>
+<p>Synced <code>converters/cobol_to</code> with COBOL_to's EXEC CICS LINK/XCTL to CALL (<code>7d67bbf</code>), and <code>converters/java_to</code> with Java_to's ternary operator in Rust bodies (<code>e9ac300</code>). Tests: Java_to 39, COBOL_to 25, pl2pl 55, all pass. Open: real Mac and iPhone devices, and starting the generated FastAPI apps against a real DB.</p>
+<h2>2026-11-25 Addendum: choosing among several implementations, now pinned by a test</h2>
+<p>When a repository interface has several implementations, the generator already prefers one that does not have Jdbc or Jpa in its name (one that runs in memory). If there is none, it takes the first. (The earlier &quot;unsupported&quot; note was out of date.) This is now pinned by the unit test <code>multiple_impls_prefer_non_db_one</code> (Java_to: 40 pass). Open: complex MapStruct mappers, and starting against a real DB.</p>
+<h2>2026-11-25 Addendum: MapStruct @Mapping support</h2>
+<p>For a mapper method, <code>@Mapping(target=..., source=&quot;a.b&quot;)</code> (a nested source), <code>ignore=true</code> and <code>constant=&quot;...&quot;</code> are now passed to the generated Python <code>MapperBase._to(cls, src, rename, ignore, const)</code>. This is covered by the unit test <code>mapstruct_mapping_annotations</code> (Java_to: 41 pass) and by a check at run time (<code>owner.name</code> to <code>fullName</code>, ignore, constant). Open: the nested <code>@Mappings({...})</code> form, <code>expression=</code>, <code>@MappingTarget</code>, and starting against a real DB.</p>
+<p>&lt;!-- directive-20261125-1130 --&gt;</p>
+<h2>2026-11-25 Directive (no need to ask until 11:30)</h2>
+<p>Until 2026-11-25 11:30, carry unfinished work through to completion automatically, without asking. Even if demand looks low, or a large rewrite from scratch is needed, do not use a different approach instead; do the real work. These are developed together: COBOL_to, Java_to, RFastAPI, 2RFastAPI (converts other languages and frameworks to RFastAPI-compatible code; Node.js and TypeScript are an optional exception, and choosing neither is allowed), RMojo, RPoRea (RPoem and Reaxt integrated), 2RPoRea (converts other languages and frameworks to RPoRea) and Reaxt (React + Next.js + Nuxt.js + Nest.js integrated). When one changes, check the others, and update README, CLAUDE, PORTING and POLICY in Japanese and English on the same day.</p>
+<p>&lt;!-- directive-20261125-mojo --&gt;</p>
+<h2>2026-11-25 Addendum: RFastAPI must be usable from Mojo</h2>
+<p>RFastAPI keeps the <strong>specification of being usable from Mojo</strong> (Python syntax, Rust core, Mojo support). On Windows, the real Mojo in WSL is driven through RMojo's <code>compat/wsl-bridge</code>. The output of 2RFastAPI must be usable from Mojo too. Current state: <code>mojo/</code> is a reference implementation, and its stage B and C servers are experimental. Only what was actually run is called &quot;verified&quot;. Continue automatically without asking until 11:30.</p>
+<h2>2026-11-25 Addendum: c2rust, arrays and break/continue</h2>
+<p><code>pl2pl c2rust</code> now handles fixed-size arrays (<code>int a[8] = {...};</code> and <code>double w[4];</code>; missing initial values are filled with 0), reading and writing by index (<code>a[j + 1]</code> becomes <code>a[(j + 1) as usize]</code>), <code>break;</code>, <code>continue;</code>, and <code>while (1)</code> as <code>loop</code>. A sample with bubble sort and <code>while (1)</code> was built with gcc and rustc in WSL, and the outputs match exactly (<code>1 2 3 4 5 7 8 9</code> / <code>6.00 12.00 9</code>). 56 unit tests pass. Not yet: pointers, structs, 2-D arrays, passing arrays to functions, and implicit conversion between int and float (<code>k * 1.5</code> must be written with <code>(double)k</code>).</p>
+<h2>2026-12-02 Update: BASIC, word-processor files, s390x, Fortran</h2>
+<ul>
+<li><code>pl2pl basic2rust</code> turns line-numbered BASIC (the common core of N88-BASIC, MSX-BASIC and Fujitsu F-BASIC) into Rust. It handles 1-D and 2-D arrays (<code>DIM</code>), <code>DATA</code> / <code>READ</code> / <code>RESTORE</code>, <code>DEF FN</code>, <code>INPUT</code>, <code>SWAP</code>, and programs written without spaces (<code>FORI=1TO3</code>). <code>--dialect n88|fbasic|msx|hitachi</code> reports model-specific statements instead of converting them. Not checked against a real BASIC yet.</li>
+<li>Word-processor files: <code>pl2pl wp-backup</code> copies files byte for byte and checks them (SHA-256 list in <code>WP-MANIFEST.tsv</code>). <code>pl2pl wp-extract</code> takes files out of floppy images (FAT12, D88, and Fujitsu F-BASIC disks with <code>--fbasic</code>). <code>pl2pl wp-text</code> turns Shift_JIS text into UTF-8, writes RTF (<code>--rtf</code>) and docx (<code>--docx</code>), and reads RTF and docx back. The own formats of dedicated machines (Shoin, OASYS, Rupo) are not read yet.</li>
+<li><code>pl2pl basic-detok --format msx</code> and the F-BASIC reader turn tokenized BASIC files back into text. Real disk images are not tested yet.</li>
+<li>s390x (IBM Z, big-endian) was checked under QEMU: 45 <code>c2rust</code> samples, <code>basic2rust</code> outputs, <code>f2rust</code> (17 of 17) and the COBOL cross-build (<code>CROSS=s390x-linux-gnu bash build.sh</code>, 9 samples) all match the x86_64 results. Real IBM Z hardware and z/OS are not checked.</li>
+<li><code>f2rust</code> now handles DO with a step, nested and zero-trip loops, <code>real</code> / <code>double precision</code> output, <code>**</code>, 1-D and 2-D arrays, <code>parameter</code>, mixed real / integer expressions, intrinsic functions, <code>do while</code>, <code>exit</code> / <code>cycle</code> and <code>logical</code>. Samples f1 to f17 match gfortran. Not yet: <code>character</code>, subroutines and functions, formatted output.</li>
+<li>88 unit tests pass. Still open: the N88-BASIC tokenized-file reader (needs a token table and real saved files).</li>
+</ul>
+</main></body></html>

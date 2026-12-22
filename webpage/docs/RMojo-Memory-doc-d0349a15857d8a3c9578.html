@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RMojo-Memory · RESUME.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RMojo-Memory-catalog.html#history">更新履歴 / History</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/RESUME.md">GitHub</a></nav><main dir="auto"><h1>Resume checkpoint</h1>
+<p>Date: 2026-12-19</p>
+<ul>
+<li>Shared Rust C ABI library and Python/RMojo/official Mojo bindings are present. Official Mojo 1.3.0 loaded the library through <code>OwnedDLHandle</code> and passed the example smoke run on WSL Ubuntu 24.04.</li>
+<li>The two-input pl2pl memory matrix passed through Python, Rust, RMojo, C, C++, C#, F#, PHP, Perl, Ruby, and GnuCOBOL. pl2pl had 280 passing unit tests; the C-to-Rust fixture differential test passed 64 examples.</li>
+<li>The Windows MSVC/VC++ route, Java, Go, macOS and mobile targets remain unverified. The current smoke test is not a proof of full ABI or memory-safety correctness.</li>
+<li>The README is now available in 20 languages, and porting status has English/Japanese versions. Rust unit tests (1), Python tests (3), official Mojo 1.3.0 FFI smoke output (<code>90</code>, <code>-1</code>, <code>120</code>, <code>305419896</code>), and the pl2pl two-input runtime matrix passed.</li>
+<li>Next: review the repository diff, commit and push the library, then upload and verify the pl2pl bilingual docs page. VC++/MSVC, Java, Go, macOS and mobile remain unverified.</li>
+</ul>
+<h2>再開チェックポイント</h2>
+<p>日付: 2026-12-19</p>
+<ul>
+<li>Rust共有C ABIライブラリ、Python／RMojo／公式Mojoバインディングが揃いました。WSL Ubuntu 24.04上で公式Mojo 1.3.0から<code>OwnedDLHandle</code>経由でライブラリを読み込み、サンプルを実行しました。</li>
+<li>pl2plの2入力メモリマトリクスはPython、Rust、RMojo、C、C++、C#、F#、PHP、Perl、Ruby、GnuCOBOLで合格しました。pl2pl単体試験280件と、CからRustへの64 fixture差分試験も合格しています。</li>
+<li>Windows MSVC/VC++、Java、Go、macOS、モバイルターゲットは未確認です。現在のスモーク試験はABI全体やメモリ安全性の証明ではありません。</li>
+<li>READMEは20言語版、PORTINGは日英版を追加済みです。Rust単体試験1件、Python試験3件、公式Mojo 1.3.0のFFI実行（<code>90</code>、<code>-1</code>、<code>120</code>、<code>305419896</code>）、pl2plの2入力実行マトリクスが合格しました。</li>
+<li>次の作業: 差分を確認してこのライブラリをコミット・pushし、pl2plの日英文書ページをVPSへアップロードしてHTTP確認します。VC++/MSVC、Java、Go、macOS、モバイルは未確認です。</li>
+</ul>
+</main></body></html>

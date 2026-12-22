@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RMojo-Memory · README.th.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RMojo-Memory-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/README.th.md">GitHub</a></nav><main dir="auto"><h1>RMojo-Memory</h1>
+<p>RMojo-Memory เป็นไลบรารี Rust สำหรับบัฟเฟอร์ไบต์ที่มีขอบเขต พร้อม C ABI แบบแฮนเดิลจำนวนเต็มที่เสถียร โปรแกรมแลกเปลี่ยนเฉพาะแฮนเดิล ออฟเซ็ต ค่า และความยาว โดยไม่ส่งพอยน์เตอร์ดิบจากผู้เรียกเข้า Rust pl2pl ใช้ ABI นี้เป็นสัญญาร่วมสำหรับการทำงานกับหน่วยความจำที่รองรับ</p>
+<h2>อินเทอร์เฟซภาษา</h2>
+<p>การทดสอบด้านล่างรัน Rust, Python 3, RMojo, C, C++, C#, F#, PHP, Perl, Ruby และ GnuCOBOL แล้ว Modular Mojo 1.3.0 โหลดไลบรารี Rust ผ่าน <code>OwnedDLHandle</code> บน Linux ส่วน VC++ มีเฮดเดอร์และตัวอย่าง แต่ยังไม่ได้ทดสอบ MSVC สำหรับ Java, Go และเส้นทาง ABI อื่นมีเพียงเอกสาร</p>
+<h2>การทำงานและขีดจำกัด</h2>
+<ul>
+<li>จัดสรรและคืนหน่วยความจำ เติมค่า คัดลอกแบบไม่ทับซ้อน ย้ายแบบรองรับการทับซ้อน เปรียบเทียบไบต์ และอ่าน/เขียน <code>u32</code> แบบ little-endian</li>
+<li>สูงสุด 20,000,000 ไบต์ต่อบัฟเฟอร์ รวม 64 MiB และ 4,096 แฮนเดิล</li>
+<li><code>memcpy</code> ปฏิเสธช่วงที่ทับซ้อนกัน หากอาจทับซ้อนให้ใช้ <code>memmove</code>; <code>memcmp</code> คืนค่า -1, 0 หรือ 1</li>
+<li>ABI ไม่เปิดเผยพอยน์เตอร์ดิบของ Rust, <code>MaybeUninit</code> หรือการแปลงเลย์เอาต์ที่ไม่ได้ตรวจสอบ ต้องเรียก <code>free</code> สำหรับทุกบัฟเฟอร์</li>
+</ul>
+<h2>สร้างและทดสอบ</h2>
+<pre><code class="language-sh">cargo test --locked
+cargo build --release --locked
+python -m unittest -v test_memory.py
+</code></pre>
+<p>ทดสอบไลบรารีบน WSL Ubuntu 24.04 โดย Mojo 1.3.0 โหลด Rust <code>cdylib</code> ผ่าน <code>OwnedDLHandle</code> และพิมพ์ <code>90</code>, <code>-1</code>, <code>120</code>, <code>305419896</code> เมทริกซ์ pl2pl สองอินพุตผ่าน Python, Rust, RMojo, C, C++, C#, F#, PHP, Perl, Ruby และ GnuCOBOL โดยไม่ได้คอมไพล์โค้ดที่สร้างด้วยคอมไพเลอร์ Mojo ทางการ VC++, Java, Go และแพลตฟอร์มอื่นยังไม่ได้ตรวจสอบ</p>
+<p>ดู <a href="RMojo-Memory-doc-b335630551682c19a781.html">README.md</a>, <a href="RMojo-Memory-doc-fbac5d0dba2a50c7f751.html">README.japan.md</a>, <a href="RMojo-Memory-doc-a54ff182c7e8acf56acf.html">AGENTS.md</a>, <a href="RMojo-Memory-doc-7bccec245164b8770638.html">POLICY.md</a>, <a href="RMojo-Memory-doc-29ee6724c19056a786a7.html">PORTING.md</a> และ <a href="RMojo-Memory-doc-d0349a15857d8a3c9578.html">RESUME.md</a></p>
+</main></body></html>
