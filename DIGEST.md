@@ -1,0 +1,22 @@
+# DIGEST (2026-12-22) Cross-account resume. Read this first.
+Japanese conversation. Clone: git clone --single-branch -b stars-loop-fix https://github.com/aon-co-jp/pl2pl.git
+## State
+- stars-loop-fix, base cbd0bfe. Native Mojo files() enabled only with PL2PL_MOJO_NATIVE_IO=1 for the recognized util.rs body. RMojo and default mode report omission. rxc remains omitted.
+- Four checks passed: recognition, rejection of changed/duplicate bodies and other modes, whole generated util.mojo compiled with Mojo 1.0.0 under WSL, byte comparison against Rust on 10 cases. cargo test exited 0 (303 unit + 9 integration test results). Initial overlapping test builds caused LNK1104, resolved on rerun.
+- Reproduce: PL2PL_AUTO_UPDATE=0 PL2PL_MOJO_NATIVE_IO=1 target/debug/pl2pl rust2mojo src/util.rs --out .tmp-fcheck4 then python3 scripts/check-files.py .tmp-fcheck4/util.mojo with Mojo and offline Cargo walkdir available.
+- https://docs.rs/walkdir/latest/walkdir/struct.WalkDir.html and https://github.com/BurntSushi/walkdir informed root vs nested link tests. Google returned no usable snippets.
+## Next
+1. Investigate host-controlled RMojo listing before enabling. Test deep trees, Unicode and permission errors. Benchmark large directories before replacing insertion sort.
+2. Predict affected tests from changes. Run cargo test --bin pl2pl emit_py::tests first, group cases into one Mojo compilation, avoid concurrent cargo test in same target. Full net_e2e took 152s. Never infer pass from prediction. Require all four checks.
+3. Sync both DIGEST copies and exclude .tmp-*.
+## Trigger behavior
+On “再開して” or “再開します”, read this digest and continue next task after verifying branch, HEAD and status. On “シャットダウンします” or “シャットダウン”, summarize actual state/tests/uncommitted changes/blockers/next action in both DIGEST files, verify identical, commit/push handoff files. Do not include .tmp-* or claim failed commands succeeded. Triggered by user messages only, not while Codex is closed.
+## Project rules
+No new REST. Keep README and README.japan synchronized when primary docs change. Keep DIGEST and DIGEST.md identical.
+
+## 2026-12-23 追記 (Claude Code 引き継ぎ)
+- src/util_files_tests.rs を追加し main.rs に `#[cfg(test)] mod util_files_tests;` を登録。util.rs は無変更(Mojo 認識対象のため)。
+- 内容: 深い階層(40段)・Unicode名・除外ディレクトリ・ソート順・2000ファイルの決定性・単一ファイル/存在しないパス。
+- 実行結果: `cargo test --bin pl2pl util_files_tests` 3 passed / `cargo test --bin pl2pl emit_py::tests` 10 passed。
+- 未実施: 権限エラーのテスト、大規模ディレクトリのベンチマーク、Mojo 4点確認(Mojo 経路は未変更のため再実行せず)、全体 cargo test。
+- 次: 上記未実施項目。 .tmp-* はコミットしない。

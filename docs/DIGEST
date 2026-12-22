@@ -13,3 +13,10 @@ Japanese conversation. Clone: git clone --single-branch -b stars-loop-fix https:
 On “再開して” or “再開します”, read this digest and continue next task after verifying branch, HEAD and status. On “シャットダウンします” or “シャットダウン”, summarize actual state/tests/uncommitted changes/blockers/next action in both DIGEST files, verify identical, commit/push handoff files. Do not include .tmp-* or claim failed commands succeeded. Triggered by user messages only, not while Codex is closed.
 ## Project rules
 No new REST. Keep README and README.japan synchronized when primary docs change. Keep DIGEST and DIGEST.md identical.
+
+## 2026-12-23 追記 (Claude Code 引き継ぎ)
+- src/util_files_tests.rs を追加し main.rs に `#[cfg(test)] mod util_files_tests;` を登録。util.rs は無変更(Mojo 認識対象のため)。
+- 内容: 深い階層(40段)・Unicode名・除外ディレクトリ・ソート順・2000ファイルの決定性・単一ファイル/存在しないパス。
+- 実行結果: `cargo test --bin pl2pl util_files_tests` 3 passed / `cargo test --bin pl2pl emit_py::tests` 10 passed。
+- 未実施: 権限エラーのテスト、大規模ディレクトリのベンチマーク、Mojo 4点確認(Mojo 経路は未変更のため再実行せず)、全体 cargo test。
+- 次: 上記未実施項目。 .tmp-* はコミットしない。
