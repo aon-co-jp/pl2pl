@@ -7384,3 +7384,23 @@ Convert the current `write` in `src/util.rs` with `PL2PL_MOJO_NATIVE_IO=1` for M
 ## rust2mojo / util::write_report
 
 Convert the current `src/util.rs` with `PL2PL_MOJO_NATIVE_IO=1` (Mojo 1.2.0) or `PL2PL_MOJO_NATIVE_IO=rmojo` (RMojo `b5a7c61`) to generate `write_report`. It writes `PL2PL-REPORT.md` in the selected directory.
+
+## Staged self-porting roadmap
+
+Port pl2pl in this order. Do not skip ahead or describe a later stage as complete until its generated application builds and its acceptance checks pass.
+
+1. Rust to Python with pl2pl, then integrate FastAPI.
+2. Python to Mojo with pl2pl, then integrate RFastAPI.
+3. Mojo to RMojo with pl2pl, then integrate RFastAPI.
+4. RMojo with RFastAPI to RMojo with RFastAPI and Reaxt, using pl2pl.
+5. RMojo with RFastAPI and Reaxt to RMojo with RFaRea, using pl2pl, as the final primary application.
+
+For each stage, preserve the previous stage as the behavioral reference. Record generated files and every reported omission. Implement reported omissions or explicitly defer them with a reason. Run unit and integration tests, compare representative command outputs and exit codes, and verify the stage can build and start without the previous-stage runtime. Advance only when these checks pass. Keep REST out of the architecture. Use GraphQL Federation, ConnectRPC or gRPC for service contracts.
+
+## Self-port acceptance gates
+
+- The conversion report is reviewed and contains no unexplained omissions.
+- Core CLI behavior, diagnostics, conversion outputs, errors and exit codes are covered by tests.
+- The stage builds and starts from a clean checkout using documented commands.
+- Output comparisons against the preceding stage pass on the shared fixture set.
+- Stage-specific dependencies and limitations are documented in English and Japanese.
