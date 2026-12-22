@@ -1,15 +1,29 @@
-# DIGEST (2026-12-22) Cross-account resume. Read this first.
-Japanese conversation. Clone: git clone --single-branch -b stars-loop-fix https://github.com/aon-co-jp/pl2pl.git
-## State
-- stars-loop-fix, base cbd0bfe. Native Mojo files() enabled only with PL2PL_MOJO_NATIVE_IO=1 for the recognized util.rs body. RMojo and default mode report omission. rxc remains omitted.
-- Four checks passed: recognition, rejection of changed/duplicate bodies and other modes, whole generated util.mojo compiled with Mojo 1.0.0 under WSL, byte comparison against Rust on 10 cases. cargo test exited 0 (303 unit + 9 integration test results). Initial overlapping test builds caused LNK1104, resolved on rerun.
-- Reproduce: PL2PL_AUTO_UPDATE=0 PL2PL_MOJO_NATIVE_IO=1 target/debug/pl2pl rust2mojo src/util.rs --out .tmp-fcheck4 then python3 scripts/check-files.py .tmp-fcheck4/util.mojo with Mojo and offline Cargo walkdir available.
-- https://docs.rs/walkdir/latest/walkdir/struct.WalkDir.html and https://github.com/BurntSushi/walkdir informed root vs nested link tests. Google returned no usable snippets.
-## Next
-1. Investigate host-controlled RMojo listing before enabling. Test deep trees, Unicode and permission errors. Benchmark large directories before replacing insertion sort.
-2. Predict affected tests from changes. Run cargo test --bin pl2pl emit_py::tests first, group cases into one Mojo compilation, avoid concurrent cargo test in same target. Full net_e2e took 152s. Never infer pass from prediction. Require all four checks.
-3. Sync both DIGEST copies and exclude .tmp-*.
-## Trigger behavior
-On “再開して” or “再開します”, read this digest and continue next task after verifying branch, HEAD and status. On “シャットダウンします” or “シャットダウン”, summarize actual state/tests/uncommitted changes/blockers/next action in both DIGEST files, verify identical, commit/push handoff files. Do not include .tmp-* or claim failed commands succeeded. Triggered by user messages only, not while Codex is closed.
-## Project rules
-No new REST. Keep README and README.japan synchronized when primary docs change. Keep DIGEST and DIGEST.md identical.
+# DIGEST / 再開メッセージ (2026-12-23 09:00, Claude Code)
+
+## 状態
+- repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix / origin に push 済み
+- 未追跡 `.tmp-*` と `scripts/env-health.py` は追加しない。`src/util.rs` はバイト同一のまま。新テストは `src/util_files_tests.rs`。
+- 未コミットの変更 (私が触っていない lint 整理): src/cobol.rs, cs2rust.rs, f2c.rs, fs2rust.rs, go2rust.rs, js2rust.rs, py2rust.rs。保護のためそのまま残す。
+
+## 今回の実測 (Windows ホスト)
+- `cargo test --offline --bin pl2pl emit_py::tests`: 10 passed, 0 failed
+- `cargo test --offline --bin pl2pl util_files_tests`: 4 passed, 0 failed
+
+## RMojo ホスト制御リスト出力の調査 (コード読みのみ・実行検証なし)
+- `PL2PL_MOJO_NATIVE_IO=rmojo` では reader/writer のみ native 化 (RMOJO_FILE_READ/WRITE)。
+- ファイル一覧は `mode == "1" && native_files(src)` のため rmojo モードでは `files()` は native 出力されず、省略は報告される。
+
+## 未実施 / 未確認
+- Mojo 側 `files()` (O(n^2) 挿入ソート) のベンチと置換判断
+- WSL/Mojo での `scripts/check-files.py` 再実行 (過去: 10 ケース一致 — 今回は再確認なし)
+- `cargo test` 全体実行、Android (adb なし)
+- VPS: pl2pl に VPS クローンが無いため upload 対象なし (未実施)
+- README/CLAUDE/PORTING/POLICY は更新していない (DIGEST のみ読み書きの指示のため)
+- cron `41c31fd4` は 13:00 以降に CronDelete で削除予定 (未削除)
+
+## 次タスク
+1. `files()` ベンチと置換判断
+2. 影響テストの絞り込み実行 (WSL 含む)
+3. 13:00 以降: CronDelete `41c31fd4`、docs/DIGEST と DIGEST.md を同一内容で更新
+
+再開: 「再開して」でこのファイルのみ読む。docs/DIGEST と DIGEST.md は同一に保つ。認証情報は書かない。
