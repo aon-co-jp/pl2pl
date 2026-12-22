@@ -23,6 +23,7 @@ mod field_port;
 mod emit_go;
 mod gotype;
 mod emit_py;
+#[cfg(test)] mod util_files_tests;
 mod mojo_struct;
 mod f2rust;
 mod cport;
