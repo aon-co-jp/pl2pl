@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RFaRea · POLICY.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RFaRea-catalog.html#security">セキュリティ / Security</a><a href="https://github.com/aon-co-jp/RFaRea/blob/main/POLICY.md">GitHub</a></nav><main dir="auto"><h1>RFaRea — Development policy</h1>
+<p>Rust memory interoperability · <a href="RFaRea-doc-929f3fb3ba75e206857c.html">日本語</a> · <a href="RFaRea-doc-614f457071ecf1af2650.html">English</a> · <a href="RFaRea-doc-8fe6d8658bfc28579c2b.html">العربية</a> · <a href="RFaRea-doc-db180b8f533ef1f07b2c.html">فارسی</a> · <a href="RFaRea-doc-9ae2f6ed43051754d026.html">Українська</a> · <a href="RFaRea-doc-900a44a4d97bd6be68d4.html">Español</a> · <a href="RFaRea-doc-acc9da3ccd564f1d18bb.html">Français</a> · <a href="RFaRea-doc-4a8ec9bbc823b81072cf.html">Deutsch</a> · <a href="RFaRea-doc-2112bac89ca72d39ee77.html">Português</a> · <a href="RFaRea-doc-ea8e1aa3eab0114e2a1d.html">Italiano</a> · <a href="RFaRea-doc-b337eec164e4811612b7.html">简体中文</a> · <a href="RFaRea-doc-4eee8f1ae2ba4c9abd4b.html">繁體中文</a> · <a href="RFaRea-doc-61de2215dd76cd871ad2.html">한국어</a> · <a href="RFaRea-doc-8a1a541677114f052ac5.html">Русский</a> · <a href="RFaRea-doc-dca824100afd8e489a67.html">हिन्दी</a> · <a href="RFaRea-doc-acec42dee5a55e462ed0.html">Bahasa Indonesia</a> · <a href="RFaRea-doc-e18000c70661bc2bb836.html">Tiếng Việt</a> · <a href="RFaRea-doc-927d74f6ffe194e2b6c3.html">ไทย</a> · <a href="RFaRea-doc-fcaf4748337884649975.html">Türkçe</a> · <a href="RFaRea-doc-f6f66956fb81403a06fb.html">Polski</a> · <a href="RFaRea-doc-76bca04f9e4dee5dd895.html">Nederlands</a> · <a href="RFaRea-doc-320830a824ad77f7de68.html">বাংলা</a> · <a href="RFaRea-doc-8d901b88797be6a157e9.html">Svenska</a></p>
+<h2>RGraphQL の互換性方針 / RGraphQL compatibility policy</h2>
+<p><code>rfarea::cosmo::Gateway</code> は登録したフィールドをコールバックに振り分けます。RPoRea と異なり、独立したプロセス内の実装です。</p>
+<p><code>rfarea::cosmo::Gateway</code> dispatches registered fields to a callback. Its in-process implementation is independent of RPoRea.</p>
+<p>内部・外部とも REST API を使用しません。VersionLessAPI では open-cosmo と登録済み GraphQL 操作を優先し、使用中のフィールドを維持します。廃止は利用実績を確認して段階的に行います。スキーマまたは Protobuf を配備する前に <code>wgc subgraph check</code> を実施します。</p>
+<p>Do not use internal or external REST APIs. Use open-cosmo with trusted GraphQL operations under VersionLessAPI. Keep active fields compatible, check usage before retirement and run <code>wgc subgraph check</code> before deploying schema or Protobuf changes.</p>
+<p><code>RGraphQL::check</code> の上限は262144バイト、終端を含む16384トークン、深さ64、フラグメント64件です。登録時に一部の不正入力を除外できますが、正当な大規模文書も上限を超えれば拒否されます。移行前に既存操作を再検査します。認可・型検証・コスト制御は別途必須です。</p>
+<p><code>RGraphQL::check</code> limits input to 262144 bytes, 16384 tokens including EOF, depth 64 and 64 fragments. Preflight filters some invalid input but may reject legitimate large documents. Recheck existing operations before migration. Authorization, schema validation and cost controls remain necessary.</p>
+<p>同梱は依存の固定に有効ですが、修正の取り込みが必要です。更新は専用ブランチで試験し、失敗時は直前の検証済み版を維持します。構造化データは RJSON を優先します。</p>
+<p>Bundling pins dependencies but requires explicit updates. Test changes on a dedicated branch and retain the last verified revision on failure. Prefer RJSON for structured data.</p>
+<h2>2026-12-16 / Compatibility checks / 互換性検証</h2>
+<p>Keep render_text limited to HTML text nodes. Check grid_cell bounds across bindings.</p>
+<p>render_text は HTML テキストノード専用です。各言語で grid_cell の範囲チェックを検証します。</p>
+<pre><code class="language-sh">cargo test --locked
+cargo build --locked --no-default-features
+python tests/test_bindings.py
+</code></pre>
+<h2>2026-12-16 / Work paused / 作業停止時点の記録</h2>
+<p>Test text escaping and grid bounds independently of server features. Static markup checks do not cover events.</p>
+<p>サーバー機能とは独立に文字列のエスケープとグリッドの境界値を検証します。静的マークアップの検査ではイベント処理は対象外です。</p>
+<h2>2026-12-16 / Verification on drive F / F ドライブでの再検証</h2>
+<p>Verify server and minimal builds separately.</p>
+<p>サーバー構成と最小構成を分けて検証します。</p>
+<h2>2026-12-17 / Android device check</h2>
+<p>The device test exercised the Rust library and C ABI. It did not verify the Python extension on Android.</p>
+<p>実機試験では Rust ライブラリと C ABI を検証しました。Android 上の Python 拡張は対象外です。</p>
+<h2>Web runtime selection / Web実行方式</h2>
+<p>Prefer static HTML for non-interactive pages. Use Hyper + Tokio for request-specific rendering and secrets, JavaScript for ordinary interaction, and WASM for offline or explicitly marked high-frequency controls. Keep frame-sensitive work local and send only committed state through trusted GraphQL or generated ConnectRPC/gRPC. Browser delivery uses compiled HTML/CSS/JavaScript and same-origin WASM glue, with a registered JavaScript fallback. Measure frame time and input delay; 60 FPS is a target, not a guarantee. Reaxt and RFaRea expose related but separately tested selection layers. RHTML, RCSS, RJavaScript, RTypeScript and RBootStrap require compatible build adapters before use.</p>
+<p>非対話ページには静的HTMLを優先します。リクエスト依存の描画や秘密情報にはHyper + Tokio、通常の操作にはJavaScript、オフラインまたは明示した高頻度操作にはWASMを使います。フレーム時間に敏感な処理は端末内に置き、確定した状態だけを許可済みGraphQLまたは生成済みConnectRPC/gRPCで送ります。ブラウザーにはビルド済みHTML/CSS/JavaScriptと同一オリジンのWASM glue を配信し、登録済みJavaScriptへフォールバックします。フレーム時間と入力遅延を測定します。60 FPSは目標であり保証値ではありません。ReaxtとRFaReaの選択層は関連していますが、個別に試験します。RHTML、RCSS、RJavaScript、RTypeScript、RBootStrapは互換ビルドアダプターがある場合に使用します。</p>
+<h2>RFaRea — acceptance criteria / 判定基準</h2>
+<p>An explicit runtime wins. Verify browser execution separately from selection tests.</p>
+<p>実行環境の明示指定を優先します。選択ロジックとブラウザー上の実行は別々に検証します。</p>
+<h2>RFaRea — design review / 設計審査</h2>
+<p>Check output capacity and UTF-8 byte lengths before copying. No direct Reaxt or RFastAPI dependency is required.</p>
+<p>コピー前に出力容量と UTF-8 のバイト長を確認します。Reaxt や RFastAPI への直接依存は不要です。</p>
+<p>Use one versionless Cosmo graph with trusted operations or generated ConnectRPC. No REST. Before subgraph or Protobuf deployment, run <code>wgc subgraph check</code> in CI. Deprecate fields and verify zero usage before removal.</p>
+<p>通信には Cosmo の単一グラフと許可済み操作または生成した ConnectRPC を使い、REST と版別経路は設けません。サブグラフや Protobuf の配備前に CI で <code>wgc subgraph check</code> を実行します。項目は非推奨化し、利用ゼロを確認してから削除します。</p>
+<p>Prefer safe slices. Document allocation bounds, alignment, initialized length, overlap and ownership before any unsafe access.</p>
+<p>安全なスライスを優先し、unsafe 操作の前に確保範囲、整列、初期化済みの長さ、領域の重複、所有権を明記します。</p>
+<h2>Open choice / 未決の選択肢</h2>
+<p>Automatic selection reduces configuration. Explicit placement makes performance predictable but needs ongoing review.</p>
+<p>自動選択は設定を減らせます。明示指定は性能を予測しやすい反面、継続的な見直しが必要です。</p>
+<p>Keep the current default until the trial in PORTING.md records benefits, costs and a rollback path. / PORTING.md の試行で利点、費用、戻し方を記録するまでは現行の既定値を維持します。</p>
+<h2>VersionLessAPI / Versionless API contract</h2>
+<h3>日本語</h3>
+<p>このリポジトリの新しい通信契約に URL や操作名の版番号を追加しません。後方互換な追加を優先し、削除候補は非推奨化して利用状況を確認します。既存の版付き経路・識別子は現在の利用者を壊さず、互換名や移行アダプターを通じて段階的に整理します。ライブラリの SemVer は配布物の互換性を表し、通信契約を版別に分ける理由にはしません。REST は導入せず、対象に応じて許可済み GraphQL 操作、ConnectRPC/gRPC、またはライブラリの型付き API を使います。</p>
+<h3>English</h3>
+<p>Do not add version numbers to new routes or operation names in this repository. Prefer backward-compatible additions and deprecate removal candidates while collecting usage data. Keep existing versioned routes and identifiers working for current consumers; migrate them gradually through compatibility names or adapters. Library SemVer describes package compatibility and does not justify versioning the wire contract. Do not introduce REST; use trusted GraphQL operations, ConnectRPC/gRPC, or typed library APIs as appropriate.</p>
+<h2>Hybrid stack roles / Runtime placement</h2>
+<p>The target ecosystem is composable, with one owner for each server listener. Reaxt owns typed UI composition and per-page rendering policy. RPoem owns the Hyper + Tokio application server and can embed open-cosmo components. RPoRea composes RPoem with Reaxt. RFastAPI provides Python-facing FastAPI-style APIs with Rust-backed components and may integrate through a supported RPoem/Connect or FFI adapter. RFaRea is a separately buildable Hyper + Tokio and WASM layer with selected open-cosmo components embedded. These are integration targets, not a requirement to link every project into every binary.</p>
+<p>For a page, prefer prebuilt static HTML when content is public and stable. Use Hyper + Tokio for request-specific data, authorization and secrets. Use JavaScript modules for ordinary browser interaction. Select Rust WASM only for offline tasks or explicitly identified high-frequency interactions. Keep pointer movement, animation and other frame-sensitive work local; send committed state through trusted GraphQL operations or generated ConnectRPC/gRPC. Never send a network request for each animation frame. The 60 FPS goal corresponds to about 16.7 ms per frame and must be measured on representative devices; it is not a framework guarantee.</p>
+<p>RGraphQL provides Rust-side parsing and checks; open-cosmo owns federated schemas, trusted operations, schema governance and gateway routing. Parser checks alone do not establish schema validity or authorization. RHTML, RCSS, RJavaScript, RTypeScript, RJSON and RBootStrap may be used alongside standard counterparts when their compiler and adapter exist. Browser delivery still uses compatible HTML, CSS, JavaScript modules and WASM glue; arbitrary JavaScript is not assumed to compile to WASM. Prefer Signals for fine-grained state and retain existing Hooks APIs for compatibility. Rnpm ports are selective; audited JavaScript wrappers remain an option for browser-only packages. A Tauri v2-shaped invoke bridge is included, but it does not import or run Tauri; the host supplies an allowlisted IPC/RPC transport. Do not add REST APIs.</p>
+<h2>ハイブリッド構成の役割 / 実行配置</h2>
+<p>目標は各層を組み合わせ、サーバーの待ち受け担当を1つにする構成です。Reaxt は型付き UI の構成とページごとの描画方針、RPoem は Hyper + Tokio のアプリケーションサーバーと open-cosmo 部品の同梱、RPoRea は RPoem と Reaxt の統合を担当します。RFastAPI は Python から使う FastAPI 風 API と Rust 実装部品を提供し、対応する RPoem/Connect または FFI アダプター経由で連携します。RFaRea は Hyper + Tokio と WASM、選択した open-cosmo 部品を持つ独立ビルド可能な層です。これは連携目標であり、全製品をすべてのバイナリーにリンクする要件ではありません。</p>
+<p>公開され安定した内容には事前生成した静的 HTML を優先します。リクエストごとのデータ、認可、秘密情報には Hyper + Tokio を使います。通常のブラウザー操作には JavaScript モジュールを使い、Rust WASM はオフライン処理または明確に識別した高頻度操作に限ります。ポインター移動、アニメーションなどフレーム時間に敏感な処理は端末内で行い、確定した状態だけを許可済み GraphQL 操作または生成済み ConnectRPC/gRPC で送ります。アニメーションの各フレームで通信しません。60 FPS は1フレーム約16.7ミリ秒を目安に実機で測る目標であり、フレームワークの保証値ではありません。</p>
+<p>RGraphQL は Rust 側の構文解析と検査を担い、open-cosmo はフェデレーションスキーマ、許可済み操作、スキーマ管理、ゲートウェイルーティングを担います。構文検査だけではスキーマ妥当性や認可を保証しません。RHTML、RCSS、RJavaScript、RTypeScript、RJSON、RBootStrap は対応するコンパイラーとアダプターがある場合に標準技術と併用します。ブラウザーには互換性のある HTML、CSS、JavaScript モジュール、WASM glue を配信し、任意の JavaScript が WASM に変換できるとは想定しません。細粒度の状態管理には Signals を優先し、既存 Hooks API は互換性のため維持します。Rnpm の移植は選択的に進め、ブラウザー専用ライブラリーには監査済み JavaScript ラッパーも選択肢として残します。Tauri v2 と同じ invoke 呼び出し形のブリッジを含みますが、Tauri 自体は使いません。ホストが許可リスト付きの IPC/RPC transport を注入します。REST API は追加しません。</p>
+<h2>Tauri v2-compatible invoke surface</h2>
+<p>This implements the Tauri v2-shaped invoke(command, args) call contract without importing, linking or running Tauri v2. The browser module createTauriV2Compat(allowlist, transport) validates an explicit command allowlist and forwards calls to a host-supplied IPC or ConnectRPC transport. It never reads Tauri globals. RFaRea provides TauriV2Commands for registering Rust handlers, listing the allowlist and dispatching bounded JSON argument text. The host owns the transport, parsing, authorization and command registration.</p>
+<p>Example:</p>
+<pre><code class="language-js">import { createTauriV2Compat } from &quot;/_adaptive/tauri.mjs&quot;;
+const compat = createTauriV2Compat([&quot;save_draft&quot;], transport);
+await compat.invoke(&quot;save_draft&quot;, { id: &quot;draft-42&quot; });
+</code></pre>
+<p>This is API-shape compatibility only. A browser without an injected host transport gets an explicit error; use the app's registered GraphQL or ConnectRPC transport where needed. Test with node --test tests/tauri.test.mjs and, in RFaRea, cargo test --lib tauri_compat::tests.</p>
+<h2>Tauri v2互換の invoke 呼び出し面</h2>
+<p>Tauri v2 と同じ invoke(command, args) の呼び出し契約を実装します。Tauri v2 を import、リンク、起動しません。ブラウザーモジュール createTauriV2Compat(allowlist, transport) は明示的なコマンド許可リストを検証し、ホストから渡された IPC または ConnectRPC transport へ呼び出しを転送します。Tauri のグローバル変数は参照しません。RFaRea の TauriV2Commands は Rust ハンドラーの登録、許可リストの取得、サイズ制限付き JSON 引数テキストの振り分けを行います。transport、パース、認可、コマンド登録はホスト側が担当します。</p>
+<p>例:</p>
+<pre><code class="language-js">import { createTauriV2Compat } from &quot;/_adaptive/tauri.mjs&quot;;
+const compat = createTauriV2Compat([&quot;save_draft&quot;], transport);
+await compat.invoke(&quot;save_draft&quot;, { id: &quot;draft-42&quot; });
+</code></pre>
+<p>これは API の呼び出し形だけの互換性です。ホスト transport が注入されていないブラウザーでは明示的なエラーになります。必要に応じてアプリに登録した GraphQL または ConnectRPC transport を使います。試験は node --test tests/tauri.test.mjs、RFaRea では cargo test --lib tauri_compat::tests も実行します。</p>
+<h2>Tauri-shaped commands on a regular web host</h2>
+<p><code>createReaxtConnectTransport(routes, options)</code> lets <code>createTauriV2Compat</code> run in an ordinary browser served from a VPS. It maps each allowed command to an explicitly registered Reaxt Connect-style unary method and uses same-origin <code>fetch</code>, cookies, JSON, and the <code>x-reaxt: 1</code> CSRF header. It does not use Tauri or create a REST API. The VPS host must register each mapped method and enforce authentication and authorization; the browser allowlist is not a security boundary. The default base URL is the current origin. A path prefix can be supplied with <code>baseUrl</code>.</p>
+<pre><code class="language-js">import { createReaxtConnectTransport, createTauriV2Compat } from &quot;/_adaptive/tauri.mjs&quot;;
+const routes = { saveDraft: { service: &quot;drafts.DraftService&quot;, method: &quot;Save&quot; } };
+const transport = createReaxtConnectTransport(routes);
+const commands = createTauriV2Compat(Object.keys(routes), transport);
+await commands.invoke(&quot;saveDraft&quot;, { id: &quot;draft-42&quot; });
+</code></pre>
+<p>RFaRea's <code>serve_adaptive</code> remains a loopback preview server. For public VPS hosting, mount the Reaxt app with the production RPoem host and register the mapped Connect-style methods there. This adapter is usable from a normal web page, but does not expose Tauri Rust commands by itself.</p>
+<h2>通常の Web ホストで使う Tauri 互換コマンド</h2>
+<p><code>createReaxtConnectTransport(routes, options)</code> を使うと、VPS から配信する通常のブラウザーでも <code>createTauriV2Compat</code> を利用できます。許可した各コマンドを明示的に登録済みの Reaxt Connect 形式の単項メソッドに対応付け、同一オリジンの <code>fetch</code>、Cookie、JSON、CSRF 用 <code>x-reaxt: 1</code> ヘッダーで呼び出します。Tauri は使わず、REST API も作りません。VPS 側では対応するメソッドを登録し、認証・認可を実施してください。ブラウザー内の許可リストはセキュリティ境界ではありません。既定の接続先は現在のオリジンで、<code>baseUrl</code> にパス接頭辞を指定できます。</p>
+<pre><code class="language-js">import { createReaxtConnectTransport, createTauriV2Compat } from &quot;/_adaptive/tauri.mjs&quot;;
+const routes = { saveDraft: { service: &quot;drafts.DraftService&quot;, method: &quot;Save&quot; } };
+const transport = createReaxtConnectTransport(routes);
+const commands = createTauriV2Compat(Object.keys(routes), transport);
+await commands.invoke(&quot;saveDraft&quot;, { id: &quot;draft-42&quot; });
+</code></pre>
+<p>RFaRea の <code>serve_adaptive</code> はループバック専用のプレビューサーバーです。VPS で公開する場合は、本番用 RPoem ホストに Reaxt アプリをマウントし、対応する Connect 形式のメソッドをそこで登録します。このアダプターは通常の Web ページから利用できますが、それだけで Tauri の Rust コマンドを公開するものではありません。</p>
+</main></body></html>

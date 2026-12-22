@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pl2pl · Conversión de operaciones con búferes · Español</title>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pl2pl · Guía de uso en el navegador · Español</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
 @media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
@@ -19,11 +19,17 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
 </style></head>
 <body id="top">
-<header><a href="../" dir="ltr">pl2pl</a><a href="index.html">Docs / 文書</a></header>
+<header><a href="../" dir="ltr">pl2pl</a><a href="pl2pl-catalog.html">Docs / 文書</a></header>
 <details><summary>🌐 Español · 23</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="ja.html">日本語</a>
 <a dir="auto" lang="en" hreflang="en" href="en.html">English</a>
 <a dir="auto" lang="ar" hreflang="ar" href="ar.html">العربية</a>
@@ -47,23 +53,79 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <a dir="auto" lang="nl" hreflang="nl" href="nl.html">Nederlands</a>
 <a dir="auto" lang="bn" hreflang="bn" href="bn.html">বাংলা</a>
 <a dir="auto" lang="sv" hreflang="sv" href="sv.html">Svenska</a></div></details>
-<nav dir="ltr"><a href="es.html" aria-current="page">pl2pl</a>
-<a href="RFaRea-es.html">RFaRea</a>
-<a href="RMojo-Memory-es.html">RMojo-Memory</a>
-<a href="2RFaRea-es.html">2RFaRea</a></nav>
-<h1><bdi>pl2pl</bdi> · Conversión de operaciones con búferes</h1>
-<nav><a href="#usage">Guía de uso</a><a href="#development">Guía de desarrollo</a></nav>
+<nav dir="ltr"><a href="es.html" aria-current="page">pl2pl</a> <a href="RFaRea-es.html">RFaRea</a> <a href="RMojo-Memory-es.html">RMojo-Memory</a> <a href="2RFaRea-es.html">2RFaRea</a></nav>
+<h1><bdi>pl2pl</bdi> · Guía de uso en el navegador</h1>
+<nav><a href="#usage">Guía de uso</a><a href="#development">Guía de desarrollo</a><a href="#security">Seguridad</a></nav>
 <section id="usage">
 <h2>01 · Guía de uso</h2>
-<p>Ejecuta los comandos desde la raíz del repositorio y comprueba el resultado.</p>
-<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
-<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
-rustc --edition 2021 sample.rs -o sample
-./sample
-# → 90, -1, 120, 305419896</code></pre>
-<article id="README"><h3 dir="ltr">README</h3>
+
+<article id="README"><h3 dir="ltr">README</h3><h2>Guía de uso en el navegador</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">Abrir el conversor</a> · Tras cargar la página puedes trabajar sin conexión. Los archivos de origen permanecen en tu equipo.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — Elige archivos, una carpeta o su carpeta superior. En este último caso, selecciona el proyecto entre las subcarpetas directas. También puedes usar carpetas de red accesibles desde el sistema.</li>
+<li><strong>変換方法</strong> — Elige un modo de la tabla. B detecta el origen por la extensión. En C–F, selecciona ambos formatos y prueba el ejemplo.</li>
+<li><strong>open-cpu</strong> — Revisa los archivos y la memoria estimada. Introduce la memoria disponible en MiB para recibir un aviso al alcanzar el 80 %. Si falta memoria, divide el trabajo en lotes.</li>
+<li><strong>変換する → ZIP</strong> — Inicia la conversión y descarga el ZIP. Revisa el informe y las marcas TODO, y prueba el código generado.</li>
+</ol>
+<p>Al cambiar la selección se vuelve a estimar la memoria necesaria. Si falla un archivo del lote, pulsa «このファイルを外す» para excluirlo, revisa los demás y vuelve a intentarlo. El modo D solo permite sumar y restar números enteros.</p>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">🖱️</a> Haz clic en «数式を計算», elige un lenguaje, pulsa «計算する» y guarda el código con «コードを保存». <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Guía de uso en el navegador</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Conversión individual</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Carpeta mixta</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Operaciones de memoria</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Cálculo con enteros</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Encabezado fijo</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Encabezado con variable</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>Los archivos se procesan por separado. Migra las dependencias y comprueba la aplicación completa.</p>
+<h3>B · Carpeta mixta</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · Cálculo con enteros · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>pl2pl traduce las operaciones de memoria admitidas. RMojo usa el módulo integrado rmem. Los enlaces de otros lenguajes llaman a la ABI de C de RMojo-Memory con identificadores enteros.</p>
-<p>2RFaRea lee cuatro bytes y genera código Rust que muestra el valor mediante RFaRea.</p><div class="label" dir="ltr">RFaRea · memory</div><pre dir="ltr" tabindex="0"><code>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+<p>2RFaRea lee cuatro bytes y genera código Rust que muestra el valor mediante RFaRea.</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
 
 fn main() -&gt; Result&lt;(), MemoryError&gt; {
     let mut data = [0_u8; 5];
@@ -74,29 +136,47 @@ fn main() -&gt; Result&lt;(), MemoryError&gt; {
     buffer.write_le(1, 305419896)?;
     let managed = buffer.render_le(1)?;
     assert_eq!(direct, managed);
-    println!("{direct}");
+    println!(&quot;{direct}&quot;);
     Ok(())
-}</code></pre><footer><a href="#top">↑ Español</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/README.md">GitHub · README.md ↗</a></footer></article>
+}
+</code></pre>
+<footer><a href="#top">↑ Español</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/README.md">GitHub · README</a></footer></article>
+<p>Ejecuta los comandos desde la raíz del repositorio y comprueba el resultado.</p>
+<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
+<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
+rustc --edition 2021 sample.rs -o sample
+./sample
+# → 90, -1, 120, 305419896</code></pre>
+
 </section>
 <section id="development">
 <h2>02 · Guía de desarrollo</h2>
-<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a> <a href="#POLICY">POLICY</a></nav>
-<article id="PORTING"><h3 dir="ltr">PORTING</h3>
-<p>Si los intervalos se solapan, usa memmove. Compara los bytes y el valor leído antes y después de la migración.</p><div class="label" dir="ltr">2RFaRea</div><pre dir="ltr" tabindex="0"><code>78 56 34 12 → u32le → 305419896
+<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a></nav>
+<article id="PORTING"><h3 dir="ltr">PORTING</h3><p>Si los intervalos se solapan, usa memmove. Compara los bytes y el valor leído antes y después de la migración.</p>
+<p>2RFaRea</p>
+<pre><code class="language-text">78 56 34 12 → u32le → 305419896
 80 00 00 01 → i16be → -32768, 1
--32768, 1 → --reverse --batch --format i16be → 80 00 00 01</code></pre><footer><a href="#top">↑ Español</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/PORTING.md">GitHub · PORTING.md ↗</a></footer></article>
-<article id="AGENTS"><h3 dir="ltr">AGENTS</h3>
-<p>Prueba las lecturas fuera de los límites y los intervalos solapados. Registra por separado los resultados de conversión, compilación y ejecución.</p><div class="label" dir="ltr">Rust</div><pre dir="ltr" tabindex="0"><code># pl2pl
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01
+</code></pre>
+<footer><a href="#top">↑ Español</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/PORTING.md">GitHub · PORTING</a></footer></article>
+<article id="AGENTS"><h3 dir="ltr">AGENTS</h3><p>Prueba las lecturas fuera de los límites y los intervalos solapados. Registra por separado los resultados de conversión, compilación y ejecución.</p>
+<p>Rust</p>
+<pre><code class="language-sh"># pl2pl
 cargo test --locked --bin pl2pl
 # RFaRea
 cargo test --locked --lib --no-default-features --features memory
 # RMojo-Memory
 cargo test --locked
 # 2RFaRea
-cargo test --locked</code></pre><footer><a href="#top">↑ Español</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/AGENTS.md">GitHub · AGENTS.md ↗</a></footer></article>
-<article id="POLICY"><h3 dir="ltr">POLICY</h3>
-<p>No pases punteros sin procesar por la ABI. Rechaza la conversión si se desconocen los límites. Verifica por separado la implementación oficial de Mojo y RMojo.</p><div class="label" dir="ltr">RMojo-Memory</div><pre dir="ltr" tabindex="0"><code>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
-rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
-rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</code></pre><footer><a href="#top">↑ Español</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/POLICY.md">GitHub · POLICY.md ↗</a></footer></article>
+cargo test --locked
+</code></pre>
+<footer><a href="#top">↑ Español</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/AGENTS.md">GitHub · AGENTS</a></footer></article>
 </section>
+<section id="security"><h2>03 · Seguridad</h2><article id="POLICY"><h3 dir="ltr">POLICY</h3><p>No pases punteros sin procesar por la ABI. Rechaza la conversión si se desconocen los límites. Verifica por separado la implementación oficial de Mojo y RMojo.</p>
+<p>RMojo-Memory</p>
+<pre><code class="language-text">rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)
+</code></pre>
+<footer><a href="#top">↑ Español</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/es/POLICY.md">GitHub · POLICY</a></footer></article></section>
 </body></html>

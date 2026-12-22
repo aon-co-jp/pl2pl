@@ -1,0 +1,289 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/COMBINATIONS.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#other">その他 / Other</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/COMBINATIONS.md">GitHub</a></nav><main dir="auto"><h1>組み合わせと優先フレームワーク / Combinations and priority frameworks (2026-11-18)</h1>
+<p>知識に基づく見積もり(最新性は未検証)。既存ツールの現状は各リポジトリの記載による。
+<em>Knowledge-based estimate, not freshly verified. Status of existing tools follows each repository's own docs.</em></p>
+<h2>1. OS × 言語・モデル / OS x language/model</h2>
+<p>スパコンはほぼ全て Linux で動く、と理解している(未検証)ので Linux の一形態として扱う。◎標準 ○可 △限定/要確認 ✕不可。
+<em>Supercomputers are understood to run almost entirely on Linux (unverified), so they are treated as a form of Linux.</em></p>
+<table>
+<thead>
+<tr>
+<th>言語・モデル Language/model</th>
+<th>メインフレーム Mainframe</th>
+<th>UNIX</th>
+<th>Linux (HPC)</th>
+<th>Windows</th>
+<th>Mac</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C / C++</td>
+<td>◎ (z/OS XL C/C++)</td>
+<td>◎</td>
+<td>◎</td>
+<td>◎</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>COBOL</td>
+<td>◎</td>
+<td>○</td>
+<td>○ (GnuCOBOL)</td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>△</td>
+<td>○</td>
+<td>◎</td>
+<td>◎</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>MPI</td>
+<td>△</td>
+<td>○</td>
+<td>◎</td>
+<td>○ (MS-MPI)</td>
+<td>○</td>
+</tr>
+<tr>
+<td>OpenMP</td>
+<td>△</td>
+<td>○</td>
+<td>◎</td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td>OpenACC</td>
+<td>✕</td>
+<td>△</td>
+<td>◎</td>
+<td>△</td>
+<td>✕</td>
+</tr>
+<tr>
+<td>CUDA</td>
+<td>✕</td>
+<td>✕</td>
+<td>◎</td>
+<td>◎</td>
+<td>✕</td>
+</tr>
+<tr>
+<td>HIP</td>
+<td>✕</td>
+<td>✕</td>
+<td>◎</td>
+<td>△</td>
+<td>✕</td>
+</tr>
+<tr>
+<td>SYCL / oneAPI</td>
+<td>✕</td>
+<td>✕</td>
+<td>◎</td>
+<td>○</td>
+<td>△</td>
+</tr>
+<tr>
+<td>OpenCL</td>
+<td>✕</td>
+<td>△</td>
+<td>○</td>
+<td>○</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Kokkos / RAJA</td>
+<td>✕</td>
+<td>△</td>
+<td>◎</td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td>Julia</td>
+<td>✕</td>
+<td>△</td>
+<td>◎</td>
+<td>◎</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>Chapel / UPC++</td>
+<td>✕</td>
+<td>△</td>
+<td>○</td>
+<td>△</td>
+<td>△</td>
+</tr>
+<tr>
+<td>Rust</td>
+<td>△ (Linux on Z)</td>
+<td>△</td>
+<td>◎</td>
+<td>◎</td>
+<td>◎</td>
+</tr>
+<tr>
+<td>Slurm / PBS / LSF</td>
+<td>✕</td>
+<td>△</td>
+<td>◎</td>
+<td>✕</td>
+<td>✕</td>
+</tr>
+</tbody>
+</table>
+<p>Mac の GPU は Metal が標準で、この表には含めていない。/ Metal is the Mac GPU standard and is not in this table.</p>
+<h2>2. 既存ツール / Existing tools</h2>
+<table>
+<thead>
+<tr>
+<th>ツール Tool</th>
+<th>変換元 → 変換先</th>
+<th>状態 Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COBOL_to</td>
+<td>COBOL → FastAPI / RFastAPI / Poem / RPoem</td>
+<td>実装あり(最小構文)</td>
+</tr>
+<tr>
+<td>Java_to</td>
+<td>Java (Spring, JAX-RS, Servlet, Spark…) → same four</td>
+<td>v0.1.0 (CI green, installers)</td>
+</tr>
+<tr>
+<td>2FastAPI</td>
+<td>Flask / Django → FastAPI</td>
+<td>実装あり</td>
+</tr>
+<tr>
+<td>2RFastAPI</td>
+<td>Flask / Django / FastAPI → RFastAPI</td>
+<td>実装あり</td>
+</tr>
+<tr>
+<td>2Poem</td>
+<td>Flask / Django / FastAPI → Poem / RPoem</td>
+<td>実装あり</td>
+</tr>
+<tr>
+<td>RFastAPI / RPoem / RMojo</td>
+<td>変換先の実行基盤 / target runtimes</td>
+<td>実装あり</td>
+</tr>
+</tbody>
+</table>
+<h2>3. 22言語の現在地 / Where the 22 languages stand</h2>
+<ul>
+<li>既存ツールで変換可 / convertible now: COBOL, Java, Python (Flask/Django/FastAPI)</li>
+<li>変換先として既にある / already a target: Python (FastAPI/RFastAPI), Rust (Poem/RPoem)</li>
+<li>未着手 / not started: Access, Access VBA, VBA, Excel VBA, VB, VB.NET, C#.NET, F#, F#.NET, C, C++, Perl, PHP, Ruby, JavaScript, TypeScript, Go, Fortran</li>
+</ul>
+<h2>4. 変換先の全体像 / Target overview</h2>
+<ul>
+<li>既存(Web) / existing: FastAPI, RFastAPI, Poem, RPoem</li>
+<li>新規(OS移植) / new (OS porting): GnuCOBOL + shell on Linux, standard C / POSIX, Windows ports</li>
+<li>新規(スパコン) / new (HPC): C/C++/Fortran with MPI + OpenMP; Python with Numba/mpi4py; CUDA/HIP/SYCL via Kokkos</li>
+</ul>
+<h2>5. メインに検討するフレームワーク(統合版) / Frameworks to consider first</h2>
+<table>
+<thead>
+<tr>
+<th>優先 Prio</th>
+<th>対象 Item</th>
+<th>理由 Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>FastAPI, RFastAPI, Poem, RPoem</td>
+<td>既存4種の変換先 / existing targets</td>
+</tr>
+<tr>
+<td>1</td>
+<td>MPI, OpenMP, CUDA, Slurm, CMake</td>
+<td>スパコンの共通基盤 / HPC common base</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Spring, Flask/Django (input)</td>
+<td>実装済みの入力を維持 / keep existing inputs</td>
+</tr>
+<tr>
+<td>2</td>
+<td>PHP (Laravel, Symfony), C# (ASP.NET), Go (Gin)</td>
+<td>次の入力候補。Java_to を流用 / next inputs, reuse Java_to</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Kokkos, mpi4py, Numba</td>
+<td>HPC の変換先 / HPC targets</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Ruby (Rails), Perl, TypeScript (NestJS, Express)</td>
+<td>Web系の追加 / more web</td>
+</tr>
+<tr>
+<td>3</td>
+<td>VB / VB.NET / VBA / Access</td>
+<td>日本の業務資産で重要、画面+DB一体で難しい / important in Japanese business, hard (UI + DB in one)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>SYCL, HIP, Julia, Chapel</td>
+<td>使われる範囲が限られる / niche</td>
+</tr>
+</tbody>
+</table>
+<h2>6. 最初の変換の組み合わせ(案) / First conversion pairs (draft)</h2>
+<ol>
+<li>COBOL (mainframe) → GnuCOBOL + shell on Linux (extend COBOL_to)</li>
+<li>COBOL / Java / Python → FastAPI / Poem (existing; small additions)</li>
+<li>Serial C/C++ → C/C++ with OpenMP (HPC entry; suggest loop parallelisation)</li>
+<li>PHP → FastAPI / Poem (reuse Java_to design)</li>
+</ol>
+<h2>2026-12-19 · Portable calculator / 軽量計算器</h2>
+<p>Gleam + Wisp and TypeScript + NestJS are research candidates only. Node.js is a runtime. / Gleam + Wisp と TypeScript + NestJS は調査候補です。Node.js は実行環境として区別します。 <a href="pl2pl-doc-d97698d7d2bc8f6e5779.html">Evidence / 根拠</a></p>
+<h2>Title binding / 見出し変換</h2>
+<p>See <a href="pl2pl-doc-6579ce249123876a74d8.html">rendering evidence</a>. A template test does not establish application compatibility. / 試験対象は見出しで、アプリ全体の互換性は未検証です。</p>
+<h2>Java/PHP/Python hosts embedding Go or Rust / Go・Rustを呼ぶJava/PHP/Pythonアプリ</h2>
+<p>Convert the host wrapper separately from its native dependency. Keep the existing ABI or service call, then test the wrapper in the target runtime. Suitable routes include PHP→Go through a documented extension/shared-library bridge, PHP→Rust through ext-php-rs or C ABI FFI, Python→Rust through PyO3 or C ABI, Java→Rust through JNI/JNA, and isolated services through ConnectRPC/gRPC. These are integration routes, not proof that arbitrary source projects can be converted automatically. / ホスト側ラッパーとネイティブ依存を分けて変換します。既存ABIまたはサービス呼び出しを維持し、変換先ランタイムでラッパーを試験します。例: PHP→Go拡張/共有ライブラリ、PHP→Rust ext-php-rs/C ABI FFI、Python→Rust PyO3/C ABI、Java→Rust JNI/JNA、分離サービス間のConnectRPC/gRPC。これは連携経路であり、任意のソースプロジェクトを自動変換できる証明ではありません。</p>
+<h2>Framework layer / フレームワーク層</h2>
+<p>Choose Django, FastAPI, RFastAPI, Axum, Poem, RPoem or RPoRea as the primary server for each service. RFaRea belongs to the GraphQL client/composition layer; Reaxt is a frontend layer; Node.js is a runtime and NestJS is a server framework. Do not compose multiple server frameworks into one service by default. / サービスごとにDjango、FastAPI、RFastAPI、Axum、Poem、RPoem、RPoReaから主サーバーを選びます。RFaReaはGraphQLクライアント/合成層、Reaxtはフロントエンド層です。Node.jsはランタイム、NestJSはサーバーフレームワークです。通常、一つのサービスに複数サーバーを重ねません。</p>
+<p>See <a href="pl2pl-doc-61eb0d6dfca6b7b4f3d5.html">interop routes, status and evidence</a>. / <a href="pl2pl-doc-61eb0d6dfca6b7b4f3d5.html">連携経路・状態・検証根拠</a>を参照してください。</p>
+</main></body></html>

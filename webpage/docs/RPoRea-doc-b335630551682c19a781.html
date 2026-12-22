@@ -1,0 +1,1037 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RPoRea · README.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RPoRea-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/RPoRea/blob/main/README.md">GitHub</a></nav><main dir="auto"><h1>RPoRea</h1>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/RPoRea-catalog.html">User guide, development and security</a></p>
+<h2>RGraphQL の統合と互換性 / RGraphQL integration and compatibility</h2>
+<p><code>rporea::RGraphQL</code> と <code>rporea::persisted_queries</code> は RPoem と同じ実装です。アプリケーションが登録処理を呼び出す必要があります。</p>
+<p><code>rporea::RGraphQL</code> and <code>rporea::persisted_queries</code> refer to RPoem’s implementation. Applications must invoke registration explicitly.</p>
+<table>
+<thead>
+<tr>
+<th>基盤 / Project</th>
+<th>機能・互換性 / Integration</th>
+<th>利点 / Benefit</th>
+<th>制約 / Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RGraphQL</td>
+<td>公開 API と構文解析 / Parsing and public API</td>
+<td>実行環境に依存しない事前検証 / Framework-independent checks</td>
+<td>型検証と実行は範囲外 / No schema validation or execution</td>
+</tr>
+<tr>
+<td>open-cosmo</td>
+<td>登録前に同梱ソースを実行 / Bundled source runs on registration</td>
+<td>不正な文書の保存を防ぐ / Reject invalid documents before storage</td>
+<td>更新ごとに同期が必要 / Copies must track upstream</td>
+</tr>
+<tr>
+<td>RPoem</td>
+<td>同じ登録処理をソースで同梱 / Same registration path in source</td>
+<td>サーバー側でも同じ判定 / Consistent server decisions</td>
+<td>別の依存環境でも要試験 / Separate dependency graph to test</td>
+</tr>
+<tr>
+<td>RPoRea</td>
+<td>RPoem の登録処理を再公開 / Re-export RPoem registration</td>
+<td>パーサーの重複なし / No extra parser copy</td>
+<td>兄弟リポジトリの配置が必要 / Requires sibling checkouts</td>
+</tr>
+<tr>
+<td>RFaRea</td>
+<td>open-cosmo のコア・合成・履歴のみ / Core, composition and registry only</td>
+<td>WASM にサーバー依存を含めない / No server dependencies in WASM</td>
+<td>RGraphQL の自動検査は未接続 / No automatic RGraphQL checks</td>
+</tr>
+</tbody>
+</table>
+<p>Query、Mutation、Subscription の構文を扱います。open-cosmo と RPoem は自動登録と明示登録に同じ検査を適用します。既存のハッシュ参照や直接実行には追加検査を行いません。完全な GraphQL 互換性や性能向上は未確認です。</p>
+<p>RGraphQL parses query, mutation and subscription syntax. Both registration paths in open-cosmo and RPoem share the same checks. Existing hash lookups and direct execution are unchanged. Full conformance and performance gains remain unverified.</p>
+<p><a href="https://github.com/aon-co-jp/RGraphQL">RGraphQL</a> · <a href="RPoRea-doc-29ee6724c19056a786a7.html">移植と試験 / Porting and tests</a> · <a href="RPoRea-doc-7bccec245164b8770638.html">運用方針 / Policy</a></p>
+<h2>Web runtime selection</h2>
+<p>RPoRea delegates page rendering to Reaxt and request handling to RPoem (Hyper + Tokio). Use server rendering for request-dependent pages; use Reaxt <code>RenderMode::Auto</code> for static/read-only pages and pages with interactive components. Auto keeps read-only pages as HTML, adds hydration for event-marked pages, and uses islands when island markers are present. Explicit route modes take precedence. The RHTML, RCSS, RJavaScript, RTypeScript and RBootStrap crates remain runtime-neutral.</p>
+<p><a href="#%E6%97%A5%E6%9C%AC%E8%AA%9E">日本語</a> · <a href="#english">English</a> · <a href="#%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87">简体中文</a> · <a href="#%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87%E5%8F%B0%E7%81%A3">繁體中文(台灣)</a> · <a href="#%ED%95%9C%EA%B5%AD%EC%96%B4">한국어</a> · <a href="#deutsch">Deutsch</a> · <a href="#fran%C3%A7ais">Français</a> · <a href="#espa%C3%B1ol">Español</a> · <a href="#portugu%C3%AAs-brasil">Português (Brasil)</a> · <a href="#%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9">Русский</a></p>
+<blockquote>
+<p>English, 中文, 한국어, Deutsch, Français, Español, Português, Русский は AI 翻訳です。ネイティブの確認はまだです。気づいた点は Issue へ。</p>
+</blockquote>
+<pre><code class="language-rust">use rporea::reaxt::{app::App, react::VNode, RenderMode};
+use std::sync::Arc;
+
+#[tokio::main]
+async fn main() {
+    let app = Arc::new(
+        App::new(&quot;hello&quot;)
+            .page(&quot;index.rs&quot;, RenderMode::Ssr, |_| VNode::element(&quot;h1&quot;).child(VNode::text(&quot;Hello&quot;)).build())
+            .finish(),
+    );
+    rporea::serve(app, ([127, 0, 0, 1], 8768)).await.unwrap();
+}
+</code></pre>
+<pre><code class="language-bash">cargo run -p rporea --example hello
+</code></pre>
+<hr>
+<h2>日本語</h2>
+<p><strong>RPoRea は、RPoem と Reaxt を1つにしたものです。</strong> Rust だけで、画面もサーバーも作れます。起動は1行です。</p>
+<p><strong>完成イメージ</strong>: サーバーに RPoRea を<strong>1か所だけ</strong>入れます。RPoRea は上位版で、Reaxt の役目も兼ねます(<code>easy-web.tokyo/RPoRea</code>)。これで open-easy-web・RPoem・aruaru-llm・open-directx・open-cuda・open-cpu などを、サイトごとに入れ直す必要がなくなります。各サイトは「分身」として動きます(非同期・マルチスレッド)。省メモリで、速く、安全に。<strong>REST API と Node.js は使いません。</strong></p>
+<ul>
+<li><strong>使える言語</strong>: 基本は Rust です。Python も使えます(Windows と Linux で動作を確認しました)。Mojo と RMojo はまだ試していません。</li>
+<li><strong>対応 OS</strong>: 今は Windows と Linux。完成したら Mac・Android・iPhone・iPad・スーパーコンピューターにも広げます。</li>
+<li><strong>一緒に使うもの</strong>: 開発中の Rust 版 HTML5・CSS3・TypeScript です。決めごとは4つ。HTML と CSS はできるだけ少なく。tokio と WASM は合うところだけ。REST は使わない。JavaScript より TypeScript を先に作る。</li>
+</ul>
+<p><strong>現状(正直に)</strong>: できている=RPoRea の入口と Python 連携、認証ヘッダの条件付き転送、分身ホスティングの土台(open-web-server と RPoem で、実プロセスの起動と振り分けを確認)、aruaru-llm の同時実行制限(本番で稼働)。まだ=1か所への入れ替え配備、サイトごとの分離(別ユーザー・メモリ制限)、open-cuda・open-directx・open-cpu を共有基盤として呼ぶ統合、公開ページ。上の完成イメージは目標で、全部できたわけではありません。</p>
+<p><strong>いまの状態</strong>: 動くもの=起動の入口、Python 連携、テスト。まだのもの=open-cosmo との結合確認、Mojo/RMojo、Mac やスマホ。</p>
+<p>詳しくは <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>English</h2>
+<p><strong>RPoRea joins RPoem and Reaxt.</strong> You can build both the screen and the server in Rust alone. Starting an app takes one line.</p>
+<p><strong>The goal</strong>: install RPoRea <strong>once</strong> on a server. RPoRea is the upper edition and also does Reaxt's job (<code>easy-web.tokyo/RPoRea</code>). Then open-easy-web, RPoem, aruaru-llm, open-directx, open-cuda, open-cpu and the rest do not have to be installed again for every site. Each site runs as a &quot;shadow clone&quot; (async, multi-threaded): light on memory, fast and safe. <strong>No REST API and no Node.js.</strong></p>
+<ul>
+<li><strong>Languages</strong>: Rust is the main one. Python works too (checked on Windows and Linux). Mojo and RMojo are not tested yet.</li>
+<li><strong>Systems</strong>: Windows and Linux for now. Mac, Android, iPhone, iPad and supercomputers come after the release is done.</li>
+<li><strong>Works with</strong>: our Rust versions of HTML5, CSS3 and TypeScript, which are still being built. Four rules: use as little HTML and CSS as possible; use tokio and WASM only where they fit; no REST; build TypeScript before JavaScript.</li>
+</ul>
+<p><strong>Where we are (honestly)</strong>: done: the RPoRea entry point and Python support, conditional forwarding of credentials, the base of shadow-clone hosting (real processes started and routed in open-web-server and RPoem), aruaru-llm's concurrency limit (live in production). Not yet: one-place install and deployment, per-site isolation (separate users, memory limits), calling open-cuda, open-directx and open-cpu as shared services, the public pages. The goal above is a target, not something already finished.</p>
+<p><strong>Status</strong>: working: the start-up entry point, Python support, tests. Not yet: joining with open-cosmo, Mojo/RMojo, Mac and phones.</p>
+<p>More: <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>简体中文</h2>
+<p><strong>RPoRea 把 RPoem 和 Reaxt 合在了一起。</strong> 只用 Rust,就能做出界面和服务器。启动只要一行代码。</p>
+<p><strong>完成后的样子</strong>:在服务器上<strong>只装一次</strong> RPoRea。RPoRea 是上位版,也承担 Reaxt 的作用(<code>easy-web.tokyo/RPoRea</code>)。这样 open-easy-web、RPoem、aruaru-llm、open-directx、open-cuda、open-cpu 等,就不用给每个网站各装一遍。每个网站都以“分身”方式运行(异步、多线程):省内存、速度快、更安全。<strong>不使用 REST API,也不使用 Node.js。</strong></p>
+<ul>
+<li><strong>可用的语言</strong>:主要是 Rust。Python 也能用(已在 Windows 和 Linux 上确认)。Mojo 和 RMojo 还没有试过。</li>
+<li><strong>支持的系统</strong>:现在是 Windows 和 Linux。正式版完成后,再支持 Mac、Android、iPhone、iPad 和超级计算机。</li>
+<li><strong>搭配使用</strong>:我们正在开发的 Rust 版 HTML5、CSS3 和 TypeScript。有四条约定:HTML 和 CSS 尽量少用;tokio 和 WASM 只在合适的地方用;不用 REST;先做 TypeScript,再做 JavaScript。</li>
+</ul>
+<p><strong>现状(如实说明)</strong>:已完成:RPoRea 的入口和 Python 支持、认证头的有条件转发、分身托管的基础(在 open-web-server 和 RPoem 中验证了真实进程的启动和分流)、aruaru-llm 的并发限制(已在线上运行)。尚未完成:一处安装与部署、按网站隔离(独立用户、内存限制)、把 open-cuda、open-directx、open-cpu 作为共享服务来调用、公开页面。上面的样子是目标,并非全部已经做好。</p>
+<p><strong>现状</strong>:能用的有启动入口、Python 支持和测试。还没做的有与 open-cosmo 的组合验证、Mojo/RMojo、Mac 和手机。</p>
+<p>详情见 <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>繁體中文(台灣)</h2>
+<p><strong>RPoRea 把 RPoem 和 Reaxt 合在一起。</strong> 只用 Rust,就能做出畫面和伺服器。啟動只要一行程式碼。</p>
+<p><strong>完成後的樣子</strong>:在伺服器上<strong>只裝一次</strong> RPoRea。RPoRea 是上位版,也承擔 Reaxt 的作用(<code>easy-web.tokyo/RPoRea</code>)。這樣 open-easy-web、RPoem、aruaru-llm、open-directx、open-cuda、open-cpu 等,就不用替每個網站各裝一遍。每個網站都以「分身」方式執行(非同步、多執行緒):省記憶體、速度快、更安全。<strong>不使用 REST API,也不使用 Node.js。</strong></p>
+<ul>
+<li><strong>可用的語言</strong>:主要是 Rust。Python 也能用(已在 Windows 和 Linux 上確認)。Mojo 和 RMojo 還沒試過。</li>
+<li><strong>支援的系統</strong>:現在是 Windows 和 Linux。正式版完成後,再支援 Mac、Android、iPhone、iPad 和超級電腦。</li>
+<li><strong>搭配使用</strong>:我們正在開發的 Rust 版 HTML5、CSS3 和 TypeScript。有四項約定:HTML 和 CSS 盡量少用;tokio 和 WASM 只用在合適的地方;不用 REST;先做 TypeScript,再做 JavaScript。</li>
+</ul>
+<p><strong>現況(如實說明)</strong>:已完成:RPoRea 的入口與 Python 支援、認證標頭的有條件轉送、分身代管的基礎(在 open-web-server 與 RPoem 中驗證了真實行程的啟動與分流)、aruaru-llm 的並行上限(已在正式環境運作)。尚未完成:一處安裝與部署、依網站隔離(獨立使用者、記憶體限制)、把 open-cuda、open-directx、open-cpu 當作共用服務來呼叫、公開頁面。上面的樣子是目標,並非全都已經做好。</p>
+<p><strong>現況</strong>:能用的有啟動入口、Python 支援和測試。還沒做的有與 open-cosmo 的整合驗證、Mojo/RMojo、Mac 和手機。</p>
+<p>詳情請見 <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>한국어</h2>
+<p><strong>RPoRea는 RPoem과 Reaxt를 하나로 합친 것입니다.</strong> Rust만으로 화면도 서버도 만들 수 있습니다. 시작은 코드 한 줄이면 됩니다.</p>
+<p><strong>완성된 모습</strong>: 서버에 RPoRea를 <strong>한 곳에만</strong> 설치합니다. RPoRea는 상위 버전이며 Reaxt의 역할도 함께 합니다(<code>easy-web.tokyo/RPoRea</code>). 그러면 open-easy-web, RPoem, aruaru-llm, open-directx, open-cuda, open-cpu 등을 사이트마다 다시 설치할 필요가 없습니다. 각 사이트는 &quot;분신&quot;처럼 동작합니다(비동기, 멀티스레드). 메모리는 적게, 속도는 빠르게, 더 안전하게. <strong>REST API와 Node.js는 쓰지 않습니다.</strong></p>
+<ul>
+<li><strong>쓸 수 있는 언어</strong>: 기본은 Rust입니다. Python도 쓸 수 있습니다(Windows와 Linux에서 확인했습니다). Mojo와 RMojo는 아직 해 보지 않았습니다.</li>
+<li><strong>지원 OS</strong>: 지금은 Windows와 Linux입니다. 완성되면 Mac, Android, iPhone, iPad, 슈퍼컴퓨터로 넓힙니다.</li>
+<li><strong>함께 쓰는 것</strong>: 개발 중인 Rust판 HTML5, CSS3, TypeScript입니다. 약속은 네 가지입니다. HTML과 CSS는 가능한 한 적게. tokio와 WASM은 어울리는 곳에만. REST는 쓰지 않기. JavaScript보다 TypeScript를 먼저 만들기.</li>
+</ul>
+<p><strong>현재 상태(솔직하게)</strong>: 된 것: RPoRea 진입점과 Python 연동, 인증 헤더의 조건부 전달, 분신 호스팅의 기초(open-web-server와 RPoem에서 실제 프로세스 시작과 분배를 확인), aruaru-llm의 동시 실행 제한(운영 중). 아직인 것: 한 곳 설치·배포, 사이트별 분리(별도 사용자, 메모리 제한), open-cuda·open-directx·open-cpu를 공유 서비스로 호출하는 통합, 공개 페이지. 위의 모습은 목표이며 전부 끝난 것은 아닙니다.</p>
+<p><strong>현재 상태</strong>: 되는 것은 시작 진입점, Python 연동, 테스트입니다. 아직인 것은 open-cosmo와의 결합 확인, Mojo/RMojo, Mac과 스마트폰입니다.</p>
+<p>자세한 내용은 <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>Deutsch</h2>
+<p><strong>RPoRea verbindet RPoem und Reaxt.</strong> Oberfläche und Server entstehen allein mit Rust. Ein Programm startet mit einer Zeile.</p>
+<p><strong>Das Ziel</strong>: RPoRea wird <strong>nur einmal</strong> auf dem Server installiert. RPoRea ist die höhere Ausgabe und übernimmt auch die Aufgabe von Reaxt (<code>easy-web.tokyo/RPoRea</code>). Dann müssen open-easy-web, RPoem, aruaru-llm, open-directx, open-cuda, open-cpu und die übrigen nicht für jede Website neu installiert werden. Jede Website läuft als „Schattendoppelgänger“ (asynchron, mehrere Threads): sparsam beim Speicher, schnell und sicher. <strong>Keine REST-API und kein Node.js.</strong></p>
+<ul>
+<li><strong>Sprachen</strong>: Hauptsprache ist Rust. Python geht auch (auf Windows und Linux geprüft). Mojo und RMojo sind noch nicht getestet.</li>
+<li><strong>Systeme</strong>: Zurzeit Windows und Linux. Mac, Android, iPhone, iPad und Supercomputer folgen nach der fertigen Version.</li>
+<li><strong>Passt zusammen mit</strong>: unserem Rust-HTML5, -CSS3 und -TypeScript, die noch in Arbeit sind. Vier Regeln: so wenig HTML und CSS wie möglich; tokio und WASM nur, wo sie passen; kein REST; erst TypeScript, dann JavaScript.</li>
+</ul>
+<p><strong>Wo wir stehen (ehrlich)</strong>: Fertig: der Einstieg von RPoRea und die Python-Anbindung, die bedingte Weitergabe von Anmeldedaten, die Grundlage für Schattendoppelgänger-Hosting (echte Prozesse in open-web-server und RPoem gestartet und verteilt), das Gleichzeitigkeitslimit von aruaru-llm (produktiv). Noch offen: Installation und Auslieferung an einer Stelle, Trennung pro Website (eigene Benutzer, Speicherlimits), Aufruf von open-cuda, open-directx und open-cpu als gemeinsame Dienste, die öffentlichen Seiten. Das Ziel oben ist ein Vorhaben, nicht etwas schon Fertiges.</p>
+<p><strong>Stand</strong>: Es läuft: der Startpunkt, die Python-Anbindung, die Tests. Noch offen: das Zusammenspiel mit open-cosmo, Mojo/RMojo, Mac und Handys.</p>
+<p>Mehr dazu: <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>Français</h2>
+<p><strong>RPoRea réunit RPoem et Reaxt.</strong> On crée l'écran et le serveur avec Rust seulement. Pour démarrer, une seule ligne suffit.</p>
+<p><strong>L'objectif</strong> : installer RPoRea <strong>une seule fois</strong> sur le serveur. RPoRea est l'édition supérieure et remplit aussi le rôle de Reaxt (<code>easy-web.tokyo/RPoRea</code>). Ainsi, open-easy-web, RPoem, aruaru-llm, open-directx, open-cuda, open-cpu et les autres n'ont plus à être réinstallés pour chaque site. Chaque site tourne comme un « clone d'ombre » (asynchrone, multi-thread) : économe en mémoire, rapide et sûr. <strong>Pas d'API REST, pas de Node.js.</strong></p>
+<ul>
+<li><strong>Langages</strong> : Rust est le principal. Python marche aussi (vérifié sous Windows et Linux). Mojo et RMojo ne sont pas encore testés.</li>
+<li><strong>Systèmes</strong> : Windows et Linux pour l'instant. Mac, Android, iPhone, iPad et supercalculateurs viendront ensuite.</li>
+<li><strong>À utiliser avec</strong> : nos versions Rust de HTML5, CSS3 et TypeScript, encore en cours de création. Quatre règles : le moins possible de HTML et de CSS ; tokio et WASM seulement là où ils conviennent ; pas de REST ; TypeScript avant JavaScript.</li>
+</ul>
+<p><strong>Où nous en sommes (honnêtement)</strong> : fait : le point d'entrée de RPoRea et le lien avec Python, la transmission conditionnelle des identifiants, la base de l'hébergement par clones d'ombre (vrais processus lancés et aiguillés dans open-web-server et RPoem), la limite de concurrence d'aruaru-llm (en production). Pas encore : l'installation et le déploiement en un seul endroit, l'isolation par site (utilisateurs séparés, limites de mémoire), l'appel d'open-cuda, open-directx et open-cpu comme services partagés, les pages publiques. L'objectif ci-dessus est une cible, pas quelque chose de déjà terminé.</p>
+<p><strong>État</strong> : ça marche : le point de départ, le lien avec Python, les tests. Pas encore : l'assemblage avec open-cosmo, Mojo/RMojo, Mac et téléphones.</p>
+<p>Pour en savoir plus : <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>Español</h2>
+<p><strong>RPoRea une RPoem y Reaxt.</strong> Con solo Rust se hace la pantalla y el servidor. Para empezar basta una línea.</p>
+<p><strong>El objetivo</strong>: instalar RPoRea <strong>una sola vez</strong> en el servidor. RPoRea es la edición superior y también hace el trabajo de Reaxt (<code>easy-web.tokyo/RPoRea</code>). Así, open-easy-web, RPoem, aruaru-llm, open-directx, open-cuda, open-cpu y los demás no hay que instalarlos de nuevo para cada sitio. Cada sitio funciona como un «clon de sombra» (asíncrono, multihilo): poca memoria, rápido y seguro. <strong>Sin API REST y sin Node.js.</strong></p>
+<ul>
+<li><strong>Lenguajes</strong>: el principal es Rust. Python también funciona (probado en Windows y Linux). Mojo y RMojo aún no se han probado.</li>
+<li><strong>Sistemas</strong>: por ahora Windows y Linux. Mac, Android, iPhone, iPad y supercomputadoras llegarán cuando la versión esté lista.</li>
+<li><strong>Para usar junto con</strong>: nuestras versiones en Rust de HTML5, CSS3 y TypeScript, que aún están en construcción. Cuatro reglas: lo menos posible de HTML y CSS; tokio y WASM solo donde encajen; sin REST; primero TypeScript y después JavaScript.</li>
+</ul>
+<p><strong>Dónde estamos (con franqueza)</strong>: hecho: el punto de entrada de RPoRea y el enlace con Python, el reenvío condicional de credenciales, la base del alojamiento con clones de sombra (procesos reales iniciados y enrutados en open-web-server y RPoem), el límite de concurrencia de aruaru-llm (en producción). Falta: instalación y despliegue en un solo lugar, aislamiento por sitio (usuarios separados, límites de memoria), llamar a open-cuda, open-directx y open-cpu como servicios compartidos, las páginas públicas. El objetivo de arriba es una meta, no algo ya terminado.</p>
+<p><strong>Estado</strong>: funciona: el punto de arranque, el enlace con Python y las pruebas. Falta: unirlo con open-cosmo, Mojo/RMojo, Mac y móviles.</p>
+<p>Más información: <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>Português (Brasil)</h2>
+<p><strong>O RPoRea junta o RPoem e o Reaxt.</strong> Só com Rust, você cria a tela e o servidor. Para começar, basta uma linha.</p>
+<p><strong>O objetivo</strong>: instalar o RPoRea <strong>uma única vez</strong> no servidor. O RPoRea é a edição superior e também faz o trabalho do Reaxt (<code>easy-web.tokyo/RPoRea</code>). Assim, open-easy-web, RPoem, aruaru-llm, open-directx, open-cuda, open-cpu e os demais não precisam ser instalados de novo para cada site. Cada site roda como um &quot;clone de sombra&quot; (assíncrono, multithread): pouca memória, rápido e seguro. <strong>Sem API REST e sem Node.js.</strong></p>
+<ul>
+<li><strong>Linguagens</strong>: a principal é o Rust. O Python também funciona (testado no Windows e no Linux). Mojo e RMojo ainda não foram testados.</li>
+<li><strong>Sistemas</strong>: por enquanto, Windows e Linux. Mac, Android, iPhone, iPad e supercomputadores vêm depois que a versão estiver pronta.</li>
+<li><strong>Para usar junto com</strong>: nossas versões em Rust de HTML5, CSS3 e TypeScript, que ainda estão sendo feitas. Quatro regras: o mínimo possível de HTML e CSS; tokio e WASM só onde fizerem sentido; sem REST; primeiro o TypeScript, depois o JavaScript.</li>
+</ul>
+<p><strong>Onde estamos (com sinceridade)</strong>: pronto: o ponto de entrada do RPoRea e a ligação com Python, o repasse condicional de credenciais, a base da hospedagem com clones de sombra (processos reais iniciados e roteados no open-web-server e no RPoem), o limite de concorrência do aruaru-llm (em produção). Ainda não: instalação e implantação em um só lugar, isolamento por site (usuários separados, limites de memória), chamar open-cuda, open-directx e open-cpu como serviços compartilhados, as páginas públicas. O objetivo acima é uma meta, não algo já concluído.</p>
+<p><strong>Situação</strong>: já funciona: o ponto de partida, a ligação com Python e os testes. Ainda não: juntar com o open-cosmo, Mojo/RMojo, Mac e celulares.</p>
+<p>Saiba mais: <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<h2>Русский</h2>
+<p><strong>RPoRea объединяет RPoem и Reaxt.</strong> Только на Rust можно сделать и экран, и сервер. Запуск — одна строка.</p>
+<p><strong>Конечная цель</strong>: установить RPoRea на сервер <strong>только один раз</strong>. RPoRea — старшая версия и заодно выполняет роль Reaxt (<code>easy-web.tokyo/RPoRea</code>). Тогда open-easy-web, RPoem, aruaru-llm, open-directx, open-cuda, open-cpu и остальное не нужно ставить заново для каждого сайта. Каждый сайт работает как «теневой клон» (асинхронно, в нескольких потоках): мало памяти, быстро и безопасно. <strong>Без REST API и без Node.js.</strong></p>
+<ul>
+<li><strong>Языки</strong>: главный — Rust. Python тоже работает (проверено в Windows и Linux). Mojo и RMojo пока не проверялись.</li>
+<li><strong>Системы</strong>: сейчас Windows и Linux. Mac, Android, iPhone, iPad и суперкомпьютеры — когда будет готов релиз.</li>
+<li><strong>Работает вместе с</strong>: нашими версиями HTML5, CSS3 и TypeScript на Rust, которые ещё в разработке. Четыре правила: как можно меньше HTML и CSS; tokio и WASM — только там, где они нужны; без REST; сначала TypeScript, потом JavaScript.</li>
+</ul>
+<p><strong>Где мы сейчас (честно)</strong>: готово: точка входа RPoRea и связь с Python, условная передача учётных данных, основа хостинга на «теневых клонах» (реальные процессы запускаются и распределяются в open-web-server и RPoem), ограничение параллельности в aruaru-llm (работает в продакшене). Ещё нет: установка и развёртывание в одном месте, изоляция по сайтам (отдельные пользователи, лимиты памяти), вызов open-cuda, open-directx и open-cpu как общих служб, публичные страницы. Цель выше — это задача на будущее, а не уже готовое.</p>
+<p><strong>Состояние</strong>: работает: точка запуска, связь с Python, тесты. Ещё нет: связка с open-cosmo, Mojo/RMojo, Mac и телефоны.</p>
+<p>Подробнее: <a href="RPoRea-doc-6c0e976ba3f7c0ab060c.html">docs/BINDINGS.md</a> · <a href="RPoRea-doc-43dea23f75cf4278ce13.html">docs/WEB-STACK.md</a> · <a href="RPoRea-doc-9120aa7e5484dece8cdc.html">docs/THREE-SISTERS.md</a></p>
+<hr>
+<p>Apache-2.0 OR MIT</p>
+<h2>2026-11-19 更新: 複数サブグラフにまたがる問い合わせ(3姉妹共通) / Cross-subgraph queries (shared by the three sisters)</h2>
+<h3>日本語</h3>
+<p><code>open-cosmo</code> のゲートウェイが、複数のサブグラフ(別々のサーバー)にまたがる問い合わせを扱えるようになりました。<code>Reaxt</code>・<code>RPoRea</code>・<code>open-cosmo</code> は常に同時に開発しているため、3つのリポジトリに同じ内容を書いています。</p>
+<ul>
+<li><strong>分割と統合</strong>: 読み取り専用の問い合わせで、最上位のフィールドが別々のサブグラフにあるときは、サブグラフごとの問い合わせに分け、同時に実行して、結果を1つにまとめます。</li>
+<li><strong><code>@key</code> による結合(1段)</strong>: <code>@key</code> を持つ型について、サブグラフAが返した <code>id</code> を使い、サブグラフBの <code>_entities</code> に問い合わせて、Aにないフィールドを足します。</li>
+<li><strong>従来どおり拒否するもの</strong>: 変更系(mutation)が複数のサブグラフにまたがる問い合わせ、リモートとローカルが混ざる問い合わせ、フラグメントやディレクティブを含む分割対象の問い合わせ。</li>
+<li><strong>確認済み</strong>: 擬似サブグラフでの試験(gateway 44件、federation 13件)に成功。Reaxt の実サーバーが返す SDL も、<code>compose</code> と管理 RPC <code>ComposeFederation</code> で受け付けられます。</li>
+<li><strong>未了</strong>: 複数段にわたる入れ子の結合、<code>@requires</code> / <code>@provides</code>、実際の Reaxt サーバーを複数並べた通し確認(今のサンプルは同じフィールド名を持つため、振り分けの確認にはサンプルの追加が必要)。</li>
+</ul>
+<h3>English</h3>
+<p>The <code>open-cosmo</code> gateway can now handle queries that span several subgraphs (separate servers). <code>Reaxt</code>, <code>RPoRea</code> and <code>open-cosmo</code> are always developed together, so all three repositories carry this same note.</p>
+<ul>
+<li><strong>Split and merge</strong>: for a read-only query whose top-level fields live in different subgraphs, the gateway builds one sub-query per subgraph, runs them concurrently, and merges the results.</li>
+<li><strong><code>@key</code> joins (one level)</strong>: for a type that has <code>@key</code>, the gateway takes the <code>id</code> returned by subgraph A and asks subgraph B, through <code>_entities</code>, for the fields A does not have.</li>
+<li><strong>Still rejected</strong>: mutations that span subgraphs, queries that mix remote and local fields, and split queries that contain fragments or directives.</li>
+<li><strong>Verified</strong>: tests against fake subgraphs pass (gateway 44, federation 13). The SDL served by a real Reaxt server is accepted by <code>compose</code> and by the admin RPC <code>ComposeFederation</code>.</li>
+<li><strong>Open</strong>: joins nested more than one level, <code>@requires</code> / <code>@provides</code>, and a run with several real Reaxt servers (the current example exposes the same field names, so a second example is needed to check routing).</li>
+</ul>
+<h2>2026-11-19 追記: 実サーバーでの振り分けを確認(3姉妹共通) / Routing verified on real servers (shared by the three sisters)</h2>
+<h3>日本語</h3>
+<p><code>Reaxt</code> に2つ目のデモサーバー <code>examples/counter/src/bin/serve_greeter.rs</code>(GraphQL のフィールド名 <code>demo_v1_Greeter_Visit</code>)を追加し、カウンターのサーバー(<code>demo_v1_Counter_Inc</code>)と2台並べて、<code>open-cosmo</code> のゲートウェイ経由で実機確認しました。結果は次のとおりです。</p>
+<ul>
+<li>カウンターの変更はカウンターのサーバーへ、グリーターの変更はグリーターのサーバーへ、それぞれ正しく届き、数値は別々に増えました(カウンター 1→2、グリーター 1)。</li>
+<li>2台にまたがる変更系(mutation)は、仕様どおり拒否されました。</li>
+<li>注意: Reaxt のサブグラフは、引数を <code>input: $変数</code> の形でしか受け付けず、値は <code>null</code>(入力なし)が必要です。リテラルの引数は未対応です。</li>
+<li>読み取り専用の問い合わせを2台にまたがって分割する経路は、Reaxt のサンプルが読み取りフィールドを <code>reaxt_ready</code>(共有)しか持たないため、実機では未確認です。擬似サブグラフでの試験は成功しています。</li>
+</ul>
+<h3>English</h3>
+<p>We added a second Reaxt demo server, <code>examples/counter/src/bin/serve_greeter.rs</code> (GraphQL field <code>demo_v1_Greeter_Visit</code>), ran it next to the counter server (<code>demo_v1_Counter_Inc</code>), and checked both through the <code>open-cosmo</code> gateway on a real machine.</p>
+<ul>
+<li>A counter mutation reached the counter server and a greeter mutation reached the greeter server, and each counter advanced on its own (counter 1 then 2, greeter 1).</li>
+<li>A mutation spanning both servers was rejected, as designed.</li>
+<li>Note: a Reaxt subgraph accepts arguments only in the form <code>input: $variable</code>, and the value must be <code>null</code> (no input). Literal arguments are not supported yet.</li>
+<li>The read-only split across two servers was not checked on real servers, because the Reaxt examples expose only one read field, <code>reaxt_ready</code>, which both share. Tests against fake subgraphs pass.</li>
+</ul>
+<p><strong>未了 / Open</strong>: Reaxt のサブグラフの引数リテラル対応、読み取りフィールドを持つ実サンプルでの分割の通し確認、複数段の結合、<code>@requires</code> / <code>@provides</code>。 Literal arguments in the Reaxt subgraph, a real split run with an example that has read fields, multi-level joins, <code>@requires</code> / <code>@provides</code>.</p>
+<h2>2026-11-19 追記(続き): Reaxt のサブグラフが引数リテラルに対応(3姉妹共通) / Literal arguments in the Reaxt subgraph (shared by the three sisters)</h2>
+<h3>日本語</h3>
+<p><code>Reaxt</code> のサブグラフ(<code>reaxt-actions/src/subgraph.rs</code>)が、<code>input: $変数</code> に加えて <strong><code>input:</code> のリテラル</strong>を受け付けるようになりました。オブジェクト・配列・文字列・数値・真偽値・<code>null</code>・列挙値、そして入れ子の中の <code>$変数</code> が使えます(例: <code>input: {by: 1, tags: [&quot;x&quot;], n: $n}</code>)。列挙値は文字列として渡します。壊れたリテラルはそのフィールドだけ <code>invalid_argument</code> のエラーになり、他のフィールドには影響しません。ブロック文字列(<code>&quot;&quot;&quot;</code>)と <code>input</code> 以外の引数名は未対応です。<code>Reaxt</code> の試験(<code>reaxt-actions</code> 10件)に成功しました。前の追記にある「リテラルは未対応」は、この更新で解消しています。</p>
+<h3>English</h3>
+<p>The Reaxt subgraph (<code>reaxt-actions/src/subgraph.rs</code>) now accepts <strong>literal values for <code>input:</code></strong> as well as <code>input: $variable</code>. Objects, lists, strings, numbers, booleans, <code>null</code>, enum values, and <code>$variable</code> references nested inside them all work (for example <code>input: {by: 1, tags: [&quot;x&quot;], n: $n}</code>). Enum values are passed as strings. A malformed literal fails only its own field with <code>invalid_argument</code> and leaves the other fields alone. Block strings (<code>&quot;&quot;&quot;</code>) and argument names other than <code>input</code> are not supported. The Reaxt tests pass (<code>reaxt-actions</code>, 10 tests). The &quot;literals are not supported&quot; remark in the previous note is resolved by this update.</p>
+<p><strong>未了 / Open</strong>: 読み取りフィールドを持つ実サンプルでの分割の通し確認、複数段の結合、<code>@requires</code> / <code>@provides</code>。 A real split run with an example that has read fields, multi-level joins, <code>@requires</code> / <code>@provides</code>.</p>
+<h2>2026-11-19 追記(続き2): <code>@key</code> 結合が入れ子に対応(3姉妹共通) / <code>@key</code> joins now work at any depth (shared by the three sisters)</h2>
+<h3>日本語</h3>
+<p><code>open-cosmo</code> のゲートウェイの <code>@key</code> 結合が、1段だけでなく<strong>入れ子の段にも</strong>対応しました。たとえば <code>{ me { name reviews manager { name reviews } } }</code> のように、<code>me</code> の中の <code>manager</code>(同じ型 <code>User</code>)でも、別のサブグラフ(reviews)にしかない <code>reviews</code> を取れます。浅い段から順に結合し、結合のために足した <code>id</code> と <code>__typename</code> は、最後に結果から取り除きます。試験はゲートウェイ全体で45件に成功しました(擬似サブグラフ)。<strong>未了</strong>: <code>@requires</code> / <code>@provides</code>、<code>@key</code> が複数のフィールドにまたがる入れ子の鍵、変更系の後の再取得、読み取りフィールドを持つ実際の Reaxt サンプルでの通し確認。</p>
+<h3>English</h3>
+<p>The <code>@key</code> join in the <code>open-cosmo</code> gateway now works at <strong>any depth of nesting</strong>, not only one level. For example, in <code>{ me { name reviews manager { name reviews } } }</code> the <code>manager</code> inside <code>me</code> (also a <code>User</code>) can get <code>reviews</code>, which only another subgraph (reviews) defines. Joins run from the shallowest level down, and the <code>id</code> and <code>__typename</code> that were added only for the join are removed from the final result. Tests pass across the gateway (45 tests, fake subgraphs). <strong>Open</strong>: <code>@requires</code> / <code>@provides</code>, nested composite keys, re-fetching after a mutation, and a real run with a Reaxt example that has read fields.</p>
+<h2>2026-11-19 追記: 4姉妹プロジェクト(<code>open-cosmo</code>・<code>RPoem</code>・<code>Reaxt</code>・<code>RPoRea</code>)を同時に開発 / The four sister projects are developed together</h2>
+<h3>日本語</h3>
+<p>これまでの「3姉妹」(<code>Reaxt</code>・<code>RPoRea</code>・<code>open-cosmo</code>)に、土台である <strong><code>RPoem</code></strong> を加えた <strong>4姉妹</strong>を、常に同時に開発します(ユーザー指示)。役割は次のとおりです。</p>
+<ul>
+<li><strong><code>RPoem</code></strong>: 土台(アプリケーションサーバー、Tomcat 相当。管理 API は Connect / gRPC)。</li>
+<li><strong><code>Reaxt</code></strong>: Rust で書く画面とサーバーアクション。Cosmo 向けのサブグラフ入口 <code>POST /_reaxt/graphql</code> を持つ。</li>
+<li><strong><code>RPoRea</code></strong>: <code>RPoem</code> と <code>Reaxt</code> を合わせた土台。Rust 以外からは C ABI(<code>rporea-ffi</code>)で使う。</li>
+<li><strong><code>open-cosmo</code></strong>: 複数のサブグラフをまとめるゲートウェイ(WunderGraph Cosmo 相当)。</li>
+</ul>
+<p><strong>決まり</strong>: どれかの接点(Cosmo のサブグラフ形式・manifest・Connect・<code>x-reaxt</code>・管理 API)を変えたら、4つの README・CLAUDE・PORTING・POLICY を同じ日に、日本語とネイティブに近い英語で更新する。最新の到達点: ゲートウェイの複数サブグラフ分割、<code>@key</code> 結合(入れ子の段にも対応)、Reaxt の <code>input:</code> リテラル対応(いずれも push 済み)。未了: <code>@requires</code> / <code>@provides</code>、変更系の後の再取得、読み取りフィールドを持つ実際の Reaxt サンプルでの通し確認。</p>
+<h3>English</h3>
+<p>The former &quot;three sisters&quot; (<code>Reaxt</code>, <code>RPoRea</code>, <code>open-cosmo</code>) now include their foundation, <strong><code>RPoem</code></strong>, making <strong>four sister projects</strong> that are always developed together (user instruction). Their roles:</p>
+<ul>
+<li><strong><code>RPoem</code></strong>: the foundation (an application server, comparable to Tomcat; its admin API uses Connect / gRPC).</li>
+<li><strong><code>Reaxt</code></strong>: UI and server actions written in Rust, with a Cosmo-compatible subgraph entry, <code>POST /_reaxt/graphql</code>.</li>
+<li><strong><code>RPoRea</code></strong>: the base that joins <code>RPoem</code> and <code>Reaxt</code>; callers other than Rust use its C ABI (<code>rporea-ffi</code>).</li>
+<li><strong><code>open-cosmo</code></strong>: the gateway that combines several subgraphs (comparable to WunderGraph Cosmo).</li>
+</ul>
+<p><strong>Rule</strong>: when an interface between them changes (the Cosmo subgraph format, the manifest, Connect, <code>x-reaxt</code>, the admin API), update the README, CLAUDE, PORTING and POLICY of all four on the same day, in Japanese and natural English. Latest state: the gateway splits queries across subgraphs and supports <code>@key</code> joins (including nested levels), and Reaxt accepts <code>input:</code> literals (all pushed). Open: <code>@requires</code> / <code>@provides</code>, re-fetching after a mutation, and a real run with a Reaxt example that has read fields.</p>
+<h2>2026-11-19 追記(続き3): 実サーバー2台での「読み取りの分割」を確認、Reaxt に読み取り用アクションを追加(4姉妹共通) / Read-query split verified on two real servers; read actions added to Reaxt (shared by the four sisters)</h2>
+<h3>日本語</h3>
+<ul>
+<li><strong>Reaxt の規約</strong>: メソッド名が <code>Get</code> / <code>List</code> / <code>Read</code> で始まるアクション(例: <code>GetCount</code>、<code>GetVisits</code>)は、Cosmo 向けのサブグラフで GraphQL の <strong>Query</strong> として公開されます。それ以外は従来どおり <strong>Mutation</strong> です。変更用のアクションが1つも無いときは、SDL に <code>Mutation</code> 型を出しません。<code>reaxt_ready</code> は引き続き全サブグラフで共有されます。</li>
+<li><strong>実機での確認</strong>: カウンター(<code>GetCount</code>)とグリーター(<code>GetVisits</code>)の2台を <code>open-cosmo</code> のゲートウェイ越しに動かし、<code>query { c: demo_v1_Counter_GetCount g: demo_v1_Greeter_GetVisits }</code> が、2台に分けて実行され、<code>{&quot;data&quot;:{&quot;c&quot;:2,&quot;g&quot;:1}}</code> と1つの結果にまとまることを確認しました。2台にまたがる変更系は、従来どおり「読み取り専用の問い合わせだけが分割できる」というメッセージで拒否されます。<code>input:</code> のリテラルも実機で通りました。</li>
+<li><strong>試験</strong>: Reaxt の <code>reaxt-actions</code> は11件に成功。</li>
+<li><strong>未了</strong>: <code>@requires</code> / <code>@provides</code>、変更系の後の再取得。</li>
+</ul>
+<h3>English</h3>
+<ul>
+<li><strong>Reaxt convention</strong>: actions whose method name starts with <code>Get</code>, <code>List</code> or <code>Read</code> (for example <code>GetCount</code>, <code>GetVisits</code>) are exposed by the Cosmo subgraph as GraphQL <strong>Query</strong> fields; all other actions remain <strong>Mutation</strong> fields. When there are no mutating actions, the SDL has no <code>Mutation</code> type. <code>reaxt_ready</code> is still shared by every subgraph.</li>
+<li><strong>Verified on a real machine</strong>: with the counter (<code>GetCount</code>) and greeter (<code>GetVisits</code>) servers running behind the <code>open-cosmo</code> gateway, <code>query { c: demo_v1_Counter_GetCount g: demo_v1_Greeter_GetVisits }</code> was split across the two servers and merged into one answer, <code>{&quot;data&quot;:{&quot;c&quot;:2,&quot;g&quot;:1}}</code>. A mutation spanning both is still rejected, now with the message that only read-only queries can be split. <code>input:</code> literals also worked on the real servers.</li>
+<li><strong>Tests</strong>: <code>reaxt-actions</code> passes 11 tests.</li>
+<li><strong>Open</strong>: <code>@requires</code> / <code>@provides</code>, and re-fetching after a mutation.</li>
+</ul>
+<h2>2026-11-19 追記(続き4): <code>@external</code>・<code>@provides</code>・<code>@requires</code> に対応(4姉妹共通) / <code>@external</code>, <code>@provides</code> and <code>@requires</code> supported (shared by the four sisters)</h2>
+<h3>日本語</h3>
+<p><code>open-cosmo</code> のゲートウェイの <code>@key</code> 結合が、Apollo Federation の残りの主なディレクティブにも対応しました。</p>
+<ul>
+<li><strong><code>@external</code></strong>: サブグラフAが <code>@external</code> と宣言したフィールドは、Aでは解決できないものとして扱い、実際に持つサブグラフBへの結合(<code>_entities</code>)の対象にします。</li>
+<li><strong><code>@provides</code></strong>: 親のフィールドが <code>@provides(fields: &quot;...&quot;)</code> で供給すると宣言したフィールドだけは、<code>@external</code> でもAに任せ、結合しません(余計な往復を減らします)。</li>
+<li><strong><code>@requires</code></strong>: サブグラフBのフィールドが <code>@requires(fields: &quot;a b&quot;)</code> で他のフィールドを必要とするとき、(1) そのフィールドが選ばれたときだけ、<code>a</code> と <code>b</code> をサブグラフAの問い合わせに足して先に取得し、(2) エンティティ表現(representation)に鍵と一緒に入れて B の <code>_entities</code> へ送ります。クライアントが選んでいない <code>a</code> と <code>b</code> は、最後に結果から取り除きます。Aが必須フィールドを供給できないときは、結合せずに従来どおり転送します。</li>
+<li><strong>設計の根拠(調査)</strong>: Apollo の <a href="https://www.apollographql.com/docs/graphos/reference/federation/subgraph-spec/">Subgraph 仕様</a>(<code>_entities</code> は表現と同じ順で返す、<code>@requires</code> のフィールドは表現に含める)と、<a href="https://github.com/apollographql/router">apollographql/router</a> の計画器(必須フィールドは、要求したフィールドが選ばれたときだけ取得する修正、<code>FetchNode</code> の <code>requires</code>)を参考にしました。コードは流用せず、Rust で一から実装しています。</li>
+<li><strong>試験</strong>: ゲートウェイ47件・federation 15件に成功(擬似サブグラフ)。</li>
+<li><strong>未了</strong>: 必須フィールドが「さらに別のサブグラフ」にある場合(3者以上の連鎖)、<code>@skip</code> / <code>@include</code> つきの条件、変更系の後の再取得。</li>
+</ul>
+<h3>English</h3>
+<p>The <code>@key</code> join in the <code>open-cosmo</code> gateway now also handles the other main Apollo Federation directives.</p>
+<ul>
+<li><strong><code>@external</code></strong>: a field that subgraph A marks <code>@external</code> is treated as not resolvable by A, and is joined (through <code>_entities</code>) from the subgraph B that really owns it.</li>
+<li><strong><code>@provides</code></strong>: a field that the parent declares as supplied by <code>@provides(fields: &quot;...&quot;)</code> stays with A even though it is <code>@external</code>, so no extra round trip is made.</li>
+<li><strong><code>@requires</code></strong>: when a field of subgraph B uses <code>@requires(fields: &quot;a b&quot;)</code>, the gateway (1) adds <code>a</code> and <code>b</code> to the query sent to subgraph A, only when that field is selected, and (2) sends them in the entity representation together with the key to B's <code>_entities</code>. Fields the client did not select are removed from the final result. If A cannot supply a required field, the query is forwarded as before without a join.</li>
+<li><strong>Design sources (research)</strong>: the Apollo <a href="https://www.apollographql.com/docs/graphos/reference/federation/subgraph-spec/">Subgraph specification</a> (<code>_entities</code> returns entities in the order of the representations; <code>@requires</code> fields belong in the representation) and the planner in <a href="https://github.com/apollographql/router">apollographql/router</a> (required fields are fetched only when the requiring field is selected; <code>FetchNode</code> has <code>requires</code>). No code was copied; this is a fresh Rust implementation.</li>
+<li><strong>Tests</strong>: gateway 47 and federation 15 pass (fake subgraphs).</li>
+<li><strong>Open</strong>: required fields that live in yet another subgraph (chains of three or more), <code>@skip</code> / <code>@include</code> conditions, and re-fetching after a mutation.</li>
+</ul>
+<h2>2026-11-19 追記(続き5): 変更系(mutation)が返したエンティティの結合に対応(4姉妹共通) / Joins on entities returned by a mutation (shared by the four sisters)</h2>
+<h3>日本語</h3>
+<p><code>open-cosmo</code> のゲートウェイが、<strong>変更系(mutation)が返したエンティティ</strong>にも <code>@key</code> 結合を行うようになりました。たとえば <code>mutation { createUser { name reviews } }</code> で、<code>createUser</code> は users サブグラフが実行し、<code>reviews</code>(別のサブグラフにしかないフィールド)は、返ってきた <code>id</code> を使って reviews サブグラフの <code>_entities</code>(読み取り専用)から足します。</p>
+<ul>
+<li><strong>変更は1回だけ</strong>: mutation は元のサブグラフで1回だけ実行し、結合のための追加の呼び出しは読み取り専用の <code>_entities</code> だけです(二重実行しません)。試験で、users 側が <code>mutation</code> を1回だけ、reviews 側が <code>_entities</code> だけを受けたことを確認しました。</li>
+<li><strong>従来どおり拒否</strong>: 変更系が複数のサブグラフにまたがる問い合わせは、拒否します(原子的にできないため)。</li>
+<li><strong>試験</strong>: ゲートウェイ48件に成功(擬似サブグラフ)。</li>
+<li><strong>未了</strong>: 必須フィールドが別のサブグラフにある3者以上の連鎖、<code>@skip</code> / <code>@include</code> つきの条件。</li>
+</ul>
+<h3>English</h3>
+<p>The <code>open-cosmo</code> gateway now also performs <code>@key</code> joins on <strong>entities returned by a mutation</strong>. For example, in <code>mutation { createUser { name reviews } }</code> the users subgraph runs <code>createUser</code>, and <code>reviews</code> (a field only another subgraph defines) is added from the reviews subgraph's read-only <code>_entities</code>, using the returned <code>id</code>.</p>
+<ul>
+<li><strong>The mutation runs once</strong>: it is executed once at its own subgraph, and the only extra calls are read-only <code>_entities</code> calls (nothing runs twice). The test confirms that the users side saw exactly one <code>mutation</code> and the reviews side saw only <code>_entities</code>.</li>
+<li><strong>Still rejected</strong>: mutations that span several subgraphs (they cannot be made atomic).</li>
+<li><strong>Tests</strong>: the gateway passes 48 tests (fake subgraphs).</li>
+<li><strong>Open</strong>: chains of three or more subgraphs where a required field lives in yet another subgraph, and <code>@skip</code> / <code>@include</code> conditions.</li>
+</ul>
+<h2>2026-11-19 追記(続き6): <code>@skip</code> / <code>@include</code> と、3者以上の連鎖に対応(4姉妹共通) / <code>@skip</code> / <code>@include</code> and chains of three or more subgraphs (shared by the four sisters)</h2>
+<h3>日本語</h3>
+<p><code>open-cosmo</code> のゲートウェイの結合が、次の2つに対応しました。</p>
+<ul>
+<li><strong><code>@skip(if:)</code> / <code>@include(if:)</code></strong>: 条件は、リテラルか、問い合わせの時点で分かっている変数の値で、ゲートウェイが<strong>計画時に</strong>判定します。除外されたフィールドは問い合わせから外し、そのフィールドのためだけに必要だった別のサブグラフへの呼び出しも行いません。これ以外のディレクティブや、値の分からない変数は、従来どおり結合せずに転送します。</li>
+<li><strong>3者以上の連鎖</strong>: <code>@requires</code> の必須フィールドが、最初のサブグラフでも結合先でもない<strong>さらに別のサブグラフ</strong>にあるとき、その別のサブグラフへの結合を先に行い、得た値を結合先の表現(representation)に入れます(例: catalog → pricing で <code>price</code> を取得 → shipping の <code>shippingEstimate</code> に渡す)。結合には順位を付けて、必要な順に実行します(最大4段)。クライアントが選んでいない必須フィールドは、最後に結果から取り除きます。どのサブグラフも供給できないときは、結合せずに転送します。</li>
+<li><strong>試験</strong>: ゲートウェイ51件に成功(擬似サブグラフ)。</li>
+<li><strong>未了</strong>: 実際のサーバー(Reaxt 以外のサブグラフ)での <code>@key</code> / <code>@requires</code> の通し確認、<code>@skip</code> / <code>@include</code> をフラグメント内で使う場合(フラグメントは分割・結合の対象外のまま)。</li>
+</ul>
+<h3>English</h3>
+<p>The join in the <code>open-cosmo</code> gateway now handles two more cases.</p>
+<ul>
+<li><strong><code>@skip(if:)</code> / <code>@include(if:)</code></strong>: the condition is a literal or a variable whose value is already known, and the gateway decides it <strong>at planning time</strong>. An excluded field is dropped from the query, and a call to another subgraph that was needed only for that field is not made. Other directives, and variables with no known value, are forwarded as before, without a join.</li>
+<li><strong>Chains of three or more subgraphs</strong>: when a <code>@requires</code> field lives in <strong>yet another subgraph</strong> (neither the first one nor the one being joined), the gateway first joins that third subgraph and puts the value into the representation sent onward (for example: catalog, then pricing supplies <code>price</code>, then shipping computes <code>shippingEstimate</code>). Joins get a rank and run in dependency order (up to four levels). Required fields the client did not select are removed from the final result. If no subgraph can supply a field, the query is forwarded without a join.</li>
+<li><strong>Tests</strong>: the gateway passes 51 tests (fake subgraphs).</li>
+<li><strong>Open</strong>: a run of <code>@key</code> / <code>@requires</code> against real servers other than Reaxt, and <code>@skip</code> / <code>@include</code> inside fragments (fragments are still outside the split and join planner).</li>
+</ul>
+<h2>2026-11-19 追記(続き7): 本物のフェデレーション実装2台で <code>@key</code> 結合を確認し、ルート型の名前の不具合を修正(4姉妹共通) / <code>@key</code> join verified against two real federation servers; root-type-name bug fixed (shared by the four sisters)</h2>
+<h3>日本語</h3>
+<p>擬似サブグラフだけでなく、<strong>独立した本物の GraphQL サーバー</strong>でも確認しました。<code>async-graphql</code> のフェデレーション機能(<code>_service { sdl }</code> と <code>_entities</code> を自前で実装)で users と reviews の2台を立て、<code>open-cosmo</code> のゲートウェイ越しに <code>{ me { name reviews } }</code> を送ると、<code>{&quot;name&quot;:&quot;user-7&quot;,&quot;reviews&quot;:[&quot;review-of-7&quot;]}</code> と正しく結合されました(試験はゲートウェイ52件に成功)。</p>
+<ul>
+<li><strong>見つかった不具合と修正</strong>: 実際のサーバーは、ルート型の名前が <code>Query</code> とは限りません(今回は <code>QueryA</code>)。ゲートウェイは <code>Query</code> / <code>Mutation</code> 固定で探していたため、結合が働かず、元の問い合わせがそのまま転送されて失敗しました。内省(introspection)でルート型の名前を取得し、内部では <code>Query</code> / <code>Mutation</code> に正規化するようにして直しました。擬似サブグラフだけの試験では見つからなかった不具合です。</li>
+<li><strong>未了</strong>: <code>@requires</code> と <code>@provides</code> を本物のサーバーで確認する試験(今回は <code>@key</code> のみ)、Reaxt 自身のエンティティ(<code>@key</code>)対応、フラグメント内のディレクティブ。</li>
+</ul>
+<h3>English</h3>
+<p>We verified the join not only with fake subgraphs but also with <strong>independent, real GraphQL servers</strong>. Two servers (users and reviews) were built with <code>async-graphql</code>'s own federation support (its own <code>_service { sdl }</code> and <code>_entities</code>); sending <code>{ me { name reviews } }</code> through the <code>open-cosmo</code> gateway returned the correctly joined <code>{&quot;name&quot;:&quot;user-7&quot;,&quot;reviews&quot;:[&quot;review-of-7&quot;]}</code> (the gateway passes 52 tests).</p>
+<ul>
+<li><strong>Bug found and fixed</strong>: a real server's root type is not always called <code>Query</code> (here it was <code>QueryA</code>). The gateway looked for <code>Query</code> / <code>Mutation</code> by name, so no join happened and the original query was forwarded unchanged, which failed. The gateway now reads the root type names through introspection and normalizes them to <code>Query</code> / <code>Mutation</code> internally. The fake-subgraph tests alone could not have found this.</li>
+<li><strong>Open</strong>: tests of <code>@requires</code> and <code>@provides</code> against real servers (this run covered <code>@key</code> only), entity (<code>@key</code>) support in Reaxt itself, and directives inside fragments.</li>
+</ul>
+<h2>2026-11-19 追記(続き8): 本物の SDL での <code>@external</code> / <code>@requires</code> / <code>@provides</code> の読み取りを確認、Reaxt のエンティティ対応は見送り(4姉妹共通) / Directives read from real SDL; Reaxt entities deliberately not added (shared by the four sisters)</h2>
+<h3>日本語</h3>
+<ul>
+<li><strong>確認</strong>: <code>async-graphql</code> が実際に生成する SDL(<code>#[graphql(external)]</code>・<code>#[graphql(requires = &quot;price&quot;)]</code>・<code>#[graphql(provides = &quot;price&quot;)]</code> つき)を、ゲートウェイのモデルが正しく読むことを試験で確認しました(<code>@key</code>・<code>@external</code>・<code>@requires</code>・<code>@provides</code> の4種。ゲートウェイ53件に成功)。手書きの SDL だけでなく、実際の実装が出力する書式でも読めます。ただし、<code>@requires</code> と <code>@provides</code> を使った<strong>結合の実行</strong>を本物のサーバー2台で通すところまでは、まだ行っていません(実行の確認は擬似サブグラフでの試験のみ)。</li>
+<li><strong>判断(見送り)</strong>: Reaxt 自身を <code>@key</code> のエンティティにすることは<strong>しません</strong>。Reaxt のアクションは <code>JSON</code> スカラーを返し、GraphQL の型(フィールドの構造)を持たないためです。型を持たせるには Reaxt のアクション定義に型情報を足す大きな設計変更が必要で、現状の用途(アクションの呼び出しと読み取り)には不要です。必要になったら、<code>Wire</code> 型から GraphQL の型を生成する形を検討します。</li>
+<li><strong>未了</strong>: <code>@requires</code> / <code>@provides</code> を使った結合を、本物のサーバー2台で実行する試験、フラグメント内のディレクティブ。</li>
+</ul>
+<h3>English</h3>
+<ul>
+<li><strong>Verified</strong>: the gateway model correctly reads the SDL that <code>async-graphql</code> really generates (with <code>#[graphql(external)]</code>, <code>#[graphql(requires = &quot;price&quot;)]</code> and <code>#[graphql(provides = &quot;price&quot;)]</code>): <code>@key</code>, <code>@external</code>, <code>@requires</code> and <code>@provides</code> (the gateway passes 53 tests). It reads the format produced by a real implementation, not only hand-written SDL. However, running a <strong>join that uses <code>@requires</code> and <code>@provides</code></strong> against two real servers has not been done yet (that execution is covered only by fake-subgraph tests).</li>
+<li><strong>Decision (not added)</strong>: Reaxt itself will <strong>not</strong> become a <code>@key</code> entity. Reaxt actions return the <code>JSON</code> scalar and have no GraphQL type (no field structure). Giving them one would need a large design change in the action definitions, and the current use (calling actions and reading values) does not need it. If it is ever needed, we will consider generating GraphQL types from the <code>Wire</code> types.</li>
+<li><strong>Open</strong>: running joins that use <code>@requires</code> / <code>@provides</code> against two real servers, and directives inside fragments.</li>
+</ul>
+<h2>2026-11-19 いまの状況と、これから作る機能(4姉妹: open-cosmo・RPoem・Reaxt・RPoRea)</h2>
+<h3>日本語(やさしい説明)</h3>
+<p><strong>4つは、いつも一緒に作ります。</strong> <code>RPoem</code>は土台、<code>open-cosmo</code>は入口(玄関)、<code>Reaxt</code>は画面とサーバーの仕事を書く道具、<code>RPoRea</code>はRPoemとReaxtをくっつけたものです。1つを変えたら、ほかの3つへの影響も確かめ、4つの README・CLAUDE・PORTING・POLICY を同じ日に直します。</p>
+<p><strong>もうできていること</strong></p>
+<ul>
+<li><code>Reaxt</code>のサーバーが、Cosmo(複数のサーバーをまとめる仕組み)に参加できる(<code>POST /_reaxt/graphql</code>)。</li>
+<li>入口(ゲートウェイ)が、1つの質問を複数のサーバーに分けて聞き、答えをまとめる。</li>
+<li><code>@key</code>で、別々のサーバーが持つ同じ人・物の情報をつなぐ(入れ子や、4段までの連鎖もOK)。</li>
+<li><code>@requires</code>と<code>@provides</code>(必要な項目を先に取る・持っている項目をそのまま使う)。</li>
+<li><code>@skip</code>と<code>@include</code>(項目を出す・出さないの切り替え)。型条件のないフラグメントの中でも動く。</li>
+<li><code>Reaxt</code>のアクションが型(項目の形)を持てる。<code>@key</code>のエンティティとして公開できる。</li>
+<li>本物のサーバー2つを入口につないで、1つの質問で結合できることを確認した。</li>
+</ul>
+<p><strong>これから作る機能(完成予定)</strong></p>
+<ol>
+<li>結合の計画(<code>@key</code>)でも、フラグメントを使えるようにする。</li>
+<li><code>... on 型</code>(型条件つきのフラグメント)に、安全な範囲で対応する。</li>
+<li>変更(書き込み)のあとに、最新の値を取り直す。</li>
+<li><code>Reaxt</code>の<code>Option</code>(あるかもしれない値)や、もっと複雑な型への対応。</li>
+<li><code>open-cosmo</code>のルーターへ、Reaxtのサーバーをもっと広く実際につなぐ試験。</li>
+<li><code>RPoRea</code>をRust以外(Pythonなど)から使う入口(C ABI)の、Mojoでの確認、Mac/Android/iPhoneへの広がり。</li>
+</ol>
+<p><strong>進め方のきまり</strong>: 終わっていない仕事は、<strong>確認を取らず、自動で次々に進めます</strong>。作ったら試験をして、本物のサーバーで確かめてから「できた」と書きます。秘密(パスワードなど)は書きません。新しいRESTは作りません。</p>
+<h3>English (simple words, easy to read)</h3>
+<p><strong>We always build these four together.</strong> <code>RPoem</code> is the base. <code>open-cosmo</code> is the front door. <code>Reaxt</code> is the tool for writing screens and server jobs. <code>RPoRea</code> joins RPoem and Reaxt. If we change one, we check the other three too, and we update the README, CLAUDE, PORTING and POLICY of all four on the same day.</p>
+<p><strong>What already works</strong></p>
+<ul>
+<li>A <code>Reaxt</code> server can join Cosmo (a way to combine many servers) at <code>POST /_reaxt/graphql</code>.</li>
+<li>The front door (gateway) splits one question across many servers and puts the answers together.</li>
+<li><code>@key</code> joins the same person or thing that lives in different servers (nested joins and chains up to four steps work).</li>
+<li><code>@requires</code> and <code>@provides</code> (fetch needed fields first; reuse fields a server already has).</li>
+<li><code>@skip</code> and <code>@include</code> (show or hide a field). They also work inside fragments that have no type condition.</li>
+<li><code>Reaxt</code> actions can have types (the shape of the fields) and can be shown as <code>@key</code> entities.</li>
+<li>We ran two real servers behind the gateway and joined them with one question.</li>
+</ul>
+<p><strong>What we plan to build (the finish line)</strong></p>
+<ol>
+<li>Let the join planner (<code>@key</code>) use fragments too.</li>
+<li>Support <code>... on Type</code> (fragments with a type condition) in a safe way.</li>
+<li>Re-read the newest values after a write.</li>
+<li>Support <code>Option</code> (a value that may be missing) and richer types in <code>Reaxt</code>.</li>
+<li>Wider real tests that connect Reaxt servers to the <code>open-cosmo</code> router.</li>
+<li>Use <code>RPoRea</code> from other languages (the C ABI): check it with Mojo, then Mac, Android and iPhone.</li>
+</ol>
+<p><strong>How we work</strong>: we keep going on unfinished jobs <strong>without asking for confirmation</strong>. We test, check on real servers, and only then say &quot;done&quot;. We never write secrets (such as passwords). We do not add new REST APIs.</p>
+<h2>2026-11-19 多言語版 / Translations (8 languages; 日本語・English are above / AI翻訳、ネイティブ確認前)</h2>
+<h3>简体中文</h3>
+<p><strong>这四个项目始终一起开发。</strong> <code>RPoem</code>是地基,<code>open-cosmo</code>是大门,<code>Reaxt</code>是编写界面和服务器任务的工具,<code>RPoRea</code>把RPoem和Reaxt合在一起。改动其中一个,就要检查另外三个,并在同一天更新四个项目的README、CLAUDE、PORTING、POLICY。</p>
+<ul>
+<li><strong>已经完成</strong>:Reaxt服务器可加入Cosmo(<code>POST /_reaxt/graphql</code>);网关把一个问题分给多个服务器再合并答案;<code>@key</code>连接不同服务器里的同一个人或物(可嵌套、最多4步);<code>@requires</code>、<code>@provides</code>、<code>@skip</code>、<code>@include</code>(也可在无类型条件的片段里使用);Reaxt动作可以有类型并作为<code>@key</code>实体公开;用两个真实服务器验证了一次提问合并结果。</li>
+<li><strong>计划完成</strong>:① 连接计划支持片段(已完成);② 安全支持<code>... on 类型</code>;③ 写入后重新读取最新值;④ Reaxt支持<code>Option</code>和更复杂的类型;⑤ 更广泛的真实连接测试;⑥ 从其他语言(C ABI)使用RPoRea,先用Mojo验证,再到Mac、Android、iPhone。</li>
+<li><strong>做事规则</strong>:未完成的工作<strong>无需确认,自动继续</strong>;先测试、在真实服务器上确认后才说&quot;完成&quot;;不写入密码等机密;不新增REST。</li>
+</ul>
+<h3>繁體中文</h3>
+<p><strong>這四個專案永遠一起開發。</strong> <code>RPoem</code>是地基,<code>open-cosmo</code>是大門,<code>Reaxt</code>是撰寫畫面與伺服器工作的工具,<code>RPoRea</code>把RPoem與Reaxt結合在一起。改動其中一個,就要檢查另外三個,並在同一天更新四個專案的README、CLAUDE、PORTING、POLICY。</p>
+<ul>
+<li><strong>已經完成</strong>:Reaxt伺服器可加入Cosmo(<code>POST /_reaxt/graphql</code>);閘道把一個問題分給多個伺服器再合併答案;<code>@key</code>連接不同伺服器裡的同一個人或物(可巢狀、最多4步);<code>@requires</code>、<code>@provides</code>、<code>@skip</code>、<code>@include</code>(也可用於沒有型別條件的片段);Reaxt動作可以有型別並作為<code>@key</code>實體公開;以兩個真實伺服器驗證了一次提問合併結果。</li>
+<li><strong>預計完成</strong>:① 連接計畫支援片段(已完成);② 安全支援<code>... on 型別</code>;③ 寫入後重新讀取最新值;④ Reaxt支援<code>Option</code>與更複雜的型別;⑤ 更廣泛的真實連線測試;⑥ 從其他語言(C ABI)使用RPoRea,先以Mojo驗證,再到Mac、Android、iPhone。</li>
+<li><strong>做事規則</strong>:未完成的工作<strong>不需確認,自動繼續</strong>;先測試、在真實伺服器上確認後才說「完成」;不寫入密碼等機密;不新增REST。</li>
+</ul>
+<h3>한국어</h3>
+<p><strong>이 네 프로젝트는 항상 함께 만듭니다.</strong> <code>RPoem</code>은 바탕, <code>open-cosmo</code>는 현관문, <code>Reaxt</code>는 화면과 서버 작업을 쓰는 도구, <code>RPoRea</code>는 RPoem과 Reaxt를 합친 것입니다. 하나를 바꾸면 나머지 셋도 확인하고, 같은 날 네 프로젝트의 README, CLAUDE, PORTING, POLICY를 고칩니다.</p>
+<ul>
+<li><strong>이미 된 것</strong>: Reaxt 서버가 Cosmo에 참여(<code>POST /_reaxt/graphql</code>), 게이트웨이가 질문 하나를 여러 서버에 나눠 묻고 답을 합침, <code>@key</code>로 서로 다른 서버의 같은 사람·물건을 연결(중첩, 최대 4단계), <code>@requires</code>·<code>@provides</code>·<code>@skip</code>·<code>@include</code>(타입 조건 없는 프래그먼트 안에서도 동작), Reaxt 액션에 타입을 주고 <code>@key</code> 엔티티로 공개, 실제 서버 2대로 한 번의 질문 결합 확인.</li>
+<li><strong>만들 예정</strong>: ① 결합 계획에서 프래그먼트 지원(완료), ② <code>... on 타입</code>의 안전한 지원, ③ 쓰기 뒤 최신 값 다시 읽기, ④ Reaxt의 <code>Option</code>과 더 복잡한 타입, ⑤ 더 넓은 실제 연결 시험, ⑥ 다른 언어(C ABI)에서 RPoRea 사용(Mojo 확인 후 Mac·Android·iPhone).</li>
+<li><strong>작업 규칙</strong>: 끝나지 않은 일은 <strong>확인 없이 자동으로 계속</strong>합니다. 시험하고 실제 서버에서 확인한 뒤에만 &quot;완료&quot;라고 씁니다. 비밀번호 같은 비밀은 쓰지 않고, 새 REST는 만들지 않습니다.</li>
+</ul>
+<h3>Deutsch</h3>
+<p><strong>Diese vier Projekte entwickeln wir immer zusammen.</strong> <code>RPoem</code> ist das Fundament, <code>open-cosmo</code> die Eingangstür, <code>Reaxt</code> das Werkzeug für Oberflächen und Server-Aufgaben, <code>RPoRea</code> verbindet RPoem und Reaxt. Ändern wir eines, prüfen wir die anderen drei und aktualisieren README, CLAUDE, PORTING und POLICY aller vier am selben Tag.</p>
+<ul>
+<li><strong>Schon fertig</strong>: Reaxt-Server können Cosmo beitreten (<code>POST /_reaxt/graphql</code>); das Gateway verteilt eine Frage auf mehrere Server und fügt die Antworten zusammen; <code>@key</code> verbindet dieselbe Person oder Sache aus verschiedenen Servern (verschachtelt, bis zu 4 Schritte); <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code> (auch in Fragmenten ohne Typbedingung); Reaxt-Aktionen haben Typen und können als <code>@key</code>-Entitäten angeboten werden; mit zwei echten Servern wurde eine Frage erfolgreich zusammengeführt.</li>
+<li><strong>Geplant</strong>: ① Fragmente im Verbindungsplan (erledigt); ② <code>... on Typ</code> sicher unterstützen; ③ nach dem Schreiben neue Werte lesen; ④ <code>Option</code> und komplexere Typen in Reaxt; ⑤ breitere Tests mit echten Verbindungen; ⑥ RPoRea aus anderen Sprachen (C ABI) nutzen, erst Mojo, dann Mac, Android, iPhone.</li>
+<li><strong>Arbeitsregel</strong>: Unfertiges machen wir <strong>ohne Rückfrage automatisch weiter</strong>. Wir testen, prüfen auf echten Servern und schreiben erst dann „fertig“. Keine Geheimnisse (z. B. Passwörter) in Dateien, keine neuen REST-APIs.</li>
+</ul>
+<h3>Français</h3>
+<p><strong>Nous développons toujours ces quatre projets ensemble.</strong> <code>RPoem</code> est la base, <code>open-cosmo</code> la porte d'entrée, <code>Reaxt</code> l'outil pour écrire écrans et tâches serveur, <code>RPoRea</code> réunit RPoem et Reaxt. Si l'un change, nous vérifions les trois autres et mettons à jour README, CLAUDE, PORTING et POLICY des quatre le même jour.</p>
+<ul>
+<li><strong>Déjà fait</strong> : un serveur Reaxt peut rejoindre Cosmo (<code>POST /_reaxt/graphql</code>) ; la passerelle répartit une question sur plusieurs serveurs et assemble les réponses ; <code>@key</code> relie la même personne ou chose située dans des serveurs différents (imbriqué, jusqu'à 4 étapes) ; <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code> (aussi dans les fragments sans condition de type) ; les actions Reaxt ont des types et deviennent des entités <code>@key</code> ; une question a été assemblée avec deux vrais serveurs.</li>
+<li><strong>Prévu</strong> : ① fragments dans le plan de jointure (fait) ; ② <code>... on Type</code> de façon sûre ; ③ relire les valeurs après une écriture ; ④ <code>Option</code> et types plus riches dans Reaxt ; ⑤ tests de connexion réelle plus larges ; ⑥ utiliser RPoRea depuis d'autres langages (C ABI) : Mojo d'abord, puis Mac, Android, iPhone.</li>
+<li><strong>Règle de travail</strong> : ce qui n'est pas fini continue <strong>automatiquement, sans demander</strong>. Nous testons, vérifions sur de vrais serveurs, puis seulement écrivons « terminé ». Pas de secrets (mots de passe…) dans les fichiers, pas de nouvelle API REST.</li>
+</ul>
+<h3>Español</h3>
+<p><strong>Siempre desarrollamos estos cuatro proyectos juntos.</strong> <code>RPoem</code> es la base, <code>open-cosmo</code> la puerta de entrada, <code>Reaxt</code> la herramienta para escribir pantallas y tareas del servidor, y <code>RPoRea</code> une RPoem y Reaxt. Si cambiamos uno, revisamos los otros tres y actualizamos README, CLAUDE, PORTING y POLICY de los cuatro el mismo día.</p>
+<ul>
+<li><strong>Ya funciona</strong>: un servidor Reaxt puede unirse a Cosmo (<code>POST /_reaxt/graphql</code>); la pasarela reparte una pregunta entre varios servidores y junta las respuestas; <code>@key</code> une la misma persona o cosa que está en servidores distintos (anidado, hasta 4 pasos); <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code> (también en fragmentos sin condición de tipo); las acciones de Reaxt tienen tipos y se publican como entidades <code>@key</code>; se juntó una pregunta con dos servidores reales.</li>
+<li><strong>Planeado</strong>: ① fragmentos en el plan de unión (hecho); ② <code>... on Tipo</code> de forma segura; ③ volver a leer los valores tras escribir; ④ <code>Option</code> y tipos más ricos en Reaxt; ⑤ pruebas de conexión real más amplias; ⑥ usar RPoRea desde otros lenguajes (C ABI): primero Mojo, luego Mac, Android e iPhone.</li>
+<li><strong>Regla de trabajo</strong>: lo que falta se sigue <strong>automáticamente, sin pedir confirmación</strong>. Probamos, verificamos en servidores reales y solo entonces escribimos «terminado». Sin secretos (contraseñas) en los archivos y sin nuevas APIs REST.</li>
+</ul>
+<h3>Português</h3>
+<p><strong>Sempre desenvolvemos estes quatro projetos juntos.</strong> <code>RPoem</code> é a base, <code>open-cosmo</code> é a porta de entrada, <code>Reaxt</code> é a ferramenta para escrever telas e tarefas do servidor, e <code>RPoRea</code> une RPoem e Reaxt. Se mudamos um, verificamos os outros três e atualizamos README, CLAUDE, PORTING e POLICY dos quatro no mesmo dia.</p>
+<ul>
+<li><strong>Já funciona</strong>: um servidor Reaxt pode entrar no Cosmo (<code>POST /_reaxt/graphql</code>); o gateway divide uma pergunta entre vários servidores e junta as respostas; <code>@key</code> liga a mesma pessoa ou coisa que está em servidores diferentes (aninhado, até 4 passos); <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code> (também em fragmentos sem condição de tipo); as ações do Reaxt têm tipos e viram entidades <code>@key</code>; uma pergunta foi juntada com dois servidores reais.</li>
+<li><strong>Planejado</strong>: ① fragmentos no plano de junção (feito); ② <code>... on Tipo</code> de forma segura; ③ reler os valores após escrever; ④ <code>Option</code> e tipos mais ricos no Reaxt; ⑤ testes de conexão real mais amplos; ⑥ usar o RPoRea de outras linguagens (C ABI): primeiro Mojo, depois Mac, Android e iPhone.</li>
+<li><strong>Regra de trabalho</strong>: o que falta continua <strong>automaticamente, sem pedir confirmação</strong>. Testamos, verificamos em servidores reais e só então escrevemos «concluído». Sem segredos (senhas) nos arquivos e sem novas APIs REST.</li>
+</ul>
+<h3>Русский</h3>
+<p><strong>Эти четыре проекта мы всегда делаем вместе.</strong> <code>RPoem</code> — основа, <code>open-cosmo</code> — входная дверь, <code>Reaxt</code> — инструмент для экранов и серверных задач, <code>RPoRea</code> соединяет RPoem и Reaxt. Если меняем один, проверяем остальные три и в тот же день обновляем README, CLAUDE, PORTING и POLICY всех четырёх.</p>
+<ul>
+<li><strong>Уже работает</strong>: сервер Reaxt может присоединиться к Cosmo (<code>POST /_reaxt/graphql</code>); шлюз делит один вопрос между серверами и собирает ответы; <code>@key</code> связывает одного и того же человека или предмет из разных серверов (вложенно, до 4 шагов); <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code> (в том числе во фрагментах без условия типа); действия Reaxt имеют типы и открываются как сущности <code>@key</code>; на двух настоящих серверах один вопрос успешно объединён.</li>
+<li><strong>Планируется</strong>: ① фрагменты в плане соединения (готово); ② безопасная поддержка <code>... on Тип</code>; ③ перечитывание значений после записи; ④ <code>Option</code> и более сложные типы в Reaxt; ⑤ более широкие проверки с реальными соединениями; ⑥ использование RPoRea из других языков (C ABI): сначала Mojo, затем Mac, Android и iPhone.</li>
+<li><strong>Правило работы</strong>: незавершённое мы продолжаем <strong>автоматически, не спрашивая подтверждения</strong>. Сначала проверяем на настоящих серверах и только потом пишем «готово». Секреты (пароли) в файлы не пишем, новых REST-API не создаём.</li>
+</ul>
+<h2>2026-11-19 リミット前のチェックポイント(4姉妹・日本語、別アカウントでの再開用)</h2>
+<p><strong>到達点(すべてpush済み、試験成功)</strong></p>
+<ul>
+<li>ゲートウェイ(open-cosmo <code>remote_subgraphs.rs</code>): 複数サブグラフへの分割、<code>@key</code>結合(入れ子・4段連鎖)、<code>@requires</code>/<code>@provides</code>、<code>@skip</code>/<code>@include</code>、型条件なしのインラインフラグメントの展開、<code>... on 型</code>(親と同じ型のときだけ展開)。ゲートウェイ試験57件成功。</li>
+<li>Reaxt(<code>reaxt-actions</code>): アクションが型を持つ(<code>Wire::gql_type</code>・<code>wire_struct!</code>)、<code>@key</code>エンティティ(<code>ModuleActions::entity</code>)、<code>_entities</code>、選択の射影(別名・<code>__typename</code>・<code>... on</code>)、<code>Option&lt;T&gt;</code>(null可)、<code>f64</code>(Float)、JSONに無いフィールドは<code>Option</code>なら<code>None</code>。試験15件成功。</li>
+<li>実機: <code>serve</code>と<code>serve_greeter</code>(どちらも型付き<code>Visitor</code>)をゲートウェイ(<code>OPEN_RUNO_SUBGRAPHS=&quot;名前=URL,...&quot;</code>)の後ろに置き、1つの質問で<code>visits</code>と<code>count</code>が<code>@key</code>で結合されることを確認。2サーバーにまたがる変更は仕様どおり拒否。</li>
+<li>文書: 4リポジトリとrunoのREADME/CLAUDE/PORTING/POLICYに、現状・完成予定・きまりを日英と8言語(AI翻訳、ネイティブ確認前)で記載済み。</li>
+</ul>
+<p><strong>未了(この順で、確認不要で自動で進める)</strong></p>
+<ol>
+<li>変更(書き込み)の後に最新の値を取り直す機能。</li>
+<li>名前付きフラグメント(<code>...F</code>)と、型が違う<code>... on 型</code>(インターフェース/ユニオン)への安全な対応。</li>
+<li>Reaxtの複雑な型(<code>Option</code>の入れ子、<code>HashMap</code>など)、<code>Wire</code>の対応型の拡張。</li>
+<li>open-cosmoのルーターへReaxtをさらに広く実際につなぐ試験。</li>
+<li>RPoRea(C ABI)をMojoで確認、Mac・Android・iPhoneへ。</li>
+<li>クラウドでの軽い仕事の定期実行(2時間ごと): <strong>GitHubをClaudeアカウントに接続</strong>(https://claude.ai/connect-github)してから作る。</li>
+</ol>
+<p><strong>注意</strong>: Reaxtの型の登録(レジストリ)はプロセス内で共有。並列試験では<code>JSON</code>か型付きかの表記が揺れるので、SDL試験は<code>(input: JSON):</code>までで比べる。ゲートウェイの<code>OPEN_RUNO_SUBGRAPHS</code>は<code>名前=URL</code>形式。新しいRESTは作らない。秘密は書かない。</p>
+<p><strong>再開用メッセージ</strong>: 前の続きです。<code>F:\runo\PORTING.md</code>末尾「リミット前のチェックポイント(4姉妹)」を読んでから、open-cosmo・RPoem・Reaxt・RPoRea の未了を、確認なしで自動で進めてください。区切りごとにREADME/CLAUDE/PORTING/POLICYを10か国語で更新し、commitしてpushします。返答は日本語のみ。</p>
+<h2>2026-11-19 まとめと再開のしかた / Summary and how to resume (日本語・English)</h2>
+<h3>日本語(やさしい説明)</h3>
+<p><strong>今日できたこと</strong></p>
+<ul>
+<li>Reaxtのサーバーを、入口(open-cosmo)の後ろに並べて使えるようになりました。入口は、1つの質問を複数のサーバーに分けて聞き、答えを1つにまとめます。</li>
+<li>別々のサーバーにある「同じ人・同じ物」の情報を、<code>@key</code>でつなげます。<code>@requires</code>・<code>@provides</code>・<code>@skip</code>・<code>@include</code>・フラグメントにも対応しました。</li>
+<li>Reaxtの仕事(アクション)に「型」(中身の形)を持たせられるようになりました。値が無いかもしれない型(<code>Option</code>)や小数(<code>f64</code>)も使えます。</li>
+<li>本物のサーバー2つで、1回の質問に両方の答えが入ることを確かめました。試験はゲートウェイ57件・Reaxt15件が成功しています。</li>
+</ul>
+<p><strong>まだ終わっていないこと(この順に進めます)</strong></p>
+<ol>
+<li>書き込みのあと、最新の値を取り直す。</li>
+<li>名前付きフラグメントや、型が違う<code>... on 型</code>への安全な対応。</li>
+<li>Reaxtでもっと複雑な型を使えるようにする。</li>
+<li>open-cosmoのルーターで、もっと広く実際につなぐ試験。</li>
+<li>RPoReaをMojo・Mac・Android・iPhoneから使えるか確かめる。</li>
+<li>軽い仕事は、クラウドで2時間ごとに自動実行する(先にGitHubをClaudeにつなぐ: https://claude.ai/connect-github)。</li>
+</ol>
+<p><strong>再開のしかた</strong>: 新しい会話で「<code>F:\runo\PORTING.md</code>の末尾を読んで、4姉妹(open-cosmo・RPoem・Reaxt・RPoRea)の未了を確認なしで自動で進めて」と伝えてください。<strong>進め方のきまり</strong>: 確認は取らずに進める/試験して本物で確かめてから「できた」と書く/秘密は書かない/新しいRESTは作らない。</p>
+<h3>English (natural, plain wording)</h3>
+<p><strong>What we got done today</strong></p>
+<ul>
+<li>Reaxt servers can now sit behind the front door (open-cosmo). The gateway splits one question across several servers and merges the answers into one.</li>
+<li><code>@key</code> links the same person or item that lives on different servers. <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code> and fragments work too.</li>
+<li>Reaxt actions can now carry types (the shape of their data), including optional values (<code>Option</code>) and decimals (<code>f64</code>).</li>
+<li>With two real servers we confirmed that a single question returns data from both. All tests pass: 57 in the gateway and 15 in Reaxt.</li>
+</ul>
+<p><strong>What is still open (we will go in this order)</strong></p>
+<ol>
+<li>Re-read the latest values after a write.</li>
+<li>Safe support for named fragments and for <code>... on Type</code> with a different type.</li>
+<li>Richer types in Reaxt.</li>
+<li>Wider real-world tests that connect Reaxt to the open-cosmo router.</li>
+<li>Check that RPoRea works from Mojo, Mac, Android and iPhone.</li>
+<li>Run the light jobs in the cloud every two hours (first connect GitHub to Claude: https://claude.ai/connect-github).</li>
+</ol>
+<p><strong>How to resume</strong>: in a new conversation, say &quot;Read the end of <code>F:\runo\PORTING.md</code>, then keep working through the open items of the four sister projects (open-cosmo, RPoem, Reaxt, RPoRea) without asking for confirmation.&quot; <strong>Working rules</strong>: keep going without asking; test and verify on real systems before saying &quot;done&quot;; never write secrets; do not add new REST APIs.</p>
+<h2>2026-11-19 最終まとめ(リミット前) / Final summary before the limit (日本語・English)</h2>
+<h3>日本語(やさしい説明)</h3>
+<p><strong>さっき終わったこと</strong></p>
+<ul>
+<li><strong>名前付きフラグメント</strong>(<code>...F</code>)に対応しました。ゲートウェイは、問い合わせの中の<code>...F</code>を、<code>... on 型 { }</code>の形に置きかえてから計画します。型が親と同じなら展開し、<code>@skip</code>/<code>@include</code>も効きます。ぐるぐる回る参照(循環)は、無限ループにならず、そのまま転送します。</li>
+<li><strong>Reaxtのサーバー</strong>も、名前付きフラグメント・型なしの<code>... { }</code>・<code>@skip</code>/<code>@include</code>(変数もOK)を読めるようになりました。これで、全部の項目が除外されて「分割せずそのまま転送」になった場合も、ちゃんと動きます。</li>
+<li>本物のサーバー2つをゲートウェイの後ろに置いて、<code>...F @include(if: $x)</code>で、<code>true</code>なら<code>visits</code>と<code>count</code>が結合されて返り、<code>false</code>なら<code>id</code>だけが返ることを確かめました。</li>
+<li>試験: ゲートウェイ58件、Reaxt16件が成功。</li>
+</ul>
+<p><strong>まだ終わっていないこと</strong></p>
+<ol>
+<li>書き込みのあと、最新の値を取り直す。</li>
+<li>型が違う<code>... on 型</code>(インターフェース/ユニオン)への安全な対応。</li>
+<li>Reaxtでもっと複雑な型(<code>Option</code>の入れ子、<code>HashMap</code>など)を使えるようにする。</li>
+<li>open-cosmoのルーターで、もっと広く実際につなぐ試験。</li>
+<li>RPoReaをMojo・Mac・Android・iPhoneから使えるか確かめる。</li>
+<li>軽い仕事のクラウド定期実行(先にGitHubをClaudeにつなぐ)。</li>
+</ol>
+<p><strong>再開のしかた</strong>: 新しい会話で「<code>F:\runo\PORTING.md</code>の末尾を読んで、4姉妹の未了を確認なしで自動で進めて」と伝えてください。</p>
+<h3>English (natural, plain wording)</h3>
+<p><strong>What we just finished</strong></p>
+<ul>
+<li><strong>Named fragments</strong> (<code>...F</code>) are now supported. The gateway rewrites each <code>...F</code> into <code>... on Type { }</code> before planning. When the type matches the parent it is flattened, and <code>@skip</code>/<code>@include</code> work. A circular reference does not loop forever; the query is simply forwarded as it is.</li>
+<li><strong>Reaxt servers</strong> can now read named fragments, untyped <code>... { }</code> and <code>@skip</code>/<code>@include</code> (variables too). So even when every field is excluded and the query is forwarded unsplit, it still works.</li>
+<li>With two real servers behind the gateway, <code>...F @include(if: $x)</code> returned <code>visits</code> and <code>count</code> joined together for <code>true</code>, and only <code>id</code> for <code>false</code>.</li>
+<li>Tests: 58 in the gateway and 16 in Reaxt all pass.</li>
+</ul>
+<p><strong>What is still open</strong></p>
+<ol>
+<li>Re-read the latest values after a write.</li>
+<li>Safe support for <code>... on Type</code> with a different type (interfaces and unions).</li>
+<li>Richer Reaxt types (nested <code>Option</code>, <code>HashMap</code>, and so on).</li>
+<li>Wider real-world tests that connect Reaxt to the open-cosmo router.</li>
+<li>Check that RPoRea works from Mojo, Mac, Android and iPhone.</li>
+<li>Run the light jobs in the cloud on a schedule (first connect GitHub to Claude).</li>
+</ol>
+<p><strong>How to resume</strong>: in a new conversation, say &quot;Read the end of <code>F:\runo\PORTING.md</code>, then keep working through the open items of the four sister projects without asking for confirmation.&quot;</p>
+<h2>2026-11-19 追記(リミット前の最後) / Last addition before the limit (日本語・English)</h2>
+<h3>日本語(やさしい説明)</h3>
+<ul>
+<li>Reaxtのアクションで使える整数の種類を増やしました(<code>u64</code>・<code>i8</code>・<code>i16</code>・<code>isize</code>を追加)。範囲の外の数(たとえば<code>i8</code>に<code>300</code>)や、負の数を<code>u64</code>に入れようとすると、エラーになります。試験は17件成功です。</li>
+<li>ゲートウェイの試験は58件成功のままです。名前付きフラグメント(<code>...F</code>)と<code>@skip</code>/<code>@include</code>は、本物のサーバー2つで確かめ済みです。</li>
+<li><strong>残りの仕事</strong>: ①書き込みのあとに最新の値を取り直す ②型が違う<code>... on 型</code>(インターフェース/ユニオン) ③Reaxtのもっと複雑な型 ④open-cosmoのルーターでの広い実機試験 ⑤RPoReaをMojo・Mac・Android・iPhoneから使う ⑥軽い仕事のクラウド定期実行(先にGitHubをClaudeにつなぐ)。</li>
+<li>再開のしかた: 新しい会話で「<code>F:\runo\PORTING.md</code>の末尾を読んで、4姉妹の未了を確認なしで自動で進めて」と伝えてください。</li>
+</ul>
+<h3>English (natural, plain wording)</h3>
+<ul>
+<li>Reaxt actions can now use more integer types (<code>u64</code>, <code>i8</code>, <code>i16</code> and <code>isize</code> were added). Out-of-range numbers (for example <code>300</code> as an <code>i8</code>) and negative numbers for a <code>u64</code> are rejected with an error. 17 tests pass.</li>
+<li>The gateway still passes its 58 tests. Named fragments (<code>...F</code>) and <code>@skip</code>/<code>@include</code> were checked with two real servers.</li>
+<li><strong>Still open</strong>: (1) re-read the latest values after a write; (2) <code>... on Type</code> with a different type (interfaces and unions); (3) richer Reaxt types; (4) wider real-world tests with the open-cosmo router; (5) use RPoRea from Mojo, Mac, Android and iPhone; (6) run the light jobs in the cloud on a schedule (first connect GitHub to Claude).</li>
+<li>How to resume: in a new conversation, say &quot;Read the end of <code>F:\runo\PORTING.md</code>, then keep working through the open items of the four sister projects without asking for confirmation.&quot;</li>
+</ul>
+<h2>2026-11-19 追記: 書き込みのあとの取り直し(実機確認) / Re-reading after a write (verified)</h2>
+<h3>日本語(やさしい説明)</h3>
+<ul>
+<li>書き込み(変更)が型付きの結果を返すとき、<strong>同じ1回の質問で、別のサーバーの最新の値も受け取れる</strong>ことを、本物のサーバー2つで確かめました。例: <code>mutation { Touch(input:{id:&quot;a1&quot;}) { id visits count } }</code> は、書き込み(<code>visits</code>)を<strong>1回だけ</strong>実行し、そのあと<code>count</code>を別のサーバーから読みます(2回続けて呼ぶと<code>visits</code>は1、2と増えます)。</li>
+<li>仕組みは、これまでの「変更は1回だけ実行して、読み取りだけをほかのサーバーへつなぐ」計画です。新しい仕組みを足さなくても、取り直しの目的を満たしています。<code>serve_greeter</code>に<code>Touch</code>の例を足しました。</li>
+<li>この項目(書き込み後の取り直し)は完了にします。残りは、型が違う<code>... on 型</code>、Reaxtのもっと複雑な型、広い実機試験、Mojo/Mac/Android/iPhone、クラウドの定期実行(先にGitHubをClaudeにつなぐ)です。</li>
+</ul>
+<h3>English (natural, plain wording)</h3>
+<ul>
+<li>When a write returns a typed result, <strong>one single request can also bring back the latest values from another server</strong>. We checked this with two real servers. Example: <code>mutation { Touch(input:{id:&quot;a1&quot;}) { id visits count } }</code> runs the write (<code>visits</code>) <strong>exactly once</strong>, then reads <code>count</code> from the other server (calling it twice makes <code>visits</code> go 1, then 2).</li>
+<li>It works through the existing plan: run the mutation once and join only read-only fields from other servers. No new mechanism was needed to meet the goal. We added a <code>Touch</code> example to <code>serve_greeter</code>.</li>
+<li>We mark this item (re-reading after a write) as done. Still open: <code>... on Type</code> with a different type, richer Reaxt types, wider real-world tests, Mojo/Mac/Android/iPhone, and the scheduled cloud runs (first connect GitHub to Claude).</li>
+</ul>
+<h2>2026-11-19 リミット前の最終まとめ(2回目) / Final summary before the limit, part 2 (日本語・English)</h2>
+<h3>日本語(やさしい説明)</h3>
+<p><strong>終わったこと</strong></p>
+<ul>
+<li><strong><code>... on 型</code></strong>: スキーマに「インターフェース」や「ユニオン」が1つも無いときは、型が違う<code>... on 別の型</code>は絶対に当てはまらないので、安全に取り除けるようにしました(<code>SubgraphModel.has_abstract</code>で判定)。インターフェース/ユニオンがあるときは、これまでどおり通常の転送にします。ゲートウェイ試験59件・federation試験16件が成功。</li>
+<li><strong>Androidスマホでの実機試験</strong>: <code>librporea_ffi.so</code>(aarch64)をスマホ(A401OP)に入れ、Cのテストプログラム(<code>RPoRea/bindings/c/android_test.c</code>)で、サーバー起動・Connectの呼び出し(200)・ファイル配信・拒否(403)・GETは405(RESTなし)を確認し、すべて成功しました。</li>
+<li><strong>書き込み後の取り直し</strong>: 実機で確認済み(前の節)。</li>
+</ul>
+<p><strong>まだ終わっていないこと</strong></p>
+<ol>
+<li><strong>Mojo</strong>: WSLにMojoを入れて、<code>RPoRea</code>のC ABIを呼ぶ確認と<code>bindings/mojo</code>の作成(導入中。入ったら、動かして書く)。</li>
+<li>Reaxtのもっと複雑な型(<code>Option</code>の入れ子、<code>HashMap</code>など)。</li>
+<li>open-cosmoのルーターでの、もっと広い実機試験。</li>
+<li>Mac・iPhoneでの確認。</li>
+<li>軽い仕事のクラウド定期実行(先にGitHubをClaudeにつなぐ)。</li>
+</ol>
+<p><strong>再開のしかた</strong>: 新しい会話で「<code>F:\runo\PORTING.md</code>の末尾を読んで、4姉妹の未了を確認なしで自動で進めて」と伝えてください。</p>
+<h3>English (natural, plain wording)</h3>
+<p><strong>What is done</strong></p>
+<ul>
+<li><strong><code>... on Type</code></strong>: when a schema has no interface or union at all, a fragment on a different type can never match, so it is now safely dropped (decided by <code>SubgraphModel.has_abstract</code>). When interfaces or unions exist, the query is forwarded unsplit as before. 59 gateway tests and 16 federation tests pass.</li>
+<li><strong>Real Android phone test</strong>: we put <code>librporea_ffi.so</code> (aarch64) on the phone (A401OP) and ran a C test program (<code>RPoRea/bindings/c/android_test.c</code>). Starting the server, a Connect call (200), static assets, a denial (403) and GET returning 405 (no REST) all passed.</li>
+<li><strong>Re-reading after a write</strong>: verified on real servers (previous section).</li>
+</ul>
+<p><strong>What is still open</strong></p>
+<ol>
+<li><strong>Mojo</strong>: install Mojo in WSL, check that it can call RPoRea's C ABI, and write <code>bindings/mojo</code> (the install is running; once it finishes we run and write it).</li>
+<li>Richer Reaxt types (nested <code>Option</code>, <code>HashMap</code>, and so on).</li>
+<li>Wider real-world tests with the open-cosmo router.</li>
+<li>Checks on Mac and iPhone.</li>
+<li>Scheduled cloud runs for light jobs (first connect GitHub to Claude).</li>
+</ol>
+<p><strong>How to resume</strong>: in a new conversation, say &quot;Read the end of <code>F:\runo\PORTING.md</code>, then keep working through the open items of the four sister projects without asking for confirmation.&quot;</p>
+<h2>2026-11-20 Mojoでの確認(WSL) / Mojo check (WSL) (日本語・English)</h2>
+<h3>日本語(やさしい説明)</h3>
+<ul>
+<li><strong>Mojo 1.2.0をWSL(Ubuntu)に入れました</strong>(<code>pip install mojo</code>、仮想環境<code>~/mojo-venv</code>)。MojoはWindowsでは直接動かないので、WSLで使います。</li>
+<li><strong>MojoからRPoReaのC ABIを実際に呼ぶ試験</strong>(<code>RPoRea/bindings/mojo/test_rporea.mojo</code>)が成功しました: ライブラリ読み込み → バージョン取得 → ビルダー作成 → ファイル登録 → サーバー起動 → HTTPで<code>hello from mojo</code>を取得(200) → 未登録のメソッドは404。実行のしかた: <code>RPOREA_LIB=/root/rporea-target/release/librporea_ffi.so mojo test_rporea.mojo</code>(WSL)。</li>
+<li><strong>Mojo 1.2での書き方のコツ</strong>: ポインタは<code>Int</code>で渡す(<code>Int(s.unsafe_ptr())</code>)。<code>len(String)</code>は使えないので<code>byte_length()</code>。Pythonの値は<code>Int(py=...)</code>・<code>String(py=...)</code>で変換する。</li>
+<li><strong>まだ</strong>: Mojoの関数をC側のコールバックとして渡す部分(<code>rporea_method</code>)は未了。Mac・iPhoneの確認も未了。</li>
+<li>Androidスマホ(A401OP)での実機試験は、前の節のとおり成功済みです。</li>
+</ul>
+<h3>English (natural, plain wording)</h3>
+<ul>
+<li><strong>Mojo 1.2.0 is installed in WSL (Ubuntu)</strong> (<code>pip install mojo</code>, virtual environment <code>~/mojo-venv</code>). Mojo does not run natively on Windows, so we use it through WSL.</li>
+<li><strong>A test that calls RPoRea's C ABI from Mojo</strong> (<code>RPoRea/bindings/mojo/test_rporea.mojo</code>) passes: load the library, read the version, create a builder, register a file, start the server, fetch <code>hello from mojo</code> over HTTP (200), and get 404 for an unregistered method. Run it in WSL with <code>RPOREA_LIB=/root/rporea-target/release/librporea_ffi.so mojo test_rporea.mojo</code>.</li>
+<li><strong>Tips for Mojo 1.2</strong>: pass pointers as <code>Int</code> (<code>Int(s.unsafe_ptr())</code>); <code>len(String)</code> is not allowed, so use <code>byte_length()</code>; convert Python values with <code>Int(py=...)</code> and <code>String(py=...)</code>.</li>
+<li><strong>Still open</strong>: passing a Mojo function as a C callback (<code>rporea_method</code>), and the Mac and iPhone checks.</li>
+<li>The real-phone test on the Android device (A401OP) passed earlier (see the previous section).</li>
+</ul>
+<h2>2026-11-20 追記: Mojoの関数をコールバックとして渡せた / A Mojo function works as a C callback (日本語・English)</h2>
+<h3>日本語(やさしい説明)</h3>
+<ul>
+<li><strong>Mojoで書いた関数を、RPoReaのメソッド(<code>rporea_method</code>)として登録できました。</strong> <code>RPoRea/bindings/mojo/test_callback.mojo</code> で、<code>POST /demo.v1.Echo/Say</code> に<code>{&quot;a&quot;:1}</code>を送ると、Mojoの関数が<code>{&quot;echo&quot;:{&quot;a&quot;:1}}</code>を返し、200になることを確かめました。</li>
+<li>書き方のコツ: コールバックは<code>def 名前(user: Int, body: Int, blen: UInt, dst: Int, cap: UInt) abi(&quot;C&quot;) -&gt; Int</code>と書きます(<code>out</code>はMojoの予約語なので<code>dst</code>)。ポインタは<code>Int</code>で受け取り、<code>UnsafePointer[UInt8, MutAnyOrigin](unsafe_from_address=...)</code>で読み書きします。登録のときは、関数をそのまま引数に渡します。</li>
+<li>実行のしかた(WSL): <code>RPOREA_LIB=/root/rporea-target/release/librporea_ffi.so mojo test_callback.mojo</code>。</li>
+<li><strong>まだ</strong>: Mac・iPhoneでの確認、Reaxtのもっと複雑な型、open-cosmoでの広い実機試験、クラウドの定期実行(先にGitHubをClaudeにつなぐ)。</li>
+</ul>
+<h3>English (natural, plain wording)</h3>
+<ul>
+<li><strong>A function written in Mojo can now be registered as an RPoRea method (<code>rporea_method</code>).</strong> In <code>RPoRea/bindings/mojo/test_callback.mojo</code>, a <code>POST /demo.v1.Echo/Say</code> with <code>{&quot;a&quot;:1}</code> returned <code>{&quot;echo&quot;:{&quot;a&quot;:1}}</code> with status 200, produced by the Mojo function.</li>
+<li>Tips: write the callback as <code>def name(user: Int, body: Int, blen: UInt, dst: Int, cap: UInt) abi(&quot;C&quot;) -&gt; Int</code> (<code>out</code> is a reserved word in Mojo, so use <code>dst</code>). Receive pointers as <code>Int</code> and read or write them with <code>UnsafePointer[UInt8, MutAnyOrigin](unsafe_from_address=...)</code>. When registering, pass the function itself as the argument.</li>
+<li>Run it in WSL: <code>RPOREA_LIB=/root/rporea-target/release/librporea_ffi.so mojo test_callback.mojo</code>.</li>
+<li><strong>Still open</strong>: the Mac and iPhone checks, richer Reaxt types, wider real-world tests with open-cosmo, and the scheduled cloud runs (first connect GitHub to Claude).</li>
+</ul>
+<h2>2026-11-20 追記: Mac・iPhone・Androidの確認(CI) / Mac, iPhone and Android checks (CI) (日本語・English)</h2>
+<h3>日本語(やさしい説明)</h3>
+<ul>
+<li><strong>RPoReaにCI(GitHub Actions)を追加しました</strong>(<code>RPoRea/.github/workflows/ci.yml</code>)。結果は<strong>5つすべて成功</strong>です。
+<ul>
+<li>Linux・macOS・Windows: ビルド、テスト、そして<strong>PythonからC ABIを実際に呼ぶ試験</strong>(macOSでは<code>.dylib</code>)。</li>
+<li>iPhone(iOS): 実機用(<code>aarch64-apple-ios</code>)とシミュレーター用(<code>aarch64-apple-ios-sim</code>)のビルド。</li>
+<li>Android(NDK): <code>aarch64-linux-android</code>のビルド。</li>
+</ul>
+</li>
+<li>つまり、<strong>Macでの動作(Python経由の実呼び出し)とiPhone向けのビルドが、CIで確認できました</strong>。Androidはスマホの実機試験も成功済みです。iPhoneの実機・Macの実機での目視確認は、実機が無いのでできていません。</li>
+<li>CIがつまずいた理由と直し方: RPoReaは兄弟のリポジトリを相対パスで使うので、CIでも<code>Reaxt</code>・<code>RPoem</code>・<code>RJSON</code>・<code>open-web-server</code>・<code>RS-SmartTCP</code>・<code>open-raid-z</code>・<code>open-cpu</code>・<code>open-cuda</code>・<code>open-directx</code>を同じ親フォルダーへ取得します(<code>working-directory: RPoRea</code>)。新しい兄弟リポジトリを使うようになったら、<code>ci.yml</code>に足してください。</li>
+<li><strong>まだ</strong>: クラウドの定期実行(先にGitHubをClaudeにつなぐ)。iPhone・Macの実機での確認。</li>
+</ul>
+<h3>English (natural, plain wording)</h3>
+<ul>
+<li><strong>We added CI (GitHub Actions) to RPoRea</strong> (<code>RPoRea/.github/workflows/ci.yml</code>), and <strong>all five jobs pass</strong>.
+<ul>
+<li>Linux, macOS and Windows: build, tests, and a <strong>Python test that really calls the C ABI</strong> (the <code>.dylib</code> on macOS).</li>
+<li>iPhone (iOS): builds for devices (<code>aarch64-apple-ios</code>) and the simulator (<code>aarch64-apple-ios-sim</code>).</li>
+<li>Android (NDK): a build for <code>aarch64-linux-android</code>.</li>
+</ul>
+</li>
+<li>So <strong>running on a Mac (a real call through Python) and building for iPhone are now confirmed in CI</strong>. Android also passed the real-phone test. We have not checked by eye on a real iPhone or a real Mac, because we have no such devices.</li>
+<li>Why CI tripped, and the fix: RPoRea uses sibling repositories through relative paths, so CI also checks out <code>Reaxt</code>, <code>RPoem</code>, <code>RJSON</code>, <code>open-web-server</code>, <code>RS-SmartTCP</code>, <code>open-raid-z</code>, <code>open-cpu</code>, <code>open-cuda</code> and <code>open-directx</code> into the same parent folder (<code>working-directory: RPoRea</code>). If RPoRea starts using another sibling repository, add it to <code>ci.yml</code>.</li>
+<li><strong>Still open</strong>: scheduled cloud runs (first connect GitHub to Claude), and real-device checks on iPhone and Mac.</li>
+</ul>
+<h2>2026-11-20 現状と完成予定 / Status and planned work (日本語・English)</h2>
+<h3>日本語(やさしい説明)</h3>
+<p><strong>現状(実機で確認済み)</strong></p>
+<ul>
+<li>4姉妹(open-cosmo・RPoem・Reaxt・RPoRea)は、いつも一緒に作っています。</li>
+<li>ゲートウェイ(open-cosmo)は、複数のサーバーに質問を分けて、答えを1つにまとめます。<code>@key</code>・<code>@requires</code>・<code>@provides</code>・<code>@skip</code>・<code>@include</code>・名前付きフラグメント・書き込みのあとの取り直しに対応しています。試験はゲートウェイ59件、Reaxt 22件、本物のサーバーを並べた通し試験21項目が成功しています。</li>
+<li><strong>Reaxt 以外の実装とも結合できます</strong>: Apollo(Node.js)と Rust の async-graphql のサブグラフを、Reaxt と並べて、分割と <code>@key</code> 結合が動くことを確かめました。</li>
+<li>Reaxt のアクションは、<code>Option</code>・<code>Vec</code>・<code>HashMap</code>・<code>f32</code>・<code>f64</code>・各種整数・<code>Box&lt;T&gt;</code>・2〜3個のタプルを使えます(v0.1.2 まで公開済み、それ以降は <code>main</code>)。</li>
+<li>RPoRea は、Python・Mojo・Android(実機)から呼べます。Mac と iPhone は CI での確認までです。</li>
+<li>全公開リポジトリと非公開9件に、最新の <code>.md</code> とインストーラー一覧を出す仕組み(<code>docs-latest</code>)が入っています(日本時間 10時・12時・22時ごろ)。</li>
+</ul>
+<p><strong>完成予定(未了)</strong></p>
+<ol>
+<li>Mac・iPhone の実機確認(実機がありません)。</li>
+<li>4つ以上のタプルへの対応(必要になってから)。</li>
+<li>クラウドでの定期実行(GitHub を Claude につなぐと作れます)。</li>
+<li><code>docs-latest</code> の定期実行(cron)が実際に動いたかの確認(日本時間 22:07 以降)。</li>
+<li>次の <code>Reaxt</code> リリース(<code>f32</code>・<code>Box&lt;T&gt;</code>・タプルを入れる)。</li>
+</ol>
+<ul>
+<li>対象外にしたもの: <code>Option</code> の入れ子(<code>null</code> で段が区別できません)。</li>
+</ul>
+<p><strong>決まり</strong>: 終わっていない仕事は確認せず自動で進めます。試験して本物で確かめてから「できた」と書きます。秘密は書きません。新しい REST は作りません。Node.js は、ユーザーが許可した試験(Apollo の相互運用)だけで使います。</p>
+<h3>English (plain words)</h3>
+<p><strong>Where we are (checked on real systems)</strong></p>
+<ul>
+<li>We always build the four sisters (open-cosmo, RPoem, Reaxt, RPoRea) together.</li>
+<li>The gateway (open-cosmo) splits a question across several servers and merges the answers. It supports <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, named fragments and re-reading after a write. 59 gateway tests, 22 Reaxt tests and a 21-check end-to-end run with real servers all pass.</li>
+<li><strong>It also joins with non-Reaxt implementations</strong>: we ran an Apollo (Node.js) subgraph and a Rust async-graphql subgraph next to Reaxt, and both splitting and <code>@key</code> joins worked.</li>
+<li>Reaxt actions can use <code>Option</code>, <code>Vec</code>, <code>HashMap</code>, <code>f32</code>, <code>f64</code>, the integer types, <code>Box&lt;T&gt;</code> and 2- to 3-element tuples (released up to v0.1.2; later work is on <code>main</code>).</li>
+<li>RPoRea can be called from Python, Mojo and Android (real phone). Mac and iPhone are checked in CI only.</li>
+<li>Every public repository and 9 private ones have the <code>docs-latest</code> workflow, which shows the latest <code>.md</code> files and an installer list (about 10:00, 12:00 and 22:00 Japan time).</li>
+</ul>
+<p><strong>Planned (still open)</strong></p>
+<ol>
+<li>Real-device checks on Mac and iPhone (we have no devices).</li>
+<li>Tuples of four or more (when needed).</li>
+<li>Scheduled cloud runs (possible once GitHub is connected to Claude).</li>
+<li>Confirming that the <code>docs-latest</code> schedule (cron) really fires (after 22:07 Japan time).</li>
+<li>The next <code>Reaxt</code> release (to ship <code>f32</code>, <code>Box&lt;T&gt;</code> and tuples).</li>
+</ol>
+<ul>
+<li>Left out on purpose: nested <code>Option</code> (<code>null</code> cannot tell the levels apart).</li>
+</ul>
+<p><strong>Rules</strong>: we go on with unfinished work without asking; we test and verify on real systems before saying &quot;done&quot;; we never write secrets; we add no new REST APIs; Node.js is used only for tests the owner allowed (the Apollo interop).</p>
+<h2>2026-11-20 現状と完成予定(8言語) / Status and planned work in 8 more languages (AI翻訳・ネイティブ確認前 / AI-translated, not yet native-checked)</h2>
+<p>日本語・English は直前の節「現状と完成予定 / Status and planned work」にあります。Japanese and English are in the section just above.</p>
+<h3>简体中文</h3>
+<p><strong>现状(已在真实环境确认)</strong>:四个姐妹项目(open-cosmo、RPoem、Reaxt、RPoRea)始终一起开发。网关把一个问题分给多个服务器并合并答案,支持 <code>@key</code>、<code>@requires</code>、<code>@provides</code>、<code>@skip</code>、<code>@include</code>、具名片段和写入后重新读取。网关测试59项、Reaxt 测试22项、用真实服务器的端到端21项全部通过。已确认可与非 Reaxt 的实现(Apollo、Rust 的 async-graphql)联合。Reaxt v0.1.3 已发布(<code>f32</code>、<code>Box&lt;T&gt;</code>、最多6个元素的元组)。
+<strong>计划完成(未完成)</strong>:① Mac 与 iPhone 真机确认(没有设备);② 云端定时执行(GitHub 已连接,但需在新会话或网页中注册,推送还需安装 Claude GitHub App);③ 确认 <code>docs-latest</code> 的定时(cron)确实触发。有意不支持:嵌套 <code>Option</code>。
+<strong>规则</strong>:未完成的工作无需确认自动继续;在真实环境验证后才写&quot;完成&quot;;不写入密码等机密;不新增 REST;Node.js 仅用于用户允许的测试。</p>
+<h3>繁體中文</h3>
+<p><strong>現況(已在真實環境確認)</strong>:四個姊妹專案(open-cosmo、RPoem、Reaxt、RPoRea)一律一起開發。閘道把一個問題分給多個伺服器並合併答案,支援 <code>@key</code>、<code>@requires</code>、<code>@provides</code>、<code>@skip</code>、<code>@include</code>、具名片段與寫入後重新讀取。閘道測試59項、Reaxt 測試22項、以真實伺服器進行的端到端21項皆通過。已確認可與非 Reaxt 的實作(Apollo、Rust 的 async-graphql)聯合。Reaxt v0.1.3 已發布(<code>f32</code>、<code>Box&lt;T&gt;</code>、最多6個元素的元組)。
+<strong>預計完成(未完成)</strong>:① Mac 與 iPhone 實機確認(沒有裝置);② 雲端定時執行(GitHub 已連接,但需在新工作階段或網頁中登錄,推送還需安裝 Claude GitHub App);③ 確認 <code>docs-latest</code> 的排程(cron)確實觸發。刻意不支援:巢狀 <code>Option</code>。
+<strong>規則</strong>:未完成的工作不需確認自動繼續;在真實環境驗證後才寫「完成」;不寫入密碼等機密;不新增 REST;Node.js 僅用於使用者允許的測試。</p>
+<h3>한국어</h3>
+<p><strong>현황(실제 환경에서 확인)</strong>: 네 자매 프로젝트(open-cosmo, RPoem, Reaxt, RPoRea)는 항상 함께 개발합니다. 게이트웨이는 질문 하나를 여러 서버에 나눠 묻고 답을 합치며, <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, 이름 있는 프래그먼트, 쓰기 뒤 다시 읽기를 지원합니다. 게이트웨이 시험 59건, Reaxt 시험 22건, 실제 서버로 한 종단 간 시험 21항목이 모두 통과했습니다. Reaxt 외의 구현(Apollo, Rust의 async-graphql)과도 결합됨을 확인했습니다. Reaxt v0.1.3을 공개했습니다(<code>f32</code>, <code>Box&lt;T&gt;</code>, 최대 6개 요소의 튜플).
+<strong>완성 예정(미완료)</strong>: ① Mac·iPhone 실기기 확인(기기가 없음), ② 클라우드 정기 실행(GitHub는 연결했으나 새 세션이나 웹에서 등록해야 하고, push에는 Claude GitHub App 설치가 필요), ③ <code>docs-latest</code>의 정기 실행(cron)이 실제로 동작하는지 확인. 의도적으로 제외: 중첩 <code>Option</code>.
+<strong>규칙</strong>: 끝나지 않은 일은 확인 없이 자동으로 계속합니다. 실제 환경에서 확인한 뒤에만 &quot;완료&quot;라고 씁니다. 비밀번호 같은 비밀은 쓰지 않고, 새 REST는 만들지 않으며, Node.js는 사용자가 허가한 시험에만 씁니다.</p>
+<h3>Deutsch</h3>
+<p><strong>Stand (auf echten Systemen geprüft)</strong>: Die vier Schwesterprojekte (open-cosmo, RPoem, Reaxt, RPoRea) entwickeln wir immer gemeinsam. Das Gateway verteilt eine Frage auf mehrere Server und fügt die Antworten zusammen; es unterstützt <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, benannte Fragmente und das erneute Lesen nach einem Schreibvorgang. 59 Gateway-Tests, 22 Reaxt-Tests und ein End-to-End-Lauf mit 21 Prüfungen auf echten Servern bestehen. Die Zusammenarbeit mit Implementierungen außerhalb von Reaxt (Apollo, Rusts async-graphql) ist bestätigt. Reaxt v0.1.3 ist veröffentlicht (<code>f32</code>, <code>Box&lt;T&gt;</code>, Tupel mit bis zu 6 Elementen).
+<strong>Geplant (offen)</strong>: ① Prüfung auf echten Mac- und iPhone-Geräten (keine Geräte vorhanden); ② zeitgesteuerte Cloud-Läufe (GitHub ist verbunden, muss aber in einer neuen Sitzung oder im Web angelegt werden; zum Pushen braucht es zudem die Claude GitHub App); ③ Bestätigung, dass der Zeitplan (cron) von <code>docs-latest</code> wirklich auslöst. Bewusst ausgelassen: verschachteltes <code>Option</code>.
+<strong>Regeln</strong>: Unfertiges machen wir ohne Rückfrage weiter; „fertig“ schreiben wir erst nach der Prüfung auf echten Systemen; keine Geheimnisse (z. B. Passwörter); keine neuen REST-APIs; Node.js nur für vom Eigentümer erlaubte Tests.</p>
+<h3>Français</h3>
+<p><strong>État (vérifié sur de vrais systèmes)</strong> : nous développons toujours ensemble les quatre projets sœurs (open-cosmo, RPoem, Reaxt, RPoRea). La passerelle répartit une question sur plusieurs serveurs et assemble les réponses ; elle gère <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, les fragments nommés et la relecture après écriture. 59 tests de la passerelle, 22 tests de Reaxt et un essai de bout en bout de 21 contrôles sur de vrais serveurs réussissent. La jonction avec des implémentations autres que Reaxt (Apollo, async-graphql en Rust) est confirmée. Reaxt v0.1.3 est publié (<code>f32</code>, <code>Box&lt;T&gt;</code>, tuples jusqu'à 6 éléments).
+<strong>Prévu (à faire)</strong> : ① vérifier sur de vrais Mac et iPhone (nous n'avons pas d'appareils) ; ② exécutions planifiées dans le cloud (GitHub est connecté, mais il faut les créer dans une nouvelle session ou sur le web ; pour pousser, il faut aussi installer la Claude GitHub App) ; ③ confirmer que la planification (cron) de <code>docs-latest</code> se déclenche vraiment. Exclu volontairement : <code>Option</code> imbriqué.
+<strong>Règles</strong> : ce qui n'est pas fini continue sans demander ; nous n'écrivons « terminé » qu'après vérification sur de vrais systèmes ; pas de secrets (mots de passe…) ; pas de nouvelle API REST ; Node.js seulement pour les essais autorisés par le propriétaire.</p>
+<h3>Español</h3>
+<p><strong>Estado (comprobado en sistemas reales)</strong>: los cuatro proyectos hermanos (open-cosmo, RPoem, Reaxt, RPoRea) se desarrollan siempre juntos. La pasarela reparte una pregunta entre varios servidores y junta las respuestas; admite <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, fragmentos con nombre y volver a leer tras escribir. Pasan 59 pruebas de la pasarela, 22 de Reaxt y una prueba de extremo a extremo de 21 comprobaciones con servidores reales. Se confirmó la unión con implementaciones distintas de Reaxt (Apollo y async-graphql de Rust). Reaxt v0.1.3 está publicado (<code>f32</code>, <code>Box&lt;T&gt;</code>, tuplas de hasta 6 elementos).
+<strong>Previsto (pendiente)</strong>: ① comprobar en Mac y iPhone reales (no tenemos dispositivos); ② ejecuciones programadas en la nube (GitHub está conectado, pero hay que crearlas en una sesión nueva o en la web; para hacer push también hace falta instalar la Claude GitHub App); ③ confirmar que la programación (cron) de <code>docs-latest</code> realmente se dispara. Excluido a propósito: <code>Option</code> anidado.
+<strong>Reglas</strong>: lo que falta continúa sin pedir confirmación; solo escribimos «terminado» tras verificar en sistemas reales; sin secretos (contraseñas); sin nuevas APIs REST; Node.js solo para pruebas que el propietario permita.</p>
+<h3>Português</h3>
+<p><strong>Situação (verificada em sistemas reais)</strong>: os quatro projetos irmãos (open-cosmo, RPoem, Reaxt, RPoRea) são sempre desenvolvidos juntos. O gateway divide uma pergunta entre vários servidores e junta as respostas; aceita <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, fragmentos nomeados e reler após uma escrita. Passam 59 testes do gateway, 22 do Reaxt e uma execução de ponta a ponta com 21 verificações em servidores reais. A junção com implementações que não são Reaxt (Apollo e o async-graphql do Rust) foi confirmada. O Reaxt v0.1.3 foi publicado (<code>f32</code>, <code>Box&lt;T&gt;</code>, tuplas de até 6 elementos).
+<strong>Planejado (pendente)</strong>: ① verificar em Mac e iPhone reais (não temos dispositivos); ② execuções agendadas na nuvem (o GitHub está conectado, mas é preciso criá-las numa nova sessão ou na web; para fazer push também é preciso instalar o Claude GitHub App); ③ confirmar que o agendamento (cron) do <code>docs-latest</code> realmente dispara. Excluído de propósito: <code>Option</code> aninhado.
+<strong>Regras</strong>: o que falta continua sem pedir confirmação; só escrevemos «concluído» após verificar em sistemas reais; sem segredos (senhas); sem novas APIs REST; Node.js apenas em testes permitidos pelo proprietário.</p>
+<h3>Русский</h3>
+<p><strong>Состояние (проверено на реальных системах)</strong>: четыре родственных проекта (open-cosmo, RPoem, Reaxt, RPoRea) мы всегда развиваем вместе. Шлюз делит один вопрос между несколькими серверами и собирает ответы; поддерживаются <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, именованные фрагменты и повторное чтение после записи. Проходят 59 тестов шлюза, 22 теста Reaxt и сквозной прогон из 21 проверки на настоящих серверах. Подтверждено объединение с реализациями, не являющимися Reaxt (Apollo и async-graphql на Rust). Выпущен Reaxt v0.1.3 (<code>f32</code>, <code>Box&lt;T&gt;</code>, кортежи до 6 элементов).
+<strong>Планируется (не завершено)</strong>: ① проверка на настоящих Mac и iPhone (устройств нет); ② запуск по расписанию в облаке (GitHub подключён, но задачу нужно создать в новой сессии или в вебе; для push также нужно установить Claude GitHub App); ③ подтверждение того, что расписание (cron) <code>docs-latest</code> действительно срабатывает. Намеренно исключено: вложенный <code>Option</code>.
+<strong>Правила</strong>: незавершённое продолжаем без вопросов; «готово» пишем только после проверки на реальных системах; секреты (пароли) не пишем; новых REST-API не создаём; Node.js — только для тестов, разрешённых владельцем.</p>
+<h2>2026-11-20 الوضع الحالي والخطة (العربية) / Status in Arabic (ترجمة بالذكاء الاصطناعي، لم يراجعها ناطق أصلي بعد)</h2>
+<p><strong>الوضع الحالي (تم التحقق منه على أنظمة حقيقية):</strong> نطوّر المشاريع الأربعة الشقيقة (open-cosmo وRPoem وReaxt وRPoRea) دائماً معاً. تقسّم البوابة سؤالاً واحداً على عدة خوادم ثم تدمج الإجابات، وتدعم <code>@key</code> و<code>@requires</code> و<code>@provides</code> و<code>@skip</code> و<code>@include</code> والأجزاء المسمّاة (fragments) وإعادة القراءة بعد الكتابة. نجح 59 اختباراً للبوابة و22 اختباراً لـ Reaxt، وكذلك اختبار شامل من 21 فحصاً على خوادم حقيقية. وتأكد الدمج مع تطبيقات غير Reaxt (Apollo وasync-graphql في Rust). صدر Reaxt v0.1.3 (يدعم <code>f32</code> و<code>Box&lt;T&gt;</code> والصفوف المرتبة (tuples) حتى 6 عناصر).</p>
+<p><strong>المخطط له (لم يكتمل بعد):</strong> (1) التحقق على أجهزة Mac وiPhone الحقيقية (لا نملك الأجهزة)؛ (2) التشغيل الدوري في السحابة: أُنشئ الروتين <code>4sisters-light-work-every-2h</code> (كل ساعتين)، ويبقى تثبيت Claude GitHub App للسماح بالدفع (push)؛ (3) التأكد من أن الجدولة (cron) الخاصة بـ <code>docs-latest</code> تعمل فعلاً (لم تظهر بعد عملية بحدث <code>schedule</code>). مستبعد عمداً: <code>Option</code> المتداخل.</p>
+<p><strong>القواعد:</strong> نواصل العمل غير المنجز دون طلب تأكيد؛ لا نكتب «تم» إلا بعد التحقق على أنظمة حقيقية؛ لا نكتب معلومات سرّية (مثل كلمات المرور)؛ لا نضيف واجهات REST جديدة؛ ولا نستخدم Node.js إلا في الاختبارات التي سمح بها المالك.</p>
+<h2>۲۰۲۶-۱۱-۲۰ وضعیت و برنامه (فارسی) / Status in Persian (ترجمهٔ هوش مصنوعی؛ هنوز توسط فارسی‌زبان بومی بررسی نشده است)</h2>
+<p><strong>وضعیت کنونی (روی سامانه‌های واقعی بررسی شده):</strong> چهار پروژهٔ خواهر (open-cosmo، RPoem، Reaxt و RPoRea) را همیشه با هم توسعه می‌دهیم. دروازه یک پرسش را میان چند سرور پخش می‌کند و پاسخ‌ها را در یک پاسخ واحد ترکیب می‌کند؛ از <code>@key</code>، <code>@requires</code>، <code>@provides</code>، <code>@skip</code>، <code>@include</code>، فرگمنت‌های نام‌دار و خواندن دوبارهٔ مقدارها پس از نوشتن پشتیبانی می‌کند. ۵۹ آزمون دروازه، ۲۲ آزمون Reaxt و یک آزمون سرتاسری با ۲۱ بررسی روی سرورهای واقعی موفق بود. ترکیب با پیاده‌سازی‌هایی غیر از Reaxt (Apollo و async-graphql در Rust) نیز تأیید شد. Reaxt نسخهٔ v0.1.3 منتشر شد (با پشتیبانی از <code>f32</code>، <code>Box&lt;T&gt;</code> و چندتایی‌ها تا ۶ عنصر).</p>
+<p><strong>برنامه (هنوز انجام نشده):</strong> (۱) بررسی روی دستگاه‌های واقعی Mac و iPhone (دستگاه نداریم)؛ (۲) اجرای زمان‌بندی‌شده در ابر: روتین <code>4sisters-light-work-every-2h</code> (هر دو ساعت) ساخته شد و برای push باید Claude GitHub App نصب شود؛ (۳) اطمینان از اینکه زمان‌بندی (cron) برای <code>docs-latest</code> واقعاً اجرا می‌شود (هنوز اجرایی با رویداد <code>schedule</code> دیده نشده است). عمداً کنار گذاشته شد: <code>Option</code> تودرتو.</p>
+<p><strong>قواعد:</strong> کارهای نیمه‌تمام را بدون پرسیدن ادامه می‌دهیم؛ فقط پس از بررسی روی سامانهٔ واقعی می‌نویسیم «انجام شد»؛ اطلاعات محرمانه (مثل گذرواژه‌ها) را نمی‌نویسیم؛ REST تازه اضافه نمی‌کنیم؛ و Node.js فقط برای آزمون‌هایی که مالک اجازه داده به کار می‌رود.</p>
+<h2>2026-11-21 定期実行の確認結果 / Scheduled-run verification (12 languages; AI翻訳・ネイティブ確認前 / AI-translated, not native-checked)</h2>
+<h3>日本語</h3>
+<p><code>docs-latest</code> の定期実行(<code>schedule</code>)が UTC 21:00(日本時間 06:00)に成功しました。クラウドのルーチン(2時間ごと)も5回動き、push も通りました(Claude GitHub App が必要という見立ては外れ)。ただし、設定の時刻(日本時間 10:07・12:07・22:07)とは違う時刻に動いたので、次の実行(UTC 01:07)で再確認します。未了は Mac・iPhone の実機確認(実機なし)だけです。</p>
+<h3>English</h3>
+<p>The scheduled run of <code>docs-latest</code> (<code>schedule</code> event) succeeded at 21:00 UTC (06:00 Japan time). The cloud routine (every two hours) also ran five times and its pushes went through, so the assumption that the Claude GitHub App was required was wrong. However, it fired at a different time from the configured slots (10:07, 12:07 and 22:07 Japan time), so we will check again at the next run (01:07 UTC). The only open item is the real-device check on Mac and iPhone (no devices).</p>
+<h3>简体中文</h3>
+<p><code>docs-latest</code> 的定时运行(<code>schedule</code> 事件)在 UTC 21:00(日本时间 06:00)成功。云端例程(每两小时)也运行了五次,推送均已成功,因此&quot;需要 Claude GitHub App&quot;的判断是错误的。不过它触发的时间与设定的时间(日本时间 10:07、12:07、22:07)不同,所以将在下一次运行(UTC 01:07)再次确认。唯一未完成的是 Mac 与 iPhone 的真机确认(没有设备)。</p>
+<h3>繁體中文</h3>
+<p><code>docs-latest</code> 的排程執行(<code>schedule</code> 事件)在 UTC 21:00(日本時間 06:00)成功。雲端例行程序(每兩小時)也執行了五次,推送皆已成功,因此「需要 Claude GitHub App」的判斷是錯的。不過它觸發的時間與設定的時間(日本時間 10:07、12:07、22:07)不同,所以會在下一次執行(UTC 01:07)再次確認。唯一未完成的是 Mac 與 iPhone 的實機確認(沒有裝置)。</p>
+<h3>한국어</h3>
+<p><code>docs-latest</code>의 정기 실행(<code>schedule</code> 이벤트)이 UTC 21:00(일본 시간 06:00)에 성공했습니다. 클라우드 루틴(2시간마다)도 다섯 번 실행되었고 push도 통과해서, &quot;Claude GitHub App이 필요하다&quot;는 판단은 틀렸습니다. 다만 설정한 시각(일본 시간 10:07, 12:07, 22:07)과 다른 시각에 동작했으므로, 다음 실행(UTC 01:07)에서 다시 확인합니다. 남은 일은 Mac과 iPhone 실기기 확인(기기 없음)뿐입니다.</p>
+<h3>Deutsch</h3>
+<p>Der geplante Lauf von <code>docs-latest</code> (Ereignis <code>schedule</code>) war um 21:00 UTC (06:00 japanischer Zeit) erfolgreich. Auch die Cloud-Routine (alle zwei Stunden) lief fünfmal, und ihre Pushes gingen durch; die Annahme, die Claude GitHub App sei nötig, war also falsch. Allerdings lief sie zu einer anderen Zeit als konfiguriert (10:07, 12:07 und 22:07 japanischer Zeit), deshalb prüfen wir beim nächsten Lauf (01:07 UTC) erneut. Offen bleibt nur die Prüfung auf echten Mac- und iPhone-Geräten (keine Geräte vorhanden).</p>
+<h3>Français</h3>
+<p>L'exécution planifiée de <code>docs-latest</code> (événement <code>schedule</code>) a réussi à 21:00 UTC (06:00 heure du Japon). La routine cloud (toutes les deux heures) s'est aussi exécutée cinq fois et ses push sont passés ; l'hypothèse selon laquelle la Claude GitHub App était nécessaire était donc fausse. Toutefois, elle s'est déclenchée à une heure différente de celles configurées (10:07, 12:07 et 22:07 heure du Japon) ; nous vérifierons donc à la prochaine exécution (01:07 UTC). Il ne reste que la vérification sur de vrais Mac et iPhone (nous n'avons pas d'appareils).</p>
+<h3>Español</h3>
+<p>La ejecución programada de <code>docs-latest</code> (evento <code>schedule</code>) tuvo éxito a las 21:00 UTC (06:00 hora de Japón). La rutina en la nube (cada dos horas) también se ejecutó cinco veces y sus push funcionaron, así que la suposición de que hacía falta la Claude GitHub App era errónea. Sin embargo, se disparó a una hora distinta de las configuradas (10:07, 12:07 y 22:07 hora de Japón), por lo que volveremos a comprobarlo en la próxima ejecución (01:07 UTC). Lo único pendiente es la comprobación en Mac y iPhone reales (no tenemos dispositivos).</p>
+<h3>Português</h3>
+<p>A execução agendada do <code>docs-latest</code> (evento <code>schedule</code>) teve sucesso às 21:00 UTC (06:00 no horário do Japão). A rotina na nuvem (a cada duas horas) também rodou cinco vezes e seus push funcionaram, então a suposição de que o Claude GitHub App era necessário estava errada. Porém, ela disparou num horário diferente dos configurados (10:07, 12:07 e 22:07 no horário do Japão), por isso voltaremos a verificar na próxima execução (01:07 UTC). O único item pendente é a verificação em Mac e iPhone reais (não temos dispositivos).</p>
+<h3>Русский</h3>
+<p>Запуск <code>docs-latest</code> по расписанию (событие <code>schedule</code>) успешно прошёл в 21:00 UTC (06:00 по японскому времени). Облачная рутина (каждые два часа) тоже выполнилась пять раз, и её push прошли, так что предположение о необходимости Claude GitHub App оказалось неверным. Однако она сработала не в настроенное время (10:07, 12:07 и 22:07 по японскому времени), поэтому мы проверим снова при следующем запуске (01:07 UTC). Не завершена только проверка на настоящих Mac и iPhone (устройств нет).</p>
+<h3>العربية</h3>
+<p>نجح التشغيل المجدول لـ <code>docs-latest</code> (حدث <code>schedule</code>) في الساعة 21:00 بالتوقيت العالمي (06:00 بتوقيت اليابان). كما عمل الروتين السحابي (كل ساعتين) خمس مرات ونجحت عمليات الدفع (push)، فكان افتراض الحاجة إلى Claude GitHub App خاطئاً. غير أنه عمل في وقت مختلف عن الأوقات المضبوطة (10:07 و12:07 و22:07 بتوقيت اليابان)، لذا سنعيد التحقق في التشغيل التالي (01:07 بالتوقيت العالمي). والبند الوحيد المتبقي هو التحقق على أجهزة Mac وiPhone الحقيقية (لا نملك الأجهزة).</p>
+<h3>فارسی</h3>
+<p>اجرای زمان‌بندی‌شدهٔ <code>docs-latest</code> (رویداد <code>schedule</code>) ساعت ۲۱:۰۰ به وقت UTC (۰۶:۰۰ به وقت ژاپن) موفق بود. روتین ابری (هر دو ساعت) هم پنج بار اجرا شد و push‌ها انجام شد؛ پس فرض لازم‌بودن Claude GitHub App نادرست بود. با این حال در زمانی متفاوت از زمان‌های تنظیم‌شده (۱۰:۰۷، ۱۲:۰۷ و ۲۲:۰۷ به وقت ژاپن) اجرا شد، بنابراین در اجرای بعدی (۰۱:۰۷ UTC) دوباره بررسی می‌کنیم. تنها کار باقی‌مانده بررسی روی دستگاه‌های واقعی Mac و iPhone است (دستگاه نداریم).</p>
+<h2>2026-11-21 現状と完成予定(12言語) / Status and what is left (12 languages)</h2>
+<h3>日本語(原文)</h3>
+<p><strong>現状</strong>: open-cosmo・RPoem・Reaxt・RPoRea の4つは、いつも一緒に作っています。ゲートウェイ(open-cosmo)は、1つの質問を複数のサーバーに分けて聞き、答えを1つにまとめます。<code>@key</code>・<code>@requires</code>・<code>@provides</code>・<code>@skip</code>・<code>@include</code>・名前付きフラグメント・書き込みのあとの取り直しに対応し、Apollo と async-graphql のサブグラフとも一緒に動くことを確かめました。Reaxt のアクションでは、<code>Option</code>・<code>Vec</code>・<code>HashMap</code>・小数・整数・<code>Box&lt;T&gt;</code>、そして <strong>2〜12個組のタプル</strong> が使えます(今回6個から12個へ広げ、試験26件がすべて成功)。RPoRea は Python と Mojo から、また Android の実機で呼べます。Mac は CI で Python からの呼び出しまで、iPhone は CI でビルドまで確かめています。クラウドの定期実行が、2時間ごとに小さな仕事を1つずつ進めています。
+<strong>残り</strong>: Mac と iPhone の実機での確認だけです(ここには実機がありません)。入れ子の <code>Option</code> は、<code>null</code> では段の区別がつかないため、あえて対象外にしています。
+<strong>決まり</strong>: 確認を取らずに進める/本物で確かめてから「完了」と書く/秘密は書かない/新しい REST は作らない。
+<em>翻訳について: 日本語が原文です。ほかの言語は AI が翻訳し、ネイティブに近い自然さかを AI が確認しました。人間のネイティブによる確認はまだです。</em></p>
+<h3>English</h3>
+<p><strong>Where things stand</strong>: We always build the four projects (open-cosmo, RPoem, Reaxt and RPoRea) together. The gateway (open-cosmo) splits one query across several servers and merges the answers into one. It supports <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, named fragments and re-reading after a write, and we have confirmed that it works alongside Apollo and async-graphql subgraphs. Reaxt actions can use <code>Option</code>, <code>Vec</code>, <code>HashMap</code>, decimals, integers, <code>Box&lt;T&gt;</code> and <strong>tuples of 2 to 12 elements</strong> (raised from 6 to 12 this time; all 26 tests pass). RPoRea can be called from Python and Mojo, and on a real Android phone. For Mac, CI checks calls from Python; for iPhone, CI checks the build. A scheduled cloud run moves one small task forward every two hours.
+<strong>What is left</strong>: only checks on a real Mac and a real iPhone (we have no such devices here). Nested <code>Option</code> is left out on purpose, because <code>null</code> cannot tell the levels apart.
+<strong>Rules</strong>: keep going without asking; write &quot;done&quot; only after checking on real systems; never write secrets; add no new REST APIs.
+<em>About the translations: Japanese is the original. The other languages were translated by AI, and AI checked that they read naturally, close to a native speaker's writing. No human native speaker has checked them yet.</em></p>
+<h3>简体中文</h3>
+<p><strong>现状</strong>：open-cosmo、RPoem、Reaxt、RPoRea 这四个项目始终一起开发。网关（open-cosmo）会把一个查询拆分给多台服务器，再把结果合并成一个。它支持 <code>@key</code>、<code>@requires</code>、<code>@provides</code>、<code>@skip</code>、<code>@include</code>、具名片段以及写入后重新读取，并已确认能与 Apollo 和 async-graphql 的子图协同工作。Reaxt 的动作可以使用 <code>Option</code>、<code>Vec</code>、<code>HashMap</code>、小数、整数、<code>Box&lt;T&gt;</code>，以及 <strong>2 到 12 个元素的元组</strong>（这次从 6 个扩展到 12 个，26 项测试全部通过）。RPoRea 可以从 Python 和 Mojo 调用，也能在真实的 Android 手机上调用。Mac 由 CI 验证了从 Python 的调用，iPhone 由 CI 验证了构建。云端定时任务每两小时推进一项小工作。
+<strong>剩余工作</strong>：只剩在真实的 Mac 和 iPhone 上验证（这里没有这些设备）。嵌套的 <code>Option</code> 被有意排除在外，因为 <code>null</code> 无法区分层级。
+<strong>规则</strong>：无需确认，自动继续；只有在真实系统上验证后才写“完成”；绝不写入机密；不新增 REST API。
+<em>关于翻译：日文为原文。其他语言由 AI 翻译，并由 AI 检查读起来是否接近母语者的自然程度；尚未经过人工母语者审校。</em></p>
+<h3>繁體中文</h3>
+<p><strong>現況</strong>：open-cosmo、RPoem、Reaxt、RPoRea 這四個專案一律一起開發。閘道（open-cosmo）會把一個查詢拆給多台伺服器，再把結果合併成一個。它支援 <code>@key</code>、<code>@requires</code>、<code>@provides</code>、<code>@skip</code>、<code>@include</code>、具名片段以及寫入後重新讀取，也已確認能與 Apollo 和 async-graphql 的子圖搭配運作。Reaxt 的動作可以使用 <code>Option</code>、<code>Vec</code>、<code>HashMap</code>、小數、整數、<code>Box&lt;T&gt;</code>，以及 <strong>2 到 12 個元素的元組</strong>（這次從 6 個擴充到 12 個，26 項測試全部通過）。RPoRea 可以從 Python 和 Mojo 呼叫，也能在實體 Android 手機上呼叫。Mac 由 CI 驗證了從 Python 的呼叫，iPhone 由 CI 驗證了建置。雲端排程每兩小時推進一項小工作。
+<strong>尚待完成</strong>：只剩在實體 Mac 和 iPhone 上確認（這裡沒有這些裝置）。巢狀 <code>Option</code> 刻意不支援，因為 <code>null</code> 無法區分層級。
+<strong>規則</strong>：不需確認，自動繼續；只有在真實系統上確認後才寫「完成」；絕不寫入機密；不新增 REST API。
+<em>關於翻譯：日文為原文。其他語言由 AI 翻譯，並由 AI 檢查讀起來是否接近母語人士的自然程度；尚未經過真人母語人士審閱。</em></p>
+<h3>한국어</h3>
+<p><strong>현재 상황</strong>: open-cosmo, RPoem, Reaxt, RPoRea 네 프로젝트는 항상 함께 개발합니다. 게이트웨이(open-cosmo)는 하나의 쿼리를 여러 서버로 나누어 보내고, 받은 답을 하나로 합칩니다. <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, 이름 있는 프래그먼트, 쓰기 후 다시 읽기를 지원하며, Apollo와 async-graphql 서브그래프와도 함께 동작하는 것을 확인했습니다. Reaxt 액션에서는 <code>Option</code>, <code>Vec</code>, <code>HashMap</code>, 소수, 정수, <code>Box&lt;T&gt;</code>, 그리고 <strong>2~12개 요소의 튜플</strong>을 쓸 수 있습니다(이번에 6개에서 12개로 늘렸고, 테스트 26건이 모두 통과했습니다). RPoRea는 Python과 Mojo에서 호출할 수 있고, 실제 Android 휴대폰에서도 호출할 수 있습니다. Mac은 CI에서 Python 호출까지, iPhone은 CI에서 빌드까지 확인했습니다. 클라우드 정기 실행이 2시간마다 작은 작업을 하나씩 진행합니다.
+<strong>남은 일</strong>: 실제 Mac과 iPhone에서 확인하는 일만 남았습니다(여기에는 해당 기기가 없습니다). 중첩된 <code>Option</code>은 <code>null</code>로는 단계를 구분할 수 없어서 일부러 지원하지 않습니다.
+<strong>규칙</strong>: 확인을 묻지 않고 계속 진행합니다. 실제 환경에서 확인한 뒤에만 &quot;완료&quot;라고 씁니다. 비밀 정보는 절대 쓰지 않습니다. 새 REST API는 만들지 않습니다.
+<em>번역 안내: 일본어가 원문입니다. 다른 언어는 AI가 번역하고, 원어민이 쓴 것처럼 자연스러운지 AI가 확인했습니다. 사람 원어민의 검토는 아직 받지 않았습니다.</em></p>
+<h3>Deutsch</h3>
+<p><strong>Aktueller Stand</strong>: Die vier Projekte open-cosmo, RPoem, Reaxt und RPoRea entwickeln wir immer gemeinsam. Das Gateway (open-cosmo) verteilt eine Abfrage auf mehrere Server und führt die Antworten zu einer einzigen zusammen. Es unterstützt <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, benannte Fragmente und das erneute Lesen nach einem Schreibvorgang; auch das Zusammenspiel mit Subgraphen von Apollo und async-graphql ist bestätigt. Reaxt-Aktionen können <code>Option</code>, <code>Vec</code>, <code>HashMap</code>, Dezimalzahlen, Ganzzahlen, <code>Box&lt;T&gt;</code> und <strong>Tupel mit 2 bis 12 Elementen</strong> verwenden (diesmal von 6 auf 12 erweitert; alle 26 Tests bestehen). RPoRea lässt sich aus Python und Mojo sowie auf einem echten Android-Smartphone aufrufen. Für den Mac prüft die CI Aufrufe aus Python, für das iPhone den Build. Ein geplanter Cloud-Lauf bringt alle zwei Stunden eine kleine Aufgabe voran.
+<strong>Was noch fehlt</strong>: nur die Prüfung auf einem echten Mac und einem echten iPhone (solche Geräte haben wir hier nicht). Verschachteltes <code>Option</code> ist bewusst ausgenommen, weil sich die Ebenen an <code>null</code> nicht unterscheiden lassen.
+<strong>Regeln</strong>: ohne Rückfrage weitermachen; „fertig“ erst nach der Prüfung auf echten Systemen schreiben; niemals Geheimnisse aufschreiben; keine neuen REST-APIs.
+<em>Zur Übersetzung: Das Japanische ist das Original. Die anderen Sprachen hat eine KI übersetzt und anschließend geprüft, ob sie so natürlich klingen, wie ein Muttersprachler schreiben würde. Eine Prüfung durch menschliche Muttersprachler steht noch aus.</em></p>
+<h3>Français</h3>
+<p><strong>Où en est-on</strong> : nous développons toujours ensemble les quatre projets open-cosmo, RPoem, Reaxt et RPoRea. La passerelle (open-cosmo) répartit une requête entre plusieurs serveurs et fusionne les réponses en une seule. Elle prend en charge <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, les fragments nommés et la relecture après une écriture ; nous avons aussi vérifié qu'elle fonctionne avec des sous-graphes Apollo et async-graphql. Les actions Reaxt peuvent utiliser <code>Option</code>, <code>Vec</code>, <code>HashMap</code>, les nombres décimaux, les entiers, <code>Box&lt;T&gt;</code> et <strong>les tuples de 2 à 12 éléments</strong> (étendus cette fois de 6 à 12 ; les 26 tests passent). RPoRea peut être appelé depuis Python et Mojo, ainsi que sur un vrai téléphone Android. Sur Mac, la CI vérifie les appels depuis Python ; pour l'iPhone, elle vérifie la compilation. Une exécution planifiée dans le cloud fait avancer une petite tâche toutes les deux heures.
+<strong>Ce qui reste</strong> : uniquement les vérifications sur un vrai Mac et un vrai iPhone (nous n'avons pas ces appareils ici). Les <code>Option</code> imbriqués sont volontairement exclus, car <code>null</code> ne permet pas de distinguer les niveaux.
+<strong>Règles</strong> : continuer sans demander de confirmation ; n'écrire « terminé » qu'après vérification sur de vrais systèmes ; ne jamais écrire de secrets ; ne pas ajouter de nouvelle API REST.
+<em>À propos de la traduction : le japonais est l'original. Les autres langues ont été traduites par une IA, qui a ensuite vérifié qu'elles se lisent aussi naturellement qu'un texte écrit par un locuteur natif. Aucun locuteur natif humain ne les a encore relues.</em></p>
+<h3>Español</h3>
+<p><strong>Situación actual</strong>: los cuatro proyectos open-cosmo, RPoem, Reaxt y RPoRea se desarrollan siempre juntos. La pasarela (open-cosmo) reparte una consulta entre varios servidores y une las respuestas en una sola. Admite <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, fragmentos con nombre y la relectura tras una escritura, y comprobamos que también funciona junto a subgrafos de Apollo y async-graphql. Las acciones de Reaxt pueden usar <code>Option</code>, <code>Vec</code>, <code>HashMap</code>, números decimales, enteros, <code>Box&lt;T&gt;</code> y <strong>tuplas de 2 a 12 elementos</strong> (esta vez ampliadas de 6 a 12; pasan las 26 pruebas). RPoRea se puede llamar desde Python y Mojo, y también en un teléfono Android real. En Mac, la CI comprueba las llamadas desde Python; en iPhone, comprueba la compilación. Una ejecución programada en la nube hace avanzar una tarea pequeña cada dos horas.
+<strong>Lo que falta</strong>: solo las comprobaciones en un Mac y un iPhone reales (aquí no tenemos esos dispositivos). Los <code>Option</code> anidados quedan fuera a propósito, porque con <code>null</code> no se pueden distinguir los niveles.
+<strong>Reglas</strong>: seguir sin pedir confirmación; escribir «terminado» solo después de comprobarlo en sistemas reales; no escribir nunca secretos; no añadir nuevas API REST.
+<em>Sobre la traducción: el japonés es el original. Los demás idiomas los tradujo una IA, que después comprobó que suenen tan naturales como si los hubiera escrito un hablante nativo. Todavía no los ha revisado ningún hablante nativo humano.</em></p>
+<h3>Português</h3>
+<p><strong>Situação atual</strong>: os quatro projetos open-cosmo, RPoem, Reaxt e RPoRea são sempre desenvolvidos juntos. O gateway (open-cosmo) divide uma consulta entre vários servidores e junta as respostas em uma só. Ele suporta <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, fragmentos nomeados e a releitura após uma escrita, e confirmamos que também funciona junto com subgrafos do Apollo e do async-graphql. As ações do Reaxt podem usar <code>Option</code>, <code>Vec</code>, <code>HashMap</code>, números decimais, inteiros, <code>Box&lt;T&gt;</code> e <strong>tuplas de 2 a 12 elementos</strong> (desta vez ampliadas de 6 para 12; os 26 testes passam). O RPoRea pode ser chamado a partir de Python e Mojo, e também em um celular Android de verdade. No Mac, a CI verifica as chamadas a partir de Python; no iPhone, verifica a compilação. Uma execução agendada na nuvem faz avançar uma pequena tarefa a cada duas horas.
+<strong>O que falta</strong>: apenas as verificações em um Mac e um iPhone de verdade (não temos esses aparelhos aqui). <code>Option</code> aninhado fica de fora de propósito, porque com <code>null</code> não dá para distinguir os níveis.
+<strong>Regras</strong>: seguir sem pedir confirmação; escrever “concluído” só depois de verificar em sistemas reais; nunca escrever segredos; não criar novas APIs REST.
+<em>Sobre a tradução: o japonês é o original. Os outros idiomas foram traduzidos por uma IA, que depois verificou se soam tão naturais quanto um texto escrito por um falante nativo. Nenhum falante nativo humano os revisou ainda.</em></p>
+<h3>Русский</h3>
+<p><strong>Текущее состояние</strong>: четыре проекта — open-cosmo, RPoem, Reaxt и RPoRea — мы всегда развиваем вместе. Шлюз (open-cosmo) распределяет один запрос между несколькими серверами и объединяет ответы в один. Он поддерживает <code>@key</code>, <code>@requires</code>, <code>@provides</code>, <code>@skip</code>, <code>@include</code>, именованные фрагменты и повторное чтение после записи; совместная работа с подграфами Apollo и async-graphql тоже подтверждена. В действиях Reaxt можно использовать <code>Option</code>, <code>Vec</code>, <code>HashMap</code>, дробные и целые числа, <code>Box&lt;T&gt;</code>, а также <strong>кортежи из 2–12 элементов</strong> (на этот раз предел поднят с 6 до 12; все 26 тестов проходят). RPoRea можно вызывать из Python и Mojo, а также на настоящем Android-смартфоне. Для Mac CI проверяет вызовы из Python, для iPhone — сборку. Облачный запуск по расписанию каждые два часа выполняет одну небольшую задачу.
+<strong>Что осталось</strong>: только проверка на настоящих Mac и iPhone (таких устройств у нас здесь нет). Вложенный <code>Option</code> намеренно не поддерживается: по <code>null</code> нельзя различить уровни вложенности.
+<strong>Правила</strong>: продолжаем без вопросов; пишем «готово» только после проверки на реальных системах; никогда не записываем секреты; не добавляем новых REST API.
+<em>О переводе: оригинал написан на японском. Остальные языки перевёл ИИ, а затем проверил, звучат ли они так же естественно, как текст носителя языка. Живые носители языка их пока не проверяли.</em></p>
+<h3>العربية</h3>
+<p><strong>الوضع الحالي:</strong> نطوّر المشاريع الأربعة open-cosmo وRPoem وReaxt وRPoRea معًا دائمًا. تقسّم البوابة (open-cosmo) الاستعلام الواحد على عدة خوادم، ثم تدمج الإجابات في إجابة واحدة. وهي تدعم <code>@key</code> و<code>@requires</code> و<code>@provides</code> و<code>@skip</code> و<code>@include</code> والأجزاء المسمّاة (fragments) وإعادة القراءة بعد الكتابة، وتأكّدنا كذلك من أنها تعمل جنبًا إلى جنب مع الرسوم البيانية الفرعية (subgraphs) المبنية بـ Apollo وasync-graphql. ويمكن لإجراءات Reaxt استخدام <code>Option</code> و<code>Vec</code> و<code>HashMap</code> والأعداد العشرية والصحيحة و<code>Box&lt;T&gt;</code>، إضافةً إلى <strong>الصفوف المرتّبة (tuples) التي تضم من عنصرين إلى 12 عنصرًا</strong> (وسّعنا الحد هذه المرة من 6 إلى 12، ونجحت الاختبارات الـ26 كلها). ويمكن استدعاء RPoRea من Python وMojo، وكذلك على هاتف Android حقيقي. أما على Mac فيتحقق نظام التكامل المستمر (CI) من الاستدعاء من Python، وعلى iPhone يتحقق من البناء. ويُنجز تشغيلٌ سحابي مجدول مهمةً صغيرة واحدة كل ساعتين.
+<strong>ما تبقّى:</strong> التحقق على جهازَي Mac وiPhone حقيقيين فقط (لا تتوفر لدينا هذه الأجهزة هنا). واستبعدنا <code>Option</code> المتداخل عمدًا، لأن <code>null</code> لا يتيح التمييز بين المستويات.
+<strong>القواعد:</strong> نواصل العمل دون طلب تأكيد؛ ولا نكتب «تمّ» إلا بعد التحقق على أنظمة حقيقية؛ ولا نكتب أي معلومات سرّية أبدًا؛ ولا نضيف واجهات REST جديدة.
+<em>عن الترجمة: النص الياباني هو الأصل. ترجم الذكاء الاصطناعي اللغات الأخرى، ثم تحقّق من أنها تُقرأ بسلاسة قريبة مما يكتبه متحدث أصلي. ولم يراجعها بعدُ أي متحدث أصلي من البشر.</em></p>
+<h3>فارسی</h3>
+<p><strong>وضعیت کنونی:</strong> چهار پروژهٔ open-cosmo، RPoem، Reaxt و RPoRea را همیشه با هم توسعه می‌دهیم. دروازه (open-cosmo) یک پرس‌وجو را میان چند سرور پخش می‌کند و پاسخ‌ها را در یک پاسخ واحد ترکیب می‌کند. این دروازه از <code>@key</code>، <code>@requires</code>، <code>@provides</code>، <code>@skip</code>، <code>@include</code>، فرگمنت‌های نام‌دار و خواندن دوباره پس از نوشتن پشتیبانی می‌کند و تأیید کرده‌ایم که در کنار زیرگراف‌های Apollo و async-graphql هم درست کار می‌کند. اکشن‌های Reaxt می‌توانند از <code>Option</code>، <code>Vec</code>، <code>HashMap</code>، اعداد اعشاری و صحیح، <code>Box&lt;T&gt;</code> و <strong>چندتایی‌های (tuple) ۲ تا ۱۲ عضوی</strong> استفاده کنند (این بار سقف را از ۶ به ۱۲ رساندیم و هر ۲۶ آزمون موفق بود). RPoRea را می‌توان از Python و Mojo و همچنین روی یک گوشی واقعی Android فراخوانی کرد. برای Mac، سامانهٔ CI فراخوانی از Python را بررسی می‌کند و برای iPhone، ساخت (build) را. یک اجرای زمان‌بندی‌شدهٔ ابری هر دو ساعت یک کار کوچک را پیش می‌برد.
+<strong>آنچه مانده است:</strong> فقط بررسی روی Mac و iPhone واقعی (این دستگاه‌ها را اینجا نداریم). <code>Option</code> تودرتو عمداً کنار گذاشته شده است، چون با <code>null</code> نمی‌توان سطح‌ها را از هم تشخیص داد.
+<strong>قواعد:</strong> بدون پرسیدن ادامه می‌دهیم؛ فقط پس از بررسی روی سامانه‌های واقعی می‌نویسیم «انجام شد»؛ هرگز اطلاعات محرمانه نمی‌نویسیم؛ REST API تازه اضافه نمی‌کنیم.
+<em>دربارهٔ ترجمه: متن ژاپنی متن اصلی است. زبان‌های دیگر را هوش مصنوعی ترجمه کرده و سپس بررسی کرده است که به همان اندازهٔ نوشتهٔ یک گویشور بومی روان و طبیعی باشند. هنوز هیچ گویشور بومیِ انسانی آن‌ها را بازبینی نکرده است.</em></p>
+<h2>2026-11-21 追記: CI の品質チェックを通るように直した(12言語) / CI quality gate fixed (12 languages)</h2>
+<p><em>日本語が原文です。ほかの言語は AI が翻訳し、ネイティブに近い自然さかを AI が確認しました。人間のネイティブ確認はまだです。 / Japanese is the original. The other languages were translated by AI and checked by AI for native-like fluency; no human native speaker has checked them yet.</em></p>
+<h3>日本語(原文)</h3>
+<p><strong>やったこと</strong>: RPoem と open-cosmo の CI(GitHub の自動チェック)は、60回以上続けて失敗していました。原因はプログラムの不具合ではなく、書き方の決まり(<code>rustfmt</code> の整形と <code>clippy</code> の警告)を守れていない箇所でした。整形をそろえ、警告を1つずつ直し、CI が通ることを確かめました。試験は RPoem が589件、open-cosmo が495件で、どちらもすべて成功です。動作は変えていません。CI の Rust(1.100)はこの PC の版(1.98)より新しく、新しい警告が1件出たため、同じ版を手元に入れて確かめました。試験で使うダミーサーバーを先に作る手順も、CI に足しました。open-cosmo の <code>clippy.toml</code> は、対応する Rust の版(1.88)と「試験の中では <code>unwrap</code> を許す」設定を RPoem にそろえました。
+<strong>残り</strong>: Mac と iPhone の実機での確認だけです(ここには実機がありません)。</p>
+<h3>English</h3>
+<p><strong>What we did</strong>: CI (GitHub's automatic checks) for RPoem and open-cosmo had failed more than 60 times in a row. The cause was not a bug in the program but code that did not follow the style rules (<code>rustfmt</code> formatting and <code>clippy</code> warnings). We formatted the code, fixed the warnings one by one, and confirmed that CI now passes. All tests pass: 589 in RPoem and 495 in open-cosmo. Behavior is unchanged. CI uses a newer Rust (1.100) than this PC (1.98), and it raised one new warning, so we installed the same version locally to check. We also added a CI step that builds the dummy servers the tests use before the tests run. In open-cosmo, <code>clippy.toml</code> now matches RPoem: the supported Rust version (1.88) and the setting that allows <code>unwrap</code> inside tests.
+<strong>What is left</strong>: only checks on a real Mac and a real iPhone (we have no such devices here).</p>
+<h3>简体中文</h3>
+<p><strong>完成的工作</strong>：RPoem 和 open-cosmo 的 CI（GitHub 的自动检查）连续 60 多次运行都失败了。原因不是程序有缺陷，而是代码没有遵守规范（<code>rustfmt</code> 格式化和 <code>clippy</code> 警告）。我们统一了格式，逐一修正了警告，并确认 CI 现已通过。测试全部通过：RPoem 589 项，open-cosmo 495 项。程序行为没有改变。CI 使用的 Rust（1.100）比这台电脑上的版本（1.98）新，因此多出了一条新警告；我们在本地安装了相同版本进行确认。我们还在 CI 中加了一步：在运行测试前，先构建测试要用的模拟服务器。open-cosmo 的 <code>clippy.toml</code> 已与 RPoem 保持一致：支持的 Rust 版本（1.88），以及“允许在测试中使用 <code>unwrap</code>”的设置。
+<strong>剩余工作</strong>：只剩在真实的 Mac 和 iPhone 上验证（这里没有这些设备）。</p>
+<h3>繁體中文</h3>
+<p><strong>完成的工作</strong>：RPoem 和 open-cosmo 的 CI（GitHub 的自動檢查）連續 60 多次執行都失敗。原因不是程式有缺陷，而是程式碼沒有遵守規範（<code>rustfmt</code> 格式化和 <code>clippy</code> 警告）。我們統一了格式，逐一修正警告，並確認 CI 現在已經通過。測試全部通過：RPoem 589 項，open-cosmo 495 項。程式行為沒有改變。CI 使用的 Rust（1.100）比這台電腦上的版本（1.98）新，因此多出一則新警告；我們在本機安裝了相同版本來確認。我們也在 CI 加了一個步驟：執行測試前，先建置測試要用的模擬伺服器。open-cosmo 的 <code>clippy.toml</code> 已與 RPoem 一致：支援的 Rust 版本（1.88），以及「允許在測試中使用 <code>unwrap</code>」的設定。
+<strong>尚待完成</strong>：只剩在實體 Mac 和 iPhone 上確認（這裡沒有這些裝置）。</p>
+<h3>한국어</h3>
+<p><strong>한 일</strong>: RPoem과 open-cosmo의 CI(GitHub 자동 검사)는 60번 넘게 연속으로 실패하고 있었습니다. 원인은 프로그램의 버그가 아니라, 코드 작성 규칙(<code>rustfmt</code> 서식과 <code>clippy</code> 경고)을 지키지 않은 부분이었습니다. 서식을 맞추고 경고를 하나씩 고친 뒤, 이제 CI가 통과하는 것을 확인했습니다. 테스트는 RPoem 589건, open-cosmo 495건이 모두 통과했습니다. 동작은 바뀌지 않았습니다. CI의 Rust(1.100)가 이 PC의 버전(1.98)보다 새로워서 새 경고가 하나 나왔기 때문에, 같은 버전을 로컬에 설치해 확인했습니다. 또한 테스트에 쓰는 더미 서버를 테스트 전에 먼저 빌드하는 단계를 CI에 추가했습니다. open-cosmo의 <code>clippy.toml</code>은 지원하는 Rust 버전(1.88)과 &quot;테스트 안에서는 <code>unwrap</code>을 허용&quot;하는 설정을 RPoem과 같게 맞췄습니다.
+<strong>남은 일</strong>: 실제 Mac과 iPhone에서 확인하는 일만 남았습니다(여기에는 해당 기기가 없습니다).</p>
+<h3>Deutsch</h3>
+<p><strong>Was wir getan haben</strong>: Die CI (die automatischen Prüfungen auf GitHub) von RPoem und open-cosmo war mehr als 60-mal in Folge fehlgeschlagen. Ursache war kein Fehler im Programm, sondern Code, der die Stilregeln nicht einhielt (Formatierung mit <code>rustfmt</code> und Warnungen von <code>clippy</code>). Wir haben den Code formatiert, die Warnungen einzeln behoben und bestätigt, dass die CI jetzt durchläuft. Alle Tests bestehen: 589 in RPoem und 495 in open-cosmo. Das Verhalten ist unverändert. Die CI nutzt eine neuere Rust-Version (1.100) als dieser PC (1.98) und meldete deshalb eine neue Warnung; wir haben dieselbe Version lokal installiert, um sie zu prüfen. Außerdem baut die CI jetzt vor den Tests die dafür nötigen Dummy-Server. In open-cosmo entspricht <code>clippy.toml</code> jetzt RPoem: die unterstützte Rust-Version (1.88) und die Einstellung, die <code>unwrap</code> in Tests erlaubt.
+<strong>Was noch fehlt</strong>: nur die Prüfung auf einem echten Mac und einem echten iPhone (solche Geräte haben wir hier nicht).</p>
+<h3>Français</h3>
+<p><strong>Ce que nous avons fait</strong> : la CI (les vérifications automatiques de GitHub) de RPoem et d'open-cosmo échouait depuis plus de 60 exécutions consécutives. La cause n'était pas un bogue du programme, mais du code qui ne respectait pas les règles de style (mise en forme <code>rustfmt</code> et avertissements <code>clippy</code>). Nous avons mis le code en forme, corrigé les avertissements un par un, puis vérifié que la CI passe désormais. Tous les tests passent : 589 dans RPoem et 495 dans open-cosmo. Le comportement n'a pas changé. La CI utilise une version de Rust plus récente (1.100) que ce PC (1.98), ce qui a fait apparaître un nouvel avertissement ; nous avons installé la même version en local pour vérifier. Nous avons aussi ajouté à la CI une étape qui compile, avant les tests, les serveurs factices dont ils ont besoin. Dans open-cosmo, <code>clippy.toml</code> est désormais aligné sur RPoem : la version de Rust prise en charge (1.88) et le réglage qui autorise <code>unwrap</code> dans les tests.
+<strong>Ce qui reste</strong> : uniquement les vérifications sur un vrai Mac et un vrai iPhone (nous n'avons pas ces appareils ici).</p>
+<h3>Español</h3>
+<p><strong>Qué hicimos</strong>: la CI (las comprobaciones automáticas de GitHub) de RPoem y open-cosmo llevaba más de 60 ejecuciones seguidas fallando. La causa no era un error del programa, sino código que no seguía las reglas de estilo (el formato de <code>rustfmt</code> y las advertencias de <code>clippy</code>). Dimos formato al código, corregimos las advertencias una por una y comprobamos que la CI ya pasa. Pasan todas las pruebas: 589 en RPoem y 495 en open-cosmo. El comportamiento no ha cambiado. La CI usa una versión de Rust más reciente (1.100) que este PC (1.98) y por eso apareció una advertencia nueva; instalamos la misma versión en local para comprobarlo. También añadimos a la CI un paso que compila, antes de las pruebas, los servidores de prueba que estas necesitan. En open-cosmo, <code>clippy.toml</code> ahora coincide con el de RPoem: la versión de Rust admitida (1.88) y el ajuste que permite <code>unwrap</code> dentro de las pruebas.
+<strong>Lo que falta</strong>: solo las comprobaciones en un Mac y un iPhone reales (aquí no tenemos esos dispositivos).</p>
+<h3>Português</h3>
+<p><strong>O que fizemos</strong>: a CI (as verificações automáticas do GitHub) do RPoem e do open-cosmo vinha falhando havia mais de 60 execuções seguidas. A causa não era um defeito no programa, e sim código que não seguia as regras de estilo (a formatação do <code>rustfmt</code> e os avisos do <code>clippy</code>). Formatamos o código, corrigimos os avisos um a um e confirmamos que a CI agora passa. Todos os testes passam: 589 no RPoem e 495 no open-cosmo. O comportamento não mudou. A CI usa uma versão do Rust mais nova (1.100) que a deste PC (1.98), por isso apareceu um aviso novo; instalamos a mesma versão localmente para conferir. Também adicionamos à CI uma etapa que compila, antes dos testes, os servidores de teste de que eles precisam. No open-cosmo, o <code>clippy.toml</code> agora segue o do RPoem: a versão do Rust suportada (1.88) e a configuração que permite <code>unwrap</code> dentro dos testes.
+<strong>O que falta</strong>: apenas as verificações em um Mac e um iPhone de verdade (não temos esses aparelhos aqui).</p>
+<h3>Русский</h3>
+<p><strong>Что сделано</strong>: CI (автоматические проверки на GitHub) у RPoem и open-cosmo падала более 60 запусков подряд. Причина была не в ошибке программы, а в коде, который не соответствовал правилам оформления (форматирование <code>rustfmt</code> и предупреждения <code>clippy</code>). Мы отформатировали код, по одному исправили предупреждения и убедились, что теперь CI проходит. Все тесты проходят: 589 в RPoem и 495 в open-cosmo. Поведение программ не изменилось. В CI используется более новая версия Rust (1.100), чем на этом ПК (1.98), поэтому появилось одно новое предупреждение; мы установили ту же версию локально, чтобы проверить. Кроме того, в CI добавлен шаг, который перед тестами собирает нужные им фиктивные серверы. В open-cosmo файл <code>clippy.toml</code> теперь совпадает с RPoem: поддерживаемая версия Rust (1.88) и настройка, разрешающая <code>unwrap</code> внутри тестов.
+<strong>Что осталось</strong>: только проверка на настоящих Mac и iPhone (таких устройств у нас здесь нет).</p>
+<h3>العربية</h3>
+<p><strong>ما أنجزناه:</strong> ظلّ نظام التكامل المستمر (CI)، أي الفحوص التلقائية على GitHub، في مشروعَي RPoem وopen-cosmo يفشل في أكثر من 60 تشغيلًا متتاليًا. ولم يكن السبب خللًا في البرنامج، بل شيفرةً لا تلتزم بقواعد الأسلوب (تنسيق <code>rustfmt</code> وتحذيرات <code>clippy</code>). نسّقنا الشيفرة، وأصلحنا التحذيرات واحدًا تلو الآخر، وتأكّدنا من أن فحوص CI تنجح الآن. ونجحت الاختبارات كلها: 589 اختبارًا في RPoem و495 اختبارًا في open-cosmo. ولم يتغيّر سلوك البرنامج. ويستخدم نظام CI إصدارًا أحدث من Rust ‏(1.100) مما على هذا الحاسوب (1.98)، فظهر تحذير جديد واحد؛ لذلك ثبّتنا الإصدار نفسه محليًا للتحقق. وأضفنا كذلك إلى CI خطوة تبني الخوادم التجريبية التي تحتاجها الاختبارات قبل تشغيلها. وأصبح ملف <code>clippy.toml</code> في open-cosmo مطابقًا لما في RPoem: إصدار Rust المدعوم (1.88)، والإعداد الذي يسمح باستخدام <code>unwrap</code> داخل الاختبارات.
+<strong>ما تبقّى:</strong> التحقق على جهازَي Mac وiPhone حقيقيين فقط (لا تتوفر لدينا هذه الأجهزة هنا).</p>
+<h3>فارسی</h3>
+<p><strong>کاری که انجام دادیم:</strong> CI (بررسی‌های خودکار GitHub) در RPoem و open-cosmo در بیش از ۶۰ اجرای پیاپی شکست خورده بود. علت، خطا در برنامه نبود؛ بخش‌هایی از کد قواعد نگارش (قالب‌بندی <code>rustfmt</code> و هشدارهای <code>clippy</code>) را رعایت نمی‌کردند. کد را قالب‌بندی کردیم، هشدارها را یکی‌یکی رفع کردیم و مطمئن شدیم که CI اکنون موفق است. همهٔ آزمون‌ها موفق‌اند: ۵۸۹ آزمون در RPoem و ۴۹۵ آزمون در open-cosmo. رفتار برنامه تغییری نکرده است. CI از نسخهٔ جدیدتری از Rust (۱.۱۰۰) نسبت به این رایانه (۱.۹۸) استفاده می‌کند و به همین دلیل یک هشدار تازه نشان داد؛ برای بررسی، همان نسخه را روی رایانهٔ خودمان نصب کردیم. همچنین گامی به CI افزودیم که پیش از اجرای آزمون‌ها، سرورهای آزمایشیِ موردنیاز آن‌ها را می‌سازد. فایل <code>clippy.toml</code> در open-cosmo اکنون با RPoem یکسان است: نسخهٔ پشتیبانی‌شدهٔ Rust (۱.۸۸) و تنظیمی که استفاده از <code>unwrap</code> را درون آزمون‌ها مجاز می‌کند.
+<strong>آنچه مانده است:</strong> فقط بررسی روی Mac و iPhone واقعی (این دستگاه‌ها را اینجا نداریم).</p>
+<h2>2026-11-23 追記: Tomcat相当の層・Apache/nginxの背後での運用 / Tomcat-like layer and running behind Apache/nginx</h2>
+<p><strong>日本語</strong>: open-web-server(Apache相当)とRPoRea(Tomcat相当)をセットで使いつつ、本物のApache・nginxの背後にも置けるようにした。<code>rporea::behind_proxy</code>(<code>Cidr</code>・<code>resolve</code>・<code>strip_prefix</code>)が、信頼プロキシからの <code>X-Forwarded-*</code> だけを信じて本当のクライアントIP・https・ホスト・URL接頭辞を解決する(単体試験6件成功、なりすまし・不正値・<code>..</code> の拒否を含む)。設定例は <a href="RPoRea-doc-10769ef23ba32da32a5b.html"><code>docs/BEHIND-APACHE-NGINX.md</code></a>。<strong>未了</strong>: <code>serve</code> への自動組み込み、実Apache/nginxでの通し試験、WebSocket/h2c、<code>open-runo-appserver</code> との接続。
+<strong>English</strong>: open-web-server (Apache-like) and RPoRea (Tomcat-like) work as a set and RPoRea can also run behind a real Apache or nginx. <code>rporea::behind_proxy</code> (<code>Cidr</code>, <code>resolve</code>, <code>strip_prefix</code>) trusts <code>X-Forwarded-*</code> only from trusted proxies to resolve the real client IP, https, host and URL prefix (6 unit tests pass, including spoofing, malformed values and <code>..</code>). Examples: <a href="RPoRea-doc-10769ef23ba32da32a5b.html"><code>docs/BEHIND-APACHE-NGINX.md</code></a>. <strong>Open</strong>: automatic wiring into <code>serve</code>, an end-to-end run with real Apache/nginx, WebSocket/h2c, and linking with <code>open-runo-appserver</code>.</p>
+<h2>2026-11-25 現況・未了 / Status and open items</h2>
+<p><em>日本語・English が基本、ほかの言語は AI 翻訳(ネイティブ確認前)。 / Japanese and English are the base; other languages are AI-translated, not native-checked.</em></p>
+<h3>日本語</h3>
+<p>現状: RPoem と Reaxt を合わせたもの(Rust 基本、C ABI あり)。最近は behind_proxy(信頼するプロキシの X-Forwarded-* とパス接頭辞)と Apache・nginx の手引きを追加し、信頼しない接続元・IPv6・プロトコルの大文字小文字・入れ子の接頭辞などの試験を足した。残り: Mac・iPhone の実機での確認(ここには実機がありません)。翻訳: AI 翻訳(ja/en 以外)、ネイティブの確認はまだです。</p>
+<h3>English</h3>
+<p>Status: RPoem and Reaxt combined (Rust first, with a C ABI). Recently behind_proxy (trusted X-Forwarded-* headers and path prefix) and an Apache/nginx guide were added, with tests for untrusted peers, IPv6, protocol case and nested prefixes. Open: checks on a real Mac and iPhone (no such devices here). Translations: AI-translated (other than ja/en), not yet checked by native speakers.</p>
+<h3>简体中文</h3>
+<p>现状:把 RPoem 与 Reaxt 合为一体(以 Rust 为主,提供 C ABI)。最近新增了 behind_proxy(信任代理的 X-Forwarded-* 与路径前缀)和 Apache/nginx 指南,并补充了针对不受信任的来源、IPv6、协议大小写和嵌套前缀的测试。待办:在真实的 Mac 和 iPhone 上验证(这里没有这些设备)。翻译:由 AI 翻译,尚未经母语者确认。</p>
+<h3>繁體中文</h3>
+<p>現況:把 RPoem 與 Reaxt 合為一體(以 Rust 為主,提供 C ABI)。最近新增了 behind_proxy(信任代理的 X-Forwarded-* 與路徑前綴)和 Apache/nginx 指南,並補充了針對不受信任的來源、IPv6、協定大小寫和巢狀前綴的測試。待辦:在實體 Mac 和 iPhone 上驗證(這裡沒有這些裝置)。翻譯:由 AI 翻譯,尚未經母語人士確認。</p>
+<h3>한국어</h3>
+<p>현황: RPoem과 Reaxt를 합친 것입니다(Rust 중심, C ABI 제공). 최근 behind_proxy(신뢰하는 프록시의 X-Forwarded-*와 경로 접두사)와 Apache/nginx 안내를 추가했고, 신뢰할 수 없는 접속자, IPv6, 프로토콜 대소문자, 중첩 접두사 등의 테스트을 보강했습니다. 남은 일: 실제 Mac과 iPhone에서의 확인(여기에는 해당 기기가 없습니다). 번역: AI 번역이며 원어민의 확인은 아직 받지 않았습니다.</p>
+<h3>Deutsch</h3>
+<p>Stand: RPoem und Reaxt in einem (Rust zuerst, mit C ABI). Zuletzt kamen behind_proxy (vertrauenswürdige X-Forwarded-*-Header und Pfadpräfix) und eine Apache/nginx-Anleitung hinzu, dazu Tests für nicht vertrauenswürdige Gegenstellen, IPv6, Groß-/Kleinschreibung des Protokolls und verschachtelte Präfixe. Offen: Prüfung auf einem echten Mac und iPhone (solche Geräte haben wir hier nicht). Übersetzungen: KI-übersetzt, noch nicht von Muttersprachlern geprüft.</p>
+<h3>Français</h3>
+<p>État : RPoem et Reaxt réunis (Rust d'abord, avec une ABI C). Récemment, behind_proxy (en-têtes X-Forwarded-* d'un proxy de confiance et préfixe de chemin) et un guide Apache/nginx ont été ajoutés, avec des tests pour les pairs non fiables, IPv6, la casse du protocole et les préfixes imbriqués. Reste à faire : vérifier sur un vrai Mac et un vrai iPhone (nous n'avons pas ces appareils ici). Traductions : faites par IA, pas encore relues par des locuteurs natifs.</p>
+<h3>Español</h3>
+<p>Estado: RPoem y Reaxt unidos (Rust primero, con ABI de C). Hace poco se añadieron behind_proxy (cabeceras X-Forwarded-* de un proxy de confianza y prefijo de ruta) y una guía de Apache/nginx, junto con pruebas de pares no confiables, IPv6, mayúsculas del protocolo y prefijos anidados. Pendiente: comprobar en un Mac y un iPhone reales (aquí no tenemos esos dispositivos). Traducciones: hechas por IA, aún sin revisión de hablantes nativos.</p>
+<h3>Português</h3>
+<p>Situação: RPoem e Reaxt reunidos (Rust primeiro, com ABI C). Recentemente foram adicionados behind_proxy (cabeçalhos X-Forwarded-* de um proxy confiável e prefixo de caminho) e um guia de Apache/nginx, com testes para pares não confiáveis, IPv6, maiúsculas e minúsculas do protocolo e prefixos aninhados. Pendente: verificar em um Mac e um iPhone de verdade (não temos esses aparelhos aqui). Traduções: feitas por IA, ainda não revisadas por falantes nativos.</p>
+<h3>Русский</h3>
+<p>Состояние: RPoem и Reaxt в одном (в основе Rust, есть C ABI). Недавно добавлены behind_proxy (заголовки X-Forwarded-* доверенного прокси и префикс пути) и руководство по Apache/nginx, а также тесты для недоверенных узлов, IPv6, регистра протокола и вложенных префиксов. Осталось: проверка на настоящих Mac и iPhone (таких устройств у нас здесь нет). Переводы: выполнены ИИ, носители языка их пока не проверяли.</p>
+<h3>العربية</h3>
+<p>الوضع: RPoem وReaxt معًا (Rust أولًا مع واجهة C ABI). أُضيف مؤخرًا behind_proxy (ترويسات X-Forwarded-* من وكيل موثوق وبادئة المسار) ودليل لـ Apache/nginx، مع اختبارات للأطراف غير الموثوقة وIPv6 وحالة أحرف البروتوكول والبادئات المتداخلة. المتبقي: التحقق على جهازَي Mac وiPhone حقيقيين (لا تتوفر لدينا هذه الأجهزة هنا). الترجمات: أنجزها الذكاء الاصطناعي ولم يراجعها بعدُ متحدثون أصليون.</p>
+<h3>فارسی</h3>
+<p>وضعیت: ترکیب RPoem و Reaxt (اول Rust، با C ABI). اخیراً behind_proxy (سرآیندهای X-Forwarded-* از پروکسی مورد اعتماد و پیشوند مسیر) و راهنمای Apache/nginx افزوده شد، همراه با آزمون‌هایی برای همتای نامعتبر، IPv6، حروف بزرگ و کوچک پروتکل و پیشوندهای تودرتو. باقی‌مانده: بررسی روی Mac و iPhone واقعی (این دستگاه‌ها را اینجا نداریم). ترجمه‌ها: با هوش مصنوعی انجام شده و هنوز گویشوران بومی آن‌ها را بررسی نکرده‌اند.</p>
+<p>&lt;!-- directive-20261125-1130 --&gt;</p>
+<h2>2026-11-25 指示(11:30 まで確認不要) / Directive (no confirmation until 11:30)</h2>
+<p><strong>日本語</strong>: 2026-11-25 11:30 まで、未了は確認なしで完成まで自動で進める。需要が少ない・必要性が低いと判断される、あるいは1から大規模に作り直す必要があっても、別の方式で済ませず、正面から作り直す。同時に開発する対象: COBOL_to・Java_to・RFastAPI・2RFastAPI(他の言語・フレームワークから RFastAPI 互換へ。Node.js・TypeScript は例外的に選べ、選ばない選択も可能)・RMojo・RPoRea(RPoem と Reaxt の統合)・2RPoRea(他の言語・フレームワークから RPoRea へ)・Reaxt(React+Next.js+ Nest.js の統合)。1つ変えたら他を確認し、README・CLAUDE・PORTING・POLICY を日英で同じ日に更新する。
+<strong>English</strong>: Until 2026-11-25 11:30, carry unfinished work through to completion automatically without asking. Even if demand looks low or a large from-scratch rewrite is needed, do not substitute another approach; do the real work. Developed together: COBOL_to, Java_to, RFastAPI, 2RFastAPI (converts other languages and frameworks to RFastAPI-compatible code; Node.js and TypeScript are an optional exception and choosing neither is allowed), RMojo, RPoRea (RPoem and Reaxt integrated), 2RPoRea (converts other languages and frameworks to RPoRea) and Reaxt (React + Next.js + Nest.js integrated). When one changes, check the others and update README, CLAUDE, PORTING and POLICY in Japanese and English the same day.</p>
+<p>&lt;!-- directive-20261125-mojo --&gt;</p>
+<h2>2026-11-25 追記: RFastAPI は Mojo から使えること / Addendum: RFastAPI must be usable from Mojo</h2>
+<p><strong>日本語</strong>: RFastAPI は <strong>Mojo から使用できる仕様</strong>を保つ(Python 構文・Rust 実装・Mojo 対応、Windows では RMojo の <code>compat/wsl-bridge</code> 経由で WSL 上の Mojo を使う)。2RFastAPI の変換結果も Mojo から使えること。現状: <code>mojo/</code> は参照実装で、段階B・Cのサーバーは実験的。Mojo からの呼び出しの実機確認は、確認済みの範囲だけを「確認済み」と書く。11:30 まで確認なしで自動で進める。
+<strong>English</strong>: RFastAPI keeps the <strong>specification of being usable from Mojo</strong> (Python syntax, Rust core, Mojo support; on Windows the real Mojo in WSL is driven through RMojo's <code>compat/wsl-bridge</code>). Output of 2RFastAPI must be usable from Mojo too. Current state: <code>mojo/</code> is a reference implementation and its stage B/C servers are experimental. Only what was actually run is called &quot;verified&quot;. Continue automatically without asking until 11:30.</p>
+<h2>2026-11-25 追記: 実際の nginx と Apache を前に置いた試験 / Real nginx and Apache in front of RPoRea</h2>
+<p><strong>日本語</strong>: WSL(Ubuntu-24.04)に nginx と Apache(mod_proxy)を入れ、127.0.0.1 だけで待ち受けて RPoRea の <code>hello</code> と、ヘッダーを返す試験用サーバーの前に置きました(<code>scripts-proxy-test.sh</code>)。両方とも <code>/app/</code> が 200 で「Hello from RPoRea」、<code>/echo/x/y</code> ではパスが <code>/x/y</code> に切り取られ、<code>X-Forwarded-For</code> が「元の値, 127.0.0.1」と追記され、<code>X-Forwarded-Prefix</code> が付き、Host が保たれることを確認しました(nginx は <code>$host</code>、Apache は <code>ProxyPreserveHost On</code>)。未了: <code>behind_proxy</code> を <code>serve</code> へ組み込む、WebSocket・h2c の転送試験、https 終端の <code>X-Forwarded-Proto</code> の実確認。
+<strong>English</strong>: nginx and Apache (mod_proxy) were installed in WSL (Ubuntu-24.04), bound to 127.0.0.1 only, in front of RPoRea's <code>hello</code> and a header-echo test backend (<code>scripts-proxy-test.sh</code>). On both, <code>/app/</code> returns 200 with &quot;Hello from RPoRea&quot;; on <code>/echo/x/y</code> the path is stripped to <code>/x/y</code>, <code>X-Forwarded-For</code> is appended (&quot;original, 127.0.0.1&quot;), <code>X-Forwarded-Prefix</code> is set and Host is preserved (nginx <code>$host</code>, Apache <code>ProxyPreserveHost On</code>). Open: wire <code>behind_proxy</code> into <code>serve</code>, WebSocket/h2c forwarding tests, and a real <code>X-Forwarded-Proto</code> check behind TLS termination.</p>
+<h2>2026-11-26 引っ越し用の再開メッセージ / Resume message for moving accounts</h2>
+<p><strong>日本語</strong>: 到達点=nginx・Apache の後ろでの動作確認済み(<code>scripts-proxy-test.sh</code>)、<code>behind_proxy.rs</code>(信頼するプロキシの判定、単体テスト6件)。未了=<code>behind_proxy</code> の <code>serve</code> への組み込み、WebSocket・h2c 転送試験、TLS 終端の <code>X-Forwarded-Proto</code> 実確認、RPoem <code>open-runo-appserver</code> との連携。再開用: 「前の続きです。<code>F:\RPoRea</code> の <code>PORTING.md</code> 末尾を読み、<code>behind_proxy</code> を <code>serve</code> に組み込んで <code>scripts-proxy-test.sh</code>(WSL Ubuntu-24.04)を再実行してください。確認なしで進め、本物で確かめてから完了、秘密は書かず、新しいRESTは作らず(Connectのみ)、音の試験はせず、返答は日本語のみ。」
+<strong>English</strong>: Reached: verified behind nginx and Apache (<code>scripts-proxy-test.sh</code>), <code>behind_proxy.rs</code> (trusted-proxy resolution, 6 unit tests). Open: wire <code>behind_proxy</code> into <code>serve</code>, WebSocket/h2c forwarding tests, a real <code>X-Forwarded-Proto</code> check behind TLS termination, linking with RPoem's <code>open-runo-appserver</code>. Resume: &quot;Continuing from before. Read the end of <code>PORTING.md</code> in <code>F:\RPoRea</code>, wire <code>behind_proxy</code> into <code>serve</code> and re-run <code>scripts-proxy-test.sh</code> (WSL Ubuntu-24.04). Go on without asking, verify on real systems before done, never write secrets, no new REST (Connect only), no sound tests, reply in Japanese only.&quot;</p>
+<h2>2026-11-26 追記: behind_proxy を serve に組み込み、実 nginx・Apache で確認 / behind_proxy wired into serve, verified with real nginx and Apache</h2>
+<ul>
+<li><strong>日本語</strong>: <code>rporea::start</code>/<code>serve</code> が、環境変数 <code>RPOREA_TRUSTED_PROXIES</code>(例 <code>127.0.0.1, 10.0.0.0/8</code>)を読み、すべての要求に <code>behind_proxy::apply</code> をかけるようにしました。信頼するプロキシからの <code>X-Forwarded-*</code> だけを信じ、結果を <code>x-rporea-client-ip</code>・<code>x-rporea-proto</code>・<code>x-rporea-prefix</code> と <code>Host</code> に入れ、<code>X-Forwarded-*</code>(Apache が足す <code>X-Forwarded-Server</code> も)と <code>Forwarded</code> は必ず消します(なりすまし防止)。値が不正なら起動しません。独自の <code>Route</code> 用に <code>start_route</code> も足しました。接続元アドレスは RPoem の <code>hyper_compat</code> が <code>PeerAddr</code> として要求に入れます(RPoem 側の変更)。確認: <code>cargo test -p rporea</code> 36件成功(実TCPで、信頼しない接続元は偽装できず、信頼プロキシ経由は <code>9.9.9.9</code>・https・ホスト・接頭辞が解決される試験を含む)、RPoem <code>open-runo-router</code> 176件成功、<code>scripts-proxy-test.sh</code>(WSL Ubuntu-24.04、127.0.0.1のみ)で nginx・Apache の両方から <code>whoami</code> 例に <code>client=9.9.9.9 prefix=/who xff_leaked=false</code> を確認。<strong>未了</strong>: WebSocket・h2c の転送試験、TLS 終端の背後での <code>X-Forwarded-Proto: https</code> の実確認、RPoem <code>open-runo-appserver</code> との連携。</li>
+<li><strong>English</strong>: <code>rporea::start</code>/<code>serve</code> now read <code>RPOREA_TRUSTED_PROXIES</code> (for example <code>127.0.0.1, 10.0.0.0/8</code>) and run <code>behind_proxy::apply</code> on every request. Only trusted proxies' <code>X-Forwarded-*</code> are believed; the result goes into <code>x-rporea-client-ip</code>, <code>x-rporea-proto</code>, <code>x-rporea-prefix</code> and <code>Host</code>, and every <code>X-Forwarded-*</code> (including Apache's <code>X-Forwarded-Server</code>) and <code>Forwarded</code> is always removed, so clients cannot spoof them. An invalid value stops startup. <code>start_route</code> was added for custom routes. RPoem's <code>hyper_compat</code> now puts the TCP peer into each request as <code>PeerAddr</code> (a change in RPoem). Verified: <code>cargo test -p rporea</code> 36 pass (real-TCP tests: an untrusted peer cannot spoof; through a trusted proxy <code>9.9.9.9</code>, https, host and prefix resolve), RPoem <code>open-runo-router</code> 176 pass, and <code>scripts-proxy-test.sh</code> (WSL Ubuntu-24.04, 127.0.0.1 only) showed <code>client=9.9.9.9 prefix=/who xff_leaked=false</code> through both nginx and Apache to the <code>whoami</code> example. <strong>Open</strong>: WebSocket/h2c forwarding tests, a real <code>X-Forwarded-Proto: https</code> check behind TLS termination, and linking with RPoem's <code>open-runo-appserver</code>.</li>
+</ul>
+<h2>2026-11-26 再開用メッセージ(behind_proxy 組み込み後) / Resume message (after wiring behind_proxy)</h2>
+<p><strong>日本語</strong>: 到達点=<code>behind_proxy</code> を <code>serve</code> に組み込み済み(<code>RPOREA_TRUSTED_PROXIES</code>、<code>start_route</code>、RPoem <code>PeerAddr</code>)、実 nginx・Apache で確認済み、<code>cargo test -p rporea</code> 36件成功(commit bff30ee、RPoem 4ea2e8b)。未了=①WebSocket・h2c の転送試験 ②TLS 終端の背後での <code>X-Forwarded-Proto: https</code> 実確認 ③RPoem <code>open-runo-appserver</code> との連携 ④<code>cargo test --workspace</code> の実行。再開用:「前の続きです。<code>F:\RPoRea</code> の <code>PORTING.md</code> 末尾を読み、未了①〜④を <code>scripts-proxy-test.sh</code>(WSL Ubuntu-24.04、127.0.0.1のみ)で確認しながら進めてください。確認なしで進め、本物で確かめてから完了、秘密は書かず、新しいRESTは作らず(Connectのみ)、返答は日本語のみ。」
+<strong>English</strong>: Reached: <code>behind_proxy</code> is wired into <code>serve</code> (<code>RPOREA_TRUSTED_PROXIES</code>, <code>start_route</code>, RPoem <code>PeerAddr</code>), verified behind real nginx and Apache, <code>cargo test -p rporea</code> 36 pass (commit bff30ee, RPoem 4ea2e8b). Open: (1) WebSocket/h2c forwarding tests, (2) a real <code>X-Forwarded-Proto: https</code> check behind TLS termination, (3) linking with RPoem's <code>open-runo-appserver</code>, (4) running <code>cargo test --workspace</code>. Resume: &quot;Continuing from before. Read the end of <code>PORTING.md</code> in <code>F:\RPoRea</code> and work through open items 1-4, checking with <code>scripts-proxy-test.sh</code> (WSL Ubuntu-24.04, 127.0.0.1 only). Go on without asking, verify on real systems before done, never write secrets, no new REST (Connect only), reply in Japanese only.&quot;</p>
+<h2>2026-11-27 追記: RPoem の open-runo-appserver との連携を実測 / Linking with RPoem's open-runo-appserver measured</h2>
+<p><strong>日本語</strong>: RPoRea のアプリ(<code>whoami</code> 例)を、RPoem の <code>open-runo-appserver</code>(第二のTomcat)の <code>Supervisor</code> の子プロセスとして動かす結合試験 <code>rporea/tests/appserver_supervised.rs</code> を追加。<code>Stack::Custom(&quot;rporea&quot;)</code> のプロファイル(<code>RPOREA_TRUSTED_PROXIES</code> を環境変数で渡す)で起動 → HTTP 200 と <code>xff_leaked=false</code> を確認 → プロセスを強制終了(<code>kill -9</code>)→ Supervisor がクラッシュを検知して自動再起動 → 再び 200 → <code>stop()</code> で停止、まで WSL(Ubuntu-24.04、127.0.0.1:19771)で成功。<code>cargo test -p rporea</code> は 38 件+この1件が成功。RPoem 側のコードは変更していない(<code>open-runo-appserver</code> を開発用の依存に足しただけ)。<strong>限界</strong>: Supervisor との連携は子プロセスの起動・監視までで、<code>open-web-server</code> の <code>Dispatcher</code>(ホスト名ごとの振り分け)経由の通し、複数アプリの同時運用、<code>fleet</code> 機能は未確認。ポートは固定(19771)。<strong>未確認</strong>: WebSocket(実装なし)、nginx 経由の h2c(対象外と判断)。
+<strong>English</strong>: Added the integration test <code>rporea/tests/appserver_supervised.rs</code>, which runs an RPoRea app (the <code>whoami</code> example) as a child process of the <code>Supervisor</code> in RPoem's <code>open-runo-appserver</code> (the &quot;second Tomcat&quot;). With a <code>Stack::Custom(&quot;rporea&quot;)</code> profile (passing <code>RPOREA_TRUSTED_PROXIES</code> in the environment) it starts the app, checks HTTP 200 and <code>xff_leaked=false</code>, force-kills the process (<code>kill -9</code>), sees the Supervisor detect the crash and restart it automatically, gets 200 again, and stops it with <code>stop()</code> — all passing in WSL (Ubuntu-24.04, 127.0.0.1:19771). <code>cargo test -p rporea</code>: 38 tests plus this one pass. RPoem's own code is unchanged (<code>open-runo-appserver</code> was only added as a dev-dependency). <strong>Limits</strong>: the link covers starting and supervising the child process; the full path through <code>open-web-server</code>'s <code>Dispatcher</code> (per-host routing), running several apps at once and the <code>fleet</code> feature are unverified. The port is fixed (19771). <strong>Not verified</strong>: WebSocket (not implemented); h2c through nginx (judged out of scope).</p>
+<h2>2026-11-27 追記: WebSocket(Reaxt の <code>App::ws</code> を本番既定で配信) / Update: WebSocket</h2>
+<p><strong>日本語</strong>: Reaxt の <code>App::ws</code> / <code>reaxt_rpoem</code> の WebSocket ルートが、RPoRea の <code>start</code> / <code>serve</code>(トレース・圧縮・信頼プロキシの層つきの本番既定)を通っても動くことを、試験 <code>websocket_works_through_production_layers</code> で実ソケットを使って確認した(<code>hello ann</code> → <code>echo ping</code>。<code>accept-encoding: gzip</code> つきでも 101 で往復。WSL Ubuntu-24.04、39件成功)。<strong>未了</strong>: 逆プロキシ(nginx・Apache)経由の WebSocket(<code>Upgrade</code> の転送)の実測。
+<strong>English</strong>: Verified with the test <code>websocket_works_through_production_layers</code> over a real socket that WebSocket routes from Reaxt (<code>App::ws</code> / <code>reaxt_rpoem</code>) work through RPoRea's <code>start</code> / <code>serve</code> with the production defaults (tracing, compression and the trusted-proxy layer): <code>hello ann</code>, then <code>echo ping</code>, with a 101 even when <code>accept-encoding: gzip</code> is sent (WSL Ubuntu-24.04, 39 tests pass). <strong>Open</strong>: WebSocket through a reverse proxy (nginx, Apache) with <code>Upgrade</code> forwarding has not been measured.</p>
+<h2>Versionless API の方針 / Versionless API policy (2026-11-25)</h2>
+<p><strong>日本語</strong>: このリポジトリのAPIは <strong>Versionless</strong>(URL・パッケージ名に <code>v1</code> 等を付けず、互換性を壊さず足すだけで進化させる)。欄は足すだけ・足す欄は省略可能・知らない欄は無視・名前変更は新名を足して旧を非推奨に(期限は既定で6か月以上、使用0を確認してから削除)・enumは未知の値を許容・安全上の緊急修正は例外。既存の <code>.v1</code> は呼び出し側を壊さないよう当面残し、版なしの別名を追加して段階的に畳む。詳細・出典は <a href="https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md"><code>runo/API-POLICY.md</code></a> 末尾。適用はこれから順に行う。
+<strong>English</strong>: This repository's APIs are <strong>Versionless</strong>: no <code>v1</code> in URLs or package names; evolve by adding only, without breaking compatibility. Only add fields, new fields are optional, ignore unknown fields, rename by adding the new name and deprecating the old (default deadline 6 months or more, remove only after confirming zero use), tolerate unknown enum values, emergency security fixes are the exception. Existing <code>.v1</code> names stay for now so callers do not break; a versionless alias is added and <code>.v1</code> is retired in stages. Details and sources: the end of <a href="https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md"><code>runo/API-POLICY.md</code></a>. Rollout is step by step.</p>
+<h2>API 方針: REST 全廃・gRPC / Connect へ</h2>
+<p><strong>日本語</strong>: このリポジトリでは <strong>REST API を新規に作らない</strong>。ブラウザ・<code>curl</code> から呼ぶ API は <strong>Connect の単純呼び出し</strong>(<code>POST /&lt;パッケージ&gt;.&lt;Service&gt;/&lt;Method&gt;</code>、<code>content-type: application/json</code>)、サービス間は <strong>gRPC / gRPC-web</strong>。GraphQL は読み取り専用。既存の REST は触るときに移し、移したら旧経路は消す。JSON は RJSON(<code>from_str_secure</code> / <code>parse_secure</code>)で読む。例外は相手の規格が形を決めるもの(ACME、OAuth/OIDC のコールバック、第三者の Webhook、ヘルスチェック、静的ファイル、OTLP)のみ。迷ったら Connect。正本は <a href="https://github.com/aon-co-jp/runo/blob/main/API-POLICY.md"><code>runo/API-POLICY.md</code></a>。
+<strong>English</strong>: This repository <strong>does not add new REST APIs</strong>. APIs called from browsers or <code>curl</code> use <strong>Connect unary calls</strong> (<code>POST /&lt;package&gt;.&lt;Service&gt;/&lt;Method&gt;</code>, <code>content-type: application/json</code>); service-to-service calls use <strong>gRPC / gRPC-web</strong>. GraphQL is read-only. Existing REST is migrated when touched and the old route is removed. Read JSON with RJSON (<code>from_str_secure</code> / <code>parse_secure</code>). Exceptions are only shapes dictated by someone else's standard (ACME, OAuth/OIDC callbacks, third-party webhooks, health checks, static files, OTLP). When in doubt, use Connect. Source of truth: the link above.</p>
+<h2>完成まで作り切る方針 / Finish everything policy (2026-11-27)</h2>
+<p><strong>日本語</strong>: 全リポジトリで、<strong>未確認は自動で確認し、未実施は実施し、未了は完成させる</strong>(確認を求めず進める)。使用頻度が低いと判断される機能や、<strong>1から作り直す大規模開発になる内容でも、やめずに最後まで開発・TEST・DEBUGする</strong>(別の方式で済ませない、後回しにしない)。進め方: 調査(英語・日本語の検索とGitHub) → 設計 → 実装 → 実機/実データで確認 → 失敗は原因を直して再試験 → README・CLAUDE・PORTING・POLICY を日英で更新 → push。「できた」と書くのは実測した範囲だけ、確認できなかった所は「未確認」と正直に書く。例外(確認を取る): 元に戻せない削除、秘密の公開、所有者の認証・決済・実機操作が要るもの、利用者のシステム設定の変更。
+<strong>English</strong>: In every repository, <strong>verify what is unverified, do what is not yet done, and finish what is unfinished</strong> automatically, without asking. Even features that look rarely used, or work that means <strong>a large rewrite from scratch, are developed, tested and debugged to the end</strong> (no substituting another approach, no postponing). Method: research (English and Japanese search plus GitHub) -&gt; design -&gt; implement -&gt; verify on real devices or data -&gt; fix causes and retest on failure -&gt; update README, CLAUDE, PORTING and POLICY in Japanese and English -&gt; push. Write &quot;done&quot; only for what was measured, and say &quot;unverified&quot; honestly for the rest. Exceptions that still need confirmation: irreversible deletions, publishing secrets, anything needing the owner's authentication, payment or real-device actions, and changes to the user's system settings.</p>
+<h2>2026-11-27 追記: TLS 終端の背後の確認と <code>cargo test --workspace</code> / TLS termination check and <code>cargo test --workspace</code></h2>
+<ul>
+<li><strong>日本語</strong>: <code>scripts-proxy-test.sh</code> に、nginx が https(自己署名証明書、127.0.0.1:18443)を終端して RPoRea へ http で渡す経路を足し、<code>whoami</code> 例が <code>proto=https</code> と <code>xff_leaked=false</code> を返すことを WSL(Ubuntu-24.04)で確認しました。同じ回で nginx・Apache の http 経路も成功しました(1回目は起動の競合で Apache 側が失敗し、2回目で成功)。<code>cargo test --workspace</code> も WSL で全件成功(39+1+2件)。これで再開メッセージの未了4つ(WebSocket は b45351a、open-runo-appserver は bef4938 で別セッションが完了)はすべて済みました。<strong>未確認</strong>: nginx 経由の h2c、Apache での TLS 終端、試験スクリプトの起動待ちの固定待ち時間(競合の余地あり)。</li>
+<li><strong>English</strong>: <code>scripts-proxy-test.sh</code> now also has nginx terminate https (self-signed certificate, 127.0.0.1:18443) and pass plain http to RPoRea; the <code>whoami</code> example returned <code>proto=https</code> and <code>xff_leaked=false</code> in WSL (Ubuntu-24.04). In the same run the nginx and Apache http paths passed too (the first run failed on Apache because of a startup race; the second run passed). <code>cargo test --workspace</code> also passes in WSL (39+1+2 tests). With this, all four open items from the resume message are done (WebSocket in b45351a and open-runo-appserver in bef4938 were finished by other sessions). <strong>Unverified</strong>: h2c through nginx, TLS termination on Apache, and the script's fixed startup wait (a race is still possible).</li>
+</ul>
+<h2>2026-11-28 追記: Apache の TLS 終端・h2c・起動待ちの確認 / Apache TLS termination, h2c and startup wait verified</h2>
+<ul>
+<li><strong>日本語</strong>: <code>scripts-proxy-test.sh</code> に、Apache(mod_ssl、127.0.0.1:18444)が https を終端して RPoRea へ渡す経路を足し、<code>whoami</code> 例が <code>client=9.9.9.9 proto=https xff_leaked=false</code> を返すことを WSL(Ubuntu-24.04)で確認しました。RPoRea へ h2c(HTTP/2 平文、<code>curl --http2-prior-knowledge</code>)で直接つなぎ、HTTP/2 で応答することも確認しました。固定の待ち時間をやめ、各サーバーが応答するまで待つようにしたので、起動の競合は起きません(1回で全項目成功)。証明書は systemd の PrivateTmp で <code>/tmp</code> が見えないため <code>/etc/ssl/rporea-test/</code> に置き、Apache の <code>Listen 443</code> は試験中は無効にして 127.0.0.1 だけで待ち受けます。<strong>未確認</strong>: nginx を経由した h2c(nginx は h2c の上流へは <code>grpc_pass</code> でしか送れないため対象外)。</li>
+<li><strong>English</strong>: <code>scripts-proxy-test.sh</code> now also has Apache (mod_ssl, 127.0.0.1:18444) terminate https in front of RPoRea; the <code>whoami</code> example returned <code>client=9.9.9.9 proto=https xff_leaked=false</code> in WSL (Ubuntu-24.04). A direct h2c connection to RPoRea (cleartext HTTP/2, <code>curl --http2-prior-knowledge</code>) also answered over HTTP/2. Fixed sleeps were replaced by waiting until each server answers, so the startup race is gone (every check passed on the first run). The certificate lives in <code>/etc/ssl/rporea-test/</code> because systemd's PrivateTmp hides <code>/tmp</code> from Apache, and Apache's <code>Listen 443</code> is disabled during the test so it binds 127.0.0.1 only. <strong>Unverified</strong>: h2c through nginx (out of scope: nginx sends to an h2c upstream only via <code>grpc_pass</code>).</li>
+</ul>
+<h2>2026-12-12 追記: Mojo から Reaxt のページ(rporea_page) / Reaxt SSR pages from Mojo</h2>
+<p><strong>日本語</strong></p>
+<ul>
+<li>RMojo の試験を最新の <code>origin/main</code>(別の作業コピー)で再実行: Rust 16件成功、変換器 <code>test_py2mojo.py</code> は WSL で13件(1件は飛ばし)成功。F:\RMojo 本体は別セッションが編集中のため触っていません。</li>
+<li>RPoRea の C ABI に <code>rporea_page(builder, path, tree_json)</code> を追加。Mojo・Python・C から、Reaxt のサーバー側描画のページを登録できる。木は文字列=テキスト、<code>[&quot;tag&quot;,{属性},子…]</code>=要素。テキストと属性値はエスケープされ、<code>on*</code> 属性と不正な名前は出力しない。JSON は RJSON の軽量版(serde_json 不使用、1MiB・深さ64・重複キー拒否)。不正な入力は <code>RPOREA_E_ARG</code>(-5)。</li>
+<li>実測(WSL Ubuntu-24.04、Mojo 1.2.0): <code>rporea-ffi</code> の Rust 試験3件成功。Mojo の <code>test_page.mojo</code>(<code>&lt;Mojo&gt;</code> が <code>&amp;lt;Mojo&amp;gt;</code> で返り200)、<code>test_rporea.mojo</code>、<code>test_callback.mojo</code> すべて ALL OK。</li>
+<li>未了: RMojo(Python 構文)から <code>rporea_page</code> を呼ぶ見本、状態を持つ部品、COBOL・C・C#・F#・Perl・PHP・Ruby などとの相互変換の拡充(各変換器の PORTING.md の「次」を参照)。</li>
+</ul>
+<p><strong>English</strong></p>
+<ul>
+<li>Re-ran RMojo's tests on a fresh copy of <code>origin/main</code>: 16 Rust tests pass and the converter's <code>test_py2mojo.py</code> passes 13 tests on WSL (1 skipped). F:\RMojo itself is being edited by another session and was not touched.</li>
+<li>RPoRea's C ABI gained <code>rporea_page(builder, path, tree_json)</code>: Mojo, Python and C can register Reaxt server-side-rendered pages. A tree is a string (text) or <code>[&quot;tag&quot;,{attrs},children…]</code> (element). Text and attribute values are escaped; <code>on*</code> attributes and invalid names are not emitted. JSON is read with RJSON's light parser (no serde_json; 1 MiB, depth 64, duplicate keys rejected). Bad input returns <code>RPOREA_E_ARG</code> (-5).</li>
+<li>Measured (WSL Ubuntu-24.04, Mojo 1.2.0): 3 Rust tests of <code>rporea-ffi</code> pass; Mojo <code>test_page.mojo</code> (<code>&lt;Mojo&gt;</code> comes back as <code>&amp;lt;Mojo&amp;gt;</code>, 200), <code>test_rporea.mojo</code> and <code>test_callback.mojo</code> all print ALL OK.</li>
+<li>Open: a sample calling <code>rporea_page</code> from RMojo (Python syntax), stateful components, and wider conversions among COBOL, C, C#, F#, Perl, PHP, Ruby and others (see the &quot;next&quot; items in each converter's PORTING.md).</li>
+</ul>
+<p><strong>引っ越し可能な再開メッセージ / Portable resume message</strong></p>
+<ul>
+<li>日本語: 前の続きです。<code>F:\runo\PORTING.md</code> 末尾「Mojo から Reaxt のページ」を読み、RMojo から <code>rporea_page</code> を呼ぶ見本と、各変換器(RMojo・pl2pl・2RPoRea・2RFastAPI・RKintone)の「次」を確認なしで進めてください。F:\RMojo は別セッションが編集中なので、<code>git status</code> が汚れていれば触らず別の作業コピーで。実測してから完了、秘密は書かない、新RESTなし、返答は日本語のみ。</li>
+<li>English: Continuing. Read &quot;Reaxt SSR pages from Mojo&quot; at the end of <code>F:\runo\PORTING.md</code>; do a sample calling <code>rporea_page</code> from RMojo and the &quot;next&quot; items of each converter without asking. F:\RMojo may be edited by another session: if <code>git status</code> is dirty, use a separate working copy. Verify before done, no secrets, no new REST, reply in Japanese.</li>
+</ul>
+<h2>2026-12-16 / Compatibility checks / 互換性検証</h2>
+<p>RPoRea and RPoem share Route and a trusted query store. The new tests register a query from each side and resolve it from the other using a shared in-memory database.</p>
+<p>RPoRea と RPoem の Route 型の一致を確認し、共有メモリ内データベースで双方が登録したクエリを相手側から解決するテストを追加しました。</p>
+<pre><code class="language-sh">cargo test -p rporea --test rpoem_interop
+</code></pre>
+<h2>2026-12-16 / Work paused / 作業停止時点の記録</h2>
+<p>The workspace passed 86 tests. Two additional tests in <code>17823c4</code> verified route type compatibility and bidirectional trusted query lookup. The pl2pl static heading passed Rust type checking.</p>
+<p>ワークスペースで86件が合格しました。<code>17823c4</code> の追加テスト2件でルート型の互換性と登録済みクエリの双方向参照を確認しました。pl2pl の静的見出しも Rust の型検査に合格しました。</p>
+<h2>2026-12-16 / Distribution checks / 配布物の検証</h2>
+<p>The workspace passed 88 tests, including the two RPoem integration tests and three FFI tests.</p>
+<p>RPoem 連携2件と FFI 3件を含むワークスペースのテスト88件が合格しました。</p>
+<h2>Automatic web runtime policy</h2>
+<p>Reaxt <code>RenderMode::Auto</code> renders the page once, keeps non-interactive pages as HTML without loading the browser runtime, and selects hydration or islands when the serialized output contains the corresponding event or island markers. Explicit route modes win. RPoem supplies the native Hyper + Tokio host; browser interaction is served by the Rust WASM bundle. Static files are served directly, while request-dependent data remains server-rendered.</p>
+<h2>Web runtime policy / Web実行方式</h2>
+<p>Reaxtの<code>RenderMode::Auto</code>はページを一度描画し、対話属性のないページはブラウザー実行コードなしのHTMLとして返します。出力にイベント属性またはIsland属性がある場合はHydrationまたはIslandsを選びます。ルートの明示設定を優先します。ネイティブのホストにはRPoem/Hyper/Tokio、ブラウザーの対話処理にはRust WASMを使います。静的ファイルは直接配信し、リクエストごとのデータはサーバーで描画します。</p>
+<h2>Compatibility check</h2>
+<p>Serve the same Reaxt route through RPoem with and without event markers. Check the HTML response and browser interaction.</p>
+<p><a href="RPoRea-doc-29ee6724c19056a786a7.html">PORTING.md</a> · <a href="RPoRea-doc-7bccec245164b8770638.html">POLICY.md</a> · <a href="RPoRea-doc-a54ff182c7e8acf56acf.html">AGENTS.md</a></p>
+<h2>Design proposal</h2>
+<p>Compose a Reaxt page with one RPoem host. Resolve a typed provider per request and pass only display data into an island. Keep <code>rporea-ffi/src/lib.rs</code> callbacks separate from browser state.</p>
+<p><a href="https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md">Reaxt</a> · <a href="https://github.com/aon-co-jp/Rnpm">Rnpm</a> · <a href="https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md">RStd</a></p>
+<h2>Open choice</h2>
+<p>File routes reduce setup. Module annotations expose ownership and guards but can duplicate paths.</p>
+<p><strong>Trial proposal</strong> — Try file paths for pages and typed modules for authorization. Reject duplicate routes and test guard coverage.</p>
+<h2>VPS · aruaru-db</h2>
+<p>VPS の通常運用では aruaru-db だけを使います。MongoDB は接続確認用に設定済みで、通常は停止しています。二重書き込みは無効です。</p>
+<p>The VPS uses aruaru-db alone. MongoDB is configured for connection tests and stays stopped during normal operation. Dual writes are disabled.</p>
+<h2>Versionless API policy</h2>
+<p>Evolve each public API surface compatibly without adding versioned routes such as /v1. Add optional fields and operations, keep existing fields and behavior, and deprecate before removal. Remove a deprecated contract only after usage data confirms it is unused and a migration path is documented. Keep package release versions separate from wire-contract versions. Preserve existing versioned identifiers as compatibility aliases during staged migrations. Use trusted GraphQL operations through open-cosmo or generated ConnectRPC/gRPC where this repository participates in service communication. Do not introduce REST handlers or clients. See POLICY.md and PORTING.md.</p>
+<h2>Hybrid stack roles / Runtime placement</h2>
+<p>The target ecosystem is composable, with one owner for each server listener. Reaxt owns typed UI composition and per-page rendering policy. RPoem owns the Hyper + Tokio application server and can embed open-cosmo components. RPoRea composes RPoem with Reaxt. RFastAPI provides Python-facing FastAPI-style APIs with Rust-backed components and may integrate through a supported RPoem/Connect or FFI adapter. RFaRea is a separately buildable Hyper + Tokio and WASM layer with selected open-cosmo components embedded. These are integration targets, not a requirement to link every project into every binary.</p>
+<p>For a page, prefer prebuilt static HTML when content is public and stable. Use Hyper + Tokio for request-specific data, authorization and secrets. Use JavaScript modules for ordinary browser interaction. Select Rust WASM only for offline tasks or explicitly identified high-frequency interactions. Keep pointer movement, animation and other frame-sensitive work local; send committed state through trusted GraphQL operations or generated ConnectRPC/gRPC. Never send a network request for each animation frame. The 60 FPS goal corresponds to about 16.7 ms per frame and must be measured on representative devices; it is not a framework guarantee.</p>
+<p>RGraphQL provides Rust-side parsing and checks; open-cosmo owns federated schemas, trusted operations, schema governance and gateway routing. Parser checks alone do not establish schema validity or authorization. RHTML, RCSS, RJavaScript, RTypeScript, RJSON and RBootStrap may be used alongside standard counterparts when their compiler and adapter exist. Browser delivery still uses compatible HTML, CSS, JavaScript modules and WASM glue; arbitrary JavaScript is not assumed to compile to WASM. Prefer Signals for fine-grained state and retain existing Hooks APIs for compatibility. Rnpm ports are selective; audited JavaScript wrappers remain an option for browser-only packages. Tauri compatibility is an optional desktop-shell adapter target, not a server or browser dependency. Do not add REST APIs.</p>
+</main></body></html>

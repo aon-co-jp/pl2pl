@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RMojo-Memory · docs/memory/ko/README.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RMojo-Memory-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/RMojo-Memory/blob/main/docs/memory/ko/README.md">GitHub</a></nav><main dir="auto"><h1>RMojo-Memory · 버퍼 연산 변환 · README</h1>
+<p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<p>pl2pl은 지원하는 메모리 연산을 변환합니다. RMojo는 내장 rmem 모듈을 사용하며 다른 언어에서는 정수 핸들로 RMojo-Memory의 C ABI를 호출합니다.</p>
+<p>2RFaRea는 4바이트를 읽고 RFaRea로 값을 표시하는 Rust 코드를 생성합니다.</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!(&quot;{direct}&quot;);
+    Ok(())
+}
+</code></pre>
+<p><a href="RMojo-Memory-doc-1c4cf81660dbe60178d7.html">README</a> · <a href="RMojo-Memory-doc-6def35978e7d66110f0c.html">PORTING</a> · <a href="RMojo-Memory-doc-945903814229857552ae.html">AGENTS</a> · <a href="RMojo-Memory-doc-61de2215dd76cd871ad2.html">POLICY</a></p>
+</main></body></html>

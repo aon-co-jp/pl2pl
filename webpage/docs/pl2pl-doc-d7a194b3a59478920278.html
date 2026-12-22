@@ -1,0 +1,140 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/memory/ja/README.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ja/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · ブラウザー版の使い方 · README</h1>
+<p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>ブラウザー版の使い方</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">変換画面を開く</a> · 読み込み後はオフラインでも使えます。ソースはPC内で処理されます。</p>
+<h3>マウスで変換する</h3>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">図を見ながら操作する</a></p>
+<table>
+<thead>
+<tr>
+<th>変換したいもの</th>
+<th>最初にクリック</th>
+<th>次にすること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1つのファイル</td>
+<td>ファイルを選ぶ</td>
+<td>ファイル名をダブルクリック</td>
+</tr>
+<tr>
+<td>フォルダーの中身</td>
+<td>フォルダーを選ぶ</td>
+<td>フォルダー名を1回クリックして決定</td>
+</tr>
+<tr>
+<td>親フォルダーの中の1プロジェクト</td>
+<td>親から選ぶ</td>
+<td>親を指定して「直下のプロジェクト」から名前を選択</td>
+</tr>
+</tbody>
+</table>
+<p>共有先は選択画面の「ネットワーク」か接続済みドライブを開きます。ブラウザーに確認が出たら、フォルダー名と件数を確認して続行します。</p>
+<ol>
+<li><strong>変換方法</strong> の右端をクリックします。複数の言語をまとめるときは B を選び、変換先をクリックします。</li>
+<li><strong>変換するファイルを確認・変更</strong> を開き、ホイールで一覧を動かします。不要な行のチェックを外し、51件目以降は「次へ」をクリックします。</li>
+<li><strong>open-cpu</strong> の推定必要メモリを確認します。空き容量を MiB で入力すると、その80%以上が必要な場合に警告が出ます。対象を減らして再確認します。</li>
+<li><strong>変換する</strong> をクリックし、完了したら <strong>変換結果をダウンロード（ZIP）</strong> を押します。ZIP 内の <code>PL2PL-REPORT.txt</code> と TODO を確認します。失敗時はファイル名を確認して「このファイルを外す」を押し、残りを再度変換できます。</li>
+</ol>
+<h3>数式とベクトルを試す</h3>
+<p>ファイル選択は不要です。上部の <strong>数式を計算</strong> をクリックし、言語を選びます。初期値 <code>(1.5 + 1/3) × 2^2</code> のまま <strong>計算する</strong> を押すと <code>22/3</code> と表示されます。<strong>コードを保存</strong> をクリックします。</p>
+<p><strong>微分・積分・ベクトル</strong> をクリックし、演算を「内積」にします。<code>1,2,3</code> と <code>4,5,6</code> で <strong>計算する</strong> を押すと <code>32</code> です。言語を選び、保存リンクをクリックします。生成コードは35言語と Fortran に対応します。丸め誤差が生じる場合があります。Bash には awk が必要です。ファイル変換 D は整数の加減算に限られます。</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>ブラウザー版の使い方</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>個別変換</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>混在フォルダー</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>メモリ操作</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>整数計算</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>固定見出し</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>変数付き見出し</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>ファイル単位で処理します。依存関係の移植やアプリ全体の動作は保証しません。</p>
+<h3>B · 混在フォルダー</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · 整数計算 · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
+<p>pl2pl は対応するメモリ操作を変換します。RMojo は組み込みの rmem を使い、外部言語からは RMojo-Memory の C ABI を整数ハンドルで呼び出します。</p>
+<p>2RFaRea は4バイトを読み取り、数値を表示する RFaRea の Rust コードを生成します。</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!(&quot;{direct}&quot;);
+    Ok(())
+}
+</code></pre>
+<p><a href="pl2pl-doc-d7a194b3a59478920278.html">README</a> · <a href="pl2pl-doc-81343aef09a58159a7c2.html">PORTING</a> · <a href="pl2pl-doc-d81c9531277b479eca8c.html">AGENTS</a> · <a href="pl2pl-doc-929f3fb3ba75e206857c.html">POLICY</a></p>
+</main></body></html>

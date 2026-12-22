@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/C2RUST-PORTING.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#porting">移植・変換 / Porting</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/C2RUST-PORTING.md">GitHub</a></nav><main dir="auto"><h1>C to Rust migration policy</h1>
+<p>This policy applies to <code>c2rust</code> output and to Rust low-level memory code exposed to other languages.</p>
+<h2>Migration stages</h2>
+<ol>
+<li><strong>Translate</strong> supported syntax while preserving the source structure. Translation success is not a safety claim.</li>
+<li><strong>Report uncertainty</strong> for pointer bounds, array lengths, global state, lifetimes, aliasing, unions, macros, and implementation-defined C behavior. Keep unsupported constructs visible as <code>TODO(c2rust)</code>; do not silently guess.</li>
+<li><strong>Cross-check behavior</strong> by compiling and running original C and generated Rust against the same fixtures. Compare observable outputs and error cases before refactoring.</li>
+<li><strong>Refine incrementally</strong>: replace only proven pointer patterns with slices, vectors, ownership types, or checked handles. Re-run differential tests after each refinement.</li>
+<li><strong>Review safety separately</strong>: a compiling translation, a behaviorally matching translation, and memory-safe idiomatic Rust are three distinct outcomes. Never label the first two as the third.</li>
+</ol>
+<h2>Memory operations and FFI</h2>
+<ul>
+<li>Keep <code>memcpy</code> (non-overlapping precondition) distinct from <code>memmove</code> (overlap permitted); do not normalize one into the other.</li>
+<li>Translate only when buffer bounds and pointer validity are established. Otherwise preserve an explicit unsafe boundary and emit a review note.</li>
+<li>For cross-language low-level memory access, prefer the <code>RMojo-Memory</code> integer-handle ABI: every operation checks handle, offset, length, and overlap policy inside Rust. Do not export arbitrary Rust pointers or Rust-layout structs as a stable ABI.</li>
+<li>FFI examples are adapters, not proof of that language/runtime's availability or security. Record runtime, library build, target ABI, and test result separately.</li>
+</ul>
+<h2>ABI and migration boundaries</h2>
+<p>Do not promise drop-in ABI replacement where the C project relies on compiler extensions, symbol aliases, packed layouts, custom global alignment, target-specific floating-point representation, or static-library/linker behavior. Keep a mixed C/Rust boundary with a narrow documented interface when whole-project conversion is not justified.</p>
+<h2>Evidence and references</h2>
+<p>Record compiler versions, target triple, fixtures, commands, and differential results. Relevant background: <a href="https://www.infoq.com/jp/news/2020/09/c2rust-transpiler/">InfoQ, C2Rust lessons</a>; <a href="https://finance.biggo.jp/news/202511030804_Automatic_C_to_Rust_Translation_Debate">BigGo, Automatic C-to-Rust Translation: Promises and Dangers</a>; <a href="https://github.com/immunant/c2rust/blob/master/docs/cross-check-tutorial.md">C2Rust cross-check tutorial</a>.</p>
+<h2>Verified in this workspace (2026-12-19)</h2>
+<p><code>cargo test --locked --bin pl2pl</code>: 280 passed. <code>cargo test --locked --test c2rust_e2e -- --nocapture</code>: passed; gcc and rustc compiled and ran all 64 <code>tests/samples/c2rust/*.c</code> fixtures with matching stdout. The added <code>memcpy.c</code> fixture exercises the translated byte-copy path. This is fixture-level functional evidence, not a proof of memory safety or full C/ABI compatibility.</p>
+</main></body></html>

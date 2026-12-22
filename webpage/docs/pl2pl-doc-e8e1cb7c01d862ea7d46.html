@@ -1,0 +1,110 @@
+<!doctype html><html lang="ar"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/memory/ar/README.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/ar/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · دليل الاستخدام في المتصفح · README</h1>
+<p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>دليل الاستخدام في المتصفح</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">فتح أداة التحويل</a> · يمكنك العمل دون اتصال بعد تحميل الصفحة. تبقى ملفات المصدر على جهازك.</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — اختر الملفات أو المجلد أو المجلد الأب. إذا اخترت المجلد الأب، فحدّد مشروعًا ضمنه مباشرة. يمكنك أيضًا استخدام مجلد مشترك متاح لنظام التشغيل.</li>
+<li><strong>変換方法</strong> — اختر وضعًا من الجدول. يحدّد B المصدر من امتداد الملف. في الأوضاع من C إلى F حدّد صيغتي المصدر والهدف وجرّب المثال.</li>
+<li><strong>open-cpu</strong> — راجع قائمة الملفات والذاكرة المقدّرة. أدخل الذاكرة المتاحة بوحدة MiB لتلقّي تحذير عند بلوغ 80% منها. قسّم الملفات إلى دفعات عند الحاجة.</li>
+<li><strong>変換する → ZIP</strong> — ابدأ التحويل ثم نزّل ملف ZIP. راجع التقرير وملاحظات TODO واختبر الشيفرة الناتجة.</li>
+</ol>
+<p>يتحدّث تقدير الذاكرة عند تغيير الملفات المحددة. إذا تعذّر تحويل ملف ضمن مجموعة، اضغط على «このファイルを外す» لاستبعاده، ثم راجع بقية الملفات وأعد المحاولة. يقتصر الوضع D على جمع الأعداد الصحيحة وطرحها.</p>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">🖱️</a> انقر على «数式を計算»، واختر لغة ثم اضغط على «計算する» واحفظ الشيفرة بالنقر على «コードを保存». <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>دليل الاستخدام في المتصفح</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>تحويل فردي</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>مجلد متعدد اللغات</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>عمليات الذاكرة</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>حساب الأعداد الصحيحة</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>عنوان ثابت</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>عنوان مرتبط بمتغيّر</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>يُحوَّل كل ملف على حدة. انقل التبعيات بشكل مستقل واختبر التطبيق كاملًا.</p>
+<h3>B · مجلد متعدد اللغات</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · حساب الأعداد الصحيحة · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
+<p>يحوّل pl2pl عمليات الذاكرة المدعومة. يستخدم RMojo وحدة rmem المدمجة، وتستدعي اللغات الأخرى واجهة C ABI لمكتبة RMojo-Memory باستخدام معرّفات عددية صحيحة.</p>
+<p>يقرأ 2RFaRea أربعة بايتات ويولّد شيفرة Rust تعرض القيمة باستخدام RFaRea.</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!(&quot;{direct}&quot;);
+    Ok(())
+}
+</code></pre>
+<p><a href="pl2pl-doc-e8e1cb7c01d862ea7d46.html">README</a> · <a href="pl2pl-doc-20ec61f60add069f6bd3.html">PORTING</a> · <a href="pl2pl-doc-6cdf00d2d9b402b9cb8b.html">AGENTS</a> · <a href="pl2pl-doc-8fe6d8658bfc28579c2b.html">POLICY</a></p>
+</main></body></html>

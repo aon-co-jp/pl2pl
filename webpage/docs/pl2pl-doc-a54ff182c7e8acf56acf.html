@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · AGENTS.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#development">開発編 / Development</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/AGENTS.md">GitHub</a></nav><main dir="auto"><h1>pl2pl — Codex / ChatGPT</h1>
+<p>Rust memory interoperability · <a href="pl2pl-doc-d81c9531277b479eca8c.html">日本語</a> · <a href="pl2pl-doc-ef2e1dca49c52b3b59e3.html">English</a> · <a href="pl2pl-doc-6cdf00d2d9b402b9cb8b.html">العربية</a> · <a href="pl2pl-doc-dc71d08508de76c2d922.html">فارسی</a> · <a href="pl2pl-doc-5058ad088e6fbd4a98ad.html">Українська</a> · <a href="pl2pl-doc-17e2459dd728f500e3f6.html">Español</a> · <a href="pl2pl-doc-8ab12ac80207453f8706.html">Français</a> · <a href="pl2pl-doc-1dca79a02bfbc208474f.html">Deutsch</a> · <a href="pl2pl-doc-eeffada21def63e043b6.html">Português</a> · <a href="pl2pl-doc-aea63b77166c976efeed.html">Italiano</a> · <a href="pl2pl-doc-1af1316f22204f3a69ac.html">简体中文</a> · <a href="pl2pl-doc-4d1b515f91d910f5c805.html">繁體中文</a> · <a href="pl2pl-doc-945903814229857552ae.html">한국어</a> · <a href="pl2pl-doc-ce5171903862f8a85ec5.html">Русский</a> · <a href="pl2pl-doc-7deeabe25e204c45f64b.html">हिन्दी</a> · <a href="pl2pl-doc-933f7c397527d45b38d9.html">Bahasa Indonesia</a> · <a href="pl2pl-doc-47caf87e14209f6b713e.html">Tiếng Việt</a> · <a href="pl2pl-doc-18c781802b33b7733d70.html">ไทย</a> · <a href="pl2pl-doc-6d6058291b7c6cc48638.html">Türkçe</a> · <a href="pl2pl-doc-03d40eadab7b6e5a6dd0.html">Polski</a> · <a href="pl2pl-doc-c4ac49fec3982e7246d2.html">Nederlands</a> · <a href="pl2pl-doc-48317ab2620cdd6b75a6.html">বাংলা</a> · <a href="pl2pl-doc-bb6411b04af3e55e0862.html">Svenska</a></p>
+<h2>Working in pl2pl</h2>
+<p>Read <a href="pl2pl-doc-7bccec245164b8770638.html">POLICY.md</a> and the relevant section of <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING.md</a>. Treat historical handoff messages as context.</p>
+<p>The portable calculator accepts a single integer variable. Compare printed values after conversion and test overflow rejection at ±1000000000.</p>
+<p>Keep offline conversion, compiler checks and execution results separate.</p>
+<p>ポータブル計算例で扱える整数変数は1個です。変換前後の出力を比較し、±1000000000 が拒否されることも確認します。</p>
+<p>オフライン変換、コンパイル、実行の結果を分けて記録します。</p>
+<p>Keep API changes backward compatible and versionless. Do not introduce REST. Report checks run and checks skipped. Update README.md and README.japan.md together with identical commands and paths.</p>
+<p>For Java/PHP/Python hosts that call Go or Rust, preserve and report the native boundary instead of claiming the dependency was translated with its wrapper. Choose one server framework per service. Use checked integer handles for Rust low-memory APIs. Follow <a href="pl2pl-doc-61eb0d6dfca6b7b4f3d5.html">the interop catalog</a> and <a href="pl2pl-doc-4ed8af972709c108955a.html">Japanese agent guide</a>; keep the major operating policy synchronized in English and Japanese.</p>
+<h2>pl2pl — proposal review / 設計案の確認</h2>
+<p>Treat aruaru-llm recommendations as advisory. Flag unsupported Hook lifecycles and overlapping memory copies for manual review.</p>
+<p>aruaru-llm の提案は判断材料とし、未対応の Hook ライフサイクルと領域が重なるコピーは手動確認の対象にします。</p>
+<p>Check <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING.md</a> and <a href="pl2pl-doc-7bccec245164b8770638.html">POLICY.md</a>. Keep proposals separate from measured results. / 設計案と実測結果を区別します。 Maintain existing README translations together. / 既存の各言語版 README を同期します。</p>
+<p><a href="https://github.com/aon-co-jp/Reaxt/blob/main/HYBRID.md">Reaxt</a> · <a href="https://github.com/aon-co-jp/Rnpm">Rnpm</a> · <a href="https://github.com/aon-co-jp/RStd/blob/main/MEMORY.md">RStd</a></p>
+<h2>Open choice / 未決の選択肢</h2>
+<p>Compare a single approach with a hybrid and selective reuse. Explain the added maintenance cost for solo and team projects. Keep the following trial provisional. / 単独採用、併用、長所だけを取り入れる案を比較し、個人・チーム別に保守負担を示します。以下は未決の試行案です。</p>
+<p>Enforce hard conflicts with rules and let aruaru-llm rank valid choices. Measure false positives on known combinations.</p>
+<p>明確な競合は規則で除外し、有効な候補を aruaru-llm で順位付けします。既知の組み合わせで誤検出を測ります。</p>
+<h2>Delivery / 反映手順</h2>
+<p>For each change, read and update both READMEs, PORTING.md, POLICY.md and AGENTS.md. Test, commit, push and verify the revision on the VPS. Keep VPS uploads separate from public releases.</p>
+<p>変更ごとに日英 README、PORTING.md、POLICY.md、AGENTS.md を確認・更新します。テスト、コミット、push 後に VPS の反映先でコミットを照合します。VPS への転送と一般公開は区別します。</p>
+<p>Verify the SHA-256 hashes after uploading build artifacts to the revision-specific VPS directory.</p>
+<p>VPS のコミット別ディレクトリへ成果物を転送した後、SHA-256 を照合します。</p>
+<h2>Linux x64 · HTTPS</h2>
+<p>Fetch the public Linux download over HTTPS and verify SHA-256 after each release. / 公開後は Linux 版を HTTPS で取得して SHA-256 を確認します。</p>
+<h2>Resume checkpoint / 再開時の確認</h2>
+<p>2026-12-18: The public Linux x64 binary matched the published SHA-256 and passed <code>bash tests/portable-matrix.sh /path/to/pl2pl-portable</code> under WSL Ubuntu 24.04. All eight targets and silent Go passed. Repeat this against each newly published binary.</p>
+<p>2026-12-18: 公開 Linux x64 バイナリは公開 SHA-256 と一致し、WSL Ubuntu 24.04 で <code>bash tests/portable-matrix.sh /path/to/pl2pl-portable</code> に合格しました。8言語の対象と無出力 Go がすべて合格しました。新しいバイナリを公開するたびに同じ確認を行ってください。</p>
+<h2>2026-12-19 · Portable calculator / 軽量計算器</h2>
+<p>Update <a href="pl2pl-doc-8b84e32d6a7342df9798.html">the handoff</a> each session and include a portable resume message with the revision, checks, blockers and next action. / 毎回、再開文書を更新し、リビジョン・試験・障害・次の作業を含む移行用メッセージを回答に掲載します。</p>
+<h2>2026-12-19 / Runtime checks / 実行試験</h2>
+<p>Julia 1.10.10, Nim 1.6.14, Crystal 1.11.2 and Gleam 1.9.1 (gleam_stdlib 0.44.0, Erlang OTP 25) passed the one-variable calculator round trip and printed 42, -8 and 0 on WSL Ubuntu 24.04. The first Gleam run needs package access.</p>
+<p>WSL Ubuntu 24.04 で Julia 1.10.10、Nim 1.6.14、Crystal 1.11.2、Gleam 1.9.1（gleam_stdlib 0.44.0、Erlang OTP 25）が整数変数1個の往復試験に合格し、42、-8、0 を出力しました。Gleam の初回実行時にはパッケージの取得が必要です。</p>
+<p><code>bash tests/portable-extra.sh /path/to/pl2pl-portable</code></p>
+<h2>Renderer handoff / 描画試験の再開</h2>
+<p>Use fresh output directories per <a href="pl2pl-doc-6579ce249123876a74d8.html">render test</a>. Keep live inference separate from stub tests. / 毎回新規出力先で検証し、実モデルと模擬試験を区別します。</p>
+<h2>VPS · site-check</h2>
+<p>Test missing content and retries before deployment. / 配備前に欠落と再試行をテストします。</p>
+<h2>Liquid</h2>
+<p>The Python rendering test pins <code>python-liquid==2.2.1</code> in <code>tests/render/requirements.txt</code>. Refresh the isolated test environment before checking escaped titles.</p>
+<p>Pythonの描画テストでは <code>tests/render/requirements.txt</code> で <code>python-liquid==2.2.1</code> を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。</p>
+</main></body></html>

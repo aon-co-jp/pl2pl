@@ -1,0 +1,110 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/memory/zh-CN/README.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#usage">操作説明書 / User guide</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/zh-CN/README.md">GitHub</a></nav><main dir="auto"><h1>pl2pl · 浏览器版操作指南 · README</h1>
+<p><a href="https://github.com/aon-co-jp/pl2pl">pl2pl</a> · <a href="https://github.com/aon-co-jp/RFaRea">RFaRea</a> · <a href="https://github.com/aon-co-jp/RMojo-Memory">RMojo-Memory</a> · <a href="https://github.com/aon-co-jp/2RFaRea">2RFaRea</a></p>
+<h2>浏览器版操作指南</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">打开转换器</a> · 页面加载完成后即可离线使用。源文件保留在本机。</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — 选择文件、文件夹或上级文件夹。如果选择上级文件夹，请在其直接子目录中选择项目。也可以选择系统能访问的网络共享文件夹。</li>
+<li><strong>変換方法</strong> — 根据下表选择模式。B 按扩展名识别源语言。使用 C 至 F 时，请选择源格式和目标格式，并试用示例。</li>
+<li><strong>open-cpu</strong> — 检查文件列表和预计内存用量。输入可用内存（MiB）后，预计用量达到 80% 时会收到警告。内存不足时请分批处理。</li>
+<li><strong>変換する → ZIP</strong> — 开始转换并下载 ZIP。查看报告和 TODO 标记，然后测试生成的代码。</li>
+</ol>
+<p>更改勾选的文件后，系统会重新估算所需内存。批量转换时，如果某个文件转换失败，请点击“このファイルを外す”将其排除，核对其余文件后重试。D 模式仅支持整数加减法。</p>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">🖱️</a> 点击“数式を計算”，选择编程语言，依次点击“計算する”和“コードを保存”。 <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>浏览器版操作指南</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>单独转换</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>混合语言文件夹</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>内存操作</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>整数运算</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>静态标题</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>绑定变量的标题</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>文件逐个转换。请另行迁移依赖项并验证整个应用。</p>
+<h3>B · 混合语言文件夹</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · 整数运算 · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
+<p>pl2pl 可转换受支持的内存操作。RMojo 使用内置的 rmem 模块，其他语言可通过整数句柄调用 RMojo-Memory 的 C ABI。</p>
+<p>2RFaRea 读取四个字节，生成使用 RFaRea 显示数值的 Rust 代码。</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+
+fn main() -&gt; Result&lt;(), MemoryError&gt; {
+    let mut data = [0_u8; 5];
+    assert!(bytes::copy(&amp;mut data[1..], &amp;305419896_u32.to_le_bytes()));
+    let direct = render_le(&amp;data, 1)?;
+
+    let mut buffer = Buffer::new(5)?;
+    buffer.write_le(1, 305419896)?;
+    let managed = buffer.render_le(1)?;
+    assert_eq!(direct, managed);
+    println!(&quot;{direct}&quot;);
+    Ok(())
+}
+</code></pre>
+<p><a href="pl2pl-doc-05b1dbb0a894d30f0ad5.html">README</a> · <a href="pl2pl-doc-b1a764f12e117e423c6c.html">PORTING</a> · <a href="pl2pl-doc-1af1316f22204f3a69ac.html">AGENTS</a> · <a href="pl2pl-doc-b337eec164e4811612b7.html">POLICY</a></p>
+</main></body></html>

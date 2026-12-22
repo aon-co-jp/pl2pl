@@ -1,0 +1,100 @@
+<!doctype html><html lang="zh-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · docs/i18n/zh-TW/PORTING.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#porting">移植・変換 / Porting</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/i18n/zh-TW/PORTING.md">GitHub</a></nav><main dir="auto"><blockquote>
+<p>說明：儲存庫根目錄的日文 PORTING.md 是原文。本文用簡單易懂的話寫成，由 AI 翻譯，並經 AI 依母語水準審校語句是否自然；尚未經真人母語人士確認。</p>
+</blockquote>
+<h1>pl2pl 交接</h1>
+<p>(更早的詳細紀錄在 <code>docs/HISTORY-ja.md</code>，日文。)</p>
+<h2>現在的狀態(2026-11-19)</h2>
+<ul>
+<li>已發布 v0.1.0，有 Windows、Linux、Mac 的安裝程式和 CI 測試。</li>
+<li>PHP → FastAPI 已用真實的 FastAPI 做過端對端測試：路由、Eloquent、查詢建構器、Blade、中介軟體、關聯和 <code>@can</code> 系列。</li>
+<li><code>pl2pl web</code> 現在也能認出 PHP。</li>
+<li><code>pl2pl watch</code> 發現新版本、測試、修復，實在不行就發通知。GitHub 每天晚上和早上也會用最新版本測試。</li>
+<li><code>pl2pl ir</code>(試作)把 PHP、Python、Java(Spring、JAX-RS、Servlet、Spark)的路由變成共同的形式，輸出 JSON、OpenAPI 或 FastAPI 雛形。IR 還帶有有型別的參數、函式本體、模型、中介軟體和範本，<code>pl2pl php</code> 現在透過 <code>src/ir_emit.rs</code> 裡的共同寫出器輸出(輸出與以前相同；49 項端到端檢查通過)。</li>
+<li>介紹和下載頁面已上線：<a href="https://easy-web.tokyo/pl2pl/">https://easy-web.tokyo/pl2pl/</a>(在 VPS 上，靜態頁面)。easy-web.tokyo 的首頁上也有一張卡片。</li>
+<li>COBOL_to 和 Java_to 已併入 <code>converters/</code>。</li>
+</ul>
+<h2>待辦(重要的在前)</h2>
+<ol>
+<li><strong>確認</strong>：真實電子郵件是否送達(<code>version-control --test-notify</code>；這台電腦沒有 SMTP 設定)、透過 version-control <code>--loop</code> 自動修復、用最新的 fastapi 測試(GitHub 每晚的執行會確認)。</li>
+<li>把型別和函式內容放進 IR。讓現在的 FastAPI 輸出(<code>pl2pl php</code>)經過 IR。如果找路由時有遺漏，再考慮 tree-sitter。</li>
+<li>已用真正的新版本試過 <code>watch</code>:fastapi 0.165.0(starlette 1.10)下 <code>tests/run-php.sh</code> 通過 49 項，所以 registry 的已測版本升到 0.165。尚未完成：新的 laravel 13 / django 6.1 / spring-boot 4.1 仍為「未檢查」，因為通關測試不使用真正的框架(在做出使用真框架的測試前只回報)。</li>
+<li>在電腦上登記每晚和每早的自動執行(未做：這台電腦上檢查指令跑不起來，會誤報；範例見 <code>scripts/pl2pl-watch.cmd</code> 開頭)。</li>
+<li>(已完成)easy-web.tokyo 首頁上的 pl2pl 卡片已加好，並已在正式環境上線(open-easy-web <code>95cb1e7</code>；舊的執行檔是 <code>server/target/release/open-easy-web-server.before-pl2pl-card-20261119</code>)。</li>
+<li>PHP(已完成，有限制):Blade 的 <code>@php</code> 現在會把指派以及 <code>++</code> <code>--</code> <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>.=</code> 轉成 <code>{% set %}</code>;<code>$attributes</code> 可作為輸出，<code>-&gt;merge</code>(字串值或可轉換的運算式)、<code>-&gt;class([...])</code>(字串清單)、<code>-&gt;only</code> 和 <code>-&gt;except</code> 都能用；<code>morphToMany</code>(中介表裡有型別欄)；還有用類別撰寫的 Blade 元件(<code>app/View/Components/*.php</code>：建構函式參數變成預設值和 <code>_props</code>,<code>render()</code> 裡的 <code>view('x.y')</code> 也會跟進)(55 項端到端檢查，41 項單元測試)。尚未完成：元件類別的公開方法(範本裡的 <code>{{ $method() }}</code> 仍留 TODO，報告裡會統計數量)、帶鍵(有條件)的 <code>-&gt;class()</code>，以及含 if/foreach 或函式呼叫的 <code>@php</code>(仍留 TODO)。</li>
+<li>與 aruaru-llm 整合(已完成):2026-11-19 我們引入了 aruaru-llm v0.2.5，並實際執行了 <code>pl2pl llm setup</code>。自動選中的 3B 失敗了，因為它的權重被拆成多個分片(shard)，所以現在安裝會退回到小一級的模型(手動指定模型時除外)。<code>GenerateQwen</code> 用 qwen2.5-1.5b-instruct(約 2.9 GB,CPU 上)可以產生文字。<strong><code>pl2pl php --explain</code></strong>(選用；<code>--explain-max N</code>，預設 3)會在報告的每個 TODO 項下加一條 AI 說明。實測：在 CPU 上每項約 2 分鐘，而且<strong>品質差，有時是錯的</strong>(2 項裡有 1 項離題)，所以預設關閉。重新啟動後的 aruaru-llm 沒有選定模型(400)，所以會先選一個已安裝的。<strong>更大的模型(約 12 GB)</strong>：aruaru-llm 目錄裡最大的是 3B(約 6.2 GB)，而 3B 和 7B 是以多個分片檔發布的，現在的安裝程式下載不了。首先要有分片支援(在 aruaru-llm 裡)和 CPU 速度(1.5B 就已經這麼慢了)。Kokkos 的 GPU 執行，以及在 open-cuda / open-directx 上執行核心，仍未驗證。<strong>GPU(2026-11-19 已確認)</strong>：在 GeForce GT 730(2 GB,sm_35，驅動 475 = CUDA 11.4 等級)上，我們不需要管理員權限，透過 micromamba(NVIDIA 的 conda 頻道)裝上了 CUDA 11.8 的 nvcc，在真實 GPU 上執行了一個簡單的 CUDA 核心和 <code>pl2pl gpu --target open-cuda</code> 的輸出(<code>vec_loop12.cu</code>)，與 CPU 相比有 0 處不一致(<code>tests/gpu-check.ps1</code>)。注意點：MSVC 14.44 需要 <code>-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH</code> 和 <code>-allow-unsupported-compiler</code>;PyPI 上沒有 Windows 版 nvcc;CUDA 12 不能以 sm_35 為目標。<strong>仍未驗證</strong>：Kokkos 的 CUDA 後端，以及在 open-cuda(Rust 實作)和 open-directx 上執行。</li>
+<li>刪除原本的 COBOL_to 和 Java_to(<strong>無法復原，須先取得最終確認</strong>)。</li>
+<li><code>docs/DESIGN.md</code> 由擁有者撰寫。2026-11-19 我們重新讀了 <code>docs/LANGUAGES.md</code>，沒有發現與現況不符的地方(Java 和 COBOL 已有轉換器)。它仍是憑已有知識寫成的清單，沒有用最新的網路搜尋核對過。</li>
+</ol>
+<h2>測試</h2>
+<p><code>bash tests/run-all.sh</code>(WSL)/ <code>bash tests/run-php.sh</code>(PHP 端對端)/ <code>cargo test --release</code></p>
+<h2>重新開始用的訊息</h2>
+<p>「繼續 F:\pl2pl。從 PORTING.md 的『待辦』由上往下做。改寫不了的地方不要偷偷刪掉，留 TODO。真正執行確認後再說完成。回覆只用日語。每個階段都提交並 push,VPS 也要更新。」</p>
+<h2>v0.2.1 的新內容(2026-11-20)</h2>
+<ul>
+<li>在 <code>pl2pl web --backend</code> 中選 <code>rpoem</code> / <code>rporea</code> 時會顯示提示(日文和英文):RPoem 已包含 Tauri 相容、WunderGraph Cosmo 相容、tokio 和 WASM，因此不要另選；HTML5 和 CSS3 會用，但盡量少；依設計不使用 JavaScript、TypeScript、Node.js 和 REST。用 <code>--also</code> 加入的東西若已被包含，會被拒絕(結束碼 2)；已包含但相容尚未成熟的，仍可選擇，並附上提醒。</li>
+<li><code>pl2pl maturity [--repo DIR] [--llm URL] [--apply]</code> 透過執行探測測試來判斷成熟度(台帳：<code>registry/maturity.toml</code>)。aruaru-llm 的 AI 意見不會單獨改變判斷結果。</li>
+<li>在 RPoem / RPoRea 以外的組合中，<code>--also nodejs</code>(或 <code>next.js</code>)會被接受並附上提示：我們不強加「不用 Node.js」的方針，但不推薦。會列出適合所選語言的替代品(RPoem / RPoRea + Reaxt、FastAPI + Jinja2、RNode.js，以及我們尚未驗證的其他框架)。</li>
+<li>一起開發的姊妹倉庫：Reaxt、RPoRea、RPoem、RMojo、open-cosmo、RTypeScript、RJavaScript、RNode.js 和 pl2pl。一個有變動，當天檢查其他倉庫。</li>
+<li><code>pl2pl info [ui|nojs|json|connect|shared] [--lang ...]</code> 和 <code>webpage/info.html</code> 以 11 種語言說明 RPoRea / RPoem 的設計思想及其優缺點。</li>
+<li>原本的 <code>COBOL_to</code> / <code>Java_to</code> 保留(不刪除);<code>converters/</code> 中合併的副本輸出完全一致。</li>
+</ul>
+<h2>新增內容（2026-11-22 至 2026-11-23）</h2>
+<ul>
+<li>COBOL（<code>converters/cobol_to</code>）：新增 <code>SORT</code>（<code>USING</code> / <code>GIVING</code>、<code>INPUT</code> / <code>OUTPUT PROCEDURE</code>、<code>RELEASE</code>、<code>RETURN</code>）、<code>MERGE</code>、<code>SEARCH</code> / <code>SEARCH ALL</code>，以及 <code>INSPECT ... LEADING</code> / <code>CHARACTERS</code>。現在可以讀取 <code>COMP-3</code> 和 <code>COMP</code> 用法。</li>
+<li>內嵌 SQL：<code>EXEC SQL</code>（游標、<code>FETCH</code>、<code>SELECT ... INTO</code>）、<code>WHENEVER</code>、指示變數（包含 <code>INDICATOR</code> 關鍵字形式）、<code>SQLSTATE</code>、<code>EXECUTE IMMEDIATE</code>，以及 <code>PREPARE</code> / <code>EXECUTE ... USING</code>。產生的 Python 已實際執行過；Rust 端只用模擬處理器驗證過。</li>
+<li><code>EXEC CICS</code>（最小支援）：<code>SEND TEXT</code> 用於顯示文字，<code>RETURN</code> / <code>ABEND</code> 用於結束程式。其他指令保留為 <code>TODO</code>。不重現 BMS 畫面對應。</li>
+<li>Java（<code>converters/java_to</code>）：支援方法參照、<code>Comparator</code>、<code>Collectors</code> 和匿名類別（保留每一個方法）。Rust 端支援 List 操作（<code>Vec</code>、<code>push</code>、索引存取、<code>for</code>），產生的 Rust 在 spring、jaxrs、servlet、spark 四種框架下都通過了 <code>cargo check</code>。</li>
+<li>在 Spring PetClinic REST（以 OpenAPI 為起點的專案）上的試驗：找到的路由從 1 條增加到 37 條；產生的 Python 語法錯誤為 0；衍生查詢（<code>Or</code>、<code>Like</code>、比較、<code>OrderBy</code> 等）可在記憶體儲存庫上執行；應用程式可以匯入（41 條路由）；<code>this.field</code> 的名稱已統一，呼叫能依序經過控制器 → 服務 → 儲存庫。</li>
+<li>尚未完成：儲存庫與 MapStruct 對應器的產生（呼叫會停在 <code>TODO</code>）、真實資料庫、真正執行產生的 FastAPI、CICS 的畫面對應與檔案、含 Map 或 Stream 的 Rust 函式本體。pl2pl 測試：55 項通過。</li>
+</ul>
+<h2>2026-11-25 現況與未完成事項</h2>
+<p>現況：這是把舊程式（COBOL、C、C++、Fortran、Java 等）改寫成你所選語言和框架的工具。最近納入了 Java_to 對 PetClinic 的支援（ResponseEntity、Mapper、父層資料類別），並同步了多語言文件。尚未完成：在實體 Mac 和 iPhone 上確認（這裡沒有實機）。翻譯：日文與英文以外的語言皆為 AI 翻譯，尚未經母語人士確認。</p>
+<h2>2026-11-25 補充：轉換器同步</h2>
+<p>在 <code>converters/cobol_to</code> 納入了 COBOL_to 的 EXEC CICS LINK/XCTL → CALL（<code>7d67bbf</code>），在 <code>converters/java_to</code> 納入了 Java_to 的三元運算子（Rust 函式本體，<code>e9ac300</code>）。測試：Java_to 39 項、COBOL_to 25 項、pl2pl 55 項，全部通過。尚未完成：Mac 和 iPhone 實機，以及用真實資料庫啟動所產生的 FastAPI 來確認。</p>
+<h2>2026-11-25 補充：用測試固定「有多個實作時的選擇方式」</h2>
+<p>當儲存庫介面有多個實作時，產生器本來就會優先選擇在記憶體中運作的那個（名稱不含 Jdbc、Jpa），沒有的話就選第一個（先前寫的「尚未支援」已經過時）。現在用單元測試 <code>multiple_impls_prefer_non_db_one</code> 固定了這個行為（Java_to：40 項通過）。尚未完成：MapStruct 的複雜對應器，以及用真實資料庫啟動來確認。</p>
+<h2>2026-11-25 補充：支援 MapStruct 的 @Mapping</h2>
+<p>對於對應器方法上的 <code>@Mapping(target=..., source=&quot;a.b&quot;)</code>（巢狀的來源屬性）、<code>ignore=true</code> 和 <code>constant=&quot;...&quot;</code>，現在會傳給所產生 Python 的 <code>MapperBase._to(cls, src, rename, ignore, const)</code>。已用單元測試 <code>mapstruct_mapping_annotations</code>（Java_to：41 項通過）和執行時的實際操作（<code>owner.name</code> → <code>fullName</code>、ignore、常數）確認。尚未完成：巢狀寫法 <code>@Mappings({...})</code>、<code>expression=</code>、<code>@MappingTarget</code>，以及用真實資料庫啟動來確認。</p>
+<p>&lt;!-- directive-20261125-1130 --&gt;</p>
+<h2>2026-11-25 指示（11:30 前不需確認）</h2>
+<p>到 2026-11-25 11:30 為止，未完成的事項不必確認，自動做到完成。即使判斷需求很少、必要性不高，或是得從頭大規模重做，也不要改用別的方式敷衍，而是正面重做。同時開發的對象：COBOL_to、Java_to、RFastAPI、2RFastAPI（把其他語言和框架轉成與 RFastAPI 相容的程式碼；Node.js 和 TypeScript 是例外，可以選用，也可以都不選）、RMojo、RPoRea（RPoem 與 Reaxt 的整合）、2RPoRea（把其他語言和框架轉成 RPoRea）、Reaxt（React + Next.js + Nuxt.js + Nest.js 的整合）。改動其中一項時，要檢查其他項目，並在同一天以日文和英文更新 README、CLAUDE、PORTING 和 POLICY。</p>
+<p>&lt;!-- directive-20261125-mojo --&gt;</p>
+<h2>2026-11-25 補充：RFastAPI 必須能從 Mojo 使用</h2>
+<p>RFastAPI 要維持<strong>可從 Mojo 使用的規格</strong>（Python 語法、Rust 實作、支援 Mojo；在 Windows 上，透過 RMojo 的 <code>compat/wsl-bridge</code> 使用 WSL 中的 Mojo）。2RFastAPI 的轉換結果也必須能從 Mojo 使用。現況：<code>mojo/</code> 是參考實作，階段 B、C 的伺服器仍屬實驗性質。從 Mojo 呼叫的實機確認，只有實際確認過的範圍才能寫成「已確認」。到 11:30 為止不需確認，自動進行。</p>
+<h2>2026-11-25 補充：c2rust 支援陣列與 break/continue</h2>
+<p><code>pl2pl c2rust</code> 現在支援固定長度的陣列（<code>int a[8] = {...};</code>、<code>double w[4];</code>，初始值不足的部分補 0）、以索引讀寫（<code>a[j + 1]</code> → <code>a[(j + 1) as usize]</code>）、<code>break;</code>、<code>continue;</code>，以及 <code>while (1)</code> → <code>loop</code>。我們用 WSL 的 gcc 和 rustc 執行了一個包含氣泡排序和 <code>while (1)</code> 的範例，輸出完全一致（<code>1 2 3 4 5 7 8 9</code> / <code>6.00 12.00 9</code>）。單元測試 56 項通過。尚未支援：指標、結構、二維陣列、把陣列傳給函式，以及整數與小數的隱含型別轉換（<code>k * 1.5</code> 必須寫成 <code>(double)k</code>）。</p>
+<h2>2026-12-02 更新：BASIC、文書處理機檔案、s390x、Fortran</h2>
+<ul>
+<li><code>pl2pl basic2rust</code> 把附行號的 BASIC（N88-BASIC、MSX-BASIC 與富士通 F-BASIC 的共同部分）轉換成 Rust。支援一維與二維陣列（<code>DIM</code>）、<code>DATA</code> / <code>READ</code> / <code>RESTORE</code>、<code>DEF FN</code>、<code>INPUT</code>、<code>SWAP</code>，以及不寫空格的程式（<code>FORI=1TO3</code>）。<code>--dialect n88|fbasic|msx|hitachi</code> 會把機種專用的敘述回報出來，而不是轉換。尚未與真正的 BASIC 對照。</li>
+<li>文書處理機檔案：<code>pl2pl wp-backup</code> 逐位元組複製檔案並檢查（SHA-256 清單在 <code>WP-MANIFEST.tsv</code>）。<code>pl2pl wp-extract</code> 從磁碟片映像檔取出檔案（FAT12、D88，加 <code>--fbasic</code> 可讀富士通 F-BASIC 磁碟）。<code>pl2pl wp-text</code> 把 Shift_JIS 文字轉成 UTF-8，可寫出 RTF（<code>--rtf</code>）與 docx（<code>--docx</code>），也能讀回 RTF 與 docx。專用機（書院、OASYS、Rupo）的自有格式尚未支援。</li>
+<li><code>pl2pl basic-detok --format msx</code> 與 F-BASIC 讀取功能可把中間碼形式的 BASIC 檔案還原成文字。尚未用真實的磁碟映像檔測試。</li>
+<li>已在 QEMU 下確認 s390x（IBM Z，大端序）：45 個 <code>c2rust</code> 範例、<code>basic2rust</code> 輸出、<code>f2rust</code>（17 個中的 17 個）以及 COBOL 交叉建置（<code>CROSS=s390x-linux-gnu bash build.sh</code>，9 個範例）的結果都與 x86_64 一致。真實的 IBM Z 機器與 z/OS 尚未確認。</li>
+<li><code>f2rust</code> 現在支援帶步長的 DO、巢狀與零次迴圈、<code>real</code> / <code>double precision</code> 的輸出、<code>**</code>、一維與二維陣列、<code>parameter</code>、實數與整數混合的運算式、內建函式、<code>do while</code>、<code>exit</code> / <code>cycle</code> 以及 <code>logical</code>。範例 f1 到 f17 與 gfortran 一致。尚未支援：<code>character</code>、副程式與函式、帶格式的輸出。</li>
+<li>88 項單元測試通過。仍未完成：N88-BASIC 中間碼檔案的讀取（需要記號表與真實儲存的檔案）。</li>
+</ul>
+</main></body></html>

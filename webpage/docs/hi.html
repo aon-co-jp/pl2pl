@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="hi" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pl2pl · बफ़र संक्रियाओं का रूपांतरण · हिन्दी</title>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pl2pl · ब्राउज़र उपयोग मार्गदर्शिका · हिन्दी</title>
 <style>
 :root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
 @media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
@@ -19,11 +19,17 @@ h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
 section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
 article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
 article:target{border-color:var(--link)}
-pre{overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
 </style></head>
 <body id="top">
-<header><a href="../" dir="ltr">pl2pl</a><a href="index.html">Docs / 文書</a></header>
+<header><a href="../" dir="ltr">pl2pl</a><a href="pl2pl-catalog.html">Docs / 文書</a></header>
 <details><summary>🌐 हिन्दी · 23</summary><div class="langs"><a dir="auto" lang="ja" hreflang="ja" href="ja.html">日本語</a>
 <a dir="auto" lang="en" hreflang="en" href="en.html">English</a>
 <a dir="auto" lang="ar" hreflang="ar" href="ar.html">العربية</a>
@@ -47,23 +53,79 @@ footer,.label{font-size:.9rem;color:var(--muted)}
 <a dir="auto" lang="nl" hreflang="nl" href="nl.html">Nederlands</a>
 <a dir="auto" lang="bn" hreflang="bn" href="bn.html">বাংলা</a>
 <a dir="auto" lang="sv" hreflang="sv" href="sv.html">Svenska</a></div></details>
-<nav dir="ltr"><a href="hi.html" aria-current="page">pl2pl</a>
-<a href="RFaRea-hi.html">RFaRea</a>
-<a href="RMojo-Memory-hi.html">RMojo-Memory</a>
-<a href="2RFaRea-hi.html">2RFaRea</a></nav>
-<h1><bdi>pl2pl</bdi> · बफ़र संक्रियाओं का रूपांतरण</h1>
-<nav><a href="#usage">उपयोगकर्ता मार्गदर्शिका</a><a href="#development">डेवलपर मार्गदर्शिका</a></nav>
+<nav dir="ltr"><a href="hi.html" aria-current="page">pl2pl</a> <a href="RFaRea-hi.html">RFaRea</a> <a href="RMojo-Memory-hi.html">RMojo-Memory</a> <a href="2RFaRea-hi.html">2RFaRea</a></nav>
+<h1><bdi>pl2pl</bdi> · ब्राउज़र उपयोग मार्गदर्शिका</h1>
+<nav><a href="#usage">उपयोगकर्ता मार्गदर्शिका</a><a href="#development">डेवलपर मार्गदर्शिका</a><a href="#security">सुरक्षा</a></nav>
 <section id="usage">
 <h2>01 · उपयोगकर्ता मार्गदर्शिका</h2>
-<p>रिपॉज़िटरी की मूल डायरेक्टरी में कमांड चलाएँ और आउटपुट जाँचें।</p>
-<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
-<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
-rustc --edition 2021 sample.rs -o sample
-./sample
-# → 90, -1, 120, 305419896</code></pre>
-<article id="README"><h3 dir="ltr">README</h3>
+
+<article id="README"><h3 dir="ltr">README</h3><h2>ब्राउज़र उपयोग मार्गदर्शिका</h2>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#usage">कन्वर्टर खोलें</a> · पेज लोड होने के बाद आप ऑफ़लाइन काम कर सकते हैं। स्रोत फ़ाइलें आपके कंप्यूटर पर रहती हैं।</p>
+<ol>
+<li><strong>ファイルを選ぶ / フォルダーを選ぶ / 親から選ぶ</strong> — फ़ाइलें, फ़ोल्डर या उसका मूल फ़ोल्डर चुनें। मूल फ़ोल्डर चुनने पर उसके ठीक नीचे का प्रोजेक्ट चुनें। सिस्टम से उपलब्ध साझा नेटवर्क फ़ोल्डर भी चुन सकते हैं।</li>
+<li><strong>変換方法</strong> — तालिका से मोड चुनें। B एक्सटेंशन से भाषा पहचानता है। C से F तक दोनों फ़ॉर्मैट चुनकर उदाहरण आज़माएँ।</li>
+<li><strong>open-cpu</strong> — फ़ाइल सूची और अनुमानित मेमोरी जाँचें। उपलब्ध मेमोरी MiB में दर्ज करें ताकि 80% पर चेतावनी मिले। कमी हो तो फ़ाइलों को समूहों में बाँटें।</li>
+<li><strong>変換する → ZIP</strong> — रूपांतरण शुरू करें और ZIP डाउनलोड करें। रिपोर्ट और TODO टिप्पणियाँ जाँचकर बने हुए कोड का परीक्षण करें।</li>
+</ol>
+<p>फ़ाइलों का चयन बदलते ही ज़रूरी मेमोरी का अनुमान अपडेट हो जाता है। अगर किसी एक फ़ाइल का रूपांतरण विफल हो जाए, तो “このファイルを外す” दबाकर उसे चयन से हटाएँ। बाकी फ़ाइलें जाँचकर फिर कोशिश करें। मोड D में केवल पूर्णांकों का जोड़ और घटाव किया जा सकता है।</p>
+<p><a href="https://easy-web.tokyo/pl2pl/docs/ja.html#mouse-help">🖱️</a> “数式を計算” पर क्लिक करें, भाषा चुनें, फिर “計算する” और “コードを保存” पर क्लिक करें। <code>(1.5 + 1/3) × 2^2 = 22/3</code></p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>ब्राउज़र उपयोग मार्गदर्शिका</th>
+<th>pl2pl</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>अलग रूपांतरण</td>
+<td>20 + 10</td>
+</tr>
+<tr>
+<td>B</td>
+<td>मिश्रित फ़ोल्डर</td>
+<td>Rust · Python · Go · C · Fortran</td>
+</tr>
+<tr>
+<td>C</td>
+<td>मेमोरी संक्रियाएँ</td>
+<td>13 → 156</td>
+</tr>
+<tr>
+<td>D</td>
+<td>पूर्णांक गणना</td>
+<td>35 → 1,190</td>
+</tr>
+<tr>
+<td>E</td>
+<td>स्थिर शीर्षक</td>
+<td>7 → 42</td>
+</tr>
+<tr>
+<td>F</td>
+<td>चर वाला शीर्षक</td>
+<td>30 → 870</td>
+</tr>
+</tbody>
+</table>
+<p>UTF-8 · ≤ 200 × 1 MiB · Σ ≤ 10 MiB · <code>PL2PL-REPORT.txt</code></p>
+<p>हर फ़ाइल का अलग रूपांतरण होता है। निर्भरताएँ अलग से स्थानांतरित करें और पूरे ऐप का परीक्षण करें।</p>
+<h3>B · मिश्रित फ़ोल्डर</h3>
+<p><code>main.c</code> → <code>c2rust/main.rs</code>
+<code>main.py</code> → <code>py2rust/main.rs</code></p>
+<h3>D · पूर्णांक गणना · Python → Rust</h3>
+<pre><code class="language-python">x = 40
+x += 2
+print(x)
+</code></pre>
+<p>→ <code>42</code></p>
+<hr>
 <p>pl2pl समर्थित मेमोरी संक्रियाओं का रूपांतरण करता है। RMojo अपने अंतर्निहित rmem मॉड्यूल का उपयोग करता है। अन्य भाषाएँ पूर्णांक हैंडल से RMojo-Memory के C ABI को कॉल करती हैं।</p>
-<p>2RFaRea चार बाइट पढ़कर ऐसा Rust कोड बनाता है जो RFaRea की मदद से मान दिखाता है।</p><div class="label" dir="ltr">RFaRea · memory</div><pre dir="ltr" tabindex="0"><code>use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
+<p>2RFaRea चार बाइट पढ़कर ऐसा Rust कोड बनाता है जो RFaRea की मदद से मान दिखाता है।</p>
+<p>RFaRea · memory</p>
+<pre><code class="language-rust">use rfarea::memory::{bytes, render_le, Buffer, MemoryError};
 
 fn main() -&gt; Result&lt;(), MemoryError&gt; {
     let mut data = [0_u8; 5];
@@ -74,29 +136,47 @@ fn main() -&gt; Result&lt;(), MemoryError&gt; {
     buffer.write_le(1, 305419896)?;
     let managed = buffer.render_le(1)?;
     assert_eq!(direct, managed);
-    println!("{direct}");
+    println!(&quot;{direct}&quot;);
     Ok(())
-}</code></pre><footer><a href="#top">↑ हिन्दी</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/README.md">GitHub · README.md ↗</a></footer></article>
+}
+</code></pre>
+<footer><a href="#top">↑ हिन्दी</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/README.md">GitHub · README</a></footer></article>
+<p>रिपॉज़िटरी की मूल डायरेक्टरी में कमांड चलाएँ और आउटपुट जाँचें।</p>
+<a href="https://github.com/aon-co-jp/pl2pl">GitHub · pl2pl</a>
+<pre dir="ltr" tabindex="0"><code>cargo run --locked --bin pl2pl -- portable rmojo mem-rust tests/buffers.mojo &gt; sample.rs
+rustc --edition 2021 sample.rs -o sample
+./sample
+# → 90, -1, 120, 305419896</code></pre>
+
 </section>
 <section id="development">
 <h2>02 · डेवलपर मार्गदर्शिका</h2>
-<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a> <a href="#POLICY">POLICY</a></nav>
-<article id="PORTING"><h3 dir="ltr">PORTING</h3>
-<p>यदि दोनों क्षेत्रों का कोई हिस्सा साझा है तो memmove का उपयोग करें। पोर्ट करने से पहले और बाद के बाइट और पढ़े गए मान की तुलना करें।</p><div class="label" dir="ltr">2RFaRea</div><pre dir="ltr" tabindex="0"><code>78 56 34 12 → u32le → 305419896
+<nav dir="ltr"><a href="#PORTING">PORTING</a> <a href="#AGENTS">AGENTS</a></nav>
+<article id="PORTING"><h3 dir="ltr">PORTING</h3><p>यदि दोनों क्षेत्रों का कोई हिस्सा साझा है तो memmove का उपयोग करें। पोर्ट करने से पहले और बाद के बाइट और पढ़े गए मान की तुलना करें।</p>
+<p>2RFaRea</p>
+<pre><code class="language-text">78 56 34 12 → u32le → 305419896
 80 00 00 01 → i16be → -32768, 1
--32768, 1 → --reverse --batch --format i16be → 80 00 00 01</code></pre><footer><a href="#top">↑ हिन्दी</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/PORTING.md">GitHub · PORTING.md ↗</a></footer></article>
-<article id="AGENTS"><h3 dir="ltr">AGENTS</h3>
-<p>सीमा से बाहर पढ़ने और एक-दूसरे पर चढ़ते क्षेत्रों का परीक्षण करें। रूपांतरण, संकलन और निष्पादन के परिणाम अलग-अलग दर्ज करें।</p><div class="label" dir="ltr">Rust</div><pre dir="ltr" tabindex="0"><code># pl2pl
+-32768, 1 → --reverse --batch --format i16be → 80 00 00 01
+</code></pre>
+<footer><a href="#top">↑ हिन्दी</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/PORTING.md">GitHub · PORTING</a></footer></article>
+<article id="AGENTS"><h3 dir="ltr">AGENTS</h3><p>सीमा से बाहर पढ़ने और एक-दूसरे पर चढ़ते क्षेत्रों का परीक्षण करें। रूपांतरण, संकलन और निष्पादन के परिणाम अलग-अलग दर्ज करें।</p>
+<p>Rust</p>
+<pre><code class="language-sh"># pl2pl
 cargo test --locked --bin pl2pl
 # RFaRea
 cargo test --locked --lib --no-default-features --features memory
 # RMojo-Memory
 cargo test --locked
 # 2RFaRea
-cargo test --locked</code></pre><footer><a href="#top">↑ हिन्दी</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/AGENTS.md">GitHub · AGENTS.md ↗</a></footer></article>
-<article id="POLICY"><h3 dir="ltr">POLICY</h3>
-<p>ABI के ज़रिए रॉ पॉइंटर न भेजें। सीमाएँ स्पष्ट न हों तो रूपांतरण रोक दें। आधिकारिक Mojo और RMojo की अलग-अलग जाँच करें।</p><div class="label" dir="ltr">RMojo-Memory</div><pre dir="ltr" tabindex="0"><code>rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
-rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
-rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)</code></pre><footer><a href="#top">↑ हिन्दी</a><a dir="ltr" href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/POLICY.md">GitHub · POLICY.md ↗</a></footer></article>
+cargo test --locked
+</code></pre>
+<footer><a href="#top">↑ हिन्दी</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/AGENTS.md">GitHub · AGENTS</a></footer></article>
 </section>
+<section id="security"><h2>03 · सुरक्षा</h2><article id="POLICY"><h3 dir="ltr">POLICY</h3><p>ABI के ज़रिए रॉ पॉइंटर न भेजें। सीमाएँ स्पष्ट न हों तो रूपांतरण रोक दें। आधिकारिक Mojo और RMojo की अलग-अलग जाँच करें।</p>
+<p>RMojo-Memory</p>
+<pre><code class="language-text">rmem_alloc → rmem_write_u32_le → rmem_read_u32_le → rmem_free
+rmem_memcpy(h, 1, h, 0, 3) → -4  (len = 4)
+rmem_memmove(h, 1, h, 0, 3) → 0  (len = 4)
+</code></pre>
+<footer><a href="#top">↑ हिन्दी</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/memory/hi/POLICY.md">GitHub · POLICY</a></footer></article></section>
 </body></html>

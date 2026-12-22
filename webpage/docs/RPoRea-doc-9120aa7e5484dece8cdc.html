@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RPoRea · docs/THREE-SISTERS.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="RPoRea-catalog.html#development">開発編 / Development</a><a href="https://github.com/aon-co-jp/RPoRea/blob/main/docs/THREE-SISTERS.md">GitHub</a></nav><main dir="auto"><h1>3姉妹リポジトリ: Reaxt / RPoRea / open-cosmo(常に同時開発)</h1>
+<table>
+<thead>
+<tr>
+<th>リポジトリ</th>
+<th>役割</th>
+<th>場所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/aon-co-jp/Reaxt"><code>Reaxt</code></a></td>
+<td>Rustだけで書くフロント+バックエンドの枠組み(部品・SSR/CSR/Islands・Server Actions・DB)</td>
+<td><code>F:\Reaxt</code></td>
+</tr>
+<tr>
+<td><strong><code>RPoRea</code></strong>(本リポジトリ)</td>
+<td>RPoem+Reaxtの融合。Reaxtのアプリを1行でRPoem上に載せて起動する入口(<code>rporea::serve</code>)。融合に必要な共通部品の置き場</td>
+<td><code>F:\RPoRea</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/aon-co-jp/open-cosmo"><code>open-cosmo</code></a></td>
+<td>WunderGraph Cosmo(有料版相当)のRust製オープンソース版(GraphQL Federation、ルーター、スキーマレジストリ等)</td>
+<td><code>F:\open-cosmo</code></td>
+</tr>
+</tbody>
+</table>
+<p>親の <a href="https://github.com/aon-co-jp/RPoem"><code>RPoem</code></a>(Poem+Tauri互換のサーバー)は、3姉妹がそろって依存する土台。</p>
+<h2>open-cosmo の正式名称(確認済み・2026-11-19)</h2>
+<p>GitHub上の正式なリポジトリ名は <strong><code>open-cosmo</code></strong>(<code>aon-co-jp/open-cosmo</code>、説明「WunderGraph Cosmoの有料版を含む全ての機能の完全無料のオープンソース版」)。
+<code>RCsomo</code>(綴りの誤り)・<code>open-runo</code>・<code>poem-tauri-cosmo</code> は旧名/別目的の古いリポジトリで、3姉妹の対象ではない。</p>
+<h2>同時開発の約束</h2>
+<ol>
+<li><strong>どれか1つを変えたら、他の2つへの影響を必ず確認する</strong>(接点: Reaxtの<code>gateway</code>/サブグラフ → open-cosmoのルーター、<code>reaxt-rpoem</code> → RPoem、<code>rporea::serve</code> → 両方)。</li>
+<li>接点の仕様(Cosmoサブグラフ形式、<code>/_reaxt/manifest.json</code>、Connectの呼び出し形、ヘッダ<code>x-reaxt</code>)を変えるときは、<strong>3つのCLAUDE.mdを同じ日に更新</strong>する(乖離に気づいた側が他へ反映)。</li>
+<li>3つとも兄弟ディレクトリに置く(<code>../Reaxt</code> <code>../RPoem</code> <code>../open-cosmo</code>)。パス依存のため。</li>
+<li>3つの全体テスト(<code>cargo test --workspace</code>)が通ることを、変更のたびに確認する。1つでも赤なら、それを直してから次へ進む。</li>
+<li>動作確認は実サーバー・実ブラウザで行い、確認していないことは「未確認」と書く。</li>
+</ol>
+<h2>接点の現状(2026-11-19)</h2>
+<ul>
+<li>Reaxt → open-cosmo: Reaxtは <code>reaxt_actions::subgraph::install(app)</code> でFederation v2のサブグラフ(<code>POST /_reaxt/graphql</code>、<code>_service{sdl}</code>)を公開する。<strong>2026-11-19に実機で確認</strong>: 実際のReaxtサーバーを <code>OPEN_RUNO_SUBGRAPHS</code> に登録したopen-cosmoのゲートウェイ経由で、問い合わせ <code>{ reaxt_ready }</code>=true、ミューテーション <code>demo_v1_Counter_Inc</code>=1、<code>x-reaxt</code> 無しは403のまま。確認で見つけた2つのずれを直した: (1) Reaxtが <code>__schema</code> のイントロスペクションに答えず、ゲートウェイがフィールドを見つけられなかった → Reaxt側で最小応答を追加。(2) ゲートウェイが <code>x-reaxt</code> を転送せずCSRFガードで拒否された → ゲートウェイが <code>x-reaxt</code> だけを転送(認証系ヘッダは転送しない。転送の是非は未決)。<strong>2026-11-19追加</strong>: 読み取り専用の問い合わせで、ルートフィールドが複数のサブグラフにまたがる場合は、サブグラフごとの部分問い合わせに分けて同時実行し、<code>data</code>/<code>errors</code>を統合する(ゲートウェイ43件の試験成功)。変更系(mutation)・リモートとローカルの混在・フラグメント/ディレクティブつきは従来どおり拒否。<strong>2026-11-19追加</strong>: <code>@key</code> によるエンティティ結合(1段)も実装(サブグラフAのidでBの<code>_entities</code>へ問い合わせて合成。擬似サブグラフで試験成功)。<strong>未了</strong>: 複数段の結合・<code>@requires</code>/<code>@provides</code>・実Reaxtを複数並べた通し。スキーマレジストリ(<code>open-runo-federation::compose</code>)へのReaxtのSDL投入は、2026-11-19に実サーバーのSDLで<code>parse_service_sdl</code>→<code>compose</code>が通ることを確認(open-cosmoの試験<code>reaxt_subgraph_sdl_composes_with_other_subgraphs</code>)。管理RPC <code>ComposeFederation</code>(sdl経路)でも登録できることを試験で確認(<code>federation_compose_accepts_reaxt_sdl</code>)。残りは複数サブグラフをまたぐ問い合わせ計画と<code>@key</code>結合。</li>
+<li>Reaxt → RPoem: <code>reaxt-rpoem</code>(<code>route</code>/<code>route_production</code>、ゲートウェイ・manifest・ストリーミング、非同期ストリーミングは実HTTP/実ブラウザで確認済み)。</li>
+<li>RPoRea: <code>rporea::start</code>/<code>serve</code> が上の2つを束ねる(試験1件)。</li>
+</ul>
+</main></body></html>
