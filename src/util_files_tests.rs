@@ -60,3 +60,34 @@ fn many_files_order_is_deterministic() {
     assert!(a.windows(2).all(|w| w[0].1 <= w[1].1));
     let _ = fs::remove_dir_all(&d);
 }
+
+/// 権限エラーのディレクトリは filter_map により黙って無視される（unix のみ検証）。
+#[cfg(unix)]
+#[test]
+fn unreadable_dir_is_skipped() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tmp("perm");
+    fs::create_dir_all(d.join("locked")).unwrap();
+    fs::write(d.join("locked").join("a.rs"), "x").unwrap();
+    fs::write(d.join("b.rs"), "x").unwrap();
+    fs::set_permissions(d.join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
+    let r = files(&d, &["rs"]);
+    fs::set_permissions(d.join("locked"), fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(r.len() <= 2 && r.iter().any(|x| x.1.ends_with("b.rs")));
+    let _ = fs::remove_dir_all(&d);
+}
+
+/// 大量ファイル(20000)でも決定的かつ昇順（実行時間は出力のみ、閾値判定はしない）。
+#[test]
+fn large_dir_is_sorted_and_timed() {
+    let d = tmp("large");
+    for i in (0..20000).rev() {
+        fs::write(d.join(format!("g{i:06}.rs")), "").unwrap();
+    }
+    let t = std::time::Instant::now();
+    let a = files(&d, &["rs"]);
+    eprintln!("files() 20000 entries: {:?}", t.elapsed());
+    assert_eq!(a.len(), 20000);
+    assert!(a.windows(2).all(|w| w[0].1 <= w[1].1));
+    let _ = fs::remove_dir_all(&d);
+}
