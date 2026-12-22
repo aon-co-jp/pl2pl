@@ -28,3 +28,9 @@ No new REST. Keep README and README.japan synchronized when primary docs change.
 - util_files_tests: 4/4 pass (Windows debug)。files() 20000件=1.72s。unreadable_dir_is_skipped は cfg(unix) のため未実行(WSLで未検証)。
 - emit_py::tests 10/10 pass。
 - Mojo側挿入ソートの置換は未決定(Mojo側は未ベンチ)。Mojo4チェックの再実行は未実施。
+
+### 2026-12-23 追記 (Claude Code) Mojo4チェック再実行 / Mojo four-check re-run
+- 再生成した .tmp-fcheck4/util.mojo を /root/mojo-venv/bin/mojo (Mojo 1.0.0) でコンパイルし、scripts/check-files.py が "Mojo files matched Rust on 10 cases" (exit=0) を出力。前記「Mojo4チェックの再実行は未実施」は解消。
+- 注意: /usr/bin/mojo は Perl Mojolicious CLI。PATH 先頭に /root/mojo-venv/bin を置くこと。Git Bash は $PATH を展開するため PowerShell から env PATH=... で実行。
+- 未実施: unix 権限テスト(WSL)、Mojo側ベンチマーク、挿入ソート置換の判断。
+- Re-run passed (10 cases, exit=0) with venv Mojo 1.0.0 first on PATH. Still not done: unix permission test, Mojo-side benchmark, insertion-sort decision.
