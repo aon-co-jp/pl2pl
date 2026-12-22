@@ -161,3 +161,7 @@ Run both `scripts/check-write.py` and `scripts/check-read.sh` to check that outp
 ## rust2mojo / util::write_report
 
 After changing `write` or `write_report`, check formatting and destinations with `scripts/check-report.py`. Report unrecognized implementations as omitted.
+
+## Session shutdown and resume triggers
+
+When the user says “再開して” or asks to resume, read `docs/DIGEST.md`, verify branch, HEAD and worktree, then continue its next task. When the user says “シャットダウンします” or asks to end or switch sessions, record actual state, tests, uncommitted changes, blockers and next action in both DIGEST files, verify they match, then commit and push only handoff files. Preserve unrelated changes and exclude `.tmp-*`. These triggers run when the user sends the message, not while Codex is closed.
