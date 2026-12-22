@@ -34,3 +34,12 @@ No new REST. Keep README and README.japan synchronized when primary docs change.
 - 注意: /usr/bin/mojo は Perl Mojolicious CLI。PATH 先頭に /root/mojo-venv/bin を置くこと。Git Bash は $PATH を展開するため PowerShell から env PATH=... で実行。
 - 未実施: unix 権限テスト(WSL)、Mojo側ベンチマーク、挿入ソート置換の判断。
 - Re-run passed (10 cases, exit=0) with venv Mojo 1.0.0 first on PATH. Still not done: unix permission test, Mojo-side benchmark, insertion-sort decision.
+
+### 2026-12-23 追記 (Claude Code) Windows本体/WSL unixテスト / Windows host and WSL unix tests
+- Windows本体: `cargo test --offline --bin pl2pl util_files_tests` 4 passed / 0 failed (16.07s)。`unreadable_dir_is_skipped` は `#[cfg(unix)]` のため対象外。
+- WSL Ubuntu-24.04 root: 5 passed。root は権限ビットを無視するため権限スキップの証明にはならない（テストは緩い分岐）。
+- WSL 非root (uid 65534, setpriv): 5 passed。`unreadable_dir_is_skipped` は厳密分岐(1件のみ)を通過。読めないディレクトリはエラーなくスキップされることを確認。
+- `src/util_files_tests.rs` の権限テストを強化 (perms_effective で分岐)。`src/util.rs` は不変。
+- adb は PATH に無く Android 端末は未テスト(Rust CLI のテストには不要)。
+- 未完: Mojo側 files() ベンチマーク、挿入ソート置換の判断、全体 cargo test。
+- Windows host: 4/4 passed. WSL root: 5/5 (inconclusive for permissions). WSL non-root: 5/5 via strict branch. adb unavailable; Android untested. Still open: Mojo-side benchmark, insertion-sort decision, full cargo test.
