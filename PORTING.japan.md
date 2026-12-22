@@ -126,3 +126,23 @@ WSL で Rust、Mojo 1.2.0、RMojo `b5a7c61` を PATH に追加します。空の
 cargo build --locked --bin pl2pl
 python3 scripts/check-report.py target/debug/pl2pl "$(command -v rmojo)"
 ```
+
+## pl2pl 自己移植の段階ロードマップ
+
+pl2plは次の順序で移植します。後続段階の生成アプリがビルドでき、合格条件を満たすまでは段階を飛ばさず、完了とも記載しません。
+
+1. pl2plでRustからPythonへ変換し、FastAPIを統合する。
+2. pl2plでPythonからMojoへ変換し、RFastAPIを統合する。
+3. pl2plでMojoからRMojoへ変換し、RFastAPIを統合する。
+4. pl2plでRMojo＋RFastAPI構成からRMojo＋RFastAPI＋Reaxt構成へ移植する。
+5. pl2plでRMojo＋RFastAPI＋Reaxt構成からRMojo＋RFaRea構成へ移植し、最終的な主アプリとする。
+
+各段階では直前の段階を動作基準として保ちます。生成ファイルと変換レポートの未対応項目を記録し、未対応項目を実装するか、理由を明記して保留します。単体・統合テストを実行し、代表コマンドの出力と終了コードを比較します。直前段階のランタイムなしでビルド・起動できることを確認してから次へ進みます。アーキテクチャにRESTは導入しません。サービス契約にはGraphQL Federation、ConnectRPCまたはgRPCを使います。
+
+## 自己移植の合格条件
+
+- 変換レポートを確認し、説明のない未対応項目がない。
+- CLIの主要動作、診断、変換結果、エラー、終了コードをテストする。
+- クリーンなチェックアウトから文書化した手順でビルド・起動できる。
+- 共通フィクスチャを使った直前段階との出力比較に合格する。
+- 段階固有の依存関係と制約を英語・日本語で記録する。

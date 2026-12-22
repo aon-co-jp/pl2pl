@@ -165,3 +165,23 @@ After changing `write` or `write_report`, check formatting and destinations with
 ## Session shutdown and resume triggers
 
 When the user says “再開して” or asks to resume, read `docs/DIGEST.md`, verify branch, HEAD and worktree, then continue its next task. When the user says “シャットダウンします” or asks to end or switch sessions, record actual state, tests, uncommitted changes, blockers and next action in both DIGEST files, verify they match, then commit and push only handoff files. Preserve unrelated changes and exclude `.tmp-*`. These triggers run when the user sends the message, not while Codex is closed.
+
+## Staged self-porting roadmap
+
+Port pl2pl in this order. Do not skip ahead or describe a later stage as complete until its generated application builds and its acceptance checks pass.
+
+1. Rust to Python with pl2pl, then integrate FastAPI.
+2. Python to Mojo with pl2pl, then integrate RFastAPI.
+3. Mojo to RMojo with pl2pl, then integrate RFastAPI.
+4. RMojo with RFastAPI to RMojo with RFastAPI and Reaxt, using pl2pl.
+5. RMojo with RFastAPI and Reaxt to RMojo with RFaRea, using pl2pl, as the final primary application.
+
+For each stage, preserve the previous stage as the behavioral reference. Record generated files and every reported omission. Implement reported omissions or explicitly defer them with a reason. Run unit and integration tests, compare representative command outputs and exit codes, and verify the stage can build and start without the previous-stage runtime. Advance only when these checks pass. Keep REST out of the architecture. Use GraphQL Federation, ConnectRPC or gRPC for service contracts.
+
+## Self-port acceptance gates
+
+- The conversion report is reviewed and contains no unexplained omissions.
+- Core CLI behavior, diagnostics, conversion outputs, errors and exit codes are covered by tests.
+- The stage builds and starts from a clean checkout using documented commands.
+- Output comparisons against the preceding stage pass on the shared fixture set.
+- Stage-specific dependencies and limitations are documented in English and Japanese.
