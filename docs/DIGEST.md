@@ -23,6 +23,10 @@
 - `cargo test --offline --bin pl2pl native`: 2 passed, 0 failed
 - `... rmojo`: 該当テスト 0 件 (rmojo モード専用テストが存在しない = テスト不足の可能性、未確認)
 
+## 実測追加 (09:05) RMojo 実行確認
+- `PL2PL_MOJO_NATIVE_IO=rmojo` で `rust2mojo src/util.rs` を実行: 1 ファイル処理、レポート 2 項目。レポートに「util.rs:5 未変換の関数 files」を確認 = コード読みの結論どおり省略が報告される。
+- util.mojo 内に `def files`/`RMOJO_FILE` 文字列の一致なし (rmojo の reader/writer 出力の中身は未精査)。
+
 ## 未実施 / 未確認
 - Mojo 側 `files()` (O(n^2) 挿入ソート) のベンチと置換判断 (未実施)
 - (完了) WSL Ubuntu-24.04 + Mojo で `PL2PL_MOJO_NATIVE_IO=1` の rust2mojo 出力に `scripts/check-files.py` を実行: "Mojo files matched Rust on 10 cases"、EXIT=0 (09:10 実測、root)
