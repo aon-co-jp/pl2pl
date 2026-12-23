@@ -16,3 +16,8 @@ Full history of the previous README is kept in git; this file is a digest only. 
 
 ## Unverified
 - Mojo `files()` benchmark, an rmojo-mode specific test, full `cargo test`.
+## Working notes
+- repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix. Do not add untracked `.tmp-*` or `scripts/env-health.py`.
+- Uncommitted lint cleanups (`src/cobol.rs`, `cs2rust.rs`, `f2c.rs`, `fs2rust.rs`, `go2rust.rs`, `js2rust.rs`, `py2rust.rs`) are left untouched for protection.
+- The VPS has no pl2pl clone, so there is nothing to upload (not done).
+- At or after 13:00: delete cron `41c31fd4` and finish.
