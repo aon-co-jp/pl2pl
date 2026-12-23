@@ -1,7 +1,7 @@
 # pl2pl
 
 Language-conversion tool written in Rust (e.g. `rust2mojo`, `c2rust`, `rust2c`, `rust2f`, `c2f`).
-Full history of the previous README is kept in git; this file is a digest only. Details: `docs/DIGEST.md`.
+Full history of the previous README is kept in git; this file is a digest only.
 
 ## Policy
 - No REST API and no versioned API. Use gRPC / Connect only (versionless).
