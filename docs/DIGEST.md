@@ -58,3 +58,7 @@
 - 出力は UTF-8 で `# pl2pl レポート / report (run)` と正しく復号。以前の文字化けは確認用コピー手順が原因で、エミッターと生成物は正しい。
 - ドライバーの main は `def main() raises:` にする (`fn` は不可)。
 - RMojo の読み込み側 (`--read-file`) は 未確認。VPS は pl2pl のクローンが無いため反映対象なし。
+
+### 実測追加 RMojo reader (2026-12-23 09:30)
+- `rmojo.exe run --read-file in.txt drv5.mojo` で `read_utf8_or_ascii` が exit=0、日本語を含む UTF-8 を正しく読めた(len=12 文字)。reader は実測OK。
+- 未確認: Mojo files() 挿入ソート計測、rmojo モード専用テスト(現状0件)、フル cargo test。
