@@ -1,4 +1,4 @@
-# DIGEST / 再開メッセージ (2026-12-23 09:00, Claude Code)
+# DIGEST / 再開メッセージ (2026-12-23 09:10, Claude Code)
 
 ## 状態
 - repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix / origin に push 済み
@@ -13,9 +13,9 @@
 - `PL2PL_MOJO_NATIVE_IO=rmojo` では reader/writer のみ native 化 (RMOJO_FILE_READ/WRITE)。
 - ファイル一覧は `mode == "1" && native_files(src)` のため rmojo モードでは `files()` は native 出力されず、省略は報告される。
 
-## 未実施 / 未確認
-- Mojo 側 `files()` (O(n^2) 挿入ソート) のベンチと置換判断
-- WSL/Mojo での `scripts/check-files.py` 再実行 (過去: 10 ケース一致 — 今回は再確認なし)
+## 実測追加 (09:10)`n- 上記 check-files.py: 10 ケース一致 (WSL root。非 root/権限スキップは今回未再確認)`n`n## 未実施 / 未確認
+- Mojo 側 `files()` (O(n^2) 挿入ソート) のベンチと置換判断 (未実施)
+- (完了) WSL Ubuntu-24.04 + Mojo で `PL2PL_MOJO_NATIVE_IO=1` の rust2mojo 出力に `scripts/check-files.py` を実行: "Mojo files matched Rust on 10 cases"、EXIT=0 (09:10 実測、root)
 - `cargo test` 全体実行、Android (adb なし)
 - VPS: pl2pl に VPS クローンが無いため upload 対象なし (未実施)
 - README/CLAUDE/PORTING/POLICY は更新していない (DIGEST のみ読み書きの指示のため)
