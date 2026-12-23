@@ -1,7 +1,7 @@
 # pl2pl
 
 Rust 製の言語変換ツール (`rust2mojo`, `c2rust`, `rust2c`, `rust2f`, `c2f` など)。
-旧 README の全文は git 履歴に残してあり、このファイルはダイジェストのみです。詳細: `docs/DIGEST.md`。
+旧 README の全文は git 履歴に残してあり、このファイルはダイジェストのみです。
 
 ## 方針
 - REST API とバージョン付き API は使いません。gRPC / Connect のみ (versionless)。
