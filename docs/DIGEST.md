@@ -25,7 +25,7 @@
 
 ## 実測追加 (09:05) RMojo 実行確認
 - `PL2PL_MOJO_NATIVE_IO=rmojo` で `rust2mojo src/util.rs` を実行: 1 ファイル処理、レポート 2 項目。レポートに「util.rs:5 未変換の関数 files」を確認 = コード読みの結論どおり省略が報告される。
-- util.mojo 内に `def files`/`RMOJO_FILE` 文字列の一致なし (rmojo の reader/writer 出力の中身は未精査)。
+- util.mojo 内に `def files`/`RMOJO_FILE` 文字列の一致なし (精査済 09:06: rmojo 出力 30 行に line_of / read / write / write_report の 4 関数のみ。files は無い。Mojo 実行での動作は未確認)。
 
 ## 未実施 / 未確認
 - Mojo 側 `files()` (O(n^2) 挿入ソート) のベンチと置換判断 (未実施)
