@@ -52,3 +52,9 @@
 - よって単体 mojo build の失敗は想定どおり。ただし RMojo での実行は 未確認。
 - 両名は pl2pl 側では src/emit_py.rs:885,917 のテンプレートにのみ出現。
 - VPS: pl2pl の clone が無いため upload なし。
+
+## 実測追加 RMojo 実行結果 (2026-12-23)
+- rmojo モードで出力した util.mojo (write_report) を RMojo で実行: exit=0。書き込み先は `--write-file out\PL2PL-REPORT.md` (バックスラッシュ必須。スラッシュだと PermissionError)。
+- 出力は UTF-8 で `# pl2pl レポート / report (run)` と正しく復号。以前の文字化けは確認用コピー手順が原因で、エミッターと生成物は正しい。
+- ドライバーの main は `def main() raises:` にする (`fn` は不可)。
+- RMojo の読み込み側 (`--read-file`) は 未確認。VPS は pl2pl のクローンが無いため反映対象なし。
