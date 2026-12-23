@@ -45,3 +45,10 @@
 - WSL の mojo build で rmojo 出力 util.mojo をビルド: 失敗。read_utf8_or_ascii (21行) と write_text_file (24行) が未定義 (unknown declaration)。
 - 解釈 (未確認): rmojo モードは RMojo 側ランタイムがこれらを提供する前提とみられ、単体の Mojo では解決しない。RMojo ランタイム付きでの実行は未確認。
 - 次タスク候補: RMojo ランタイムの提供元を調査 / rmojo 専用テスト追加の判断 / files() ベンチ。
+
+
+## 実測追加 (09:14) RMojo 側の対応状況
+- read_utf8_or_ascii / write_text_file は RMojo ランタイムの組み込み関数 (RMojo-read/src/lib.rs:480-481,2600-2611, README:930-951)。--read-file / --write-file の指定が必要。
+- よって単体 mojo build の失敗は想定どおり。ただし RMojo での実行は 未確認。
+- 両名は pl2pl 側では src/emit_py.rs:885,917 のテンプレートにのみ出現。
+- VPS: pl2pl の clone が無いため upload なし。
