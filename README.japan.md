@@ -16,3 +16,8 @@ Rust 製の言語変換ツール (`rust2mojo`, `c2rust`, `rust2c`, `rust2f`, `c2
 
 ## 未確認
 - Mojo `files()` のベンチ、rmojo モード専用テスト、フル `cargo test`。
+## 作業メモ
+- repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix。未追跡の `.tmp-*` と `scripts/env-health.py` は追加しません。
+- 未コミットの lint 整理 (`src/cobol.rs`, `cs2rust.rs`, `f2c.rs`, `fs2rust.rs`, `go2rust.rs`, `js2rust.rs`, `py2rust.rs`) は保護のためそのまま残します。
+- VPS には pl2pl の clone がないため、アップロード対象はありません (未実施)。
+- 13:00 以降は cron `41c31fd4` を削除して終了します。
