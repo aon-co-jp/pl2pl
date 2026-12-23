@@ -16,6 +16,9 @@
 ## 実測追加 (09:10)
 - 上記 check-files.py: 10 ケース一致 (WSL root。非 root/権限スキップは今回未再確認)
 
+## 実測追加 (09:03)
+- `cargo test --offline --bin pl2pl mojo`: 3 passed, 0 failed (Windows)
+
 ## 未実施 / 未確認
 - Mojo 側 `files()` (O(n^2) 挿入ソート) のベンチと置換判断 (未実施)
 - (完了) WSL Ubuntu-24.04 + Mojo で `PL2PL_MOJO_NATIVE_IO=1` の rust2mojo 出力に `scripts/check-files.py` を実行: "Mojo files matched Rust on 10 cases"、EXIT=0 (09:10 実測、root)
