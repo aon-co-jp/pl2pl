@@ -19,6 +19,10 @@
 ## 実測追加 (09:03)
 - `cargo test --offline --bin pl2pl mojo`: 3 passed, 0 failed (Windows)
 
+## 実測追加 (09:04)
+- `cargo test --offline --bin pl2pl native`: 2 passed, 0 failed
+- `... rmojo`: 該当テスト 0 件 (rmojo モード専用テストが存在しない = テスト不足の可能性、未確認)
+
 ## 未実施 / 未確認
 - Mojo 側 `files()` (O(n^2) 挿入ソート) のベンチと置換判断 (未実施)
 - (完了) WSL Ubuntu-24.04 + Mojo で `PL2PL_MOJO_NATIVE_IO=1` の rust2mojo 出力に `scripts/check-files.py` を実行: "Mojo files matched Rust on 10 cases"、EXIT=0 (09:10 実測、root)
