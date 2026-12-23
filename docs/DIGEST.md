@@ -41,3 +41,7 @@
 3. 13:00 以降: CronDelete `41c31fd4`、docs/DIGEST と DIGEST.md を同一内容で更新
 
 再開: 「再開して」でこのファイルのみ読む。docs/DIGEST と DIGEST.md は同一に保つ。認証情報は書かない。
+## 実測追加 (09:08) rmojo 出力の Mojo ビルド
+- WSL の mojo build で rmojo 出力 util.mojo をビルド: 失敗。read_utf8_or_ascii (21行) と write_text_file (24行) が未定義 (unknown declaration)。
+- 解釈 (未確認): rmojo モードは RMojo 側ランタイムがこれらを提供する前提とみられ、単体の Mojo では解決しない。RMojo ランタイム付きでの実行は未確認。
+- 次タスク候補: RMojo ランタイムの提供元を調査 / rmojo 専用テスト追加の判断 / files() ベンチ。
