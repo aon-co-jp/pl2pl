@@ -37,6 +37,24 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <h2>Installers and TEST mode</h2>
 <p><a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe">Windows x64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip">Windows ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb">Linux amd64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb">Linux ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg">Mac Apple Silicon</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg">Mac Intel</a></p>
 <p>Extract installer.exe from the ZIP on Windows ARM64. Linux and macOS use the CLI. The macOS packages are unsigned.</p>
+<h3>Choosing open-sandbox (next build)</h3>
+<p>New Windows installations include open-sandbox by default. Clear its checkbox or pass <code>/MERGETASKS=!opensandbox</code> for an unattended opt-out. On Linux and macOS choose an artifact with <code>-without-sandbox</code> in its name to omit the component. This does not remove previous installations. Python 3.10+ is required. Linux also needs bubblewrap and util-linux. Local isolation on macOS is unsupported.</p>
+<p>Startup probes Python candidates. Set <code>OPEN_SANDBOX_PYTHON</code> to select an executable. <code>setup</code> checks WSL, ADB, Rust, Node.js and selected frameworks. <code>--latest</code> fetches the highest three-part numeric upstream Git tag on each invocation. <code>--google</code> also opens a browser search restricted to the official site for each detected technology. Tags are update candidates. No dependencies or privileges are changed.</p>
+<p><code>auto</code> previews the runtime. Pass <code>--run</code> to execute. Self-contained Windows EXEs use AppContainer. Linux ELF files and static sites use bubblewrap on Linux or WSL2. Use a dedicated directory for each app or site. The static preview serves the entire directory temporarily on loopback. URLs are fetched with curl only. <code>--vps</code> uses open-sandbox and files already installed on the SSH host without uploading files.</p>
+<p>Android prefers authorized physical devices and can use running emulators. Select among multiple candidates with <code>--serial</code>. ADB operates directly on the device. APK installation requires <code>--run --install</code>.</p>
+<pre><code class="language-sh">pl2pl sandbox setup --project . --latest
+pl2pl sandbox setup --project . --google
+pl2pl sandbox auto app/sample.exe
+pl2pl sandbox auto app/program --run --output result
+pl2pl sandbox auto site/index.html --run --port 8080
+pl2pl sandbox auto site/index.html --distro Ubuntu-F
+pl2pl sandbox auto prototype:elf --vps my-host
+pl2pl sandbox auto prototype:web --vps my-host
+pl2pl sandbox auto android:org.example.app
+pl2pl sandbox auto sample.apk --serial emulator-5554
+</code></pre>
+<p>On a Windows PC, Linux apps and static sites default to local WSL2. Ubuntu-F is preferred when present. If prerequisites are missing, other WSL2 distributions are checked before launch. Use <code>--distro Ubuntu-F</code> to pin the selection. WSL2 failures never trigger an automatic transfer to a VPS.</p>
+<p>VPS execution requires explicit selection. Use <code>prototype:elf</code> or <code>prototype:web</code> for minimal smoke tests. Each creates only a fixed fixture in temporary storage and limits the test to five seconds. No project is uploaded.</p>
 <h3>Download from GitHub</h3>
 <p>Open <strong>pl2pl GitHub Downloads</strong> from the Start menu and enter a GitHub URL or <code>owner/repo</code>. Git is required. Searching by stars also requires an authenticated GitHub CLI. Choose the parent directory and project folder option.</p>
 <table>
@@ -7188,4 +7206,17 @@ journalctl -u site-check@pl2pl.service -n 12
 </code></pre>
 <h2>Liquid</h2>
 <p>The Python rendering test pins <code>python-liquid==2.2.1</code> in <code>tests/render/requirements.txt</code>. Refresh the isolated test environment before checking escaped titles.</p>
+<h2>2026-12-23: Python-to-Mojo first body slice</h2>
+<p><code>pl2pl ir --format mojo</code> now captures Python handler bodies and ports a deliberately small set: a single literal return (<code>str</code>, integer, boolean, or <code>None</code>) and a single return of checked integer arithmetic using <code>+</code>, <code>-</code>, <code>*</code>, <code>//</code>, <code>%</code>, parentheses, and unary signs. The generated handler replies with the corresponding JSON scalar. Dynamic expressions, parameters, multiple statements, and other unsupported bodies retain the route skeleton's 501 fallback. The basic tier is literal returns; the intermediate tier is constant integer arithmetic; advanced parameter-aware and multi-statement conversion remains TODO.</p>
+<p>For non-HTTP local Python code, use the separate <code>pl2pl py2mojo</code> command. It delegates to RMojo's partial <code>py2mojo.py</code> converter and writes a <code>.conversion.json</code> report with source, output, and converter SHA-256 hashes. It does not route CLI code through HTTP route IR and does not compile or execute the output.</p>
+<p>Example: <code>pl2pl py2mojo F:\sandbox\open-sandbox\rmojo\plugin_name.py --out F:\sandbox\open-sandbox\rmojo\plugin_name.mojo --converter F:\sandbox\RMojo\tools\py2mojo\py2mojo.py --python F:\sandbox\.tools\python\python.exe</code></p>
+<h3>Intermediate JSON literal tier</h3>
+<p>The Mojo route backend also converts nested Python list and dictionary literals that contain string, integer, boolean, or <code>None</code> values. Dictionary keys must be plain ASCII string literals; escapes, duplicate keys, floats, calls, names, and mixed statements remain on the 501 fallback. The CLI reports how many routes were converted and how many remain TODO. The route fixture is <code>tests/samples/ir-mojo-body/app.py</code>.</p>
+<p>Python integer expressions can also appear inside lists and dictionaries. Decimal separators (<code>1_000</code>) and right-associative powers (<code>2**3**2</code> = <code>512</code>) preserve Python precedence, including <code>-2**2</code> = <code>-4</code>. Negative exponents, exponents outside <code>u32</code>, division by zero, and results outside <code>i64</code> retain the 501 fallback.</p>
+<h3>Static HTML and RFaRea</h3>
+<p><code>pl2pl portable page-html page-rfarea page.html</code> converts a single supported text element to Rust. It decodes <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;quot;</code>, <code>&amp;apos;</code> and <code>&amp;#39;</code> once before passing text to <code>rfarea::Text</code>. To convert the generated Rust back to HTML, use <code>pl2pl portable page-rfarea page-html page.rs</code>. Quotes may appear literally in the resulting text. Attributes, nested elements and unknown entities are rejected.</p>
+<h3>Reaxt and RFaRea text</h3>
+<p><code>pl2pl portable page-reaxt page-rfarea page.rs</code> and <code>pl2pl portable page-rfarea page-reaxt page.rs</code> preserve the text in the generated single-element Rust templates. Supported input includes Japanese, emoji, spaces, punctuation and the escapes <code>\&quot;</code>, <code>\'</code>, <code>\\</code>, <code>\n</code>, <code>\r</code>, <code>\t</code>. Each renderer escapes HTML independently. Reaxt encodes quotation marks as entities while RFaRea leaves them literal in text nodes. Dynamic expressions and additional child nodes remain unsupported. These commands generate Rust source only. The host selects the native or WebAssembly runtime.</p>
+<h2>Rendering and compatibility digest (2026-12-24)</h2>
+<p>Hyper + Tokio + WASM may form the main stack while HTML5 / RHTML, CSS3 / RCSS, JavaScript / RJavaScript, TypeScript / RTypeScript and Bootstrap / RBootStrap are used as appropriate. Record browser-delivered formats, conversion and build paths, and verified scope separately. Claims of support must cite runtime tests. Mark unverified technologies as goals or unverified.</p>
 </main></body></html>

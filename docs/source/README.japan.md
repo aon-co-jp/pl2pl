@@ -16,6 +16,33 @@
 
 Windows ARM64 では ZIP を解凍して installer.exe を起動してください。Linux と macOS は CLI で利用できます。macOS のパッケージは未署名です。
 
+### open-sandbox の選択（次回ビルド）
+
+Windows の新規インストールでは open-sandbox が初期選択されています。不要な場合はチェックを外すか、無人実行で `/MERGETASKS=!opensandbox` を指定します。Linux と macOS ではファイル名に `-without-sandbox` が付く配布物を選ぶと除外できます。既存のインストールを削除する操作ではありません。Python 3.10 以上が必要です。Linux では bubblewrap と util-linux も用意してください。macOS のローカル隔離は未対応です。
+
+起動時に Python 候補を検査します。明示する場合は `OPEN_SANDBOX_PYTHON` に実行ファイルのパスを指定します。`setup` は WSL、ADB、Rust、Node.js と一部のフレームワークを診断します。`--latest` は公式 Git タグのうち数値3部の最大値を毎回取得します。`--google` はさらに検出技術ごとに公式サイトに限定した Google 検索をブラウザーで開きます。タグは更新候補です。依存関係や権限は変更しません。
+
+`auto` は実行先を表示し、`--run` で実行します。Windows の自己完結型 EXE は AppContainer、Linux ELF と静的サイトは Linux または WSL2 の bubblewrap を使います。アプリやサイトは専用フォルダーに置いてください。静的サイトはそのフォルダー全体をループバックで一時公開します。URL 指定は curl による取得のみです。`--vps` は SSH 先に導入済みの open-sandbox と配置済みのファイルを使い、ファイル転送は行いません。
+
+Android は承認済み実機を優先し、起動済みエミュレーターも使えます。候補が複数ある場合は `--serial` で選びます。ADB は実機を直接操作します。APK の導入には `--run --install` が必要です。
+
+```sh
+pl2pl sandbox setup --project . --latest
+pl2pl sandbox setup --project . --google
+pl2pl sandbox auto app/sample.exe
+pl2pl sandbox auto app/program --run --output result
+pl2pl sandbox auto site/index.html --run --port 8080
+pl2pl sandbox auto site/index.html --distro Ubuntu-F
+pl2pl sandbox auto prototype:elf --vps my-host
+pl2pl sandbox auto prototype:web --vps my-host
+pl2pl sandbox auto android:org.example.app
+pl2pl sandbox auto sample.apk --serial emulator-5554
+```
+
+Windows PC で Linux アプリや静的サイトを試す場合は、ローカルの WSL2 を使います。Ubuntu-F があれば優先し、必要なツールが不足している場合は起動前に別の WSL2 環境を確認します。`--distro Ubuntu-F` を指定すると対象を固定できます。WSL2 の失敗時に VPS へ自動転送しません。
+
+VPS は明示指定時だけ使います。最小試験には `prototype:elf` または `prototype:web` を指定します。実行時に一時領域内で固定の試験ファイルだけを用意し、最長5秒で試験を終了します。プロジェクトは転送しません。
+
 ### GitHub から保存する
 
 スタートメニューの **pl2pl GitHub Downloads** で、GitHub の URL または `owner/repo` を入力します。Git が必要です。星順検索には認証済みの GitHub CLI も必要です。保存先の親フォルダと、プロジェクト名の扱いを選んでください。
@@ -7281,3 +7308,30 @@ journalctl -u site-check@pl2pl.service -n 12
 ## Liquid
 
 Pythonの描画テストでは `tests/render/requirements.txt` で `python-liquid==2.2.1` を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。
+
+
+## 2026-12-23: Python→Mojo の最初の本体変換
+
+`pl2pl ir --format mojo` が Python ハンドラー本体を保持し、対象を意図的に限定して変換します。単一のリテラル return（`str`、整数、真偽値、`None`）と、`+`、`-`、`*`、`//`、`%`、括弧、単項符号による単一の整数定数式を扱います。生成ハンドラーは対応する JSON スカラーを返します。動的式、引数、複数文、その他の未対応本体はルート骨組みの 501 フォールバックを維持します。基本段階はリテラル return、中間段階は整数定数演算です。引数を使う変換と複数文の変換は高度段階の TODO です。
+
+HTTP 以外のローカル Python コードには、独立した `pl2pl py2mojo` コマンドを使います。これは RMojo の部分対応 `py2mojo.py` 変換器に処理を委譲し、入力・出力・変換器の SHA-256 を含む `.conversion.json` レポートを作成します。このコマンドは CLI コードを HTTP ルート IR に通さず、生成物のコンパイルや実行もしません。
+
+例: `pl2pl py2mojo F:\sandbox\open-sandbox\rmojo\plugin_name.py --out F:\sandbox\open-sandbox\rmojo\plugin_name.mojo --converter F:\sandbox\RMojo\tools\py2mojo\py2mojo.py --python F:\sandbox\.tools\python\python.exe`
+
+### 中間段階: JSON リテラル
+
+Mojo ルートバックエンドは、文字列・整数・真偽値・`None` を値に含む Python の入れ子リストと辞書リテラルも変換します。辞書キーはプレーンな ASCII 文字列リテラルに限定します。エスケープ、重複キー、浮動小数点、関数呼び出し、変数名、複数文は引き続き501フォールバックです。CLI は変換済みルート数と TODO ルート数を表示します。ルートfixtureは `tests/samples/ir-mojo-body/app.py` です。
+
+リストや辞書の中でも Python の整数定数式を変換できます。10 進数の桁区切り（`1_000`）と右結合のべき乗（`2**3**2` = `512`）に対応し、`-2**2` = `-4` のように Python の演算子優先順位を保ちます。負の指数、`u32` の範囲外の指数、ゼロ除算、`i64` の範囲外の演算結果は 501 にフォールバックします。
+
+### 静的 HTML と RFaRea
+
+`pl2pl portable page-html page-rfarea page.html` は、対応する単一のテキスト要素を Rust に変換します。`&amp;`、`&lt;`、`&gt;`、`&quot;`、`&apos;`、`&#39;` を一度だけデコードして `rfarea::Text` に渡します。生成した Rust を HTML に戻すには `pl2pl portable page-rfarea page-html page.rs` を使います。変換後のテキストには引用符がそのまま現れることがあります。属性、入れ子の要素、未知の文字参照は拒否します。
+
+### Reaxt と RFaRea のテキスト
+
+`pl2pl portable page-reaxt page-rfarea page.rs` と `pl2pl portable page-rfarea page-reaxt page.rs` は、生成された単一要素の Rust テンプレート内のテキストを保持します。日本語、絵文字、空白、記号、エスケープ表記 `\"`、`\'`、`\\`、`\n`、`\r`、`\t` に対応します。HTML のエスケープは各レンダラーが行います。Reaxt は引用符を文字参照に変換し、RFaRea はテキストノード内の引用符をそのまま出力します。動的な式や追加の子要素には未対応です。これらのコマンドは Rust ソースのみを生成し、ネイティブと WebAssembly のどちらを使うかはホストが選択します。
+
+## 描画・互換技術ダイジェスト（2026-12-24）
+
+Hyper + Tokio + WASM を主構成にする場合も、HTML5 / RHTML、CSS3 / RCSS、JavaScript / RJavaScript、TypeScript / RTypeScript、Bootstrap / RBootStrap を用途に応じて併用します。ブラウザーへ配信する形式、変換・ビルド経路、検証済み範囲を区別して記録します。対応を明記する際は実行テストを根拠にし、未検証の技術は目標または未確認と記します。
