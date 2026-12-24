@@ -37,6 +37,24 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <h2>インストーラーと TEST モード</h2>
 <p><a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe">Windows x64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip">Windows ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb">Linux amd64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb">Linux ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg">Mac Apple Silicon</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg">Mac Intel</a></p>
 <p>Windows ARM64 では ZIP を解凍して installer.exe を起動してください。Linux と macOS は CLI で利用できます。macOS のパッケージは未署名です。</p>
+<h3>open-sandbox の選択（次回ビルド）</h3>
+<p>Windows の新規インストールでは open-sandbox が初期選択されています。不要な場合はチェックを外すか、無人実行で <code>/MERGETASKS=!opensandbox</code> を指定します。Linux と macOS ではファイル名に <code>-without-sandbox</code> が付く配布物を選ぶと除外できます。既存のインストールを削除する操作ではありません。Python 3.10 以上が必要です。Linux では bubblewrap と util-linux も用意してください。macOS のローカル隔離は未対応です。</p>
+<p>起動時に Python 候補を検査します。明示する場合は <code>OPEN_SANDBOX_PYTHON</code> に実行ファイルのパスを指定します。<code>setup</code> は WSL、ADB、Rust、Node.js と一部のフレームワークを診断します。<code>--latest</code> は公式 Git タグのうち数値3部の最大値を毎回取得します。<code>--google</code> はさらに検出技術ごとに公式サイトに限定した Google 検索をブラウザーで開きます。タグは更新候補です。依存関係や権限は変更しません。</p>
+<p><code>auto</code> は実行先を表示し、<code>--run</code> で実行します。Windows の自己完結型 EXE は AppContainer、Linux ELF と静的サイトは Linux または WSL2 の bubblewrap を使います。アプリやサイトは専用フォルダーに置いてください。静的サイトはそのフォルダー全体をループバックで一時公開します。URL 指定は curl による取得のみです。<code>--vps</code> は SSH 先に導入済みの open-sandbox と配置済みのファイルを使い、ファイル転送は行いません。</p>
+<p>Android は承認済み実機を優先し、起動済みエミュレーターも使えます。候補が複数ある場合は <code>--serial</code> で選びます。ADB は実機を直接操作します。APK の導入には <code>--run --install</code> が必要です。</p>
+<pre><code class="language-sh">pl2pl sandbox setup --project . --latest
+pl2pl sandbox setup --project . --google
+pl2pl sandbox auto app/sample.exe
+pl2pl sandbox auto app/program --run --output result
+pl2pl sandbox auto site/index.html --run --port 8080
+pl2pl sandbox auto site/index.html --distro Ubuntu-F
+pl2pl sandbox auto prototype:elf --vps my-host
+pl2pl sandbox auto prototype:web --vps my-host
+pl2pl sandbox auto android:org.example.app
+pl2pl sandbox auto sample.apk --serial emulator-5554
+</code></pre>
+<p>Windows PC で Linux アプリや静的サイトを試す場合は、ローカルの WSL2 を使います。Ubuntu-F があれば優先し、必要なツールが不足している場合は起動前に別の WSL2 環境を確認します。<code>--distro Ubuntu-F</code> を指定すると対象を固定できます。WSL2 の失敗時に VPS へ自動転送しません。</p>
+<p>VPS は明示指定時だけ使います。最小試験には <code>prototype:elf</code> または <code>prototype:web</code> を指定します。実行時に一時領域内で固定の試験ファイルだけを用意し、最長5秒で試験を終了します。プロジェクトは転送しません。</p>
 <h3>GitHub から保存する</h3>
 <p>スタートメニューの <strong>pl2pl GitHub Downloads</strong> で、GitHub の URL または <code>owner/repo</code> を入力します。Git が必要です。星順検索には認証済みの GitHub CLI も必要です。保存先の親フォルダと、プロジェクト名の扱いを選んでください。</p>
 <table>
@@ -7188,4 +7206,17 @@ journalctl -u site-check@pl2pl.service -n 12
 </code></pre>
 <h2>Liquid</h2>
 <p>Pythonの描画テストでは <code>tests/render/requirements.txt</code> で <code>python-liquid==2.2.1</code> を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。</p>
+<h2>2026-12-23: Python→Mojo の最初の本体変換</h2>
+<p><code>pl2pl ir --format mojo</code> が Python ハンドラー本体を保持し、対象を意図的に限定して変換します。単一のリテラル return（<code>str</code>、整数、真偽値、<code>None</code>）と、<code>+</code>、<code>-</code>、<code>*</code>、<code>//</code>、<code>%</code>、括弧、単項符号による単一の整数定数式を扱います。生成ハンドラーは対応する JSON スカラーを返します。動的式、引数、複数文、その他の未対応本体はルート骨組みの 501 フォールバックを維持します。基本段階はリテラル return、中間段階は整数定数演算です。引数を使う変換と複数文の変換は高度段階の TODO です。</p>
+<p>HTTP 以外のローカル Python コードには、独立した <code>pl2pl py2mojo</code> コマンドを使います。これは RMojo の部分対応 <code>py2mojo.py</code> 変換器に処理を委譲し、入力・出力・変換器の SHA-256 を含む <code>.conversion.json</code> レポートを作成します。このコマンドは CLI コードを HTTP ルート IR に通さず、生成物のコンパイルや実行もしません。</p>
+<p>例: <code>pl2pl py2mojo F:\sandbox\open-sandbox\rmojo\plugin_name.py --out F:\sandbox\open-sandbox\rmojo\plugin_name.mojo --converter F:\sandbox\RMojo\tools\py2mojo\py2mojo.py --python F:\sandbox\.tools\python\python.exe</code></p>
+<h3>中間段階: JSON リテラル</h3>
+<p>Mojo ルートバックエンドは、文字列・整数・真偽値・<code>None</code> を値に含む Python の入れ子リストと辞書リテラルも変換します。辞書キーはプレーンな ASCII 文字列リテラルに限定します。エスケープ、重複キー、浮動小数点、関数呼び出し、変数名、複数文は引き続き501フォールバックです。CLI は変換済みルート数と TODO ルート数を表示します。ルートfixtureは <code>tests/samples/ir-mojo-body/app.py</code> です。</p>
+<p>リストや辞書の中でも Python の整数定数式を変換できます。10 進数の桁区切り（<code>1_000</code>）と右結合のべき乗（<code>2**3**2</code> = <code>512</code>）に対応し、<code>-2**2</code> = <code>-4</code> のように Python の演算子優先順位を保ちます。負の指数、<code>u32</code> の範囲外の指数、ゼロ除算、<code>i64</code> の範囲外の演算結果は 501 にフォールバックします。</p>
+<h3>静的 HTML と RFaRea</h3>
+<p><code>pl2pl portable page-html page-rfarea page.html</code> は、対応する単一のテキスト要素を Rust に変換します。<code>&amp;amp;</code>、<code>&amp;lt;</code>、<code>&amp;gt;</code>、<code>&amp;quot;</code>、<code>&amp;apos;</code>、<code>&amp;#39;</code> を一度だけデコードして <code>rfarea::Text</code> に渡します。生成した Rust を HTML に戻すには <code>pl2pl portable page-rfarea page-html page.rs</code> を使います。変換後のテキストには引用符がそのまま現れることがあります。属性、入れ子の要素、未知の文字参照は拒否します。</p>
+<h3>Reaxt と RFaRea のテキスト</h3>
+<p><code>pl2pl portable page-reaxt page-rfarea page.rs</code> と <code>pl2pl portable page-rfarea page-reaxt page.rs</code> は、生成された単一要素の Rust テンプレート内のテキストを保持します。日本語、絵文字、空白、記号、エスケープ表記 <code>\&quot;</code>、<code>\'</code>、<code>\\</code>、<code>\n</code>、<code>\r</code>、<code>\t</code> に対応します。HTML のエスケープは各レンダラーが行います。Reaxt は引用符を文字参照に変換し、RFaRea はテキストノード内の引用符をそのまま出力します。動的な式や追加の子要素には未対応です。これらのコマンドは Rust ソースのみを生成し、ネイティブと WebAssembly のどちらを使うかはホストが選択します。</p>
+<h2>描画・互換技術ダイジェスト（2026-12-24）</h2>
+<p>Hyper + Tokio + WASM を主構成にする場合も、HTML5 / RHTML、CSS3 / RCSS、JavaScript / RJavaScript、TypeScript / RTypeScript、Bootstrap / RBootStrap を用途に応じて併用します。ブラウザーへ配信する形式、変換・ビルド経路、検証済み範囲を区別して記録します。対応を明記する際は実行テストを根拠にし、未検証の技術は目標または未確認と記します。</p>
 </main></body></html>

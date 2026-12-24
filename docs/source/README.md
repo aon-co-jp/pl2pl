@@ -16,6 +16,33 @@ Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
 
 Extract installer.exe from the ZIP on Windows ARM64. Linux and macOS use the CLI. The macOS packages are unsigned.
 
+### Choosing open-sandbox (next build)
+
+New Windows installations include open-sandbox by default. Clear its checkbox or pass `/MERGETASKS=!opensandbox` for an unattended opt-out. On Linux and macOS choose an artifact with `-without-sandbox` in its name to omit the component. This does not remove previous installations. Python 3.10+ is required. Linux also needs bubblewrap and util-linux. Local isolation on macOS is unsupported.
+
+Startup probes Python candidates. Set `OPEN_SANDBOX_PYTHON` to select an executable. `setup` checks WSL, ADB, Rust, Node.js and selected frameworks. `--latest` fetches the highest three-part numeric upstream Git tag on each invocation. `--google` also opens a browser search restricted to the official site for each detected technology. Tags are update candidates. No dependencies or privileges are changed.
+
+`auto` previews the runtime. Pass `--run` to execute. Self-contained Windows EXEs use AppContainer. Linux ELF files and static sites use bubblewrap on Linux or WSL2. Use a dedicated directory for each app or site. The static preview serves the entire directory temporarily on loopback. URLs are fetched with curl only. `--vps` uses open-sandbox and files already installed on the SSH host without uploading files.
+
+Android prefers authorized physical devices and can use running emulators. Select among multiple candidates with `--serial`. ADB operates directly on the device. APK installation requires `--run --install`.
+
+```sh
+pl2pl sandbox setup --project . --latest
+pl2pl sandbox setup --project . --google
+pl2pl sandbox auto app/sample.exe
+pl2pl sandbox auto app/program --run --output result
+pl2pl sandbox auto site/index.html --run --port 8080
+pl2pl sandbox auto site/index.html --distro Ubuntu-F
+pl2pl sandbox auto prototype:elf --vps my-host
+pl2pl sandbox auto prototype:web --vps my-host
+pl2pl sandbox auto android:org.example.app
+pl2pl sandbox auto sample.apk --serial emulator-5554
+```
+
+On a Windows PC, Linux apps and static sites default to local WSL2. Ubuntu-F is preferred when present. If prerequisites are missing, other WSL2 distributions are checked before launch. Use `--distro Ubuntu-F` to pin the selection. WSL2 failures never trigger an automatic transfer to a VPS.
+
+VPS execution requires explicit selection. Use `prototype:elf` or `prototype:web` for minimal smoke tests. Each creates only a fixed fixture in temporary storage and limits the test to five seconds. No project is uploaded.
+
 ### Download from GitHub
 
 Open **pl2pl GitHub Downloads** from the Start menu and enter a GitHub URL or `owner/repo`. Git is required. Searching by stars also requires an authenticated GitHub CLI. Choose the parent directory and project folder option.
@@ -7281,3 +7308,30 @@ journalctl -u site-check@pl2pl.service -n 12
 ## Liquid
 
 The Python rendering test pins `python-liquid==2.2.1` in `tests/render/requirements.txt`. Refresh the isolated test environment before checking escaped titles.
+
+
+## 2026-12-23: Python-to-Mojo first body slice
+
+`pl2pl ir --format mojo` now captures Python handler bodies and ports a deliberately small set: a single literal return (`str`, integer, boolean, or `None`) and a single return of checked integer arithmetic using `+`, `-`, `*`, `//`, `%`, parentheses, and unary signs. The generated handler replies with the corresponding JSON scalar. Dynamic expressions, parameters, multiple statements, and other unsupported bodies retain the route skeleton's 501 fallback. The basic tier is literal returns; the intermediate tier is constant integer arithmetic; advanced parameter-aware and multi-statement conversion remains TODO.
+
+For non-HTTP local Python code, use the separate `pl2pl py2mojo` command. It delegates to RMojo's partial `py2mojo.py` converter and writes a `.conversion.json` report with source, output, and converter SHA-256 hashes. It does not route CLI code through HTTP route IR and does not compile or execute the output.
+
+Example: `pl2pl py2mojo F:\sandbox\open-sandbox\rmojo\plugin_name.py --out F:\sandbox\open-sandbox\rmojo\plugin_name.mojo --converter F:\sandbox\RMojo\tools\py2mojo\py2mojo.py --python F:\sandbox\.tools\python\python.exe`
+
+### Intermediate JSON literal tier
+
+The Mojo route backend also converts nested Python list and dictionary literals that contain string, integer, boolean, or `None` values. Dictionary keys must be plain ASCII string literals; escapes, duplicate keys, floats, calls, names, and mixed statements remain on the 501 fallback. The CLI reports how many routes were converted and how many remain TODO. The route fixture is `tests/samples/ir-mojo-body/app.py`.
+
+Python integer expressions can also appear inside lists and dictionaries. Decimal separators (`1_000`) and right-associative powers (`2**3**2` = `512`) preserve Python precedence, including `-2**2` = `-4`. Negative exponents, exponents outside `u32`, division by zero, and results outside `i64` retain the 501 fallback.
+
+### Static HTML and RFaRea
+
+`pl2pl portable page-html page-rfarea page.html` converts a single supported text element to Rust. It decodes `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and `&#39;` once before passing text to `rfarea::Text`. To convert the generated Rust back to HTML, use `pl2pl portable page-rfarea page-html page.rs`. Quotes may appear literally in the resulting text. Attributes, nested elements and unknown entities are rejected.
+
+### Reaxt and RFaRea text
+
+`pl2pl portable page-reaxt page-rfarea page.rs` and `pl2pl portable page-rfarea page-reaxt page.rs` preserve the text in the generated single-element Rust templates. Supported input includes Japanese, emoji, spaces, punctuation and the escapes `\"`, `\'`, `\\`, `\n`, `\r`, `\t`. Each renderer escapes HTML independently. Reaxt encodes quotation marks as entities while RFaRea leaves them literal in text nodes. Dynamic expressions and additional child nodes remain unsupported. These commands generate Rust source only. The host selects the native or WebAssembly runtime.
+
+## Rendering and compatibility digest (2026-12-24)
+
+Hyper + Tokio + WASM may form the main stack while HTML5 / RHTML, CSS3 / RCSS, JavaScript / RJavaScript, TypeScript / RTypeScript and Bootstrap / RBootStrap are used as appropriate. Record browser-delivered formats, conversion and build paths, and verified scope separately. Claims of support must cite runtime tests. Mark unverified technologies as goals or unverified.
