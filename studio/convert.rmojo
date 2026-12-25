@@ -1,0 +1,162 @@
+import rfarea
+
+# Grammar rows are emitted from pl2pl's compiled Rust Syntax table.
+def syntax(name):
+    # GRAMMAR
+    return []
+
+def parse_decimal(pattern, line):
+    parts = pattern.split("#")
+    if not line.startswith(parts[0]) or not line.endswith(parts[1]):
+        return -1
+    start = len(parts[0])
+    end = len(line) - len(parts[1])
+    if end <= start or end - start > 9:
+        return -1
+    raw = line[start:end]
+    if len(raw) > 1 and raw.startswith("0"):
+        return -1
+    for digit in raw:
+        if "0123456789".find(digit) < 0:
+            return -1
+    return int(raw)
+
+def convert_body(source, target, body, service):
+    src = syntax(source)
+    dst = syntax(target)
+    if target == "service":
+        dst = service.split("\x1f")
+    value = 0
+    initialized = False
+    printed = False
+    output = []
+    if dst[1] != "":
+        output.append(dst[1])
+    for record in body.split("\n"):
+        if record != "":
+            colon = record.find(":")
+            line = record[colon+1:]
+            if source == "javascript" or source == "typescript":
+                if not line.endswith(";"):
+                    line = line + ";"
+            op = 3
+            if initialized:
+                op = 4
+                if line == src[6]:
+                    output.append(dst[6])
+                    printed = True
+                    continue
+            n = parse_decimal(src[op], line)
+            if n < 0 and initialized:
+                op = 5
+                n = parse_decimal(src[op], line)
+            if op == 5:
+                value = value - n
+            else:
+                value = value + n
+            if n < 0 or value < -999999999 or value > 999999999:
+                return "ERR:Line " + record[0:colon] + ": unsupported statement or out of range / 未対応の文または範囲外"
+            initialized = True
+            output.append(dst[op].replace("#", str(n)))
+    if not initialized:
+        return "ERR:Missing initialization / 初期化が必要です"
+    if target == "go" and not printed:
+        output[0] = "package main\nfunc main() {"
+        output.append("_ = x")
+    if dst[2] != "":
+        output.append(dst[2])
+    return "OK:" + "\n".join(output) + "\n"
+
+def dashboard(title, total, generated, fragments):
+    heading = rfarea.render_text(title)
+    return "<h1>" + heading + "</h1><p>RFaRea + RMojo · 全体生成 " + str(generated) + " / " + str(total) + " · 条件式の部分変換 " + str(fragments) + "</p>"
+
+def targets():
+    choices = # TARGETS
+    return "\n".join(choices)
+
+def test_plan():
+    rows = []
+    sources = # SOURCES
+    for lang in sources:
+        for target in targets().split("\n"):
+            rows.append(lang + ":" + target)
+    return "\n".join(rows)
+
+def main():
+    print(dashboard("pl2pl", 0, 0, 0))
+    print(convert_body("python", "rust", "1:x = 5\n2:x += 37\n3:print(x)", ""))
+
+
+def emit_guard(target, name, expression):
+    if target == "spring" or target == "spring-boot":
+        return "    public boolean " + name + "(long[] v) { return " + expression + "; }\n"
+    if target == "fastapi":
+        return "    def " + name + "(self, v: list[int]) -> bool:\n        return " + expression + "\n"
+    return "    pub fn " + name + "(&self, v: &[i64]) -> bool { " + expression + " }\n"
+
+def emit_module(target, name, key, records):
+    java = target == "spring" or target == "spring-boot"
+    py = target == "fastapi"
+    rows = []
+    if key == "":
+        for row in records.split("\x1d"):
+            fields = []
+            for pair in row.split("\x1e"):
+                kv = pair.split("\x1f")
+                if java:
+                    fields.append(kv[0] + ", " + kv[1])
+                elif py:
+                    fields.append(kv[0] + ": " + kv[1])
+                else:
+                    fields.append("(" + kv[0] + ", " + kv[1] + ")")
+            items = ", ".join(fields)
+            if java:
+                rows.append("Map.of(" + items + ")")
+            elif py:
+                rows.append("{" + items + "}")
+            else:
+                rows.append("BTreeMap::from([" + items + "])")
+    data = ",\n        ".join(rows)
+    if java:
+        code = "package migration;\nimport java.util.*;\n@org.springframework.stereotype.Service\npublic class WebModule {\n    // " + name + "\n"
+        if key != "":
+            return code + "    public Map<String,String> apply(String value) { return Map.of(\"" + key + "\", value); }\n}\n"
+        return code + "    public final List<Map<String,String>> entries = List.of(\n        " + data + ");\n}\n"
+    if py:
+        code = "from fastapi import FastAPI\napp = FastAPI(openapi_url=None,docs_url=None,redoc_url=None)\n# " + name + "\n"
+        if key != "":
+            return code + "def apply(value: str):\n    return {\"" + key + "\": value}\napp.state.apply = apply\n"
+        return code + "app.state.entries = [\n        " + data + "]\n"
+    code = "use std::collections::BTreeMap;\n#[derive(Clone)]\npub struct WebModule;\nimpl WebModule {\n    // " + name + "\n"
+    if key != "":
+        code = code + "    pub fn apply<'a>(&self, value: &'a str) -> BTreeMap<&'static str, &'a str> { BTreeMap::from([(\"" + key + "\", value)]) }\n}\n"
+    else:
+        code = code + "    pub fn entries(&self) -> Vec<BTreeMap<&'static str, &'static str>> { vec![\n        " + data + "] }\n}\n"
+    if target == "axum":
+        return code + "pub fn state() -> axum::extract::State<WebModule> { axum::extract::State(WebModule) }\n"
+    return code + "pub fn attach(route: poem::Route) -> impl poem::Endpoint { use poem::EndpointExt; route.data(WebModule) }\n"
+
+
+def emit_bindings(target, records):
+    java = target == "spring" or target == "spring-boot"
+    py = target == "fastapi"
+    pairs = []
+    for record in records.split("\x1e"):
+        kv = record.split("\x1f")
+        if java:
+            pairs.append("Map.entry(" + kv[0] + ", " + kv[1] + ")")
+        elif py:
+            pairs.append(kv[0] + ": " + kv[1])
+        else:
+            pairs.append("(" + kv[0] + ", " + kv[1] + ")")
+    data = ",\n        ".join(pairs)
+    if java:
+        return "package migration;\nimport java.util.*;\n@org.springframework.stereotype.Service\npublic class WebModule {\n    public final Map<String,String> bindings = Map.ofEntries(\n        " + data + ");\n}\n"
+    if py:
+        return "from fastapi import FastAPI\napp = FastAPI(openapi_url=None,docs_url=None,redoc_url=None)\napp.state.bindings = {\n        " + data + "}\n"
+    code = "use std::collections::BTreeMap;\n#[derive(Clone)]\npub struct WebModule;\nimpl WebModule {\n    pub fn bindings(&self) -> BTreeMap<&'static str, &'static str> { BTreeMap::from([\n        " + data + "]) }\n}\n"
+    if target == "axum":
+        return code + "pub fn state() -> axum::extract::State<WebModule> { axum::extract::State(WebModule) }\n"
+    return code + "pub fn attach(route: poem::Route) -> impl poem::Endpoint { use poem::EndpointExt; route.data(WebModule) }\n"
+
