@@ -34,6 +34,42 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <li>2026-12-20 · <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">Українська / README</a>
 &lt;!-- memory-guides:end --&gt;</li>
 </ul>
+<h1>pl2pl</h1>
+<h2>2026-12-25 Merge of <code>stars-loop-fix</code> into <code>main</code></h2>
+<p><code>main</code> (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and <code>stars-loop-fix</code> were merged. In <code>src/py2rust.rs</code> conflicts, the <code>main</code> side was taken and <code>Regex::new</code> became the cached <code>rxc</code>. Documents keep both sides: this digest first, then the full README.</p>
+<p>Language-conversion tool written in Rust (e.g. <code>rust2mojo</code>, <code>c2rust</code>, <code>rust2c</code>, <code>rust2f</code>, <code>c2f</code>).
+Full history of the previous README is kept in git; this file is a digest only.</p>
+<h2>Policy</h2>
+<ul>
+<li>No REST API and no versioned API. Use gRPC / Connect only (versionless).</li>
+<li>Finish-everything policy: report &quot;done&quot; only for what was measured; mark the rest &quot;unverified&quot;.</li>
+<li>Converted code must be secure, fast, maintainable and commented. No <code>unsafe</code> without a reason comment; bind to 127.0.0.1; no secrets.</li>
+</ul>
+<h2>Status (2026-12-23, measured)</h2>
+<ul>
+<li>Windows <code>cargo test --offline --bin pl2pl</code>: <code>emit_py::tests</code> 10 passed, <code>util_files_tests</code> 4 passed, <code>mojo</code> 3 passed, <code>native</code> 2 passed.</li>
+<li>Mojo native IO (<code>PL2PL_MOJO_NATIVE_IO</code>): mode <code>1</code> = reader/writer/<code>files()</code>; mode <code>rmojo</code> = reader/writer only (host functions <code>read_utf8_or_ascii</code>, <code>write_text_file</code>).</li>
+<li>WSL <code>scripts/check-files.py</code> (mode 1): Mojo matched Rust on 10 cases.</li>
+<li>RMojo: write (<code>--write-file 'out\PL2PL-REPORT.md'</code>) and read (<code>--read-file</code>) both ran with exit=0.</li>
+</ul>
+<h2>Unverified</h2>
+<ul>
+<li>Measured (2026-12-25, Mojo 1.2.0, median of 7, <code>scripts/bench-files.py</code>): <code>files()</code> now uses <code>sort</code> instead of insertion sort. Flat 10,000 files: Mojo 433.3 ms -&gt; 132.8 ms (Rust 28.6 / 34.0 ms in the two runs); flat 1,000: 31.0 -&gt; 29.8 ms; nested 10,000: 106.7 -&gt; 104.6 ms. Mojo is still 3.9-7.8x slower than Rust.</li>
+<li>Measured (2026-12-25) with RMojo <code>rmojo-pycompat</code> <code>b5a7c61</code>: read 11, write 7, report 5 cases matched; permission denials confirmed.</li>
+<li>Measured (2026-12-25, with the sort change): full <code>cargo test --release --locked</code> exit 0, 0 failed.</li>
+<li>Measured (2026-12-25, <code>cf715ac</code>): full <code>cargo test --release --locked</code> on WSL Ubuntu-24.04: 317 passed, 0 failed. The .NET test needs <code>PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet</code>.</li>
+</ul>
+<h2>Working notes</h2>
+<ul>
+<li>repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix. Do not add untracked <code>.tmp-*</code> or <code>scripts/env-health.py</code>.</li>
+<li>No build or test has been run on the VPS.</li>
+</ul>
+<h2>2026-12-25 (Claude Code) Re-verification</h2>
+<ul>
+<li><code>scripts/mojo-diff.sh</code> with real Mojo 1.2.0: 7/7 samples match (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct).</li>
+<li>RMojo <code>rmojo-pycompat</code> is merged into RMojo main (9fcbd05); <code>PL2PL_MOJO_NATIVE_IO=rmojo</code> works there (read 11 / write 7 / report 5 matched). This replaces older notes saying the default branch lacks the functions.</li>
+<li>New <code>scripts/vps-upload.ps1</code> (<code>-HostName -User -KeyPath [-Destination] [-DryRun]</code>). One real upload (commit <code>651ca44</code>) has been run.</li>
+</ul>
 <p>&lt;!-- pl2pl-platforms:start --&gt;</p>
 <h2>Platforms and verification · 2026-12-21</h2>
 <p><a href="https://github.com/aon-co-jp/pl2pl/releases/tag/v0.2.4">v0.2.4</a> passed installation tests on GitHub runners for Windows x64 and ARM64, Linux amd64 and ARM64, and macOS Intel and Apple Silicon. The desktop CLI and the Windows download dialog are in this release. The following additions have separate build and verification records.</p>
@@ -7280,4 +7316,9 @@ rmojo run converter.py
 pl2pl test --out target/rmojo-check
 pl2pl github results
 </code></pre>
+<h2>2026-12-25 Browser converter build fix</h2>
+<p>The wasm build of the browser converter (<code>webpage/converter</code>) was failing (CI &quot;Publish easy-web documentation&quot;). <code>lib.rs</code> lacked <code>mod mojo_struct;</code> / <code>mod util;</code> and <code>Cargo.toml</code> lacked the <code>walkdir</code> (rstd-walk) dependency; both were added. When adding a <code>mod</code> or dependency under <code>src/</code>, mirror it in <code>webpage/converter</code>.
+Measured: wasm build OK, <code>test.cjs</code> OK, <code>fortran-test.cjs</code> 14/14, native <code>cargo test --release --locked</code> 319 passed / 0 failed.</p>
+<h2>2026-12-25 Documentation publish CI fix</h2>
+<p><code>scripts/guide-site/build.cjs</code> looked for the literal <code>&lt;h2&gt;ダウンロード</code> and failed on <code>&lt;h2 id=&quot;download&quot;&gt;</code>. It now matches the heading with attributes. Locally, <code>build.cjs pl2pl &lt;out&gt;</code> exits 0. The GitHub Actions result is checked after the push.</p>
 </main></body></html>
