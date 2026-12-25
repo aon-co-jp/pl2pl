@@ -25,9 +25,13 @@ pub fn parse_names(raw: &str) -> Vec<String> {
 /// ルート呼び出しの直後(`)` の後)に続く `->middleware(...)` を拾う。
 pub fn route_mw(after: &str) -> Vec<String> {
     let chain = Regex::new(r"^(?:\s*->\s*\w+\((?:[^()]|\([^()]*\))*\))*").unwrap();
-    let Some(m) = chain.find(after) else { return vec![] };
+    let Some(m) = chain.find(after) else {
+        return vec![];
+    };
     let mw = Regex::new(r"middleware\(((?:[^()]|\([^()]*\))*)\)").unwrap();
-    mw.captures_iter(m.as_str()).flat_map(|c| parse_names(&c[1])).collect()
+    mw.captures_iter(m.as_str())
+        .flat_map(|c| parse_names(&c[1]))
+        .collect()
 }
 
 /// `Kernel.php` / `bootstrap/app.php` の別名 → クラス名。
@@ -35,9 +39,15 @@ pub fn collect_aliases(files: &[(String, String)]) -> HashMap<String, String> {
     let mut m = HashMap::new();
     let pair = Regex::new(r#"['"]([\w.:\-]+)['"]\s*=>\s*([\w\\]+)::class"#).unwrap();
     for (_, src) in files {
-        if src.contains("routeMiddleware") || src.contains("middlewareAliases") || src.contains("->alias(") {
+        if src.contains("routeMiddleware")
+            || src.contains("middlewareAliases")
+            || src.contains("->alias(")
+        {
             for c in pair.captures_iter(src) {
-                m.insert(c[1].to_string(), c[2].rsplit('\\').next().unwrap_or("").to_string());
+                m.insert(
+                    c[1].to_string(),
+                    c[2].rsplit('\\').next().unwrap_or("").to_string(),
+                );
             }
         }
     }
@@ -59,7 +69,9 @@ pub fn collect_ctor(files: &[(String, String)]) -> CtorMw {
             let o = only.captures(&m[2]).map(|x| parse_names(&x[1]));
             let e = except.captures(&m[2]).map(|x| parse_names(&x[1]));
             for n in parse_names(&m[1]) {
-                out.entry(c[1].to_string()).or_default().push((n, o.clone(), e.clone()));
+                out.entry(c[1].to_string())
+                    .or_default()
+                    .push((n, o.clone(), e.clone()));
             }
         }
     }
@@ -69,14 +81,29 @@ pub fn collect_ctor(files: &[(String, String)]) -> CtorMw {
 fn req_expr(e: &str) -> Result<String, String> {
     let mut s = e.trim().to_string();
     for (re, rep) in [
-        (r#"\$request->header\(\s*(['"][^'"]+['"])\s*\)"#, "request.headers.get($1)"),
+        (
+            r#"\$request->header\(\s*(['"][^'"]+['"])\s*\)"#,
+            "request.headers.get($1)",
+        ),
         (r"\$request->bearerToken\(\)", "_bearer(request)"),
-        (r#"\$request->(?:input|query|get)\(\s*(['"][^'"]+['"])\s*\)"#, "request.query_params.get($1)"),
-        (r"\$request->ip\(\)", "(request.client.host if request.client else None)"),
+        (
+            r#"\$request->(?:input|query|get)\(\s*(['"][^'"]+['"])\s*\)"#,
+            "request.query_params.get($1)",
+        ),
+        (
+            r"\$request->ip\(\)",
+            "(request.client.host if request.client else None)",
+        ),
         (r"\$request->method\(\)", "request.method"),
         (r"\$request->path\(\)", "request.url.path.lstrip(\"/\")"),
-        (r#"\$request->is\(\s*(['"][^'"]+['"])\s*\)"#, "_is(request, $1)"),
-        (r#"\benv\(\s*(['"][^'"]+['"])\s*,\s*(['"][^'"]*['"])\s*\)"#, "os.environ.get($1, $2)"),
+        (
+            r#"\$request->is\(\s*(['"][^'"]+['"])\s*\)"#,
+            "_is(request, $1)",
+        ),
+        (
+            r#"\benv\(\s*(['"][^'"]+['"])\s*,\s*(['"][^'"]*['"])\s*\)"#,
+            "os.environ.get($1, $2)",
+        ),
         (r#"\benv\(\s*(['"][^'"]+['"])\s*\)"#, "os.environ.get($1)"),
         (r"\bempty\(([^()]*)\)", "(not $1)"),
         (r"\bisset\(([^()]*)\)", "($1 is not None)"),
@@ -89,12 +116,26 @@ fn req_expr(e: &str) -> Result<String, String> {
     let mut seg = String::new();
     let flush = |seg: &mut String, out: &mut String| {
         let mut t = std::mem::take(seg);
-        for (a, b) in [("===", "=="), ("!==", "!="), ("&&", " and "), ("||", " or ")] {
+        for (a, b) in [
+            ("===", "=="),
+            ("!==", "!="),
+            ("&&", " and "),
+            ("||", " or "),
+        ] {
             t = t.replace(a, b);
         }
-        let t = Regex::new(r"!([^=])").unwrap().replace_all(&t, "not $1").to_string();
-        let t = Regex::new(r"\bnull\b").unwrap().replace_all(&t, "None").to_string();
-        let t = Regex::new(r"\btrue\b").unwrap().replace_all(&t, "True").to_string();
+        let t = Regex::new(r"!([^=])")
+            .unwrap()
+            .replace_all(&t, "not $1")
+            .to_string();
+        let t = Regex::new(r"\bnull\b")
+            .unwrap()
+            .replace_all(&t, "None")
+            .to_string();
+        let t = Regex::new(r"\btrue\b")
+            .unwrap()
+            .replace_all(&t, "True")
+            .to_string();
         out.push_str(&Regex::new(r"\bfalse\b").unwrap().replace_all(&t, "False"));
     };
     for ch in s.chars() {
@@ -114,7 +155,10 @@ fn req_expr(e: &str) -> Result<String, String> {
         }
     }
     flush(&mut seg, &mut out);
-    let out = Regex::new(r" {2,}").unwrap().replace_all(out.trim(), " ").to_string();
+    let out = Regex::new(r" {2,}")
+        .unwrap()
+        .replace_all(out.trim(), " ")
+        .to_string();
     // 引用符の外に `$` / `->` / 未対応の関数呼び出しが残れば拒否
     let unq_part: String = {
         let mut r = String::new();
@@ -135,7 +179,10 @@ fn req_expr(e: &str) -> Result<String, String> {
     if unq_part.contains('$') || unq_part.contains("->") {
         return Err(format!("式 `{}` は未対応(`$request` の header/bearerToken/input/ip/method/path/is と env のみ)", e.trim()));
     }
-    for m in Regex::new(r"(?:^|[^.\w])(\w+)\(").unwrap().captures_iter(&unq_part) {
+    for m in Regex::new(r"(?:^|[^.\w])(\w+)\(")
+        .unwrap()
+        .captures_iter(&unq_part)
+    {
         if !["_bearer", "_is", "len"].contains(&&m[1]) {
             return Err(format!("関数 `{}()` は未対応", &m[1]));
         }
@@ -146,26 +193,53 @@ fn req_expr(e: &str) -> Result<String, String> {
 fn reject_stmt(stmt: &str) -> Result<String, String> {
     let st = stmt.trim().trim_end_matches(';').trim();
     let st = st.strip_prefix("return").unwrap_or(st).trim();
-    if let Some(c) = Regex::new(r"^abort\(\s*(\d{3})\s*(?:,\s*(.+?))?\s*\)$").unwrap().captures(st) {
-        let msg = c.get(2).map(|m| unq(m.as_str())).unwrap_or_else(|| match &c[1] {
-            "401" => "Unauthenticated.".into(),
-            "403" => "Forbidden".into(),
-            "404" => "Not Found".into(),
-            "429" => "Too Many Requests".into(),
-            _ => "Error".into(),
-        });
-        return Ok(format!("raise MiddlewareAbort(JSONResponse({{\"message\": {msg:?}}}, status_code={}))", &c[1]));
+    if let Some(c) = Regex::new(r"^abort\(\s*(\d{3})\s*(?:,\s*(.+?))?\s*\)$")
+        .unwrap()
+        .captures(st)
+    {
+        let msg = c
+            .get(2)
+            .map(|m| unq(m.as_str()))
+            .unwrap_or_else(|| match &c[1] {
+                "401" => "Unauthenticated.".into(),
+                "403" => "Forbidden".into(),
+                "404" => "Not Found".into(),
+                "429" => "Too Many Requests".into(),
+                _ => "Error".into(),
+            });
+        return Ok(format!(
+            "raise MiddlewareAbort(JSONResponse({{\"message\": {msg:?}}}, status_code={}))",
+            &c[1]
+        ));
     }
-    if let Some(c) = Regex::new(r"^(?:response\(\)->json|Response::json)\((.*)\)$").unwrap().captures(st) {
+    if let Some(c) = Regex::new(r"^(?:response\(\)->json|Response::json)\((.*)\)$")
+        .unwrap()
+        .captures(st)
+    {
         let a = split_args(&c[1]);
-        let v = php_value(a.first().ok_or("json の引数が空")?).ok_or("json の中身が単純な値でない")?;
-        let code = a.get(1).and_then(|x| x.trim().parse::<u16>().ok()).unwrap_or(200);
-        return Ok(format!("raise MiddlewareAbort(JSONResponse({v}, status_code={code}))"));
+        let v =
+            php_value(a.first().ok_or("json の引数が空")?).ok_or("json の中身が単純な値でない")?;
+        let code = a
+            .get(1)
+            .and_then(|x| x.trim().parse::<u16>().ok())
+            .unwrap_or(200);
+        return Ok(format!(
+            "raise MiddlewareAbort(JSONResponse({v}, status_code={code}))"
+        ));
     }
-    if let Some(c) = Regex::new(r#"^redirect\(\s*(['"][^'"]+['"])\s*\)$"#).unwrap().captures(st) {
-        return Ok(format!("raise MiddlewareAbort(RedirectResponse({}, status_code=302))", &c[1]));
+    if let Some(c) = Regex::new(r#"^redirect\(\s*(['"][^'"]+['"])\s*\)$"#)
+        .unwrap()
+        .captures(st)
+    {
+        return Ok(format!(
+            "raise MiddlewareAbort(RedirectResponse({}, status_code=302))",
+            &c[1]
+        ));
     }
-    Err(format!("拒否の返し方 `{}` は未対応(abort(N)・response()->json(値, N)・redirect('/x') のみ)", st.chars().take(40).collect::<String>()))
+    Err(format!(
+        "拒否の返し方 `{}` は未対応(abort(N)・response()->json(値, N)・redirect('/x') のみ)",
+        st.chars().take(40).collect::<String>()
+    ))
 }
 
 /// 独自ミドルウェアの `handle` の本体 → Python の行。
@@ -207,7 +281,10 @@ pub fn compile_handle(body: &str) -> Result<(Vec<String>, bool), String> {
                 i = bc + 1;
             } else {
                 let end = after.find(';').ok_or("if の文が閉じていない")?;
-                lines.push(format!("    if {cond}:\n        {}", reject_stmt(&after[..end])?));
+                lines.push(format!(
+                    "    if {cond}:\n        {}",
+                    reject_stmt(&after[..end])?
+                ));
                 i = off + end + 1;
             }
             if b[i..].trim_start().starts_with("else") {
@@ -228,8 +305,15 @@ pub fn compile_handle(body: &str) -> Result<(Vec<String>, bool), String> {
         } else if rest.starts_with("return") {
             let end = rest.find(';').ok_or("return が閉じていない")?;
             let r = rest[6..end].trim();
-            let is_next = Regex::new(r"^\$next\(\s*\$request\s*\)$").unwrap().is_match(r);
-            if is_next && resp_var.is_none() || resp_var.as_deref().map(|v| r == format!("${v}")).unwrap_or(false) {
+            let is_next = Regex::new(r"^\$next\(\s*\$request\s*\)$")
+                .unwrap()
+                .is_match(r);
+            if is_next && resp_var.is_none()
+                || resp_var
+                    .as_deref()
+                    .map(|v| r == format!("${v}"))
+                    .unwrap_or(false)
+            {
                 done = true;
                 i += end + 1;
             } else {
@@ -237,7 +321,10 @@ pub fn compile_handle(body: &str) -> Result<(Vec<String>, bool), String> {
             }
         } else {
             let end = rest.find(';').unwrap_or(rest.len());
-            return Err(format!("文 `{}` は未対応(拒否の if と `return $next($request)` のみ)", rest[..end].trim().chars().take(40).collect::<String>()));
+            return Err(format!(
+                "文 `{}` は未対応(拒否の if と `return $next($request)` のみ)",
+                rest[..end].trim().chars().take(40).collect::<String>()
+            ));
         }
     }
     if !done {
@@ -257,7 +344,9 @@ pub fn collect_custom(files: &[(String, String)]) -> HashMap<String, String> {
     let cls = Regex::new(r"class\s+(\w+)").unwrap();
     let h = Regex::new(r"function\s+handle\s*\([^)]*\)\s*(?::\s*[\w\\?|]+\s*)?\{").unwrap();
     for (_, src) in files {
-        let (Some(c), Some(hm)) = (cls.captures(src), h.find(src)) else { continue };
+        let (Some(c), Some(hm)) = (cls.captures(src), h.find(src)) else {
+            continue;
+        };
         let open = hm.end() - 1;
         if let Some(close) = matching(src, open, '{', '}') {
             m.insert(c[1].to_string(), src[open + 1..close].to_string());
@@ -290,17 +379,37 @@ impl Registry {
     }
 
     /// ミドルウェアの名前 → 依存の名前。付けられないときは理由を `warn` へ。
-    pub fn resolve(&mut self, token: &str, aliases: &HashMap<String, String>, custom: &HashMap<String, String>, ctx: &str, warn: &mut Vec<String>) -> Option<String> {
-        let (base, params) = token.split_once(':').map(|(a, b)| (a, Some(b))).unwrap_or((token, None));
+    pub fn resolve(
+        &mut self,
+        token: &str,
+        aliases: &HashMap<String, String>,
+        custom: &HashMap<String, String>,
+        ctx: &str,
+        warn: &mut Vec<String>,
+    ) -> Option<String> {
+        let (base, params) = token
+            .split_once(':')
+            .map(|(a, b)| (a, Some(b)))
+            .unwrap_or((token, None));
         match base {
             "auth" | "auth.basic" | "auth.session" => return self.mark("require_auth"),
             "guest" => return self.mark("require_guest"),
             "web" | "api" | "bindings" | "cors" | "csrf" | "substitute-bindings" => return None,
             "throttle" => {
                 let (n, mnt) = match params {
-                    Some(p) if p.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) => {
+                    Some(p)
+                        if p.chars()
+                            .next()
+                            .map(|c| c.is_ascii_digit())
+                            .unwrap_or(false) =>
+                    {
                         let v: Vec<&str> = p.split(',').collect();
-                        (v[0].trim().parse::<u32>().unwrap_or(60), v.get(1).and_then(|x| x.trim().parse::<u32>().ok()).unwrap_or(1))
+                        (
+                            v[0].trim().parse::<u32>().unwrap_or(60),
+                            v.get(1)
+                                .and_then(|x| x.trim().parse::<u32>().ok())
+                                .unwrap_or(1),
+                        )
                     }
                     Some(p) => {
                         warn.push(format!("{ctx}: throttle:{p}(名前付きリミッター)は 60回/1分として扱った。RateLimiter::for の内容に合わせて直すこと"));
@@ -309,22 +418,34 @@ impl Registry {
                     None => (60, 1),
                 };
                 let name = format!("throttle_{n}_{mnt}");
-                self.add(&name, format!("{name} = throttle({n}, {mnt}, \"{n}_{mnt}\")\n"));
+                self.add(
+                    &name,
+                    format!("{name} = throttle({n}, {mnt}, \"{n}_{mnt}\")\n"),
+                );
                 return Some(name);
             }
             _ => {}
         }
-        let class = aliases.get(base).cloned().unwrap_or_else(|| base.to_string());
+        let class = aliases
+            .get(base)
+            .cloned()
+            .unwrap_or_else(|| base.to_string());
         match custom.get(&class) {
             Some(body) => match compile_handle(body) {
                 Ok((lines, uses_response)) => {
                     let name = format!("mw_{}", snake_case(&class));
-                    let extra = if uses_response { ", response: Response" } else { "" };
+                    let extra = if uses_response {
+                        ", response: Response"
+                    } else {
+                        ""
+                    };
                     self.add(&name, format!("def {name}(request: Request{extra}):\n    \"\"\"Laravel ミドルウェア {class} の移植\"\"\"\n{}\n", lines.join("\n")));
                     Some(name)
                 }
                 Err(why) => {
-                    warn.push(format!("{ctx}: ミドルウェア {class} は未変換(依存を付けていない): {why}"));
+                    warn.push(format!(
+                        "{ctx}: ミドルウェア {class} は未変換(依存を付けていない): {why}"
+                    ));
                     None
                 }
             },
@@ -341,7 +462,13 @@ impl Registry {
 
     /// IR のミドルウェア定義(依存の名前 + Python のコード)
     pub fn defs(&self) -> Vec<crate::ir::Middleware> {
-        self.defs.iter().map(|(n, c)| crate::ir::Middleware { name: n.clone(), code: c.clone() }).collect()
+        self.defs
+            .iter()
+            .map(|(n, c)| crate::ir::Middleware {
+                name: n.clone(),
+                code: c.clone(),
+            })
+            .collect()
     }
 }
 
@@ -351,8 +478,16 @@ mod tests {
 
     #[test]
     fn names_and_chain() {
-        assert_eq!(parse_names("['auth', 'throttle:60,1', \\App\\Http\\Middleware\\Admin::class]"), vec!["auth", "throttle:60,1", "Admin"]);
-        assert_eq!(route_mw("->name('x')->middleware(['auth','admin'])->where('id','[0-9]+');\nRoute::get"), vec!["auth", "admin"]);
+        assert_eq!(
+            parse_names("['auth', 'throttle:60,1', \\App\\Http\\Middleware\\Admin::class]"),
+            vec!["auth", "throttle:60,1", "Admin"]
+        );
+        assert_eq!(
+            route_mw(
+                "->name('x')->middleware(['auth','admin'])->where('id','[0-9]+');\nRoute::get"
+            ),
+            vec!["auth", "admin"]
+        );
         assert!(route_mw(";\nRoute::get('/a')->middleware('x')").is_empty());
     }
 
@@ -360,11 +495,24 @@ mod tests {
     fn handle_guards() {
         let body = "if (!$request->header('X-Token')) { return response()->json(['error' => 'no token'], 401); }\n if ($request->ip() === '1.2.3.4') abort(403);\n return $next($request);";
         let (l, _) = compile_handle(body).unwrap();
-        assert!(l[0].contains("if not request.headers.get('X-Token'):"), "{l:?}");
-        assert!(l[0].contains("JSONResponse({\"error\": \"no token\"}, status_code=401)"), "{l:?}");
-        assert!(l[1].contains("== '1.2.3.4'") && l[1].contains("status_code=403"), "{l:?}");
-        let (l2, uses) = compile_handle("$r = $next($request); $r->header('a','b'); return $r;").unwrap();
-        assert!(uses && l2.iter().any(|x| x.contains("response.headers['a'] = 'b'")), "{l2:?}");
+        assert!(
+            l[0].contains("if not request.headers.get('X-Token'):"),
+            "{l:?}"
+        );
+        assert!(
+            l[0].contains("JSONResponse({\"error\": \"no token\"}, status_code=401)"),
+            "{l:?}"
+        );
+        assert!(
+            l[1].contains("== '1.2.3.4'") && l[1].contains("status_code=403"),
+            "{l:?}"
+        );
+        let (l2, uses) =
+            compile_handle("$r = $next($request); $r->header('a','b'); return $r;").unwrap();
+        assert!(
+            uses && l2.iter().any(|x| x.contains("response.headers['a'] = 'b'")),
+            "{l2:?}"
+        );
         assert!(compile_handle("$r = $next($request); $r->foo(); return $r;").is_err());
         assert!(compile_handle("foo(); return $next($request);").is_err());
     }

@@ -5,7 +5,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 fn have(t: &str, a: &str) -> bool {
-    Command::new(t).arg(a).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+    Command::new(t)
+        .arg(a)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 fn norm(b: &[u8]) -> String {
@@ -13,22 +19,52 @@ fn norm(b: &[u8]) -> String {
 }
 
 fn pl2pl(args: &[&std::ffi::OsStr]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_pl2pl")).args(args).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_pl2pl"))
+        .args(args)
+        .output()
+        .unwrap()
 }
 
 fn check(sub: &str, src: &Path, t: &Path) {
     let name = src.file_stem().unwrap().to_string_lossy().to_string();
-    let orig = pl2pl(&[ "net-run".as_ref(), src.as_os_str(), "--work".as_ref(), t.join(format!("{name}-orig")).as_os_str()]);
-    assert!(orig.status.success(), "net-run {name} NG: {}", String::from_utf8_lossy(&orig.stderr));
+    let orig = pl2pl(&[
+        "net-run".as_ref(),
+        src.as_os_str(),
+        "--work".as_ref(),
+        t.join(format!("{name}-orig")).as_os_str(),
+    ]);
+    assert!(
+        orig.status.success(),
+        "net-run {name} NG: {}",
+        String::from_utf8_lossy(&orig.stderr)
+    );
     let out = t.join(format!("{name}-rs"));
-    let c = pl2pl(&[sub.as_ref(), src.as_os_str(), "--out".as_ref(), out.as_os_str()]);
+    let c = pl2pl(&[
+        sub.as_ref(),
+        src.as_os_str(),
+        "--out".as_ref(),
+        out.as_os_str(),
+    ]);
     assert!(c.status.success(), "pl2pl {sub} NG");
     let rs = out.join(format!("{name}.rs"));
     let exe = t.join(format!("{name}-rs.exe"));
-    let b = Command::new("rustc").args(["--edition", "2021", "-o"]).arg(&exe).arg(&rs).output().unwrap();
-    assert!(b.status.success(), "rustc {name} NG: {}", String::from_utf8_lossy(&b.stderr));
+    let b = Command::new("rustc")
+        .args(["--edition", "2021", "-o"])
+        .arg(&exe)
+        .arg(&rs)
+        .output()
+        .unwrap();
+    assert!(
+        b.status.success(),
+        "rustc {name} NG: {}",
+        String::from_utf8_lossy(&b.stderr)
+    );
     let r = Command::new(&exe).output().unwrap();
-    assert_eq!(norm(&orig.stdout), norm(&r.stdout), "出力が違う / output differs: {name}");
+    assert_eq!(
+        norm(&orig.stdout),
+        norm(&r.stdout),
+        "出力が違う / output differs: {name}"
+    );
     assert!(!orig.stdout.is_empty(), "出力が空 / empty output: {name}");
 }
 

@@ -3,12 +3,22 @@
 use std::process::{Command, Stdio};
 
 fn have(t: &str, a: &str) -> bool {
-    Command::new(t).arg(a).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+    Command::new(t)
+        .arg(a)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 fn stdout(mut c: Command) -> String {
     let o = c.output().expect("run");
-    assert!(o.status.success(), "{c:?}: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "{c:?}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
 
@@ -33,7 +43,12 @@ fn args_outputs_match() {
         c.arg(sub).arg(&src).arg("--out").arg(t.join(sub));
         stdout(c);
     }
-    let cases: [&[&str]; 4] = [&[], &["5"], &["3.75", "-2", "x", "-v"], &["12abc", " 7", "+4"]];
+    let cases: [&[&str]; 4] = [
+        &[],
+        &["5"],
+        &["3.75", "-2", "x", "-v"],
+        &["12abc", " 7", "+4"],
+    ];
     for args in cases {
         let mut c = Command::new(&exe);
         c.args(args);

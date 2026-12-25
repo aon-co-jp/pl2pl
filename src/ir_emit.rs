@@ -342,7 +342,6 @@ class Query:
         return n
 "##;
 
-
 fn rel_methods(r: &Relation) -> String {
     let (n, rel, fk) = (&r.name, &r.related, &r.fk);
     match r.kind.as_str() {
@@ -367,43 +366,77 @@ fn rel_methods(r: &Relation) -> String {
     }
 }
 
-
 pub fn models_py(models: &[Model]) -> String {
     let mut o = String::from("\"\"\"pl2pl が生成したモデル(SQLAlchemy)。\"\"\"\nfrom fastapi import HTTPException\nfrom sqlalchemy import JSON, Boolean, Column, Float, Integer, String, Table, Text, select\n\nfrom db import Base, Session, engine\n");
     o.push_str(QUERY_PY);
     let mut pivots: Vec<(String, String, String, String)> = vec![];
     for m in models {
-        for r in m.rels.iter().filter(|r| matches!(r.kind.as_str(), "belongsToMany" | "morphToMany")) {
+        for r in m
+            .rels
+            .iter()
+            .filter(|r| matches!(r.kind.as_str(), "belongsToMany" | "morphToMany"))
+        {
             if !pivots.iter().any(|p| p.0 == r.pivot) {
-                pivots.push((r.pivot.clone(), r.fk.clone(), r.other_fk.clone(), r.type_col.clone()));
+                pivots.push((
+                    r.pivot.clone(),
+                    r.fk.clone(),
+                    r.other_fk.clone(),
+                    r.type_col.clone(),
+                ));
             }
         }
     }
     for (p, a, b, t) in &pivots {
-        let tcol = if t.is_empty() { String::new() } else { format!(", Column(\"{t}\", String(255))") };
-        o.push_str(&format!("
+        let tcol = if t.is_empty() {
+            String::new()
+        } else {
+            format!(", Column(\"{t}\", String(255))")
+        };
+        o.push_str(&format!(
+            "
 
 {p} = Table(\"{p}\", Base.metadata, Column(\"{a}\", Integer), Column(\"{b}\", Integer){tcol})
-"));
+"
+        ));
     }
     for md in models {
         let (m, t, cols) = (&md.name, &md.table, &md.cols);
-        let cs: String = cols.iter().map(|(n, ty)| format!("    {n} = Column({ty})
-")).collect();
+        let cs: String = cols
+            .iter()
+            .map(|(n, ty)| {
+                format!(
+                    "    {n} = Column({ty})
+"
+                )
+            })
+            .collect();
         let names: String = cols.iter().map(|(n, _)| format!("{n:?}, ")).collect();
         let mut relcode: String = md.rels.iter().map(rel_methods).collect();
         if !md.rels.is_empty() {
-            let pairs: Vec<String> = md.rels.iter().map(|r| format!("{:?}: {:?}", r.name, r.related)).collect();
-            relcode.push_str(&format!("
+            let pairs: Vec<String> = md
+                .rels
+                .iter()
+                .map(|r| format!("{:?}: {:?}", r.name, r.related))
+                .collect();
+            relcode.push_str(&format!(
+                "
     REL_CLASS = {{{}}}
-", pairs.join(", ")));
+",
+                pairs.join(", ")
+            ));
         }
-        o.push_str(&MODEL_PY.replace("__RELS__", &relcode).replace("__M__", m).replace("__T__", t).replace("__COLS__", &cs).replace("__NAMES__", &names));
+        o.push_str(
+            &MODEL_PY
+                .replace("__RELS__", &relcode)
+                .replace("__M__", m)
+                .replace("__T__", t)
+                .replace("__COLS__", &cs)
+                .replace("__NAMES__", &names),
+        );
     }
     o.push_str("\n\nBase.metadata.create_all(engine)\n");
     o
 }
-
 
 /// 出力側: ミドルウェア(Depends)。前置きの共通コード + 各依存の定義。
 pub fn middleware_py(defs: &[Middleware]) -> String {
@@ -476,8 +509,9 @@ def throttle(limit: int = 60, minutes: int = 1, name: str = "default"):
 
 "##;
 
-
 /// 出力側: テンプレート(Jinja2)。`templates/` の下へ置く。
 pub fn templates(ts: &[Template]) -> Vec<(String, String)> {
-    ts.iter().map(|t| (format!("templates/{}", t.name), t.text.clone())).collect()
+    ts.iter()
+        .map(|t| (format!("templates/{}", t.name), t.text.clone()))
+        .collect()
 }

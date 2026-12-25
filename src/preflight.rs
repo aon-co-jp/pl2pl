@@ -113,7 +113,7 @@ pub fn check(path: &std::path::Path, command: &str) {
         eprintln!("{}", message(need, None));
         return;
     };
-    let _ = sys.refresh_memory();
+    sys.refresh_memory();
     let free = if sys.total_memory() > 0 {
         Some(sys.available_memory() / MIB)
     } else {

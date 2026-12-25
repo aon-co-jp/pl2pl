@@ -20,8 +20,24 @@ pub(crate) enum Ex {
 
 /// C の優先順位(大きいほど強く結び付く)
 const BIN: &[(&str, u8)] = &[
-    ("||", 1), ("&&", 2), ("==", 6), ("!=", 6), ("<=", 7), (">=", 7), ("<<", 8), (">>", 8),
-    ("|", 3), ("^", 4), ("&", 5), ("<", 7), (">", 7), ("+", 9), ("-", 9), ("*", 10), ("/", 10), ("%", 10),
+    ("||", 1),
+    ("&&", 2),
+    ("==", 6),
+    ("!=", 6),
+    ("<=", 7),
+    (">=", 7),
+    ("<<", 8),
+    (">>", 8),
+    ("|", 3),
+    ("^", 4),
+    ("&", 5),
+    ("<", 7),
+    (">", 7),
+    ("+", 9),
+    ("-", 9),
+    ("*", 10),
+    ("/", 10),
+    ("%", 10),
 ];
 
 fn lex(s: &str) -> Option<Vec<String>> {
@@ -36,7 +52,12 @@ fn lex(s: &str) -> Option<Vec<String>> {
         }
         if ch.is_ascii_alphanumeric() || ch == '_' {
             let num = ch.is_ascii_digit();
-            while j < c.len() && (c[j].is_ascii_alphanumeric() || c[j] == '_' || (num && c[j] == '.') || (num && "+-".contains(c[j]) && "eE".contains(c[j - 1]))) {
+            while j < c.len()
+                && (c[j].is_ascii_alphanumeric()
+                    || c[j] == '_'
+                    || (num && c[j] == '.')
+                    || (num && "+-".contains(c[j]) && "eE".contains(c[j - 1])))
+            {
                 j += 1;
             }
         } else if ch == '"' {
@@ -49,7 +70,8 @@ fn lex(s: &str) -> Option<Vec<String>> {
             j += 1;
         } else {
             let two: String = c[i..(i + 2).min(c.len())].iter().collect();
-            if ["||", "&&", "==", "!=", "<=", ">=", "<<", ">>", "++", "--"].contains(&two.as_str()) {
+            if ["||", "&&", "==", "!=", "<=", ">=", "<<", ">>", "++", "--"].contains(&two.as_str())
+            {
                 j = i + 2;
             } else if !"|^&<>+-*/%!~(),[]".contains(ch) {
                 return None;
@@ -115,7 +137,10 @@ impl Parser {
             self.eat(")")?;
             Some(e)
         } else if t == "true" || t == "false" {
-            Some(Ex::Atom(if t == "true" { "True" } else { "False" }.into(), Ty::Bool))
+            Some(Ex::Atom(
+                if t == "true" { "True" } else { "False" }.into(),
+                Ty::Bool,
+            ))
         } else if first == '"' {
             Some(Ex::Atom(t, Ty::Str))
         } else if first.is_ascii_digit() {
@@ -127,9 +152,13 @@ impl Parser {
             } else if !hex && n.len() > 1 && n.starts_with('0') {
                 None // C の 8 進数
             } else {
-                    // `L` `LL` の付いた定数は long(相手の int は昇格する)
-                    let ty = if t.contains(['l', 'L']) { Ty::Long } else { Ty::Int };
-                    Some(Ex::Atom(n.into(), ty))
+                // `L` `LL` の付いた定数は long(相手の int は昇格する)
+                let ty = if t.contains(['l', 'L']) {
+                    Ty::Long
+                } else {
+                    Ty::Int
+                };
+                Some(Ex::Atom(n.into(), ty))
             }
         } else if first.is_ascii_alphabetic() || first == '_' {
             let mut index = vec![];
@@ -165,8 +194,57 @@ pub(crate) fn parse(s: &str) -> Option<Ex> {
 
 /// Python の予約語や、生成コードで使う名前と重なるものは末尾に `_` を付ける。
 fn py_name(n: &str) -> String {
-    const R: &[&str] = &["False", "None", "True", "and", "as", "assert", "async", "await", "class", "def", "del", "elif", "except", "finally", "from", "global", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "try", "with", "yield", "print", "range", "int", "float", "bool", "str", "len", "sys", "next", "type", "abs", "bytes", "max", "list", "format", "enumerate"];
-    if R.contains(&n) { format!("{n}_") } else { n.to_string() }
+    const R: &[&str] = &[
+        "False",
+        "None",
+        "True",
+        "and",
+        "as",
+        "assert",
+        "async",
+        "await",
+        "class",
+        "def",
+        "del",
+        "elif",
+        "except",
+        "finally",
+        "from",
+        "global",
+        "import",
+        "in",
+        "is",
+        "lambda",
+        "nonlocal",
+        "not",
+        "or",
+        "pass",
+        "raise",
+        "try",
+        "with",
+        "yield",
+        "print",
+        "range",
+        "int",
+        "float",
+        "bool",
+        "str",
+        "len",
+        "sys",
+        "next",
+        "type",
+        "abs",
+        "bytes",
+        "max",
+        "list",
+        "format",
+        "enumerate",
+    ];
+    if R.contains(&n) {
+        format!("{n}_")
+    } else {
+        n.to_string()
+    }
 }
 
 #[derive(Default)]
@@ -186,7 +264,11 @@ const ATOM: u8 = 20;
 const CMP: u8 = 5;
 
 fn wrap(o: Out, min: u8) -> String {
-    if o.2 < min { format!("({})", o.0) } else { o.0 }
+    if o.2 < min {
+        format!("({})", o.0)
+    } else {
+        o.0
+    }
 }
 
 fn render(e: &Ex, c: &mut Ctx) -> Option<Out> {
@@ -236,16 +318,32 @@ fn render(e: &Ex, c: &mut Ctx) -> Option<Out> {
         Ex::Bin(op, l, r) => {
             let (l, r) = (render(l, c)?, render(r, c)?);
             let float = l.1 == Ty::Double || r.1 == Ty::Double;
-            let num = if float { Ty::Double } else if l.1 == Ty::Long || r.1 == Ty::Long { Ty::Long } else { Ty::Int };
+            let num = if float {
+                Ty::Double
+            } else if l.1 == Ty::Long || r.1 == Ty::Long {
+                Ty::Long
+            } else {
+                Ty::Int
+            };
             let (py, p, t) = match *op {
                 "||" | "&&" => {
                     let (py, p) = if *op == "||" { ("or", 1) } else { ("and", 2) };
-                    let side = |o: Out| if o.1 == Ty::Bool { wrap(o, p) } else { format!("bool({})", o.0) };
+                    let side = |o: Out| {
+                        if o.1 == Ty::Bool {
+                            wrap(o, p)
+                        } else {
+                            format!("bool({})", o.0)
+                        }
+                    };
                     return Some((format!("{} {py} {}", side(l), side(r)), Ty::Bool, p));
                 }
                 "==" | "!=" | "<" | ">" | "<=" | ">=" => {
                     // Python は比較が連鎖するので、比較の入れ子は必ず括弧で囲む
-                    return Some((format!("{} {op} {}", wrap(l, CMP + 1), wrap(r, CMP + 1)), Ty::Bool, CMP));
+                    return Some((
+                        format!("{} {op} {}", wrap(l, CMP + 1), wrap(r, CMP + 1)),
+                        Ty::Bool,
+                        CMP,
+                    ));
                 }
                 "/" if !float => {
                     c.helpers.insert("_idiv");
@@ -288,7 +386,14 @@ fn fit(o: Out, to: Ty) -> String {
 // ---------------- 文 ----------------
 
 fn quote(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\t', "\\t").replace('\r', "\\r"))
+    format!(
+        "\"{}\"",
+        s.replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n")
+            .replace('\t', "\\t")
+            .replace('\r', "\\r")
+    )
 }
 
 fn print_stmt(parts: &[Part], nl: bool, c: &mut Ctx) -> Option<String> {
@@ -296,8 +401,18 @@ fn print_stmt(parts: &[Part], nl: bool, c: &mut Ctx) -> Option<String> {
     let (mut f, mut a) = (String::new(), vec![]);
     for p in parts {
         match p {
-            Part::Lit(t) => f.push_str(&if has_val { t.replace('%', "%%") } else { t.clone() }),
-            Part::Val { expr: e, ty, width, prec, g } => {
+            Part::Lit(t) => f.push_str(&if has_val {
+                t.replace('%', "%%")
+            } else {
+                t.clone()
+            }),
+            Part::Val {
+                expr: e,
+                ty,
+                width,
+                prec,
+                g,
+            } => {
                 let o = expr(e, c)?;
                 let w = width.map(|x| x.to_string()).unwrap_or_default();
                 let v = match ty {
@@ -374,15 +489,29 @@ struct Block {
 
 impl Block {
     fn new(loop_var: Option<String>) -> Self {
-        Block { names: loop_var.iter().cloned().collect(), loop_var, empty: true, after: None }
+        Block {
+            names: loop_var.iter().cloned().collect(),
+            loop_var,
+            empty: true,
+            after: None,
+        }
     }
 }
 
-fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> Option<Option<String>> {
+fn simple(
+    s: &St,
+    blocks: &[Block],
+    in_main: bool,
+    last: bool,
+    c: &mut Ctx,
+) -> Option<Option<String>> {
     Some(match s {
         St::Decl { name, ty, init } => {
             // 外側と同じ名前の宣言は、Python では別の変数にならないので変換しない
-            if blocks[..blocks.len() - 1].iter().any(|b| b.names.contains(name)) {
+            if blocks[..blocks.len() - 1]
+                .iter()
+                .any(|b| b.names.contains(name))
+            {
                 return None;
             }
             let v = match init {
@@ -398,11 +527,25 @@ fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> O
             c.vars.insert(name.clone(), *ty);
             Some(format!("{} = {v}", py_name(name)))
         }
-        St::Array { name, ty, len, init } => {
-            if blocks[..blocks.len() - 1].iter().any(|b| b.names.contains(name)) {
+        St::Array {
+            name,
+            ty,
+            len,
+            init,
+        } => {
+            if blocks[..blocks.len() - 1]
+                .iter()
+                .any(|b| b.names.contains(name))
+            {
                 return None;
             }
-            let zero = if *ty == Ty::Double { "0.0" } else if *ty == Ty::Bool { "False" } else { "0" };
+            let zero = if *ty == Ty::Double {
+                "0.0"
+            } else if *ty == Ty::Bool {
+                "False"
+            } else {
+                "0"
+            };
             let mut v = vec![];
             for x in init {
                 v.push(fit(expr(x, c)?, *ty));
@@ -418,11 +561,25 @@ fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> O
                 format!("{n} = [{}] + [{zero}] * {rest}", v.join(", "))
             })
         }
-        St::Grid { name, ty, dims, rows } => {
-            if blocks[..blocks.len() - 1].iter().any(|b| b.names.contains(name)) {
+        St::Grid {
+            name,
+            ty,
+            dims,
+            rows,
+        } => {
+            if blocks[..blocks.len() - 1]
+                .iter()
+                .any(|b| b.names.contains(name))
+            {
                 return None;
             }
-            let zero = if *ty == Ty::Double { "0.0" } else if *ty == Ty::Bool { "False" } else { "0" };
+            let zero = if *ty == Ty::Double {
+                "0.0"
+            } else if *ty == Ty::Bool {
+                "False"
+            } else {
+                "0"
+            };
             let mut all = vec![];
             for r in 0..dims.0 {
                 let mut v = vec![];
@@ -444,21 +601,36 @@ fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> O
             if !op.is_empty() && lhs.contains('(') {
                 return None;
             }
-            let full = if op.is_empty() { rhs.clone() } else { format!("{lhs} {op} ({rhs})") };
+            let full = if op.is_empty() {
+                rhs.clone()
+            } else {
+                format!("{lhs} {op} ({rhs})")
+            };
             Some(format!("{} = {}", target.0, fit(expr(&full, c)?, target.1)))
         }
         St::Assign { lhs, op, rhs } => {
             let ty = *c.vars.get(lhs)?;
             // range の変数を本体で変えると C と回数が変わる
-            if blocks.iter().any(|b| b.loop_var.as_deref() == Some(lhs.as_str())) {
+            if blocks
+                .iter()
+                .any(|b| b.loop_var.as_deref() == Some(lhs.as_str()))
+            {
                 return None;
             }
-            let full = if op.is_empty() { rhs.clone() } else { format!("{lhs} {op} ({rhs})") };
+            let full = if op.is_empty() {
+                rhs.clone()
+            } else {
+                format!("{lhs} {op} ({rhs})")
+            };
             let n = py_name(lhs);
             let v = fit(expr(&full, c)?, ty);
             Some(match v.strip_prefix(&format!("{n} {op} ")) {
                 Some(rest) if matches!(op.as_str(), "+" | "-" | "*") => {
-                    let rest = rest.strip_prefix('(').and_then(|x| x.strip_suffix(')')).filter(|x| !x.contains(['(', ')'])).unwrap_or(rest);
+                    let rest = rest
+                        .strip_prefix('(')
+                        .and_then(|x| x.strip_suffix(')'))
+                        .filter(|x| !x.contains(['(', ')']))
+                        .unwrap_or(rest);
                     format!("{n} {op}= {rest}")
                 }
                 _ => format!("{n} = {v}"),
@@ -488,7 +660,11 @@ fn simple(s: &St, blocks: &[Block], in_main: bool, last: bool, c: &mut Ctx) -> O
             c.helpers.insert("sys");
             c.helpers.insert("_scan");
             let names: Vec<String> = vars.iter().map(|v| py_name(&v.0)).collect();
-            Some(format!("[{}] = _scan({})", names.join(", "), names.join(", ")))
+            Some(format!(
+                "[{}] = _scan({})",
+                names.join(", "),
+                names.join(", ")
+            ))
         }
         St::Continue => Some("continue".into()),
         _ => return None,
@@ -531,10 +707,20 @@ fn used_after(sts: &[St], var: &str) -> bool {
         }
     }
     let word = regex::Regex::new(&format!(r"\b{var}\b")).unwrap();
-    sts.iter().skip(end + 1).any(|s| word.is_match(&format!("{s:?}")))
+    sts.iter()
+        .skip(end + 1)
+        .any(|s| word.is_match(&format!("{s:?}")))
 }
 
-fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: bool, c: &mut Ctx, rep: &mut Vec<String>) -> String {
+fn body(
+    sts: &[St],
+    name: &str,
+    tag: &str,
+    params: &[(String, Ty)],
+    in_main: bool,
+    c: &mut Ctx,
+    rep: &mut Vec<String>,
+) -> String {
     let sts: &[St] = &mini::guard_bounds(sts, tag, rep);
     let mut o = String::new();
     let mut blocks = vec![Block::new(None)];
@@ -543,26 +729,42 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
         let ind = "    ".repeat(blocks.len());
         let todo = |what: &str, rep: &mut Vec<String>| {
             rep.push(format!("{name}: 未対応({tag}) {what}"));
-            format!("raise NotImplementedError({})", quote(&format!("TODO({tag}): {what}")))
+            format!(
+                "raise NotImplementedError({})",
+                quote(&format!("TODO({tag}): {what}"))
+            )
         };
         let top = blocks.len() - 1;
         match s {
-            St::For { var, from, to, incl, down, step, outer } => {
+            St::For {
+                var,
+                from,
+                to,
+                incl,
+                down,
+                step,
+                outer,
+            } => {
                 c.vars.insert(var.clone(), Ty::Int);
                 let r = range(from, to, *incl, *down, step, c);
                 blocks[top].empty = false;
                 // C では終了後もループの変数が「条件を外れた値」になる。Python の range はそうならないので補う
                 let nested = blocks.iter().any(|b| b.loop_var.is_some());
-                let after = r.as_ref().filter(|_| *outer && (nested || used_after(&sts[i..], var))).map(|r| {
-                    let v = py_name(var);
-                    format!("{v} = {r}.start + len({r}) * {r}.step")
-                });
+                let after = r
+                    .as_ref()
+                    .filter(|_| *outer && (nested || used_after(&sts[i..], var)))
+                    .map(|r| {
+                        let v = py_name(var);
+                        format!("{v} = {r}.start + len({r}) * {r}.step")
+                    });
                 match r {
                     Some(r) => o.push_str(&format!("{ind}for {} in {r}:\n", py_name(var))),
                     None => {
                         c.helpers.insert("_todo");
                         todo("for の範囲", rep);
-                        o.push_str(&format!("{ind}for _ in _todo(\"TODO({tag}): for range\"):\n"));
+                        o.push_str(&format!(
+                            "{ind}for _ in _todo(\"TODO({tag}): for range\"):\n"
+                        ));
                     }
                 }
                 let mut b = Block::new(Some(var.clone()));
@@ -575,7 +777,11 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
                 if known {
                     c.helpers.insert("sys");
                     c.helpers.insert("_scan");
-                    let names = vars.iter().map(|v| py_name(&v.0)).collect::<Vec<_>>().join(", ");
+                    let names = vars
+                        .iter()
+                        .map(|v| py_name(&v.0))
+                        .collect::<Vec<_>>()
+                        .join(", ");
                     o.push_str(&format!("{ind}while True:\n{ind}    [{names}], got = _try_scan({names})\n{ind}    if got != {}:\n{ind}        break\n", vars.len()));
                 } else {
                     c.helpers.insert("_todo");
@@ -588,7 +794,11 @@ fn body(sts: &[St], name: &str, tag: &str, params: &[(String, Ty)], in_main: boo
                 blocks.push(b);
             }
             St::While(cond) | St::If(cond) => {
-                let kw = if matches!(s, St::While(_)) { "while" } else { "if" };
+                let kw = if matches!(s, St::While(_)) {
+                    "while"
+                } else {
+                    "if"
+                };
                 blocks[top].empty = false;
                 match expr(cond, c) {
                     Some(e) => o.push_str(&format!("{ind}{kw} {}:\n", e.0)),
@@ -716,7 +926,11 @@ fn mojo_format(f: &str, args: &[String]) -> Option<String> {
     let mut it = f.chars().peekable();
     while let Some(ch) = it.next() {
         if ch != '%' {
-            out.push(if ch == '{' || ch == '}' { return None } else { ch });
+            out.push(if ch == '{' || ch == '}' {
+                return None;
+            } else {
+                ch
+            });
             continue;
         }
         match it.next()? {
@@ -731,18 +945,21 @@ fn mojo_format(f: &str, args: &[String]) -> Option<String> {
 /// Mojo は最初の代入に `var` を要求する。関数ごとに、まだ宣言されていない名前への単純代入(`x = ...`)へ `var ` を付ける。
 /// 限界: ブロックの中で宣言した名前を外で使うコードは Mojo のスコープで失敗する(その場合は手で直す)。
 fn mojo_declare(body: &str, params: &[(String, Ty)]) -> String {
-    let mut seen: std::collections::HashSet<String> = params.iter().map(|p| py_name(&p.0)).collect();
+    let mut seen: std::collections::HashSet<String> =
+        params.iter().map(|p| py_name(&p.0)).collect();
     let mut out = String::new();
     for line in body.lines() {
         let t = line.trim_start();
         let indent = &line[..line.len() - t.len()];
         let mut done = false;
         if let Some((lhs, _)) = t.split_once(" = ") {
-            if !lhs.is_empty() && lhs.chars().all(|c| c.is_alphanumeric() || c == '_') && !lhs.starts_with(|c: char| c.is_ascii_digit()) {
-                if seen.insert(lhs.to_string()) {
-                    out.push_str(&format!("{indent}var {t}\n"));
-                    done = true;
-                }
+            if !lhs.is_empty()
+                && lhs.chars().all(|c| c.is_alphanumeric() || c == '_')
+                && !lhs.starts_with(|c: char| c.is_ascii_digit())
+                && seen.insert(lhs.to_string())
+            {
+                out.push_str(&format!("{indent}var {t}\n"));
+                done = true;
             }
         } else if let Some(rest) = t.strip_prefix("for ") {
             if let Some((v, _)) = rest.split_once(" in ") {
@@ -759,11 +976,18 @@ fn mojo_declare(body: &str, params: &[(String, Ty)]) -> String {
 
 // A UTF-8 continuation byte cannot start a Rust str slice boundary.
 fn mojo_line_counter(params: &[(String, Ty)], body: &[St]) -> Option<&'static str> {
-    let [(s, _), (i, _)] = params else { return None };
-    let [St::Return(expr)] = body else { return None };
+    let [(s, _), (i, _)] = params else {
+        return None;
+    };
+    let [St::Return(expr)] = body else {
+        return None;
+    };
     let expected = format!(r"{s}[..{i}.min({s}.len())].matches('\n').count()+1");
-    if expr.split_whitespace().collect::<String>() != expected { return None; }
-    Some(r#"(src: String, byte: Int) raises -> Int:
+    if expr.split_whitespace().collect::<String>() != expected {
+        return None;
+    }
+    Some(
+        r#"(src: String, byte: Int) raises -> Int:
     if byte < 0:
         raise Error("negative byte offset")
     var pos = 0
@@ -778,10 +1002,17 @@ fn mojo_line_counter(params: &[(String, Ty)], body: &[St]) -> Option<&'static st
             line += 1
         pos += 1
     return line
-"#)
+"#,
+    )
 }
 
-fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+fn emit(
+    units: Vec<mini::Unit>,
+    consts: &[(String, i64)],
+    name: &str,
+    tag: &str,
+    rep: &mut Vec<String>,
+) -> Vec<(String, String)> {
     let mut c = Ctx::default();
     for (n, _, r, _) in &units {
         c.funcs.insert(n.clone(), r.unwrap_or(Ty::Int));
@@ -817,22 +1048,61 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
             }
         }
         let params = plain;
-        let ps = params.iter().map(|p| py_name(&p.0)).collect::<Vec<_>>().join(", ");
+        let ps = params
+            .iter()
+            .map(|p| py_name(&p.0))
+            .collect::<Vec<_>>()
+            .join(", ");
         let b = body(&sts, name, tag, &params, n == "main", &mut c, rep);
         if is_mojo() {
-            let tps = params.iter().map(|p| format!("{}: {}", py_name(&p.0), mojo_ty(if c.arrays.contains_key(&p.0) { Ty::Int } else { *c.vars.get(&p.0).unwrap_or(&p.1) }))).collect::<Vec<_>>().join(", ");
+            let tps = params
+                .iter()
+                .map(|p| {
+                    format!(
+                        "{}: {}",
+                        py_name(&p.0),
+                        mojo_ty(if c.arrays.contains_key(&p.0) {
+                            Ty::Int
+                        } else {
+                            *c.vars.get(&p.0).unwrap_or(&p.1)
+                        })
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
             let b = mojo_declare(&b, &params).replace("raise NotImplementedError(", "raise Error(");
             // Python の型変換関数は Mojo では型名(大文字)
-            let b = crate::util::rxc(r"\bint\(").unwrap().replace_all(&b, "Int(").to_string();
-            let b = crate::util::rxc(r"\bfloat\(").unwrap().replace_all(&b, "Float64(").to_string();
-            let raises = if b.contains("raise ") || b.contains("_todo(") { " raises" } else { "" };
-            let ret = if n == "main" { raises.to_string() } else { format!("{raises} -> {}", mojo_ty(*c.funcs.get(&n).unwrap_or(&Ty::Int))) };
+            let b = crate::util::rxc(r"\bint\(")
+                .unwrap()
+                .replace_all(&b, "Int(")
+                .to_string();
+            let b = crate::util::rxc(r"\bfloat\(")
+                .unwrap()
+                .replace_all(&b, "Float64(")
+                .to_string();
+            let raises = if b.contains("raise ") || b.contains("_todo(") {
+                " raises"
+            } else {
+                ""
+            };
+            let ret = if n == "main" {
+                raises.to_string()
+            } else {
+                format!(
+                    "{raises} -> {}",
+                    mojo_ty(*c.funcs.get(&n).unwrap_or(&Ty::Int))
+                )
+            };
             funcs.push_str(&format!("\n\ndef {}({tps}){ret}:\n{b}", py_name(&n)));
         } else {
             funcs.push_str(&format!("\n\ndef {}({ps}):\n{b}", py_name(&n)));
         }
     }
-    let used: Vec<&str> = ARGS.iter().filter(|a| funcs.contains(&format!("{}(", a.0))).map(|a| a.2).collect();
+    let used: Vec<&str> = ARGS
+        .iter()
+        .filter(|a| funcs.contains(&format!("{}(", a.0)))
+        .map(|a| a.2)
+        .collect();
     if !used.is_empty() {
         c.helpers.insert("sys");
     }
@@ -843,9 +1113,20 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
     if c.helpers.contains("_f64") && !is_mojo() {
         o.push_str("from decimal import Decimal\n");
     }
-    let (idiv, imod) = if is_mojo() { (MOJO_IDIV, MOJO_IMOD) } else { (IDIV, IMOD) };
+    let (idiv, imod) = if is_mojo() {
+        (MOJO_IDIV, MOJO_IMOD)
+    } else {
+        (IDIV, IMOD)
+    };
     let f64h = if is_mojo() { MOJO_F64 } else { F64 };
-    for (h, src) in [("_todo", TODO), ("_idiv", idiv), ("_imod", imod), ("_f64", f64h), ("_fmtp", MOJO_FMTP), ("_scan", SCAN)] {
+    for (h, src) in [
+        ("_todo", TODO),
+        ("_idiv", idiv),
+        ("_imod", imod),
+        ("_f64", f64h),
+        ("_fmtp", MOJO_FMTP),
+        ("_scan", SCAN),
+    ] {
         if c.helpers.contains(h) {
             o.push_str("\n\n");
             o.push_str(src);
@@ -871,11 +1152,23 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
 }
 
 pub fn c2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::c_program(&mini::lower_args(src), name, rep), &mini::enum_constants(src), name, "c2py", rep)
+    emit(
+        mini::c_program(&mini::lower_args(src), name, rep),
+        &mini::enum_constants(src),
+        name,
+        "c2py",
+        rep,
+    )
 }
 
 pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::rust_program(src, name, rep), &[], name, "rust2py", rep)
+    emit(
+        mini::rust_program(src, name, rep),
+        &[],
+        name,
+        "rust2py",
+        rep,
+    )
 }
 
 /// Rust を Mojo に直す最初の一歩(型つき `def`、`.format()`、最上位の `if` なし)。対応は整数・文字列の `println!` まで。
@@ -921,7 +1214,9 @@ def write(base: String, rel: String, content: String) raises:
 // Match the full implementation, including error propagation and newline policy.
 fn native_writer(src: &str) -> bool {
     let mut lines = src.lines().map(str::trim).filter(|s| !s.is_empty());
-    let Some(sig) = lines.find(|s| s.starts_with("pub fn write(")) else { return false };
+    let Some(sig) = lines.find(|s| s.starts_with("pub fn write(")) else {
+        return false;
+    };
     sig == "pub fn write(out: &Path, rel: &Path, content: &str) -> std::io::Result<()> {"
         && lines.by_ref().take(6).eq([
             "let p = out.join(rel);",
@@ -1025,8 +1320,14 @@ fn native_files(src: &str) -> bool {
 fn native_reader(src: &str) -> bool {
     let units = mini::rust_units(src);
     let mut readers = units.iter().filter(|u| u.0 == "read");
-    let Some((_, _, _, lines)) = readers.next() else { return false };
-    if readers.next().is_some() || !src.lines().any(|l| l.trim() == "pub fn read(p: &Path) -> String {") {
+    let Some((_, _, _, lines)) = readers.next() else {
+        return false;
+    };
+    if readers.next().is_some()
+        || !src
+            .lines()
+            .any(|l| l.trim() == "pub fn read(p: &Path) -> String {")
+    {
         return false;
     }
     lines.iter().map(String::as_str).filter(|s| !s.is_empty()).eq([
@@ -1036,7 +1337,14 @@ fn native_reader(src: &str) -> bool {
 }
 
 pub fn rust2mojo(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    rust2mojo_io(src, name, rep, std::env::var("PL2PL_MOJO_NATIVE_IO").as_deref().unwrap_or(""))
+    rust2mojo_io(
+        src,
+        name,
+        rep,
+        std::env::var("PL2PL_MOJO_NATIVE_IO")
+            .as_deref()
+            .unwrap_or(""),
+    )
 }
 
 fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec<(String, String)> {
@@ -1049,7 +1357,16 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
     let writer = io && native_writer(src);
     let report = writer && native_report(src);
     let file_list = mode == "1" && native_files(src);
-    let units = mini::rust_program_except(src, name, rep, if reader { Some("read") } else { writer.then_some("write") });
+    let units = mini::rust_program_except(
+        src,
+        name,
+        rep,
+        if reader {
+            Some("read")
+        } else {
+            writer.then_some("write")
+        },
+    );
     // The small parser skips signatures such as Result<()> and Vec<T>.
     // Report obvious top-level omissions even when there are no TODO statements.
     let sig = crate::util::rxc(r"^(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)\s*[<(]").unwrap();
@@ -1064,19 +1381,27 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
                 continue;
             }
             if !units.iter().any(|u| u.0 == function) {
-                rep.push(format!("{name}:{}: rust2mojo 未変換の関数 / omitted function: {function}", i + 1));
+                rep.push(format!(
+                    "{name}:{}: rust2mojo 未変換の関数 / omitted function: {function}",
+                    i + 1
+                ));
             }
         }
     }
     let mut r = emit(units, &[], name, "rust2mojo", rep);
     if reader {
-        r[0].1.push_str(if mode == "rmojo" { RMOJO_FILE_READ } else { MOJO_FILE_READ });
+        r[0].1.push_str(if mode == "rmojo" {
+            RMOJO_FILE_READ
+        } else {
+            MOJO_FILE_READ
+        });
     }
     if writer {
         if mode == "rmojo" {
             r[0].1.push_str(RMOJO_FILE_WRITE);
         } else {
-            r[0].1.insert_str(0, "from std import os\nfrom std.pathlib import Path\n");
+            r[0].1
+                .insert_str(0, "from std import os\nfrom std.pathlib import Path\n");
             r[0].1.push_str(MOJO_FILE_WRITE);
         }
     }
@@ -1085,7 +1410,8 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
     }
     if file_list {
         if !writer {
-            r[0].1.insert_str(0, "from std import os\nfrom std.pathlib import Path\n");
+            r[0].1
+                .insert_str(0, "from std import os\nfrom std.pathlib import Path\n");
         }
         r[0].1.push_str(MOJO_FILES);
     }
@@ -1101,7 +1427,12 @@ mod tests {
         let src = include_str!("util.rs");
         let changed = src.replace("v.sort_by", "v.reverse(); v.sort_by");
         let duplicate = format!("{src}\n{src}");
-        for (input, mode) in [(src, ""), (src, "rmojo"), (&changed, "1"), (&duplicate, "1")] {
+        for (input, mode) in [
+            (src, ""),
+            (src, "rmojo"),
+            (&changed, "1"),
+            (&duplicate, "1"),
+        ] {
             let mut rep = vec![];
             let out = rust2mojo_io(input, "util.rs", &mut rep, mode);
             assert!(!out[0].1.contains("def files("));
@@ -1121,8 +1452,12 @@ mod tests {
         assert_eq!(rep.len(), 1, "{rep:?}");
         assert!(rep[0].ends_with("omitted function: rxc"));
         assert!(!native_reader(&src.replace("'?'", "'!'")));
-        assert!(rust2mojo_io(src, "util.rs", &mut vec![], "rmojo")[0].1.contains(RMOJO_FILE_READ));
-        assert!(!rust2mojo_io(src, "util.rs", &mut vec![], "")[0].1.contains("read_bytes()"));
+        assert!(rust2mojo_io(src, "util.rs", &mut vec![], "rmojo")[0]
+            .1
+            .contains(RMOJO_FILE_READ));
+        assert!(!rust2mojo_io(src, "util.rs", &mut vec![], "")[0]
+            .1
+            .contains("read_bytes()"));
     }
 
     #[test]
@@ -1152,7 +1487,9 @@ mod tests {
                 rep.clear();
                 let out = rust2mojo_io(&changed, "util.rs", &mut rep, mode);
                 assert!(!out[0].1.contains(MOJO_WRITE_REPORT));
-                assert!(rep.iter().any(|s| s.ends_with("omitted function: write_report")));
+                assert!(rep
+                    .iter()
+                    .any(|s| s.ends_with("omitted function: write_report")));
             }
         }
         let out = rust2mojo_io(src, "util.rs", &mut vec![], "");
@@ -1164,7 +1501,13 @@ mod tests {
         let src = "#include <stdio.h>\nint main(void) {\n    int a = -7;\n    int q = a / 2;\n    int r = a % 2;\n    double d = (double)a / 2.0;\n    q += 1;\n    printf(\"%d %d %.1f\\n\", q, r, d);\n    return 0;\n}\n";
         let mut rep = vec![];
         let t = &c2py(src, "a.c", &mut rep)[0].1;
-        for w in ["q = _idiv(a, 2)", "r = _imod(a, 2)", "d = float(a) / 2.0", "q += 1", "print(\"%d %d %.1f\" % (q, r, d))"] {
+        for w in [
+            "q = _idiv(a, 2)",
+            "r = _imod(a, 2)",
+            "d = float(a) / 2.0",
+            "q += 1",
+            "print(\"%d %d %.1f\" % (q, r, d))",
+        ] {
             assert!(t.contains(w), "missing {w}\n{t}");
         }
     }
@@ -1173,38 +1516,61 @@ mod tests {
         let mut rep = vec![];
         let src = "int main(void) {\n    int a = rand();\n    return 0;\n}\n";
         let t = &c2py(src, "a.c", &mut rep)[0].1;
-        assert!(t.contains("raise NotImplementedError") && !rep.is_empty(), "{t}");
+        assert!(
+            t.contains("raise NotImplementedError") && !rep.is_empty(),
+            "{t}"
+        );
     }
     #[test]
     fn unsupported_elif_raises_when_reached() {
         let mut rep = vec![];
         let src = "int main(void) {\n    int a = 1;\n    if (a == 0) {\n        a = 2;\n    } else if (rand()) {\n        a = 3;\n    }\n    return 0;\n}\n";
         let t = &c2py(src, "a.c", &mut rep)[0].1;
-        assert!(t.contains("elif _todo(") && t.contains("def _todo(") && !rep.is_empty(), "{t}");
+        assert!(
+            t.contains("elif _todo(") && t.contains("def _todo(") && !rep.is_empty(),
+            "{t}"
+        );
     }
     #[test]
     fn loop_changing_its_bound_is_flagged() {
         let mut rep = vec![];
         let src = "int main(void) {\n    int n = 5;\n    for (int i = 0; i < n; i++) {\n        n -= 1;\n    }\n    return 0;\n}\n";
         let t = &c2py(src, "a.c", &mut rep)[0].1;
-        assert!(t.contains("raise NotImplementedError") && !rep.is_empty(), "{t}");
+        assert!(
+            t.contains("raise NotImplementedError") && !rep.is_empty(),
+            "{t}"
+        );
         let mut other = vec![];
         let sts = mini::c_program(src, "a.c", &mut other).remove(0).3;
-        assert_eq!(mini::guard_bounds(&sts, "c2go", &mut other).len(), sts.len());
+        assert_eq!(
+            mini::guard_bounds(&sts, "c2go", &mut other).len(),
+            sts.len()
+        );
     }
     #[test]
     fn fixed_arrays() {
         let mut rep = vec![];
         let src = "int main(void) {\n    int a[4] = {7, 8};\n    for (int i = 0; i < 4; i++) {\n        a[i] /= 2;\n    }\n    return 0;\n}\n";
         let t = &c2py(src, "a.c", &mut rep)[0].1;
-        assert!(t.contains("a = [7, 8] + [0] * 2") && t.contains("a[i] = _idiv(a[i], 2)") && rep.is_empty(), "{t}\n{rep:?}");
+        assert!(
+            t.contains("a = [7, 8] + [0] * 2")
+                && t.contains("a[i] = _idiv(a[i], 2)")
+                && rep.is_empty(),
+            "{t}\n{rep:?}"
+        );
     }
     #[test]
     fn comparison_nesting_keeps_parentheses() {
         let mut c = Ctx::default();
         c.vars.insert("a".into(), Ty::Int);
-        assert_eq!(expr("(a < 2) == (a > 0)", &mut c).unwrap().0, "(a < 2) == (a > 0)");
+        assert_eq!(
+            expr("(a < 2) == (a > 0)", &mut c).unwrap().0,
+            "(a < 2) == (a > 0)"
+        );
         assert_eq!(expr("(a == 1) & 1", &mut c).unwrap().0, "(a == 1) & 1");
-        assert_eq!(expr("a - (a - 1) * 2", &mut c).unwrap().0, "a - (a - 1) * 2");
+        assert_eq!(
+            expr("a - (a - 1) * 2", &mut c).unwrap().0,
+            "a - (a - 1) * 2"
+        );
     }
 }

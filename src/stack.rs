@@ -10,13 +10,28 @@ pub struct Stack {
     pub db: String,
 }
 
-pub const BACKENDS: &[&str] = &["rust-axum", "rust-poem", "fastapi", "rfastapi", "rpoem", "rporea", "go", "java", "java-servlet", "php", "laravel"];
+pub const BACKENDS: &[&str] = &[
+    "rust-axum",
+    "rust-poem",
+    "fastapi",
+    "rfastapi",
+    "rpoem",
+    "rporea",
+    "go",
+    "java",
+    "java-servlet",
+    "php",
+    "laravel",
+];
 pub const FRONTENDS: &[&str] = &["bootstrap-ts", "rust-wasm", "none", "jsp", "react-ts"];
 
 impl Stack {
     pub fn new(backend: &str, frontend: Option<&str>, db: Option<&str>) -> Result<Stack, String> {
         if !BACKENDS.contains(&backend) {
-            return Err(format!("backend は {} から選んでください", BACKENDS.join(" | ")));
+            return Err(format!(
+                "backend は {} から選んでください",
+                BACKENDS.join(" | ")
+            ));
         }
         let wasm_only = matches!(backend, "rpoem" | "rporea");
         let python = backend.ends_with("fastapi");
@@ -29,7 +44,10 @@ impl Stack {
         let frontend = frontend.unwrap_or(default_frontend);
         let db = db.unwrap_or("none");
         if !FRONTENDS.contains(&frontend) {
-            return Err(format!("frontend は {} から選んでください", FRONTENDS.join(" | ")));
+            return Err(format!(
+                "frontend は {} から選んでください",
+                FRONTENDS.join(" | ")
+            ));
         }
         if db != "none" && crate::db::get(db).is_none() {
             return Err(format!("db は {} から選んでください", crate::db::names()));
@@ -41,7 +59,10 @@ impl Stack {
         if backend == "php" && (!matches!(frontend, "none" | "react-ts") || db != "none") {
             return Err("php は PHP の標準機能だけのアプリです(frontend は none か react-ts、db=none)。DB の指定は laravel で選べます。/ php is a plain PHP app (frontend none or react-ts, db=none); use laravel to choose a database.".into());
         }
-        if backend == "laravel" && (!matches!(frontend, "none" | "react-ts") || (db != "none" && crate::laravel::driver(db).is_none())) {
+        if backend == "laravel"
+            && (!matches!(frontend, "none" | "react-ts")
+                || (db != "none" && crate::laravel::driver(db).is_none()))
+        {
             return Err("laravel の frontend は none か react-ts、db は mysql・mariadb・tidb・postgres・cockroachdb・yugabytedb・aruaru-db・redshift・sqlite・sqlserver から選べます。/ laravel takes frontend none or react-ts and one of mysql, mariadb, tidb, postgres, cockroachdb, yugabytedb, aruaru-db, redshift, sqlite or sqlserver.".into());
         }
         if backend == "java-servlet" && !servlet_frontend {
@@ -50,7 +71,18 @@ impl Stack {
         if frontend == "jsp" && backend != "java-servlet" {
             return Err("jsp は java-servlet 専用です。/ jsp is only for java-servlet.".into());
         }
-        if frontend == "react-ts" && !matches!(backend, "java-servlet" | "rust-axum" | "rust-poem" | "fastapi" | "rfastapi" | "php" | "laravel") {
+        if frontend == "react-ts"
+            && !matches!(
+                backend,
+                "java-servlet"
+                    | "rust-axum"
+                    | "rust-poem"
+                    | "fastapi"
+                    | "rfastapi"
+                    | "php"
+                    | "laravel"
+            )
+        {
             return Err("react-ts は java-servlet・rust-axum・rust-poem・fastapi・rfastapi・php・laravel で選べます(RPoem・RPoRea は rust-wasm か none)。/ react-ts is available for java-servlet, rust-axum, rust-poem, fastapi, rfastapi, php and laravel (RPoem and RPoRea take rust-wasm or none).".into());
         }
         if wasm_only && frontend == "bootstrap-ts" {
@@ -59,7 +91,11 @@ impl Stack {
         if python && frontend == "rust-wasm" {
             return Err("Python の backend で rust-wasm は選べません(bootstrap-ts か none)。/ rust-wasm cannot be selected with a Python backend (choose bootstrap-ts or none).".into());
         }
-        Ok(Stack { backend: backend.into(), frontend: frontend.into(), db: db.into() })
+        Ok(Stack {
+            backend: backend.into(),
+            frontend: frontend.into(),
+            db: db.into(),
+        })
     }
     /// cobol_to / java_to に渡す `--target`
     pub fn converter_target(&self) -> &'static str {
@@ -78,7 +114,10 @@ impl Stack {
     }
     /// Rust(と、Rust の実行ファイルを呼ぶ Go)の出力で EXEC SQL を自動でつなぐときの (部品, 依存の行)
     pub fn sql_driver(&self) -> Option<(&'static str, &'static str)> {
-        if !matches!(self.backend.as_str(), "rust-axum" | "rust-poem" | "rpoem" | "rporea" | "go") {
+        if !matches!(
+            self.backend.as_str(),
+            "rust-axum" | "rust-poem" | "rpoem" | "rporea" | "go"
+        ) {
             return None;
         }
         match self.db.as_str() {
@@ -105,7 +144,11 @@ fn rust_url(d: &crate::db::Db) -> String {
     if d.sqlx == Some("sqlite") {
         return "sqlite://app.db".to_string();
     }
-    let base = if d.sqlx == Some("postgres") { "postgres" } else { base };
+    let base = if d.sqlx == Some("postgres") {
+        "postgres"
+    } else {
+        base
+    };
     format!("{base}://{rest}")
 }
 
@@ -321,11 +364,18 @@ const PY_DB_TAIL: &str = "\n# DB(--db): DATABASE_URL を設定すると EXEC SQL
 /// 固定した版の一覧に、変換元が足した他の依存を引き継ぐ。
 fn python_requirements(current: &str, database: &str) -> String {
     let base = format!("{PY_REQUIREMENTS}{database}");
-    let name = |line: &str| line.split(['<', '>', '=', '!', '[', ' ']).next().unwrap_or("").to_string();
+    let name = |line: &str| {
+        line.split(['<', '>', '=', '!', '[', ' '])
+            .next()
+            .unwrap_or("")
+            .to_string()
+    };
     // rfastapi は PyPI から入る前提にせず、main.py で任意に読み込む
     let kept: String = current
         .lines()
-        .filter(|l| !l.is_empty() && name(l) != "rfastapi" && base.lines().all(|b| name(b) != name(l)))
+        .filter(|l| {
+            !l.is_empty() && name(l) != "rfastapi" && base.lines().all(|b| name(b) != name(l))
+        })
         .map(|l| format!("{l}\n"))
         .collect();
     base + &kept
@@ -344,7 +394,11 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     if s.db != "none" {
         if let Some(d) = crate::db::get(&s.db) {
             put("db/schema.sql", d.schema);
-            let url = if s.is_python() { d.python.1.to_string() } else { rust_url(d) };
+            let url = if s.is_python() {
+                d.python.1.to_string()
+            } else {
+                rust_url(d)
+            };
             let hint = if d.name == "aruaru-db" {
                 "# aruaru-db only (pgwire). MongoDB is optional and disabled.\n"
             } else {
@@ -363,12 +417,30 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         }
         "react-ts" => {
             // React の画面は frontend/ で組み立てて web/ へ出力する。組み立てる前は案内を表示する
-            put("frontend/index.html", include_str!("templates/react/index.html"));
-            put("frontend/src/main.tsx", include_str!("templates/react/main.tsx"));
-            put("frontend/src/App.tsx", include_str!("templates/react/App.tsx"));
-            put("frontend/vite.config.ts", include_str!("templates/react/vite.config.ts"));
-            put("frontend/package.json", include_str!("templates/javaweb/package.json"));
-            put("frontend/tsconfig.json", include_str!("templates/javaweb/tsconfig.json"));
+            put(
+                "frontend/index.html",
+                include_str!("templates/react/index.html"),
+            );
+            put(
+                "frontend/src/main.tsx",
+                include_str!("templates/react/main.tsx"),
+            );
+            put(
+                "frontend/src/App.tsx",
+                include_str!("templates/react/App.tsx"),
+            );
+            put(
+                "frontend/vite.config.ts",
+                include_str!("templates/react/vite.config.ts"),
+            );
+            put(
+                "frontend/package.json",
+                include_str!("templates/javaweb/package.json"),
+            );
+            put(
+                "frontend/tsconfig.json",
+                include_str!("templates/javaweb/tsconfig.json"),
+            );
             put("web/index.html", "<!doctype html>\n<meta charset=\"utf-8\">\n<p>画面は未ビルドです。<code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code> を実行してください。<br>The page is not built yet: run the command above.</p>\n");
         }
         "rust-wasm" => {
@@ -390,7 +462,11 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
         let extra = crate::db::get(&s.db).map_or("", |d| d.python.0);
         let cur = std::fs::read_to_string(out.join("requirements.txt")).unwrap_or_default();
         put("requirements.txt", &python_requirements(&cur, extra));
-        let mut main = if s.backend == "rfastapi" { format!("{PY_MAIN}{RFASTAPI_TAIL}") } else { PY_MAIN.to_string() };
+        let mut main = if s.backend == "rfastapi" {
+            format!("{PY_MAIN}{RFASTAPI_TAIL}")
+        } else {
+            PY_MAIN.to_string()
+        };
         if s.db != "none" {
             put("sqldb.py", PY_DB);
             main.push_str(PY_DB_TAIL);
@@ -412,7 +488,11 @@ pub fn scaffold(out: &Path, s: &Stack) -> usize {
     }
     deps.push_str(web_dep);
     let driver = s.sql_driver();
-    let sql = if driver.is_some() { sql_programs(out) } else { vec![] };
+    let sql = if driver.is_some() {
+        sql_programs(out)
+    } else {
+        vec![]
+    };
     if let Some((source, dependency)) = driver.filter(|_| !sql.is_empty()) {
         let lib = std::fs::read_to_string(out.join("src/lib.rs")).unwrap_or_default();
         put("src/lib.rs", &wire_sqlite(&lib, &sql));
@@ -446,16 +526,22 @@ fn wire_sqlite(lib: &str, programs: &[String]) -> String {
 }
 
 fn rporea_deps() -> String {
-    let r = std::env::var("RPOREA_DIR").unwrap_or_else(|_| "../RPoRea".into()).replace(char::from(92), "/");
-    format!("rporea = {{ path = \"{r}/rporea\" }}
+    let r = std::env::var("RPOREA_DIR")
+        .unwrap_or_else(|_| "../RPoRea".into())
+        .replace(char::from(92), "/");
+    format!(
+        "rporea = {{ path = \"{r}/rporea\" }}
 serde_json = \"1\"
 tokio = {{ version = \"1\", features = [\"macros\", \"rt-multi-thread\"] }}
-")
+"
+    )
 }
 
 fn rpoem_deps() -> String {
-    let r = std::env::var("RPOEM_DIR").unwrap_or_else(|_| "../RPoem".into()).replace(char::from(92), "/");
-    format!("open-runo-connect-server = {{ path = \"{r}/crates/open-runo-connect-server\" }}\nasync-trait = \"0.1\"\nbytes = \"1\"\nhttp-body-util = \"0.1\"\nhyper = {{ version = \"1\", features = [\"server\", \"http1\", \"http2\"] }}\nhyper-util = {{ version = \"0.1\", features = [\"tokio\", \"server-auto\"] }}\nprost = \"0.14\"\nprost-types = \"0.14\"\nprost-reflect = \"0.16\"\ntokio = {{ version = \"1\", features = [\"full\"] }}\n") 
+    let r = std::env::var("RPOEM_DIR")
+        .unwrap_or_else(|_| "../RPoem".into())
+        .replace(char::from(92), "/");
+    format!("open-runo-connect-server = {{ path = \"{r}/crates/open-runo-connect-server\" }}\nasync-trait = \"0.1\"\nbytes = \"1\"\nhttp-body-util = \"0.1\"\nhyper = {{ version = \"1\", features = [\"server\", \"http1\", \"http2\"] }}\nhyper-util = {{ version = \"0.1\", features = [\"tokio\", \"server-auto\"] }}\nprost = \"0.14\"\nprost-types = \"0.14\"\nprost-reflect = \"0.16\"\ntokio = {{ version = \"1\", features = [\"full\"] }}\n")
 }
 
 /// 変換器が作った Cargo.toml に、[lib]・[[bin]] と依存を足す(`[dependencies]` の中身は保つ)。
@@ -510,9 +596,15 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
     let (_, _, py_frameworks, php_framework_files) = crate::web::detect(dir);
     let mut skipped = vec![];
     let mut v: Programs = vec![];
-    let exts = ["c", "cc", "cpp", "cxx", "f", "for", "f77", "f90", "f95", "f03", "f08", "go", "py", "php", "rb", "pl"];
+    let exts = [
+        "c", "cc", "cpp", "cxx", "f", "for", "f77", "f90", "f95", "f03", "f08", "go", "py", "php",
+        "rb", "pl",
+    ];
     for (p, rel) in crate::util::files(dir, &exts) {
-        let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let ext = p
+            .extension()
+            .map(|x| x.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
         let t = crate::util::read(&p);
         let has_main = t.contains("main(") || t.contains("main (");
         let top = |starts: &[&str]| t.lines().any(|l| starts.iter().any(|s| l.starts_with(s)));
@@ -520,13 +612,45 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
             "c" => ("c", has_main),
             "cc" | "cpp" | "cxx" => ("cpp", has_main),
             // Web サーバー(止まらないプログラム)は呼び出しの橋渡しにできない
-            "go" => ("go", top(&["package main"]) && top(&["func main("]) && !t.contains("ListenAndServe")),
-            "py" => ("python", py_frameworks.is_empty() && top(&["print(", "if __name__"])),
-            "php" => ("php", php_framework_files == 0 && t.contains("<?php") && top(&["echo ", "print ", "printf(", "<?php echo "])),
-            "rb" => ("ruby", !crate::web::uses_script_framework("rb", &t) && top(&["puts ", "puts(", "print ", "print(", "printf", "p ", "$stdout.", "if __FILE__"])),
+            "go" => (
+                "go",
+                top(&["package main"]) && top(&["func main("]) && !t.contains("ListenAndServe"),
+            ),
+            "py" => (
+                "python",
+                py_frameworks.is_empty() && top(&["print(", "if __name__"]),
+            ),
+            "php" => (
+                "php",
+                php_framework_files == 0
+                    && t.contains("<?php")
+                    && top(&["echo ", "print ", "printf(", "<?php echo "]),
+            ),
+            "rb" => (
+                "ruby",
+                !crate::web::uses_script_framework("rb", &t)
+                    && top(&[
+                        "puts ",
+                        "puts(",
+                        "print ",
+                        "print(",
+                        "printf",
+                        "p ",
+                        "$stdout.",
+                        "if __FILE__",
+                    ]),
+            ),
             // `.pl` は Prolog のこともあるので、字下げ無しの Perl の出力があるものだけ
-            "pl" => ("perl", !crate::web::uses_script_framework("pl", &t) && top(&["print ", "print(", "printf", "say "])),
-            _ => ("fortran", t.lines().any(|l| l.trim_start().to_lowercase().starts_with("program "))),
+            "pl" => (
+                "perl",
+                !crate::web::uses_script_framework("pl", &t)
+                    && top(&["print ", "print(", "printf", "say "]),
+            ),
+            _ => (
+                "fortran",
+                t.lines()
+                    .any(|l| l.trim_start().to_lowercase().starts_with("program ")),
+            ),
         };
         let rels = rel.to_string_lossy().replace(char::from(92), "/");
         if !runnable {
@@ -544,7 +668,10 @@ fn scan_programs(dir: &Path) -> (Programs, Vec<(String, &'static str)>) {
             continue;
         }
         let stem = rels.rsplit_once('.').map_or(rels.as_str(), |(s, _)| s);
-        let mut name: String = stem.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+        let mut name: String = stem
+            .chars()
+            .map(|c| if c.is_alphanumeric() { c } else { '_' })
+            .collect();
         while v.iter().any(|(n, _, _)| *n == name) {
             name = format!("{name}_{lang}"); // hello.c と hello.py のような同名は言語で区別する
         }
@@ -560,7 +687,12 @@ fn sh_quote(s: &str) -> String {
 
 /// C / C++ の分割されたソース: main を持たないファイルを、同じフォルダーのプログラム用に先にコンパイルする。ヘッダーも写す。
 /// 返り値は main のパスごとの (include 指定, 一緒にリンクするオブジェクトの指定)。
-fn companion_objects(out: &Path, src: &Path, progs: &[(String, &'static str, String)], build: &mut String) -> std::collections::HashMap<String, (String, String)> {
+fn companion_objects(
+    out: &Path,
+    src: &Path,
+    progs: &[(String, &'static str, String)],
+    build: &mut String,
+) -> std::collections::HashMap<String, (String, String)> {
     let copy = |p: &Path, rel: &str| {
         let to = out.join("legacy").join(rel);
         if let Some(d) = to.parent() {
@@ -569,10 +701,16 @@ fn companion_objects(out: &Path, src: &Path, progs: &[(String, &'static str, Str
         let _ = std::fs::copy(p, to);
     };
     let slash = |p: &Path| p.to_string_lossy().replace(char::from(92), "/");
-    let dir_of = |rel: &str| rel.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
+    let dir_of = |rel: &str| {
+        rel.rsplit_once('/')
+            .map_or(String::new(), |(d, _)| d.to_string())
+    };
     let mut links = std::collections::HashMap::new();
     fortran_objects(out, src, progs, build, &mut links);
-    if !progs.iter().any(|(_, lang, _)| matches!(*lang, "c" | "cpp")) {
+    if !progs
+        .iter()
+        .any(|(_, lang, _)| matches!(*lang, "c" | "cpp"))
+    {
         return links;
     }
     let mut include_dirs = std::collections::BTreeSet::new();
@@ -580,9 +718,16 @@ fn companion_objects(out: &Path, src: &Path, progs: &[(String, &'static str, Str
         let rel = slash(&rel);
         copy(&p, &rel);
         let d = dir_of(&rel);
-        include_dirs.insert(if d.is_empty() { "legacy".to_string() } else { format!("legacy/{d}") });
+        include_dirs.insert(if d.is_empty() {
+            "legacy".to_string()
+        } else {
+            format!("legacy/{d}")
+        });
     }
-    let includes: String = include_dirs.iter().map(|d| format!(" -I{}", sh_quote(d))).collect();
+    let includes: String = include_dirs
+        .iter()
+        .map(|d| format!(" -I{}", sh_quote(d)))
+        .collect();
     // (フォルダー, C++ か) → main を持たないソース
     let mut parts: std::collections::BTreeMap<(String, bool), Vec<String>> = Default::default();
     for (p, rel) in crate::util::files(src, &["c", "cc", "cpp", "cxx"]) {
@@ -619,7 +764,11 @@ fn companion_objects(out: &Path, src: &Path, progs: &[(String, &'static str, Str
             .filter(|key| cpp || !key.1)
             .filter_map(|key| objects.get(key).map(String::as_str))
             .collect();
-        let with = if globs.is_empty() { String::new() } else { format!(" $(ls {} 2>/dev/null)", globs.join(" ")) };
+        let with = if globs.is_empty() {
+            String::new()
+        } else {
+            format!(" $(ls {} 2>/dev/null)", globs.join(" "))
+        };
         links.insert(rel.clone(), (includes.clone(), with));
     }
     links
@@ -628,16 +777,26 @@ fn companion_objects(out: &Path, src: &Path, progs: &[(String, &'static str, Str
 const FORTRAN_EXTS: [&str; 7] = ["f", "for", "f77", "f90", "f95", "f03", "f08"];
 
 fn is_fortran_program(text: &str) -> bool {
-    text.lines().any(|l| l.trim_start().to_lowercase().starts_with("program "))
+    text.lines()
+        .any(|l| l.trim_start().to_lowercase().starts_with("program "))
 }
 
 /// Fortran の分割されたソース(モジュールや副プログラム): PROGRAM 文の無いファイルを、同じフォルダーのプログラム用に先にコンパイルする。
-fn fortran_objects(out: &Path, src: &Path, progs: &[(String, &'static str, String)], build: &mut String, links: &mut std::collections::HashMap<String, (String, String)>) {
+fn fortran_objects(
+    out: &Path,
+    src: &Path,
+    progs: &[(String, &'static str, String)],
+    build: &mut String,
+    links: &mut std::collections::HashMap<String, (String, String)>,
+) {
     if !progs.iter().any(|(_, lang, _)| *lang == "fortran") {
         return;
     }
     let slash = |p: &Path| p.to_string_lossy().replace(char::from(92), "/");
-    let dir_of = |rel: &str| rel.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
+    let dir_of = |rel: &str| {
+        rel.rsplit_once('/')
+            .map_or(String::new(), |(d, _)| d.to_string())
+    };
     let copy = |p: &Path, rel: &str| {
         let to = out.join("legacy").join(rel);
         if let Some(d) = to.parent() {
@@ -667,7 +826,13 @@ fn fortran_objects(out: &Path, src: &Path, progs: &[(String, &'static str, Strin
             .enumerate()
             .map(|(i, rel)| {
                 let obj = format!("obj/f{k}_{i}.o");
-                (obj.clone(), format!("gfortran -O2 -J{mods} -I{mods} -c {} -o {obj}", sh_quote(&format!("legacy/{rel}"))))
+                (
+                    obj.clone(),
+                    format!(
+                        "gfortran -O2 -J{mods} -I{mods} -c {} -o {obj}",
+                        sh_quote(&format!("legacy/{rel}"))
+                    ),
+                )
             })
             .collect();
         for (obj, _) in &compile {
@@ -682,9 +847,17 @@ fn fortran_objects(out: &Path, src: &Path, progs: &[(String, &'static str, Strin
             build.push_str("done\n");
         }
         for (obj, cmd) in &compile {
-            build.push_str(&format!("[ -f {obj} ] || {cmd} || echo 'skipped a source without PROGRAM' >&2\n"));
+            build.push_str(&format!(
+                "[ -f {obj} ] || {cmd} || echo 'skipped a source without PROGRAM' >&2\n"
+            ));
         }
-        objects.insert(dir, (format!(" -J{mods} -I{mods}"), format!(" $(ls obj/f{k}_*.o 2>/dev/null)")));
+        objects.insert(
+            dir,
+            (
+                format!(" -J{mods} -I{mods}"),
+                format!(" $(ls obj/f{k}_*.o 2>/dev/null)"),
+            ),
+        );
     }
     for (_, lang, rel) in progs {
         if *lang == "fortran" {
@@ -705,7 +878,9 @@ fn go_companions(out: &Path, src: &Path, rel: &str) -> String {
             continue;
         }
         let text = crate::util::read(&p);
-        if !text.lines().any(|l| l.starts_with("package main")) || text.lines().any(|l| l.starts_with("func main(")) {
+        if !text.lines().any(|l| l.starts_with("package main"))
+            || text.lines().any(|l| l.starts_with("func main("))
+        {
             continue;
         }
         let to = out.join("legacy").join(&other);
@@ -768,9 +943,14 @@ fn copy_data_files(out: &Path, src: &Path) -> usize {
 /// 実行用の小さな起動スクリプトを bin/名前 に置く。元のソースがあるフォルダーを作業場所にする
 /// (元のプログラムが相対パスで読むファイルを見つけられるように)。
 fn launcher(name: &str, rel: &str, command: &str) -> String {
-    let dir = rel.rsplit_once('/').map_or(String::new(), |(d, _)| format!("/{d}"));
+    let dir = rel
+        .rsplit_once('/')
+        .map_or(String::new(), |(d, _)| format!("/{d}"));
     let script = format!("#!/bin/sh\nbin=$(cd \"$(dirname \"$0\")\" && pwd)\ncd \"$bin\"/../legacy{} && exec {command} \"$@\"\n", if dir.is_empty() { String::new() } else { sh_quote(&dir) });
-    format!("printf %s {} > bin/{name}\nchmod +x bin/{name}\n", sh_quote(&script))
+    format!(
+        "printf %s {} > bin/{name}\nchmod +x bin/{name}\n",
+        sh_quote(&script)
+    )
 }
 
 /// COBOL の web 出力の使い方で README.md を書き直す(変換器の README には選んだ組み合わせの起動手順が無い)。
@@ -779,17 +959,29 @@ pub fn write_cobol_readme(out: &Path, s: &Stack) {
     let names = if s.is_python() {
         read("app.py")
             .lines()
-            .filter_map(|l| l.trim().strip_prefix('"')?.split_once("\": ").filter(|(_, v)| v.ends_with(".run,")).map(|(n, _)| n.to_string()))
+            .filter_map(|l| {
+                l.trim()
+                    .strip_prefix('"')?
+                    .split_once("\": ")
+                    .filter(|(_, v)| v.ends_with(".run,"))
+                    .map(|(n, _)| n.to_string())
+            })
             .collect()
     } else {
         registered_programs(&read("src/lib.rs"))
     };
     let start = match s.backend.as_str() {
-        "fastapi" | "rfastapi" => "pip install -r requirements.txt\nuvicorn main:web --host 127.0.0.1 --port 8080",
+        "fastapi" | "rfastapi" => {
+            "pip install -r requirements.txt\nuvicorn main:web --host 127.0.0.1 --port 8080"
+        }
         "go" => "sh build.sh\ngo run .",
         _ => "cargo run --release",
     };
-    let start = if s.frontend == "react-ts" { format!("(cd frontend && npm install && npm run build)\n{start}") } else { start.to_string() };
+    let start = if s.frontend == "react-ts" {
+        format!("(cd frontend && npm install && npm run build)\n{start}")
+    } else {
+        start.to_string()
+    };
     let needs = match s.backend.as_str() {
         "rpoem" => "\n- 依存の場所 / dependency location: `RPOEM_DIR`(生成時の指定、既定 `../RPoem`)",
         "rporea" => "\n- 依存の場所 / dependency location: `RPOREA_DIR`(生成時の指定、既定 `../RPoRea`)",
@@ -840,16 +1032,25 @@ curl -H 'content-type: application/json' -H 'x-reaxt: 1' \\
 /// 橋渡しの出力の使い方(起動のしかた・呼び方・応答・写るファイル)。
 fn legacy_readme(progs: &[(String, &'static str, String)], backend: &str) -> String {
     let start = match backend {
-        "fastapi" | "rfastapi" => "pip install -r requirements.txt\nuvicorn main:web --host 127.0.0.1 --port 8080",
+        "fastapi" | "rfastapi" => {
+            "pip install -r requirements.txt\nuvicorn main:web --host 127.0.0.1 --port 8080"
+        }
         "go" => "go run .",
         _ => "cargo run --release",
     };
     let needs = match backend {
-        "rpoem" => "\n- 依存の場所 / dependency location: `RPOEM_DIR`(生成時の指定、既定 `../RPoem`)",
-        "rporea" => "\n- 依存の場所 / dependency location: `RPOREA_DIR`(生成時の指定、既定 `../RPoRea`)",
+        "rpoem" => {
+            "\n- 依存の場所 / dependency location: `RPOEM_DIR`(生成時の指定、既定 `../RPoem`)"
+        }
+        "rporea" => {
+            "\n- 依存の場所 / dependency location: `RPOREA_DIR`(生成時の指定、既定 `../RPoRea`)"
+        }
         _ => "",
     };
-    let list: String = progs.iter().map(|(name, lang, rel)| format!("| `{name}` | {lang} | `legacy/{rel}` |\n")).collect();
+    let list: String = progs
+        .iter()
+        .map(|(name, lang, rel)| format!("| `{name}` | {lang} | `legacy/{rel}` |\n"))
+        .collect();
     let first = progs.first().map_or("hello", |(name, _, _)| name.as_str());
     format!(
         "# pl2pl web: 橋渡し / program bridge ({backend})
@@ -890,7 +1091,12 @@ curl -H 'content-type: application/json' -H 'x-reaxt: 1' \\
 }
 
 /// 元のプログラムをそのまま(書き換えずに)ビルドして、選んだ backend から呼べる形にする橋渡し。標準出力を返す。
-pub fn scaffold_legacy(out: &Path, src: &Path, progs: &[(String, &'static str, String)], s: &Stack) -> usize {
+pub fn scaffold_legacy(
+    out: &Path,
+    src: &Path,
+    progs: &[(String, &'static str, String)],
+    s: &Stack,
+) -> usize {
     let mut build = String::from("#!/bin/sh\n# 元のソースをそのまま使う(必要なものだけ: gcc / g++ / gfortran / go / python3 / php / ruby / perl)\nset -e\ncd \"$(dirname \"$0\")\"\nmkdir -p bin\n");
     let links = companion_objects(out, src, progs, &mut build);
     copy_script_modules(out, src, progs);
@@ -972,7 +1178,11 @@ fn write_go_entry(out: &Path, names: &[&str]) {
     let mut m = String::from(include_str!("templates/go_main.go"));
     m.push_str("var programs = map[string]string{\n");
     // gofmt と同じく、値の列をそろえる
-    let width = names.iter().map(|name| name.chars().count()).max().unwrap_or(0);
+    let width = names
+        .iter()
+        .map(|name| name.chars().count())
+        .max()
+        .unwrap_or(0);
     for name in names {
         let pad = " ".repeat(width - name.chars().count());
         m.push_str(&format!("\t\"{name}\": {pad}\"bin/{name}\",\n"));
@@ -988,13 +1198,18 @@ fn registered_programs(lib_rs: &str) -> Vec<String> {
         .lines()
         .filter_map(|l| l.trim().strip_prefix("(\"")?.split_once("\", programs::"))
         .map(|(name, _)| name.to_string())
-        .filter(|name| name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-'))
+        .filter(|name| {
+            name.chars()
+                .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+        })
         .collect()
 }
 
 /// EXEC SQL を使う変換済みプログラム名。生成コードは DB ドライバーを持たないので知らせるために使う。
 pub fn sql_programs(out: &Path) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(out.join("src/programs")) else { return vec![] };
+    let Ok(entries) = std::fs::read_dir(out.join("src/programs")) else {
+        return vec![];
+    };
     let mut names: Vec<String> = entries
         .flatten()
         .map(|e| e.path())
@@ -1009,10 +1224,21 @@ pub fn sql_programs(out: &Path) -> Vec<String> {
 pub fn scaffold_cobol_go(out: &Path, s: &Stack) -> usize {
     let lib = std::fs::read_to_string(out.join("src/lib.rs")).unwrap_or_default();
     let names = registered_programs(&lib);
-    w(out, "src/bin/runner.rs", include_str!("templates/cobol_runner.rs"));
+    w(
+        out,
+        "src/bin/runner.rs",
+        include_str!("templates/cobol_runner.rs"),
+    );
     let cargo = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
     // 親フォルダーの workspace に巻き込まれないようにする
-    w(out, "Cargo.toml", &format!("{}\n\n[lib]\nname = \"cobol_to_out\"\n\n[workspace]\n", cargo.trim_end()));
+    w(
+        out,
+        "Cargo.toml",
+        &format!(
+            "{}\n\n[lib]\nname = \"cobol_to_out\"\n\n[workspace]\n",
+            cargo.trim_end()
+        ),
+    );
     let mut build = String::from("#!/bin/sh\n# 変換した COBOL(Rust)をビルドする(cargo が必要)\nset -e\ncd \"$(dirname \"$0\")\"\ncargo build --release --bin runner --target-dir target\nmkdir -p bin\n");
     for name in &names {
         build.push_str(&format!("printf '#!/bin/sh\\nexec \"$(dirname \"$0\")/../target/release/runner\" {name}\\n' > bin/{name}\nchmod +x bin/{name}\n"));
@@ -1020,19 +1246,35 @@ pub fn scaffold_cobol_go(out: &Path, s: &Stack) -> usize {
     w(out, "build.sh", &build);
     write_go_entry(out, &names.iter().map(String::as_str).collect::<Vec<_>>());
     // 画面と DB の雛形だけを足す(Rust の入口は作らない)
-    let web = Stack { backend: "rust-axum".into(), frontend: s.frontend.clone(), db: s.db.clone() };
+    let web = Stack {
+        backend: "rust-axum".into(),
+        frontend: s.frontend.clone(),
+        db: s.db.clone(),
+    };
     let converted = std::fs::read_to_string(out.join("Cargo.toml")).unwrap_or_default();
     let n = scaffold(out, &web);
     let _ = std::fs::remove_file(out.join("src/main.rs"));
     // 上の雛形が src/lib.rs を SQLite へつないだ場合は、変換結果の Cargo.toml にも依存を足す
-    let converted = if out.join("src/sqldb.rs").is_file() { converted.replacen("[dependencies]\n", &format!("[dependencies]\n{}", s.sql_driver().map_or("", |d| d.1)), 1) } else { converted };
+    let converted = if out.join("src/sqldb.rs").is_file() {
+        converted.replacen(
+            "[dependencies]\n",
+            &format!("[dependencies]\n{}", s.sql_driver().map_or("", |d| d.1)),
+            1,
+        )
+    } else {
+        converted
+    };
     w(out, "Cargo.toml", &converted);
     n + 4
 }
 
 /// Go の backend は main.go を自分で書くので、画面(web/)と DB の雛形だけを足す。
 fn scaffold_web_only(out: &Path, s: &Stack) -> usize {
-    let tmp = Stack { backend: "rust-axum".into(), frontend: s.frontend.clone(), db: s.db.clone() };
+    let tmp = Stack {
+        backend: "rust-axum".into(),
+        frontend: s.frontend.clone(),
+        db: s.db.clone(),
+    };
     let before = out.join("Cargo.toml").exists();
     let n = scaffold(out, &tmp);
     // scaffold が足した Rust 用のファイルは Go では使わない
@@ -1051,12 +1293,28 @@ mod tests {
     fn sqlite_wiring_wraps_only_sql_programs() {
         let lib = "pub const PROGRAMS: &[(&str, fn() -> String)] = &[\n    (\"a\", programs::a::run),\n    (\"ab\", programs::ab::run),\n];\n";
         let out = wire_sqlite(lib, &["a".to_string()]);
-        assert!(out.contains("(\"a\", || sqldb::unit(programs::a::set_sql_handler, programs::a::run)),"));
+        assert!(out
+            .contains("(\"a\", || sqldb::unit(programs::a::set_sql_handler, programs::a::run)),"));
         assert!(out.contains("(\"ab\", programs::ab::run),") && out.contains("pub mod sqldb;"));
-        let dep = |backend: &str, db: &str| Stack::new(backend, None, Some(db)).unwrap().sql_driver().map(|d| d.1.split(' ').next().unwrap_or(""));
-        assert_eq!((dep("rust-axum", "sqlite"), dep("go", "tidb"), dep("rpoem", "mariadb")), (Some("rusqlite"), Some("mysql"), Some("mysql")));
+        let dep = |backend: &str, db: &str| {
+            Stack::new(backend, None, Some(db))
+                .unwrap()
+                .sql_driver()
+                .map(|d| d.1.split(' ').next().unwrap_or(""))
+        };
+        assert_eq!(
+            (
+                dep("rust-axum", "sqlite"),
+                dep("go", "tidb"),
+                dep("rpoem", "mariadb")
+            ),
+            (Some("rusqlite"), Some("mysql"), Some("mysql"))
+        );
         assert_eq!(dep("rpoem", "aruaru-db"), Some("postgres"));
-        assert_eq!(rust_url(crate::db::get("aruaru-db").unwrap()), "postgres://user:password@127.0.0.1:5433/app");
+        assert_eq!(
+            rust_url(crate::db::get("aruaru-db").unwrap()),
+            "postgres://user:password@127.0.0.1:5433/app"
+        );
         assert_eq!(dep("rust-poem", "cockroachdb"), Some("postgres"));
         assert!(dep("rust-axum", "oracle").is_none() && dep("fastapi", "mysql").is_none());
     }
@@ -1064,13 +1322,20 @@ mod tests {
     #[test]
     fn react_pages_for_rust_and_python() {
         for backend in ["rust-axum", "rust-poem", "fastapi", "rfastapi"] {
-            let d = std::env::temp_dir().join(format!("pl2pl-react-{backend}-{}", std::process::id()));
+            let d =
+                std::env::temp_dir().join(format!("pl2pl-react-{backend}-{}", std::process::id()));
             std::fs::create_dir_all(&d).unwrap();
             scaffold(&d, &Stack::new(backend, Some("react-ts"), None).unwrap());
-            assert!(d.join("frontend/src/App.tsx").is_file() && d.join("web/index.html").is_file(), "{backend}");
+            assert!(
+                d.join("frontend/src/App.tsx").is_file() && d.join("web/index.html").is_file(),
+                "{backend}"
+            );
             std::fs::remove_dir_all(&d).ok();
         }
-        assert!(Stack::new("rpoem", Some("react-ts"), None).is_err() && Stack::new("rust-axum", Some("jsp"), None).is_err());
+        assert!(
+            Stack::new("rpoem", Some("react-ts"), None).is_err()
+                && Stack::new("rust-axum", Some("jsp"), None).is_err()
+        );
     }
 
     #[test]
@@ -1080,7 +1345,11 @@ mod tests {
         std::fs::create_dir_all(&src).unwrap();
         std::fs::write(src.join("a.rb"), "require_relative 'util'\nputs hi\n").unwrap();
         std::fs::write(src.join("util.rb"), "def hi\n  'hi'\nend\n").unwrap();
-        std::fs::write(src.join("b.pl"), "use strict;\nuse Greet;\nprint Greet::hi();\n").unwrap();
+        std::fs::write(
+            src.join("b.pl"),
+            "use strict;\nuse Greet;\nprint Greet::hi();\n",
+        )
+        .unwrap();
         std::fs::write(src.join("Greet.pm"), "package Greet; sub hi { 'hi' } 1;\n").unwrap();
         std::fs::write(src.join("web.rb"), "require 'sinatra'\nputs 'x'\n").unwrap();
         std::fs::write(src.join("web.pl"), "use Mojolicious::Lite;\nprint 'x';\n").unwrap();
@@ -1088,9 +1357,17 @@ mod tests {
         let progs = legacy_programs(&src);
         let names: Vec<&str> = progs.iter().map(|p| p.0.as_str()).collect();
         assert_eq!(names, ["a", "b"]);
-        scaffold_legacy(&out, &src, &progs, &Stack::new("rust-axum", None, None).unwrap());
+        scaffold_legacy(
+            &out,
+            &src,
+            &progs,
+            &Stack::new("rust-axum", None, None).unwrap(),
+        );
         let build = std::fs::read_to_string(out.join("build.sh")).unwrap();
-        assert!(build.contains("ruby ") && build.contains("perl -I. "), "{build}");
+        assert!(
+            build.contains("ruby ") && build.contains("perl -I. "),
+            "{build}"
+        );
         assert!(out.join("legacy/util.rb").is_file() && out.join("legacy/Greet.pm").is_file());
         std::fs::remove_dir_all(&d).ok();
     }
@@ -1100,10 +1377,19 @@ mod tests {
         let d = std::env::temp_dir().join(format!("pl2pl-mods-{}", std::process::id()));
         let (src, out) = (d.join("in"), d.join("out"));
         std::fs::create_dir_all(src.join("pkg")).unwrap();
-        std::fs::write(src.join("app.py"), "from pkg import greet\nprint(greet.hi())\n").unwrap();
+        std::fs::write(
+            src.join("app.py"),
+            "from pkg import greet\nprint(greet.hi())\n",
+        )
+        .unwrap();
         std::fs::write(src.join("pkg/greet.py"), "def hi():\n    return 'hi'\n").unwrap();
         let progs = legacy_programs(&src);
-        scaffold_legacy(&out, &src, &progs, &Stack::new("rust-axum", None, None).unwrap());
+        scaffold_legacy(
+            &out,
+            &src,
+            &progs,
+            &Stack::new("rust-axum", None, None).unwrap(),
+        );
         assert!(out.join("legacy/pkg/greet.py").is_file());
         std::fs::remove_dir_all(&d).ok();
     }
@@ -1113,16 +1399,31 @@ mod tests {
         let d = std::env::temp_dir().join(format!("pl2pl-split-{}", std::process::id()));
         let (src, out) = (d.join("in"), d.join("out"));
         std::fs::create_dir_all(&src).unwrap();
-        std::fs::write(src.join("app.f90"), "program app\n  use m\nend program app\n").unwrap();
+        std::fs::write(
+            src.join("app.f90"),
+            "program app\n  use m\nend program app\n",
+        )
+        .unwrap();
         std::fs::write(src.join("m.f90"), "module m\nend module\n").unwrap();
         std::fs::write(src.join("main.go"), "package main\n\nfunc main() { f() }\n").unwrap();
         std::fs::write(src.join("f.go"), "package main\n\nfunc f() {}\n").unwrap();
         std::fs::write(src.join("f_test.go"), "package main\n").unwrap();
         let progs = legacy_programs(&src);
-        scaffold_legacy(&out, &src, &progs, &Stack::new("rust-axum", None, None).unwrap());
+        scaffold_legacy(
+            &out,
+            &src,
+            &progs,
+            &Stack::new("rust-axum", None, None).unwrap(),
+        );
         let build = std::fs::read_to_string(out.join("build.sh")).unwrap();
-        assert!(build.contains("-c 'legacy/m.f90'") && build.contains("obj/f0_*.o"), "{build}");
-        assert!(build.contains("'legacy/main.go' 'legacy/f.go'\n") && !build.contains("f_test.go"), "{build}");
+        assert!(
+            build.contains("-c 'legacy/m.f90'") && build.contains("obj/f0_*.o"),
+            "{build}"
+        );
+        assert!(
+            build.contains("'legacy/main.go' 'legacy/f.go'\n") && !build.contains("f_test.go"),
+            "{build}"
+        );
         std::fs::remove_dir_all(&d).ok();
     }
 
@@ -1131,13 +1432,29 @@ mod tests {
         let d = std::env::temp_dir().join(format!("pl2pl-multi-{}", std::process::id()));
         let (src, out) = (d.join("in"), d.join("out"));
         std::fs::create_dir_all(&src).unwrap();
-        std::fs::write(src.join("app.c"), "#include \"add.h\"\nint main(void) { return add(1, 2) - 3; }\n").unwrap();
-        std::fs::write(src.join("add.c"), "int add(int a, int b) { return a + b; }\n").unwrap();
+        std::fs::write(
+            src.join("app.c"),
+            "#include \"add.h\"\nint main(void) { return add(1, 2) - 3; }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            src.join("add.c"),
+            "int add(int a, int b) { return a + b; }\n",
+        )
+        .unwrap();
         std::fs::write(src.join("add.h"), "int add(int a, int b);\n").unwrap();
         let progs = legacy_programs(&src);
-        scaffold_legacy(&out, &src, &progs, &Stack::new("rust-axum", None, None).unwrap());
+        scaffold_legacy(
+            &out,
+            &src,
+            &progs,
+            &Stack::new("rust-axum", None, None).unwrap(),
+        );
         let build = std::fs::read_to_string(out.join("build.sh")).unwrap();
-        assert!(build.contains("-c 'legacy/add.c'") && build.contains("obj/0_*.o"), "{build}");
+        assert!(
+            build.contains("-c 'legacy/add.c'") && build.contains("obj/0_*.o"),
+            "{build}"
+        );
         assert!(out.join("legacy/add.h").is_file(), "{build}");
         std::fs::remove_dir_all(&d).ok();
     }
@@ -1159,7 +1476,11 @@ mod tests {
     fn finds_sql_programs() {
         let d = std::env::temp_dir().join(format!("pl2pl_sql_{}", std::process::id()));
         std::fs::create_dir_all(d.join("src/programs")).unwrap();
-        std::fs::write(d.join("src/programs/a.rs"), "pub fn set_sql_handler(f: SqlFn) {}").unwrap();
+        std::fs::write(
+            d.join("src/programs/a.rs"),
+            "pub fn set_sql_handler(f: SqlFn) {}",
+        )
+        .unwrap();
         std::fs::write(d.join("src/programs/b.rs"), "pub fn run() {}").unwrap();
         assert_eq!(sql_programs(&d), vec!["a"]);
         std::fs::remove_dir_all(&d).ok();
@@ -1171,8 +1492,16 @@ mod tests {
         assert!(Stack::new("rpoem", Some("bootstrap-ts"), None).is_err());
         assert!(Stack::new("fastapi", Some("rust-wasm"), None).is_err());
         assert!(Stack::new("cobol", None, None).is_err());
-        assert_eq!(Stack::new("rporea", None, None).unwrap().frontend, "rust-wasm");
-        assert_eq!(Stack::new("rust-axum", None, None).unwrap().converter_target(), "rust-poem");
+        assert_eq!(
+            Stack::new("rporea", None, None).unwrap().frontend,
+            "rust-wasm"
+        );
+        assert_eq!(
+            Stack::new("rust-axum", None, None)
+                .unwrap()
+                .converter_target(),
+            "rust-poem"
+        );
     }
     #[test]
     fn legacy_detect() {
@@ -1180,10 +1509,14 @@ mod tests {
         let _ = std::fs::create_dir_all(&d);
         std::fs::write(d.join("a.c"), "int main(void){return 0;}").unwrap();
         std::fs::write(d.join("lib.c"), "int f(void){return 1;}").unwrap();
-        std::fs::write(d.join("h.f90"), "program h
+        std::fs::write(
+            d.join("h.f90"),
+            "program h
 print *, 1
 end program h
-").unwrap();
+",
+        )
+        .unwrap();
         let v = legacy_programs(&d);
         assert_eq!(v.len(), 2);
         std::fs::write(d.join("a.py"), "print('x')\n").unwrap();
@@ -1210,11 +1543,21 @@ end program h
 
     #[test]
     fn cargo_deps_gathered() {
-        let c = cargo_with("[package]\nname = \"x\"\n\n[dependencies]\n# c\n", "axum = \"*\"\n");
+        let c = cargo_with(
+            "[package]\nname = \"x\"\n\n[dependencies]\n# c\n",
+            "axum = \"*\"\n",
+        );
         assert!(c.contains("[lib]") && c.trim_end().ends_with("axum = \"*\""));
         assert_eq!(c.matches("[dependencies]").count(), 1);
         let c = cargo_with("[package]\nname = \"x\"\n\n[lib]\npath = \"a\"\n\n[[bin]]\npath = \"b\"\n\n[dependencies]\ntokio = \"1\"\nkeep = \"1\"\n", "tokio = \"1\"\n");
-        assert_eq!((c.matches("[lib]").count(), c.matches("[[bin]]").count(), c.matches("tokio =").count()), (1, 1, 1));
+        assert_eq!(
+            (
+                c.matches("[lib]").count(),
+                c.matches("[[bin]]").count(),
+                c.matches("tokio =").count()
+            ),
+            (1, 1, 1)
+        );
         assert!(c.contains("keep ="));
     }
 }

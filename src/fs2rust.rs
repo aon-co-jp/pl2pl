@@ -2,7 +2,6 @@
 //! `if/elif/else`・`printfn`/`printf`・`[<EntryPoint>] let main`)を Rust へ変換する最初の一歩。
 //! インデントでブロックを判断する。判別共用体・レコード・パターンマッチ・リスト・パイプ `|>` は TODO で報告。
 //! 注意: 型の書いていない引数・戻り値は `i32`(F# の int)とみなす。
-use regex::Regex;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -82,9 +81,16 @@ fn tokens(s: &str) -> Vec<String> {
             }
             i += 1;
             v.push(c[st..i.min(c.len())].iter().collect());
-        } else if ch.is_alphanumeric() || ch == '_' || ch == '.' && i + 1 < c.len() && c[i + 1].is_ascii_digit() {
+        } else if ch.is_alphanumeric()
+            || ch == '_'
+            || ch == '.' && i + 1 < c.len() && c[i + 1].is_ascii_digit()
+        {
             let st = i;
-            while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '.' && i + 1 < c.len() && c[i + 1] != '.') {
+            while i < c.len()
+                && (c[i].is_alphanumeric()
+                    || c[i] == '_'
+                    || c[i] == '.' && i + 1 < c.len() && c[i + 1] != '.')
+            {
                 i += 1;
             }
             v.push(c[st..i].iter().collect());
@@ -131,13 +137,31 @@ fn rec_of(s: &str, cx: &Ctx) -> Option<String> {
     let s = s.trim();
     let inner = s.strip_prefix('{')?.strip_suffix('}')?;
     let body = inner.split_once(" with ").map(|(_, b)| b).unwrap_or(inner);
-    let names: Vec<&str> = split_top(body, ';').into_iter().filter_map(|f| f.split_once('=')).map(|(a, _)| a.trim()).collect();
+    let names: Vec<&str> = split_top(body, ';')
+        .into_iter()
+        .filter_map(|f| f.split_once('='))
+        .map(|(a, _)| a.trim())
+        .collect();
     if inner.contains(" with ") {
         // 更新式: 欄を持つ最初の型
         // 入れ子の更新 `{ p with Pos.X = 1 }` は先頭の欄名で判定
-        return cx.recs.iter().find(|(_, fs)| names.iter().all(|n| fs.iter().any(|(f, _)| f == n.split('.').next().unwrap_or(n)))).map(|(n, _)| n.clone());
+        return cx
+            .recs
+            .iter()
+            .find(|(_, fs)| {
+                names.iter().all(|n| {
+                    fs.iter()
+                        .any(|(f, _)| f == n.split('.').next().unwrap_or(n))
+                })
+            })
+            .map(|(n, _)| n.clone());
     }
-    cx.recs.iter().find(|(_, fs)| fs.len() == names.len() && names.iter().all(|n| fs.iter().any(|(f, _)| f == n))).map(|(n, _)| n.clone())
+    cx.recs
+        .iter()
+        .find(|(_, fs)| {
+            fs.len() == names.len() && names.iter().all(|n| fs.iter().any(|(f, _)| f == n))
+        })
+        .map(|(n, _)| n.clone())
 }
 
 fn expr(s: &str, cx: &Ctx) -> String {
@@ -152,13 +176,25 @@ fn expr(s: &str, cx: &Ctx) -> String {
                 let c = parts[..ti].join(" ");
                 let a = parts[ti + 1..ei].join(" ");
                 let b = parts[ei + 1..].join(" ");
-                return format!("if {} {{ {} }} else {{ {} }}", expr0(&c, cx), expr(&a, cx), expr(&b, cx));
+                return format!(
+                    "if {} {{ {} }} else {{ {} }}",
+                    expr0(&c, cx),
+                    expr(&a, cx),
+                    expr(&b, cx)
+                );
             }
         }
     }
     // `式.Split('c')` / `式.Split("区切り")` は文字リテラルが字句に分かれる前に処理する
-    if let Some(c) = crate::util::rxc(r#"^(.+?)\.Split\s*\(\s*('.'|"[^"]*")\s*\)$"#).unwrap().captures(s) {
-        return format!("{}.split({}).collect::<Vec<&str>>()", expr0(&c[1], cx), &c[2]);
+    if let Some(c) = crate::util::rxc(r#"^(.+?)\.Split\s*\(\s*('.'|"[^"]*")\s*\)$"#)
+        .unwrap()
+        .captures(s)
+    {
+        return format!(
+            "{}.split({}).collect::<Vec<&str>>()",
+            expr0(&c[1], cx),
+            &c[2]
+        );
     }
     strfn(&expr0(s, cx))
 }
@@ -170,15 +206,24 @@ fn strfn(s: &str) -> String {
         (r#"String\.concat\s+("[^"]*"|\w+)\s+(\w+)"#, "$2.join($1)"),
         (r"Array\.length\s+(\w+)", "($1.len() as i32)"),
         (r"List\.length\s+(\w+)", "($1.len() as i32)"),
-        (r"String\.length\s+(\w+)", "($1.encode_utf16().count() as i32)"),
-        (r#"String\.replicate\s+(\w+)\s+("[^"]*"|\w+)"#, "$2.repeat($1 as usize)"),
+        (
+            r"String\.length\s+(\w+)",
+            "($1.encode_utf16().count() as i32)",
+        ),
+        (
+            r#"String\.replicate\s+(\w+)\s+("[^"]*"|\w+)"#,
+            "$2.repeat($1 as usize)",
+        ),
         (r"\.ToUpper\s*\(\s*\)", ".to_uppercase()"),
         (r"\.ToLower\s*\(\s*\)", ".to_lowercase()"),
         (r"\.Trim\s*\(\s*\)", ".trim()"),
         (r"\.Length\b", ".encode_utf16().count() as i32"),
         (r"\.Contains\s*\(", ".contains("),
         (r"\.StartsWith\s*\(", ".starts_with("),
-        (r"\.Substring\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)", ".chars().skip(($1) as usize).take(($2) as usize).collect::<String>()"),
+        (
+            r"\.Substring\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)",
+            ".chars().skip(($1) as usize).take(($2) as usize).collect::<String>()",
+        ),
     ];
     for (a, b) in rules {
         s = crate::util::rxc(a).unwrap().replace_all(&s, b).to_string();
@@ -198,7 +243,10 @@ fn expr0(s: &str, cx: &Ctx) -> String {
         // 入れ子の欄 `Pos.X = 1` は欄ごとにまとめ、内側のレコードも更新式にする
         let mut fields: Vec<String> = vec![];
         let mut nested: Vec<(String, Vec<String>)> = vec![];
-        for (a, v) in split_top(body, ';').into_iter().filter_map(|f| f.split_once('=')) {
+        for (a, v) in split_top(body, ';')
+            .into_iter()
+            .filter_map(|f| f.split_once('='))
+        {
             let a = a.trim();
             match (a.split_once('.'), base) {
                 (Some((outer, inner_f)), Some(_)) => {
@@ -209,15 +257,34 @@ fn expr0(s: &str, cx: &Ctx) -> String {
                     }
                 }
                 _ => {
-                    let is_s = cx.recs.iter().find(|(n, _)| *n == name).map(|(_, fs)| fs.iter().any(|(f, t)| f == a && t == "String")).unwrap_or(false);
+                    let is_s = cx
+                        .recs
+                        .iter()
+                        .find(|(n, _)| *n == name)
+                        .map(|(_, fs)| fs.iter().any(|(f, t)| f == a && t == "String"))
+                        .unwrap_or(false);
                     let e = expr(v, cx);
-                    fields.push(if is_s && e.starts_with('"') { format!("{a}: {e}.to_string()") } else { format!("{a}: {e}") })
+                    fields.push(if is_s && e.starts_with('"') {
+                        format!("{a}: {e}.to_string()")
+                    } else {
+                        format!("{a}: {e}")
+                    })
                 }
             }
         }
         for (outer, l) in nested {
-            let ty = cx.recs.iter().find(|(n, _)| *n == name).and_then(|(_, fs)| fs.iter().find(|(f, _)| *f == outer)).map(|(_, t)| t.clone()).unwrap_or_default();
-            fields.push(format!("{outer}: {ty} {{ {}, ..{}.{outer}.clone() }}", l.join(", "), base.unwrap_or("")));
+            let ty = cx
+                .recs
+                .iter()
+                .find(|(n, _)| *n == name)
+                .and_then(|(_, fs)| fs.iter().find(|(f, _)| *f == outer))
+                .map(|(_, t)| t.clone())
+                .unwrap_or_default();
+            fields.push(format!(
+                "{outer}: {ty} {{ {}, ..{}.{outer}.clone() }}",
+                l.join(", "),
+                base.unwrap_or("")
+            ));
         }
         return match base {
             Some(b) => format!("{name} {{ {}, ..{b}.clone() }}", fields.join(", ")),
@@ -226,7 +293,12 @@ fn expr0(s: &str, cx: &Ctx) -> String {
     }
     // リスト `[1; 2; 3]` は Vec に
     if s.starts_with('[') && s.ends_with(']') && !s.contains("..") {
-        let items: Vec<String> = s[1..s.len() - 1].split(';').map(str::trim).filter(|x| !x.is_empty()).map(|x| expr(x, cx)).collect();
+        let items: Vec<String> = s[1..s.len() - 1]
+            .split(';')
+            .map(str::trim)
+            .filter(|x| !x.is_empty())
+            .map(|x| expr(x, cx))
+            .collect();
         return format!("vec![{}]", items.join(", "));
     }
     // List.sum xs / List.length xs
@@ -304,8 +376,13 @@ fn expr0(s: &str, cx: &Ctx) -> String {
             let (v, body) = lambda(&t[i + 1], cx);
             let xs = atom(&t[i + 2], cx);
             let init = atom(&t[i + 3], cx);
-            let (x, acc) = v.split_once(' ').map(|(a, b)| (a.trim().to_string(), b.trim().to_string())).unwrap_or(("x".into(), "acc".into()));
-            out.push(format!("{xs}.iter().rev().fold({init}, |{acc}, &{x}| {body})"));
+            let (x, acc) = v
+                .split_once(' ')
+                .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
+                .unwrap_or(("x".into(), "acc".into()));
+            out.push(format!(
+                "{xs}.iter().rev().fold({init}, |{acc}, &{x}| {body})"
+            ));
             i += 4;
             continue;
         }
@@ -321,8 +398,14 @@ fn expr0(s: &str, cx: &Ctx) -> String {
         if (w == "List.sortBy" || w == "List.sortByDescending") && i + 2 < t.len() {
             let (v, body) = lambda(&t[i + 1], cx);
             let xs = atom(&t[i + 2], cx);
-            let key = if w == "List.sortBy" { body } else { format!("std::cmp::Reverse({body})") };
-            out.push(format!("{{ let mut v = {xs}.clone(); v.sort_by_key(|&{v}| {key}); v }}"));
+            let key = if w == "List.sortBy" {
+                body
+            } else {
+                format!("std::cmp::Reverse({body})")
+            };
+            out.push(format!(
+                "{{ let mut v = {xs}.clone(); v.sort_by_key(|&{v}| {key}); v }}"
+            ));
             i += 3;
             continue;
         }
@@ -354,7 +437,11 @@ fn expr0(s: &str, cx: &Ctx) -> String {
         }
         if w == "Option.defaultValue" && i + 2 < t.len() {
             // 負の数 `-1` は `-` と `1` に分かれるのでまとめる
-            let (d, k) = if t[i + 1] == "-" && i + 3 < t.len() { (format!("-{}", atom(&t[i + 2], cx)), 2) } else { (atom(&t[i + 1], cx), 1) };
+            let (d, k) = if t[i + 1] == "-" && i + 3 < t.len() {
+                (format!("-{}", atom(&t[i + 2], cx)), 2)
+            } else {
+                (atom(&t[i + 1], cx), 1)
+            };
             let o = atom(&t[i + 1 + k], cx);
             out.push(format!("{o}.unwrap_or({d})"));
             i += 2 + k;
@@ -364,7 +451,10 @@ fn expr0(s: &str, cx: &Ctx) -> String {
             let (v, body) = lambda(&t[i + 1], cx);
             let init = atom(&t[i + 2], cx);
             let xs = atom(&t[i + 3], cx);
-            let (acc, x) = v.split_once(' ').map(|(a, b)| (a.trim().to_string(), b.trim().to_string())).unwrap_or(("acc".into(), "x".into()));
+            let (acc, x) = v
+                .split_once(' ')
+                .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
+                .unwrap_or(("acc".into(), "x".into()));
             out.push(format!("{xs}.iter().fold({init}, |{acc}, &{x}| {body})"));
             i += 4;
             continue;
@@ -418,7 +508,11 @@ fn expr0(s: &str, cx: &Ctx) -> String {
 
 /// `(fun x -> 式)` か関数名を (変数名, Rust の式) にする。
 fn lambda(t: &str, cx: &Ctx) -> (String, String) {
-    let inner = t.trim().trim_start_matches('(').trim_end_matches(')').trim();
+    let inner = t
+        .trim()
+        .trim_start_matches('(')
+        .trim_end_matches(')')
+        .trim();
     if let Some(r) = inner.strip_prefix("fun ") {
         if let Some((v, b)) = r.split_once("->") {
             let b = b.trim();
@@ -432,7 +526,9 @@ fn lambda(t: &str, cx: &Ctx) -> (String, String) {
                 let mut rest = b;
                 let mut st = vec![];
                 while let Some(r) = rest.strip_prefix("let ") {
-                    let Some((d, more)) = r.split_once(" in ") else { break };
+                    let Some((d, more)) = r.split_once(" in ") else {
+                        break;
+                    };
                     let (a, e) = d.split_once('=').unwrap_or((d, "0"));
                     st.push(format!("let {} = {};", a.trim(), expr(e, cx)));
                     rest = more.trim();
@@ -468,7 +564,9 @@ fn printf(rest: &str, nl: bool, cx: &Ctx, rep: &mut Vec<String>) -> String {
     let t = tokens(rest);
     let mac = if nl { "println!" } else { "print!" };
     let Some(fmt) = t.first().filter(|f| f.starts_with('"')) else {
-        rep.push(format!("TODO(fs2rust): printf の書式が文字列ではない: {rest}"));
+        rep.push(format!(
+            "TODO(fs2rust): printf の書式が文字列ではない: {rest}"
+        ));
         return format!("// TODO: printf {rest}");
     };
     let re = crate::util::rxc(r"%(\.\d+)?[disfgAOb]").unwrap();
@@ -478,7 +576,11 @@ fn printf(rest: &str, nl: bool, cx: &Ctx, rep: &mut Vec<String>) -> String {
     });
     let f = f.replace("%%", "%");
     let args: Vec<String> = t[1..].iter().map(|a| atom(a, cx)).collect();
-    if args.is_empty() { format!("{mac}({f});") } else { format!("{mac}({f}, {});", args.join(", ")) }
+    if args.is_empty() {
+        format!("{mac}({f});")
+    } else {
+        format!("{mac}({f}, {});", args.join(", "))
+    }
 }
 
 fn indent(l: &str) -> usize {
@@ -486,9 +588,14 @@ fn indent(l: &str) -> usize {
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    let fdef = crate::util::rxc(r"^let\s+(?:rec\s+)?([A-Za-z_]\w*)\s+(.+?)\s*(?::\s*(\w+))?\s*=\s*(.*)$").unwrap();
+    let fdef =
+        crate::util::rxc(r"^let\s+(?:rec\s+)?([A-Za-z_]\w*)\s+(.+?)\s*(?::\s*(\w+))?\s*=\s*(.*)$")
+            .unwrap();
     let param = crate::util::rxc(r"\(\s*(\w+)\s*:\s*(\w+)\s*\)|(\w+)").unwrap();
-    let raw: Vec<&str> = src.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//")).collect();
+    let raw: Vec<&str> = src
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//"))
+        .collect();
     // 括弧が閉じないまま次の行へ続く式(複数行のラムダ)は1行にまとめる。
     // `let` の行の後ろは F# の `let ... in` と同じ意味なので ` in ` でつなぐ
     let depth = |l: &str| {
@@ -511,15 +618,39 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         while d > 0 && k + 1 < raw.len() {
             k += 1;
             let nx = raw[k].trim();
-            let prev_let = cur.rsplit("->").next().map(|x| x.trim().rsplit(" in ").next().unwrap_or("").trim_start().starts_with("let ")).unwrap_or(false)
-                || cur.rsplit(" in ").next().map(|x| x.trim_start().starts_with("let ")).unwrap_or(false) && !cur.trim_end().ends_with("->");
-            cur.push_str(if prev_let && !cur.trim_end().ends_with("->") { " in " } else { " " });
+            let prev_let = cur
+                .rsplit("->")
+                .next()
+                .map(|x| {
+                    x.trim()
+                        .rsplit(" in ")
+                        .next()
+                        .unwrap_or("")
+                        .trim_start()
+                        .starts_with("let ")
+                })
+                .unwrap_or(false)
+                || cur
+                    .rsplit(" in ")
+                    .next()
+                    .map(|x| x.trim_start().starts_with("let "))
+                    .unwrap_or(false)
+                    && !cur.trim_end().ends_with("->");
+            cur.push_str(if prev_let && !cur.trim_end().ends_with("->") {
+                " in "
+            } else {
+                " "
+            });
             cur.push_str(nx);
             d += depth(nx);
         }
         // `if 条件 then 値` の次の行が同じ深さの `else 値` なら、1行の if 式にまとめる
         let tl = cur.trim_start();
-        if tl.starts_with("if ") && tl.contains(" then ") && !tl.trim_end().ends_with("then") && k + 1 < raw.len() {
+        if tl.starts_with("if ")
+            && tl.contains(" then ")
+            && !tl.trim_end().ends_with("then")
+            && k + 1 < raw.len()
+        {
             let nx = raw[k + 1].trim();
             if nx.starts_with("else ") && indent(raw[k + 1]) == indent(raw[k]) {
                 cur.push(' ');
@@ -531,7 +662,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         k += 1;
     }
     let lines: Vec<&str> = joined.iter().map(|x| x.as_str()).collect();
-    let mut cx = Ctx { fns: vec![], recs: vec![], cases: vec![] };
+    let mut cx = Ctx {
+        fns: vec![],
+        recs: vec![],
+        cases: vec![],
+    };
     // レコード `type P = { X: int; Y: int }`(1行)
     let rec_re = crate::util::rxc(r"^type\s+(\w+)\s*=\s*\{(.*)\}\s*$").unwrap();
     for l in &lines {
@@ -542,7 +677,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 .map(|(a, b)| {
                     // 先に定義したレコード型の欄はその型のまま
                     let b = b.trim();
-                    let t = if cx.recs.iter().any(|(n, _)| n == b) { b.to_string() } else { ty(b).replace("&str", "String") };
+                    let t = if cx.recs.iter().any(|(n, _)| n == b) {
+                        b.to_string()
+                    } else {
+                        ty(b).replace("&str", "String")
+                    };
                     (a.trim().to_string(), t)
                 })
                 .collect();
@@ -554,12 +693,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         if indent(l) == 0 {
             if let Some(c) = fdef.captures(l.trim()) {
                 if &c[1] != "main" {
-                    cx.fns.push((c[1].to_string(), param.find_iter(&c[2]).count()));
+                    cx.fns
+                        .push((c[1].to_string(), param.find_iter(&c[2]).count()));
                 }
             }
         }
     }
-    let mut out: Vec<String> = vec!["#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_snake_case)]".into()];
+    let mut out: Vec<String> = vec![
+        "#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_snake_case)]".into(),
+    ];
     // 判別共用体(複数行): `type S =` の次の行から `| Case of int * int` / `| Case`
     let mut skip: Vec<usize> = vec![];
     let mut unions: Vec<(String, Vec<(String, Vec<String>)>)> = vec![];
@@ -572,7 +714,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             while j < lines.len() && indent(lines[j]) > indent(l) {
                 match ucase.captures(lines[j].trim()) {
                     Some(k) => {
-                        let tys: Vec<String> = k.get(2).map(|t| t.as_str().split('*').map(|x| ty(x.trim()).replace("&str", "String")).collect()).unwrap_or_default();
+                        let tys: Vec<String> = k
+                            .get(2)
+                            .map(|t| {
+                                t.as_str()
+                                    .split('*')
+                                    .map(|x| ty(x.trim()).replace("&str", "String"))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
                         cs.push((k[1].to_string(), tys));
                         skip.push(j);
                     }
@@ -591,9 +741,22 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     cx.cases.push(("None".into(), 0));
     cx.fns.push(("Some".into(), 1));
     for (n, cs) in &unions {
-        let copy = if cs.iter().all(|(_, t)| t.iter().all(|x| x != "String")) { ", Copy" } else { "" };
+        let copy = if cs.iter().all(|(_, t)| t.iter().all(|x| x != "String")) {
+            ", Copy"
+        } else {
+            ""
+        };
         out.push(format!("#[derive(Clone{copy}, Debug, PartialEq)]"));
-        let body: Vec<String> = cs.iter().map(|(c, t)| if t.is_empty() { c.clone() } else { format!("{c}({})", t.join(", ")) }).collect();
+        let body: Vec<String> = cs
+            .iter()
+            .map(|(c, t)| {
+                if t.is_empty() {
+                    c.clone()
+                } else {
+                    format!("{c}({})", t.join(", "))
+                }
+            })
+            .collect();
         out.push(format!("enum {n} {{ {} }}", body.join(", ")));
         out.push(format!("use {n}::*;"));
         for (c, t) in cs {
@@ -605,9 +768,19 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     }
     for (n, fs) in &cx.recs {
         // F# のレコードは不変・構造的な等価。数値だけなら Copy も付ける
-        let copy = if fs.iter().all(|(_, t)| t != "String") { ", Copy" } else { "" };
+        let copy = if fs.iter().all(|(_, t)| t != "String") {
+            ", Copy"
+        } else {
+            ""
+        };
         out.push(format!("#[derive(Clone{copy}, Debug, PartialEq)]"));
-        out.push(format!("struct {n} {{ {} }}", fs.iter().map(|(a, t)| format!("{a}: {t}")).collect::<Vec<_>>().join(", ")));
+        out.push(format!(
+            "struct {n} {{ {} }}",
+            fs.iter()
+                .map(|(a, t)| format!("{a}: {t}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
     }
     // (インデント, 種類)
     let mut st: Vec<(usize, Kind)> = vec![];
@@ -621,7 +794,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             if k == Kind::Fn {
                 // 最後の式を戻り値にする
                 if let Some(last) = out.last_mut() {
-                    if last.ends_with(';') && !last.starts_with("let ") && !last.contains("println!") && !last.contains(" = ") {
+                    if last.ends_with(';')
+                        && !last.starts_with("let ")
+                        && !last.contains("println!")
+                        && !last.contains(" = ")
+                    {
                         last.pop();
                     }
                 }
@@ -630,9 +807,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 let n = out.len();
                 let value_match = n >= 2 && out[n - 1] == "}" && out[n - 2].ends_with(',');
                 // 1行の if 式(`if c { a } else { b }`)も値を返す
-                let value_if = out.last().map(|x| x.starts_with("if ") && x.contains("} else {") && !x.contains(';')).unwrap_or(false);
+                let value_if = out
+                    .last()
+                    .map(|x| x.starts_with("if ") && x.contains("} else {") && !x.contains(';'))
+                    .unwrap_or(false);
                 let value_match = value_match || value_if;
-                let unit = !value_match && out.last().map(|x| x.ends_with(';') || x.ends_with('}')).unwrap_or(true);
+                let unit = !value_match
+                    && out
+                        .last()
+                        .map(|x| x.ends_with(';') || x.ends_with('}'))
+                        .unwrap_or(true);
                 if unit {
                     if let Some(h) = out.iter_mut().rev().find(|x| x.starts_with("fn ")) {
                         if let Some(p) = h.rfind(" -> ") {
@@ -652,8 +836,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         let l = raw.trim();
         let is_else = l == "else" || l.starts_with("elif ") || l.starts_with("else ");
         // else/elif は if と同じ深さ: その if 本体だけ閉じる
-        let is_arm = l.starts_with("| ") && st.last().map(|(i, _)| *i == ind || *i == ind + 1).unwrap_or(false);
-        close(&mut st, &mut out, if is_else || is_arm { ind + 1 } else { ind });
+        let is_arm = l.starts_with("| ")
+            && st
+                .last()
+                .map(|(i, _)| *i == ind || *i == ind + 1)
+                .unwrap_or(false);
+        close(
+            &mut st,
+            &mut out,
+            if is_else || is_arm { ind + 1 } else { ind },
+        );
         if is_else {
             // if 本体を閉じる
             if let Some(&(i, _)) = st.last() {
@@ -687,7 +879,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 .map(|p| match (p.get(1), p.get(2), p.get(3)) {
                     (Some(a), Some(t), _) => {
                         let t = t.as_str();
-                        if cx.recs.iter().any(|(n, _)| n == t) { format!("{}: {t}", a.as_str()) } else { format!("{}: {}", a.as_str(), ty(t)) }
+                        if cx.recs.iter().any(|(n, _)| n == t) {
+                            format!("{}: {t}", a.as_str())
+                        } else {
+                            format!("{}: {}", a.as_str(), ty(t))
+                        }
                     }
                     (_, _, Some(a)) => {
                         // 本体で `match a with` の腕が共用体の場合なら、その型にする
@@ -696,9 +892,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                         let mut j = n + 1;
                         while j < lines.len() && indent(lines[j]) > ind {
                             if lines[j].trim() == format!("match {a} with") {
-                                if let Some(arm) = lines.get(j + 1).and_then(|x| x.trim().strip_prefix("| ")) {
-                                    let c = arm.split(|ch: char| !ch.is_alphanumeric() && ch != '_').next().unwrap_or("");
-                                    if let Some((u, _)) = unions.iter().find(|(_, cs)| cs.iter().any(|(k, _)| k == c)) {
+                                if let Some(arm) =
+                                    lines.get(j + 1).and_then(|x| x.trim().strip_prefix("| "))
+                                {
+                                    let c = arm
+                                        .split(|ch: char| !ch.is_alphanumeric() && ch != '_')
+                                        .next()
+                                        .unwrap_or("");
+                                    if let Some((u, _)) =
+                                        unions.iter().find(|(_, cs)| cs.iter().any(|(k, _)| k == c))
+                                    {
                                         t = u.clone();
                                     }
                                     if c == "Some" || c == "None" {
@@ -713,7 +916,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     _ => String::new(),
                 })
                 .collect();
-            let rec_ret = rt.filter(|t| cx.recs.iter().any(|(n, _)| n == t)).map(str::to_string).or_else(|| rec_of(body, &cx));
+            let rec_ret = rt
+                .filter(|t| cx.recs.iter().any(|(n, _)| n == t))
+                .map(str::to_string)
+                .or_else(|| rec_of(body, &cx));
             let mut ret: String = rec_ret.unwrap_or_else(|| ty(rt.unwrap_or("int")).to_string());
             // 本体が Some / None を返すなら Option<i32>
             let mut j = n + 1;
@@ -726,8 +932,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 // 本体の値が判別共用体の場合(`then Rect (..)`・`else Circle n` を含む)なら、その型を返す
                 let tail = tail.rsplit_once(" then ").map(|(_, x)| x).unwrap_or(tail);
                 let tail = tail.strip_prefix("else ").unwrap_or(tail).trim();
-                let head = tail.split(|c: char| c == ' ' || c == '(').next().unwrap_or("");
-                if let Some((u, _)) = unions.iter().find(|(_, cs)| cs.iter().any(|(k, _)| k == head)) {
+                let head = tail.split([' ', '(']).next().unwrap_or("");
+                if let Some((u, _)) = unions
+                    .iter()
+                    .find(|(_, cs)| cs.iter().any(|(k, _)| k == head))
+                {
                     ret = u.clone();
                 }
                 j += 1;
@@ -752,7 +961,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         };
         if let Some(r) = l.strip_prefix("let mutable ") {
             let (a, b) = r.split_once('=').unwrap_or((r, "0"));
-            out.push(format!("let mut {} = {};", a.trim().replace(':', ": ").replace("int", "i32"), expr(b, &cx)));
+            out.push(format!(
+                "let mut {} = {};",
+                a.trim().replace(':', ": ").replace("int", "i32"),
+                expr(b, &cx)
+            ));
         } else if let Some(r) = l.strip_prefix("let ") {
             let (a, b) = r.split_once('=').unwrap_or((r, "0"));
             out.push(format!("let {} = {};", a.trim(), expr(b, &cx)));
@@ -760,11 +973,22 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let re = crate::util::rxc(r"^(\w+)\s+in\s+(.+?)\s*\.\.\s*(.+)$").unwrap();
             let re2 = crate::util::rxc(r"^(\w+)\s*=\s*(.+?)\s+to\s+(.+)$").unwrap();
             match re.captures(r).or_else(|| re2.captures(r)) {
-                Some(c) => opens(format!("for {} in ({})..=({}) {{", &c[1], expr(&c[2], &cx), expr(&c[3], &cx)), &mut out),
+                Some(c) => opens(
+                    format!(
+                        "for {} in ({})..=({}) {{",
+                        &c[1],
+                        expr(&c[2], &cx),
+                        expr(&c[3], &cx)
+                    ),
+                    &mut out,
+                ),
                 None if crate::util::rxc(r"^\w+\s+in\s+\w+$").unwrap().is_match(r) => {
                     // リストの走査: `for x in xs do`
                     let (v, xs) = r.split_once(" in ").unwrap();
-                    opens(format!("for {} in {}.iter().copied() {{", v.trim(), xs.trim()), &mut out)
+                    opens(
+                        format!("for {} in {}.iter().copied() {{", v.trim(), xs.trim()),
+                        &mut out,
+                    )
                 }
                 None => {
                     rep.push(format!("TODO(fs2rust): {name}: for の形が未対応: {l}"));
@@ -775,7 +999,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             opens(format!("while {} {{", expr(r, &cx)), &mut out);
         } else if let Some(r) = l.strip_prefix("if ").and_then(|r| r.strip_suffix(" then")) {
             opens(format!("if {} {{", expr(r, &cx)), &mut out);
-        } else if let Some(r) = l.strip_prefix("elif ").and_then(|r| r.strip_suffix(" then")) {
+        } else if let Some(r) = l
+            .strip_prefix("elif ")
+            .and_then(|r| r.strip_suffix(" then"))
+        {
             opens(format!("}} else if {} {{", expr(r, &cx)), &mut out);
         } else if l == "else" {
             opens("} else {".into(), &mut out);
@@ -786,12 +1013,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         } else if l.contains("<-") {
             let (a, b) = l.split_once("<-").unwrap();
             out.push(format!("{} = {};", a.trim(), expr(b, &cx)));
-        } else if in_main && st_len == 1 && next_ind <= st0 && l.chars().all(|c| c.is_ascii_digit()) {
+        } else if in_main && st_len == 1 && next_ind <= st0 && l.chars().all(|c| c.is_ascii_digit())
+        {
             // main の最後の終了コード
             if l != "0" {
                 out.push(format!("std::process::exit({l});"));
             }
-        } else if let Some(r) = l.strip_prefix("match ").and_then(|r| r.strip_suffix(" with")) {
+        } else if let Some(r) = l
+            .strip_prefix("match ")
+            .and_then(|r| r.strip_suffix(" with"))
+        {
             opens(format!("match {} {{", expr(r, &cx)), &mut out);
         } else if let Some((pat, body)) = l.strip_prefix("| ").and_then(|r| r.split_once("->")) {
             // 腕: `| 1 | 2 -> 文`、`| x when x > 5 -> 文`
@@ -806,7 +1037,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 .map(|p| match p.split_once(' ') {
                     Some((c, rest)) if cx.cases.iter().any(|(n, _)| n == c) => {
                         let rest = rest.trim();
-                        if rest.starts_with('(') { format!("{c}{rest}") } else { format!("{c}({rest})") }
+                        if rest.starts_with('(') {
+                            format!("{c}{rest}")
+                        } else {
+                            format!("{c}({rest})")
+                        }
                     }
                     _ => p.to_string(),
                 })
@@ -827,7 +1062,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 "{}".to_string()
             } else {
                 // 値を返す腕
-                out.push(format!("{}{} => {},", pats.join(" | "), guard, expr(body, &cx)));
+                out.push(format!(
+                    "{}{} => {},",
+                    pats.join(" | "),
+                    guard,
+                    expr(body, &cx)
+                ));
                 continue;
             };
             out.push(format!("{}{} => {{ {b} }}", pats.join(" | "), guard));
@@ -841,7 +1081,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
     }
     close(&mut st, &mut out, 0);
-    let stem = std::path::Path::new(name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or("main".into());
+    let stem = std::path::Path::new(name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or("main".into());
     vec![(format!("{stem}.rs"), out.join("\n") + "\n")]
 }
 

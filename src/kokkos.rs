@@ -18,7 +18,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
         };
-        let count = if l.cmp == "<" { format!("({}) - ({})", l.bound, l.init) } else { format!("({}) - ({}) + 1", l.bound, l.init) };
+        let count = if l.cmp == "<" {
+            format!("({}) - ({})", l.bound, l.init)
+        } else {
+            format!("({}) - ({}) + 1", l.bound, l.init)
+        };
         let ind = &l.indent;
         let label = format!("pl2pl_loop_{}", l.line);
         let var = &l.var;
@@ -46,13 +50,20 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     }
     out.push_str(&src[pos..]);
     if n > 0 {
-        if let Some(m) = Regex::new(r"(?m)^#include[^\n]*\n").unwrap().find_iter(&out).last() {
+        if let Some(m) = Regex::new(r"(?m)^#include[^\n]*\n")
+            .unwrap()
+            .find_iter(&out)
+            .last()
+        {
             let at = m.end();
             out.insert_str(at, "#include <Kokkos_Core.hpp>\n#include <type_traits>\n");
         } else {
             out.insert_str(0, "#include <Kokkos_Core.hpp>\n#include <type_traits>\n");
         }
-        if out.contains("int main") && !out.contains("Kokkos::initialize") && !out.contains("ScopeGuard") {
+        if out.contains("int main")
+            && !out.contains("Kokkos::initialize")
+            && !out.contains("ScopeGuard")
+        {
             rep.push(format!("{name}: main の先頭に `Kokkos::ScopeGuard guard(argc, argv);` を足す必要がある(未挿入)"));
         }
         rep.push(format!("{name}: ラムダは値捕獲。素の配列・ポインタはホスト実行(Serial/OpenMP)でのみ動く。GPU 用は Kokkos::View へ置き換える(未変換)"));

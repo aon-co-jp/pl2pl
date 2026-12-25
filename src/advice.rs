@@ -4,29 +4,31 @@
 
 /// 名前の別名 → 正規名
 fn canon(s: &str) -> Option<&'static str> {
-    Some(match s.trim().to_lowercase().replace(['_', ' '], "-").as_str() {
-        "tauri" => "tauri",
-        "wundergraph-cosmo" | "wundergraph" | "cosmo" => "wundergraph-cosmo",
-        "node" | "nodejs" | "node.js" => "nodejs",
-        "next" | "nextjs" | "next.js" => "nextjs",
-        "javascript" | "js" => "javascript",
-        "typescript" | "ts" => "typescript",
-        "rest" | "rest-api" | "restapi" => "rest",
-        "tokio" => "tokio",
-        "wasm" | "webassembly" => "wasm",
-        "html5" | "html" => "html5",
-        "css3" | "css" => "css3",
-        "bootstrap" => "bootstrap",
-        "poem" => "poem",
-        "rpoem" => "rpoem",
-        "reaxt" => "reaxt",
-        "fastapi" => "fastapi",
-        "python" => "python",
-        "mojo" => "mojo",
-        "open-cosmo" => "open-cosmo",
-        "rust" => "rust",
-        _ => return None,
-    })
+    Some(
+        match s.trim().to_lowercase().replace(['_', ' '], "-").as_str() {
+            "tauri" => "tauri",
+            "wundergraph-cosmo" | "wundergraph" | "cosmo" => "wundergraph-cosmo",
+            "node" | "nodejs" | "node.js" => "nodejs",
+            "next" | "nextjs" | "next.js" => "nextjs",
+            "javascript" | "js" => "javascript",
+            "typescript" | "ts" => "typescript",
+            "rest" | "rest-api" | "restapi" => "rest",
+            "tokio" => "tokio",
+            "wasm" | "webassembly" => "wasm",
+            "html5" | "html" => "html5",
+            "css3" | "css" => "css3",
+            "bootstrap" => "bootstrap",
+            "poem" => "poem",
+            "rpoem" => "rpoem",
+            "reaxt" => "reaxt",
+            "fastapi" => "fastapi",
+            "python" => "python",
+            "mojo" => "mojo",
+            "open-cosmo" => "open-cosmo",
+            "rust" => "rust",
+            _ => return None,
+        },
+    )
 }
 
 fn label(n: &str) -> &'static str {
@@ -60,8 +62,31 @@ fn includes(choice: &str) -> &'static [&'static str] {
         "rust-axum" => &["rust", "tokio"],
         "rust-poem" => &["rust", "poem", "tokio"],
         // RPoem = Poem の Rust 版 + Tauri 互換 + WunderGraph Cosmo 互換(open-cosmo)+ tokio + WASM
-        "rpoem" => &["rust", "poem", "rpoem", "tokio", "wasm", "tauri", "wundergraph-cosmo", "open-cosmo", "html5", "css3"],
-        "rporea" => &["rust", "poem", "rpoem", "reaxt", "tokio", "wasm", "tauri", "wundergraph-cosmo", "open-cosmo", "html5", "css3"],
+        "rpoem" => &[
+            "rust",
+            "poem",
+            "rpoem",
+            "tokio",
+            "wasm",
+            "tauri",
+            "wundergraph-cosmo",
+            "open-cosmo",
+            "html5",
+            "css3",
+        ],
+        "rporea" => &[
+            "rust",
+            "poem",
+            "rpoem",
+            "reaxt",
+            "tokio",
+            "wasm",
+            "tauri",
+            "wundergraph-cosmo",
+            "open-cosmo",
+            "html5",
+            "css3",
+        ],
         "fastapi" => &["python", "fastapi"],
         "rfastapi" => &["python", "fastapi", "mojo"],
         "bootstrap-ts" => &["html5", "css3", "javascript", "typescript", "bootstrap"],
@@ -89,7 +114,11 @@ pub fn backend_notice(backend: &str) -> Option<String> {
     if !matches!(backend, "rpoem" | "rporea") {
         return None;
     }
-    let name = if backend == "rporea" { "RPoRea(RPoem + Reaxt)" } else { "RPoem" };
+    let name = if backend == "rporea" {
+        "RPoRea(RPoem + Reaxt)"
+    } else {
+        "RPoem"
+    };
     Some(format!(
         "【{name} について / About {name}】\n\
          日本語: RPoem は Poem の Rust 版で、Tauri 互換・WunderGraph Cosmo 互換の機能と、tokio、WASM を含んでいます。ただし互換の完成度はまだ高くないため、Tauri や WunderGraph Cosmo を別に選ぶこともできます(その場合は注意を表示します)。画面は HTML5 と CSS3 を使いますが、使う量はなるべく少なくします。JavaScript・TypeScript・Node.js・REST API は、設計上、使いません。\n\
@@ -97,7 +126,6 @@ pub fn backend_notice(backend: &str) -> Option<String> {
         crate::info::hint("ui"), crate::info::hint("nojs"), crate::info::hint("connect")
     ))
 }
-
 
 /// Node.js(Next.js)を選んだときに添える「代わりになりうる物」。選んだ言語(backend)に合わせた当方の物を先に、他の言語の物を「このようなものもございます」として添える。
 /// 当方の物は、リポジトリの記載・実装で確認できた範囲だけ書く。他の言語の物は一般に知られた例で、当方では未検証。
@@ -126,11 +154,15 @@ pub fn check_also(backend: &str, frontend: &str, also: &str) -> (Vec<String>, Ve
     let (mut out, mut notes) = (vec![], vec![]);
     for raw in also.split(',').map(str::trim).filter(|s| !s.is_empty()) {
         let Some(c) = canon(raw) else {
-            out.push(format!("「{raw}」は選択肢にありません。/ \"{raw}\" is not a known option."));
+            out.push(format!(
+                "「{raw}」は選択肢にありません。/ \"{raw}\" is not a known option."
+            ));
             continue;
         };
         let l = label(c);
-        let holder = [backend, frontend].into_iter().find(|ch| includes(ch).contains(&c));
+        let holder = [backend, frontend]
+            .into_iter()
+            .find(|ch| includes(ch).contains(&c));
         if let Some(h) = holder.filter(|h| partial(h, c)) {
             let hl = if h == "rporea" { "RPoRea" } else { "RPoem" };
             notes.push(format!("注意: {hl} は {l} 互換の機能を含んでいますが、互換の完成度はまだ高くないため、別に選ぶこともできます。選んだ場合は、重複や動作の違いにご注意ください。/ Note: {hl} includes {l}-compatible features, but the compatibility is not yet complete, so you may still select {l} separately. If you do, please watch for overlap and behavioural differences."));
@@ -162,7 +194,16 @@ mod tests {
     #[test]
     fn rpoem_notice_mentions_everything() {
         let n = backend_notice("rpoem").unwrap();
-        for k in ["Tauri", "WunderGraph Cosmo", "tokio", "WASM", "HTML5", "CSS3", "Node.js", "REST"] {
+        for k in [
+            "Tauri",
+            "WunderGraph Cosmo",
+            "tokio",
+            "WASM",
+            "HTML5",
+            "CSS3",
+            "Node.js",
+            "REST",
+        ] {
             assert!(n.contains(k), "{k}");
         }
         assert!(backend_notice("fastapi").is_none());
@@ -180,10 +221,17 @@ mod tests {
     fn not_used_by_design() {
         let (r, _) = check_also("rpoem", "rust-wasm", "nodejs,rest,typescript,js");
         assert_eq!(r.len(), 4);
-        assert!(r.iter().all(|x| x.contains("設計上") && x.contains("not used by design")));
+        assert!(r
+            .iter()
+            .all(|x| x.contains("設計上") && x.contains("not used by design")));
         let (r2, n2) = check_also("fastapi", "bootstrap-ts", "nodejs,next.js");
         assert!(n2[0].contains("Python") && n2[0].contains("Leptos"));
-        assert!(r2.is_empty() && n2.len() == 2 && n2[0].contains("推薦はしておりません") && n2[1].contains("do not recommend"));
+        assert!(
+            r2.is_empty()
+                && n2.len() == 2
+                && n2[0].contains("推薦はしておりません")
+                && n2[1].contains("do not recommend")
+        );
     }
     #[test]
     fn rfastapi_includes_fastapi_and_unknown() {

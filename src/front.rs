@@ -14,12 +14,19 @@ pub struct Front {
 }
 
 impl Front {
-    pub fn new(html: Option<&str>, css: Option<&str>, script: Option<&str>, ui: Option<&str>) -> Result<Front, String> {
-        let pick = |flag: &str, value: Option<&str>, standard: &str, ours: &str| match value {
+    pub fn new(
+        html: Option<&str>,
+        css: Option<&str>,
+        script: Option<&str>,
+        ui: Option<&str>,
+    ) -> Result<Front, String> {
+        let pick = |flag: &str, value: Option<&str>, standard: &str, ours: &str| {
+            match value {
             None => Ok(false),
             Some(v) if v == standard => Ok(false),
             Some(v) if v == ours => Ok(true),
             Some(v) => Err(format!("{flag} は {standard} | {ours} から選んでください(指定: {v}) / choose {standard} or {ours} for {flag}")),
+        }
         };
         let script = match script {
             None | Some("typescript") => None,
@@ -27,7 +34,12 @@ impl Front {
             Some("rjavascript") => return Err("RJavaScript はまだ実装が無いので選べません(javascript か rtypescript を選んでください)。/ RJavaScript has no implementation yet and cannot be selected (choose javascript or rtypescript).".into()),
             Some(v) => return Err(format!("--script は typescript | rtypescript | javascript から選んでください(指定: {v})")),
         };
-        Ok(Front { rhtml: pick("--html", html, "html5", "rhtml")?, rcss: pick("--css", css, "css3", "rcss")?, script, rbootstrap: pick("--ui", ui, "bootstrap", "rbootstrap")? })
+        Ok(Front {
+            rhtml: pick("--html", html, "html5", "rhtml")?,
+            rcss: pick("--css", css, "css3", "rcss")?,
+            script,
+            rbootstrap: pick("--ui", ui, "bootstrap", "rbootstrap")?,
+        })
     }
 
     pub fn is_standard(&self) -> bool {
@@ -74,7 +86,9 @@ fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
     let mut html = match read("index.html") {
         Ok(text) => text,
         Err(e) => {
-            notes.push(format!("index.html を読み込めません / cannot read index.html: {e}"));
+            notes.push(format!(
+                "index.html を読み込めません / cannot read index.html: {e}"
+            ));
             return;
         }
     };
@@ -84,16 +98,23 @@ fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
             Ok(text) => css = text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => {
-                notes.push(format!("style.css を読み込めません / cannot read style.css: {e}"));
+                notes.push(format!(
+                    "style.css を読み込めません / cannot read style.css: {e}"
+                ));
                 return;
             }
         }
     }
     if front.rbootstrap {
         let classes = html_classes(&html);
-        let (known, unknown): (Vec<&str>, Vec<&str>) = classes.iter().map(String::as_str).partition(|c| rbootstrap::resolve_class(c).is_some());
+        let (known, unknown): (Vec<&str>, Vec<&str>) = classes
+            .iter()
+            .map(String::as_str)
+            .partition(|c| rbootstrap::resolve_class(c).is_some());
         css.push_str("\n/* RBootStrap */\n");
-        css.push_str(&rcss3::stylesheet_to_string(&rbootstrap::generate_stylesheet(&known)));
+        css.push_str(&rcss3::stylesheet_to_string(
+            &rbootstrap::generate_stylesheet(&known),
+        ));
         css.push('\n');
         let link = regex::Regex::new(r#"[ \t]*<link rel="stylesheet" href="https://cdn\.jsdelivr\.net/npm/bootstrap[^>]*>\r?\n?"#).unwrap();
         html = link.replace_all(&html, "").into_owned();
@@ -115,9 +136,21 @@ fn apply_one(web: &Path, front: &Front, notes: &mut Vec<String>) {
     if front.rhtml {
         let text = rhtml5::parse_document(&html).to_html();
         // 読み直して同じになり、画面の部品が残っている場合だけ置き換える
-        let kept = ["<title>", "id=\"name\"", "id=\"go\"", "id=\"out\"", "app.js"].iter().all(|k| !html.contains(k) || text.contains(k));
+        let kept = [
+            "<title>",
+            "id=\"name\"",
+            "id=\"go\"",
+            "id=\"out\"",
+            "app.js",
+        ]
+        .iter()
+        .all(|k| !html.contains(k) || text.contains(k));
         if kept && rhtml5::parse_document(&text).to_html() == text {
-            let doctype = if text.to_ascii_lowercase().starts_with("<!doctype") { "" } else { "<!doctype html>\n" };
+            let doctype = if text.to_ascii_lowercase().starts_with("<!doctype") {
+                ""
+            } else {
+                "<!doctype html>\n"
+            };
             write("index.html", &format!("{doctype}{text}\n"));
         } else {
             notes.push("RHTML で読み直すと内容が変わるので、index.html はそのままにしました / index.html left as is (RHTML round trip differs)".into());
@@ -152,7 +185,10 @@ mod tests {
     fn invalid_utf8_is_not_replaced_with_empty_input() {
         let web = std::env::temp_dir().join(format!("pl2pl-front-{}", std::process::id()));
         std::fs::create_dir(&web).unwrap();
-        let front = Front { rbootstrap: true, ..Front::default() };
+        let front = Front {
+            rbootstrap: true,
+            ..Front::default()
+        };
         for name in ["index.html", "style.css"] {
             std::fs::write(web.join("index.html"), "<div></div>").unwrap();
             std::fs::write(web.join(name), [0xff]).unwrap();
@@ -174,8 +210,21 @@ mod tests {
     #[test]
     fn choices() {
         assert!(Front::new(None, None, None, None).unwrap().is_standard());
-        assert!(Front::new(Some("html5"), Some("css3"), Some("typescript"), Some("bootstrap")).unwrap().is_standard());
-        let f = Front::new(Some("rhtml"), Some("rcss"), Some("rtypescript"), Some("rbootstrap")).unwrap();
+        assert!(Front::new(
+            Some("html5"),
+            Some("css3"),
+            Some("typescript"),
+            Some("bootstrap")
+        )
+        .unwrap()
+        .is_standard());
+        let f = Front::new(
+            Some("rhtml"),
+            Some("rcss"),
+            Some("rtypescript"),
+            Some("rbootstrap"),
+        )
+        .unwrap();
         assert!(f.rhtml && f.rcss && f.rbootstrap);
         assert!(Front::new(None, None, Some("rjavascript"), None).is_err());
         assert!(Front::new(Some("x"), None, None, None).is_err());

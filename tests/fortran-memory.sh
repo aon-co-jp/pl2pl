@@ -19,7 +19,7 @@ print(rmem.get(b, 7))
 rmem.memmove(a, 0, a, 1, 7)
 print(rmem.memcmp(b, 0, a, 0, 8))
 EOF
-for seed in tests/buffers.mojo tests/buffers-raw-ptr.rs "$d/edge.mojo"; do
+for seed in tests/buffers.mojo tests/fixtures/buffers-raw-ptr.rs "$d/edge.mojo"; do
  from=rmojo
  if [[ $seed == *.rs ]];then from=mem-rust;fi
  "$d/convert" "$from" mem-python "$seed" > "$d/reference.py"

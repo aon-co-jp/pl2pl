@@ -19,11 +19,7 @@ fn run_with_input(exe: &Path, input: Option<&Path>) -> Vec<u8> {
         Some(p) => Stdio::from(std::fs::File::open(p).unwrap()),
         None => Stdio::null(),
     };
-    Command::new(exe)
-        .stdin(stdin)
-        .output()
-        .expect("run")
-        .stdout
+    Command::new(exe).stdin(stdin).output().expect("run").stdout
 }
 
 #[test]
@@ -58,7 +54,10 @@ fn c2rust_matches_gcc() {
             .output()
             .unwrap();
         if !g.status.success() {
-            bad.push(format!("gcc NG {n}: {}", String::from_utf8_lossy(&g.stderr)));
+            bad.push(format!(
+                "gcc NG {n}: {}",
+                String::from_utf8_lossy(&g.stderr)
+            ));
             continue;
         }
         let rsdir = d.join("rs");
@@ -91,7 +90,10 @@ fn c2rust_matches_gcc() {
             .unwrap();
         if !r.status.success() {
             let e = String::from_utf8_lossy(&r.stderr);
-            bad.push(format!("rustc NG {n}: {}", e.lines().take(8).collect::<Vec<_>>().join(" | ")));
+            bad.push(format!(
+                "rustc NG {n}: {}",
+                e.lines().take(8).collect::<Vec<_>>().join(" | ")
+            ));
             continue;
         }
         let inp = f.with_extension("in");

@@ -40,7 +40,9 @@ pub fn react(dir: &Path) -> std::io::Result<()> {
 }
 
 pub fn scaffold(dir: &Path, st: &Stack) -> std::io::Result<()> {
-    let Some((name, port)) = driver(&st.db) else { return Ok(()) };
+    let Some((name, port)) = driver(&st.db) else {
+        return Ok(());
+    };
     let env = if name == "sqlite" {
         "DB_CONNECTION=sqlite\n# DB_DATABASE=/absolute/path/to/app.sqlite\n".to_string()
     } else {
@@ -66,7 +68,13 @@ mod tests {
         assert!(driver("oracle").is_none() && driver("snowflake").is_none());
         assert!(Stack::new("laravel", None, Some("mysql")).is_ok());
         assert!(Stack::new("laravel", None, Some("oracle")).is_err());
-        assert!(Stack::new("laravel", Some("react-ts"), None).is_ok() && Stack::new("php", Some("react-ts"), None).is_ok());
-        assert!(Stack::new("laravel", Some("bootstrap-ts"), None).is_err() && Stack::new("php", None, Some("mysql")).is_err());
+        assert!(
+            Stack::new("laravel", Some("react-ts"), None).is_ok()
+                && Stack::new("php", Some("react-ts"), None).is_ok()
+        );
+        assert!(
+            Stack::new("laravel", Some("bootstrap-ts"), None).is_err()
+                && Stack::new("php", None, Some("mysql")).is_err()
+        );
     }
 }

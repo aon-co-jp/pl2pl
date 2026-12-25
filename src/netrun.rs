@@ -17,7 +17,10 @@ fn sdk_major() -> Option<String> {
 
 /// 元のプログラムを動かすコマンドを組み立てて実行する。
 pub fn run_original(file: &Path, work: &Path) -> Result<Output, String> {
-    let ext = file.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let ext = file
+        .extension()
+        .map(|x| x.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
     std::fs::create_dir_all(work).map_err(|e| e.to_string())?;
     let abs = std::fs::canonicalize(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let out = match ext.as_str() {
@@ -25,22 +28,49 @@ pub fn run_original(file: &Path, work: &Path) -> Result<Output, String> {
             // ファイル単体実行は元フォルダーに bin/obj を作らないよう、作業フォルダーへ写してから動かす
             let dst = work.join(abs.file_name().unwrap());
             std::fs::copy(&abs, &dst).map_err(|e| e.to_string())?;
-            Command::new("dotnet").args(["run", "--file"]).arg(&dst).env("DOTNET_CLI_TELEMETRY_OPTOUT", "1").env("DOTNET_NOLOGO", "1").output()
+            Command::new("dotnet")
+                .args(["run", "--file"])
+                .arg(&dst)
+                .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+                .env("DOTNET_NOLOGO", "1")
+                .output()
         }
         "fs" | "fsx" => {
             let v = sdk_major().ok_or("dotnet が見つかりません / dotnet not found")?;
-            std::fs::write(work.join("app.fsproj"), FSPROJ.replace("{V}", &v)).map_err(|e| e.to_string())?;
+            std::fs::write(work.join("app.fsproj"), FSPROJ.replace("{V}", &v))
+                .map_err(|e| e.to_string())?;
             std::fs::copy(&abs, work.join("Program.fs")).map_err(|e| e.to_string())?;
-            Command::new("dotnet").args(["run", "--project"]).arg(work.join("app.fsproj")).env("DOTNET_CLI_TELEMETRY_OPTOUT", "1").env("DOTNET_NOLOGO", "1").output()
+            Command::new("dotnet")
+                .args(["run", "--project"])
+                .arg(work.join("app.fsproj"))
+                .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+                .env("DOTNET_NOLOGO", "1")
+                .output()
         }
         "cpp" | "cc" | "cxx" => {
             let inc = work.join("vcshim");
             std::fs::create_dir_all(&inc).map_err(|e| e.to_string())?;
-            for (n, t) in [("stdafx.h", crate::vcpp::SHIM_H), ("pch.h", crate::vcpp::SHIM_H), ("tchar.h", crate::vcpp::TCHAR_H), ("targetver.h", "#pragma once\n")] {
+            for (n, t) in [
+                ("stdafx.h", crate::vcpp::SHIM_H),
+                ("pch.h", crate::vcpp::SHIM_H),
+                ("tchar.h", crate::vcpp::TCHAR_H),
+                ("targetver.h", "#pragma once\n"),
+            ] {
                 std::fs::write(inc.join(n), t).map_err(|e| e.to_string())?;
             }
             let exe: PathBuf = work.join(if cfg!(windows) { "orig.exe" } else { "orig" });
-            let b = Command::new("g++").arg("-iquote").arg(&inc).arg("-I").arg(&inc).arg("-include").arg(inc.join("tchar.h")).arg("-o").arg(&exe).arg(&abs).output().map_err(|e| format!("g++: {e}"))?;
+            let b = Command::new("g++")
+                .arg("-iquote")
+                .arg(&inc)
+                .arg("-I")
+                .arg(&inc)
+                .arg("-include")
+                .arg(inc.join("tchar.h"))
+                .arg("-o")
+                .arg(&exe)
+                .arg(&abs)
+                .output()
+                .map_err(|e| format!("g++: {e}"))?;
             if !b.status.success() {
                 return Err(format!("g++ NG: {}", String::from_utf8_lossy(&b.stderr)));
             }
@@ -50,7 +80,11 @@ pub fn run_original(file: &Path, work: &Path) -> Result<Output, String> {
     };
     let o = out.map_err(|e| e.to_string())?;
     if !o.status.success() {
-        return Err(format!("実行失敗 / run failed: {}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)));
+        return Err(format!(
+            "実行失敗 / run failed: {}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ));
     }
     Ok(o)
 }

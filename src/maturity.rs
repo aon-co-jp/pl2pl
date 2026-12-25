@@ -19,7 +19,14 @@ pub fn parse(t: &str) -> Vec<Entry> {
     let mut v: Vec<Entry> = vec![];
     for l in t.lines().map(str::trim) {
         if l == "[[compat]]" {
-            v.push(Entry { holder: String::new(), item: String::new(), status: "partial".into(), dir: String::new(), probe: String::new(), note: String::new() });
+            v.push(Entry {
+                holder: String::new(),
+                item: String::new(),
+                status: "partial".into(),
+                dir: String::new(),
+                probe: String::new(),
+                note: String::new(),
+            });
         } else if let (Some(e), Some((k, val))) = (v.last_mut(), l.split_once('=')) {
             let val = val.trim().to_string();
             match k.trim() {
@@ -37,7 +44,9 @@ pub fn parse(t: &str) -> Vec<Entry> {
 }
 
 fn ledger_path() -> PathBuf {
-    std::env::var_os("PL2PL_MATURITY").map(PathBuf::from).unwrap_or_else(|| crate::llm::config_path().with_file_name("maturity.toml"))
+    std::env::var_os("PL2PL_MATURITY")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| crate::llm::config_path().with_file_name("maturity.toml"))
 }
 
 fn ledger_text() -> String {
@@ -46,13 +55,21 @@ fn ledger_text() -> String {
 
 /// holder が item を含むが、互換がまだ部分的(status が complete でない)か
 pub fn is_partial(holder: &str, item: &str) -> bool {
-    parse(&ledger_text()).iter().any(|e| e.holder == holder && e.item == item && e.status != "complete")
+    parse(&ledger_text())
+        .iter()
+        .any(|e| e.holder == holder && e.item == item && e.status != "complete")
 }
 
 fn run(cmd: &str, dir: &Path, jobs: usize) -> bool {
     let mut it = cmd.split_whitespace();
     let Some(prog) = it.next() else { return false };
-    std::process::Command::new(prog).args(it).current_dir(dir).env("CARGO_BUILD_JOBS", jobs.to_string()).status().map(|s| s.success()).unwrap_or(false)
+    std::process::Command::new(prog)
+        .args(it)
+        .current_dir(dir)
+        .env("CARGO_BUILD_JOBS", jobs.to_string())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 pub fn set_complete(text: &str, holder: &str, item: &str) -> String {
@@ -77,12 +94,20 @@ pub fn set_complete(text: &str, holder: &str, item: &str) -> String {
 
 pub fn run_cmd(repo: &Path, llm_url: Option<&str>, apply: bool) -> i32 {
     // open-cpu: この PC の CPU を調べ、試験の並列数に使う
-    let jobs = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2);
-    println!("{}\n試験の並列数 / jobs: {jobs}", open_cpu::runtime_summary());
+    let jobs = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2);
+    println!(
+        "{}\n試験の並列数 / jobs: {jobs}",
+        open_cpu::runtime_summary()
+    );
     let mut text = ledger_text();
     let (mut changed, mut judged) = (false, 0);
     let mut done: Vec<(String, bool)> = vec![];
-    for e in parse(&text.clone()).iter().filter(|e| e.status != "complete") {
+    for e in parse(&text.clone())
+        .iter()
+        .filter(|e| e.status != "complete")
+    {
         println!("\n[{} の {}] {}", e.holder, e.item, e.note);
         if e.probe.is_empty() {
             println!("  → 判定できません(試験がまだ無い)。partial のまま / cannot judge (no probe yet); stays partial");
@@ -90,7 +115,10 @@ pub fn run_cmd(repo: &Path, llm_url: Option<&str>, apply: bool) -> i32 {
         }
         let dir = repo.join(&e.dir);
         if !dir.is_dir() {
-            println!("  → {} が見つかりません。partial のまま / directory not found; stays partial", dir.display());
+            println!(
+                "  → {} が見つかりません。partial のまま / directory not found; stays partial",
+                dir.display()
+            );
             continue;
         }
         let key = format!("{}|{}", e.dir, e.probe);
@@ -104,7 +132,10 @@ pub fn run_cmd(repo: &Path, llm_url: Option<&str>, apply: bool) -> i32 {
         };
         judged += 1;
         if let Some(url) = llm_url {
-            println!("  参考(AI、aruaru-llm): {}", crate::llm::opinion(url, &e.holder, &e.item, &e.note, ok));
+            println!(
+                "  参考(AI、aruaru-llm): {}",
+                crate::llm::opinion(url, &e.holder, &e.item, &e.note, ok)
+            );
         }
         if ok {
             println!("  → 試験成功。完成と判定 / probe passed: judged complete");
@@ -140,9 +171,25 @@ mod tests {
     #[test]
     fn parse_and_flip() {
         let v = parse(DEFAULT);
-        assert!(v.len() >= 6 && v.iter().any(|e| e.holder == "rpoem" && e.item == "tauri" && e.probe.is_empty()));
+        assert!(
+            v.len() >= 6
+                && v.iter()
+                    .any(|e| e.holder == "rpoem" && e.item == "tauri" && e.probe.is_empty())
+        );
         let v2 = parse(&set_complete(DEFAULT, "rpoem", "open-cosmo"));
-        assert_eq!(v2.iter().find(|e| e.holder == "rpoem" && e.item == "open-cosmo").unwrap().status, "complete");
-        assert_eq!(v2.iter().find(|e| e.holder == "rporea" && e.item == "open-cosmo").unwrap().status, "partial");
+        assert_eq!(
+            v2.iter()
+                .find(|e| e.holder == "rpoem" && e.item == "open-cosmo")
+                .unwrap()
+                .status,
+            "complete"
+        );
+        assert_eq!(
+            v2.iter()
+                .find(|e| e.holder == "rporea" && e.item == "open-cosmo")
+                .unwrap()
+                .status,
+            "partial"
+        );
     }
 }

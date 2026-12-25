@@ -35,13 +35,22 @@ pub fn entries() -> Vec<Entry> {
         .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
         .filter_map(|l| {
             let f: Vec<&str> = l.trim_end_matches('¦').splitn(6, '¦').collect();
-            (f.len() == 6).then(|| Entry { lang: f[0].into(), topic: f[1].into(), title: f[2].into(), what: f[3].into(), pros: f[4].into(), cons: f[5].trim_end_matches('¦').into() })
+            (f.len() == 6).then(|| Entry {
+                lang: f[0].into(),
+                topic: f[1].into(),
+                title: f[2].into(),
+                what: f[3].into(),
+                pros: f[4].into(),
+                cons: f[5].trim_end_matches('¦').into(),
+            })
         })
         .collect()
 }
 
 pub fn find(lang: &str, topic: &str) -> Option<Entry> {
-    entries().into_iter().find(|e| e.lang == lang && e.topic == topic)
+    entries()
+        .into_iter()
+        .find(|e| e.lang == lang && e.topic == topic)
 }
 
 fn labels(lang: &str) -> (&'static str, &'static str, &'static str) {
@@ -64,7 +73,10 @@ fn labels(lang: &str) -> (&'static str, &'static str, &'static str) {
 pub fn render(lang: &str, topic: &str) -> Option<String> {
     let e = find(lang, topic)?;
     let (a, b, c) = labels(lang);
-    Some(format!("■ {}\n{a}: {}\n{b}: {}\n{c}: {}\n", e.title, e.what, e.pros, e.cons))
+    Some(format!(
+        "■ {}\n{a}: {}\n{b}: {}\n{c}: {}\n",
+        e.title, e.what, e.pros, e.cons
+    ))
 }
 
 /// 案内や注意の文の最後に付ける「詳しく見る」の入口(日本語と English)
@@ -73,7 +85,9 @@ pub fn hint(topic: &str) -> String {
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 /// 画面(Web ページ)用の HTML。話題ごとの見出しをクリックすると、言語を選んで詳細(内容・メリット・デメリット)が開く。JavaScript は使わず `<details>` だけ。
@@ -82,11 +96,19 @@ pub fn html() -> String {
     for t in TOPICS {
         let head = find("ja", t).map(|e| e.title).unwrap_or_default();
         let en = find("en", t).map(|e| e.title).unwrap_or_default();
-        h.push_str(&format!("<details id=\"{t}\"><summary>{} / {}</summary>\n", esc(&head), esc(&en)));
+        h.push_str(&format!(
+            "<details id=\"{t}\"><summary>{} / {}</summary>\n",
+            esc(&head),
+            esc(&en)
+        ));
         for (code, name) in LANGS {
             if let Some(e) = find(code, t) {
                 let (a, b, c) = labels(code);
-                let dir = if matches!(*code, "ar" | "fa") { " dir=\"rtl\"" } else { "" };
+                let dir = if matches!(*code, "ar" | "fa") {
+                    " dir=\"rtl\""
+                } else {
+                    ""
+                };
                 h.push_str(&format!("<details lang=\"{code}\"{dir}><summary>{name}</summary><p><b>{}</b></p><p><b>{a}:</b> {}</p><p class=\"pros\"><b>{b}:</b> {}</p><p class=\"cons\"><b>{c}:</b> {}</p></details>\n", esc(&e.title), esc(&e.what), esc(&e.pros), esc(&e.cons)));
             }
         }
@@ -101,16 +123,33 @@ pub fn run(args: &[String]) -> i32 {
         print!("{}", html());
         return 0;
     }
-    let pos: Vec<&String> = args.iter().skip(2).take_while(|a| !a.starts_with("--")).collect();
-    let lang = args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)).map(String::as_str).unwrap_or("ja");
+    let pos: Vec<&String> = args
+        .iter()
+        .skip(2)
+        .take_while(|a| !a.starts_with("--"))
+        .collect();
+    let lang = args
+        .iter()
+        .position(|a| a == "--lang")
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+        .unwrap_or("ja");
     if !LANGS.iter().any(|(c, _)| *c == lang) {
-        eprintln!("言語は {} から選んでください / choose a language from: {}", LANGS.iter().map(|l| l.0).collect::<Vec<_>>().join(" "), LANGS.iter().map(|l| l.0).collect::<Vec<_>>().join(" "));
+        eprintln!(
+            "言語は {} から選んでください / choose a language from: {}",
+            LANGS.iter().map(|l| l.0).collect::<Vec<_>>().join(" "),
+            LANGS.iter().map(|l| l.0).collect::<Vec<_>>().join(" ")
+        );
         return 2;
     }
     let topics: Vec<&str> = match pos.first() {
         Some(t) if TOPICS.contains(&t.as_str()) => vec![t.as_str()],
         Some(t) => {
-            eprintln!("話題は {} から選んでください / unknown topic \"{t}\"; choose from: {}", TOPICS.join(" | "), TOPICS.join(" | "));
+            eprintln!(
+                "話題は {} から選んでください / unknown topic \"{t}\"; choose from: {}",
+                TOPICS.join(" | "),
+                TOPICS.join(" | ")
+            );
             return 2;
         }
         None => TOPICS.to_vec(),
@@ -131,14 +170,24 @@ mod tests {
         for (code, _) in LANGS {
             for t in TOPICS {
                 let e = find(code, t).unwrap_or_else(|| panic!("missing {code}/{t}"));
-                assert!(!e.title.is_empty() && !e.what.is_empty() && !e.pros.is_empty() && !e.cons.is_empty(), "{code}/{t}");
+                assert!(
+                    !e.title.is_empty()
+                        && !e.what.is_empty()
+                        && !e.pros.is_empty()
+                        && !e.cons.is_empty(),
+                    "{code}/{t}"
+                );
             }
         }
     }
     #[test]
     fn html_has_all_and_no_script() {
         let h = html();
-        assert!(h.contains("id=\"nojs\"") && h.contains("lang=\"fa\" dir=\"rtl\"") && !h.contains("<script"));
+        assert!(
+            h.contains("id=\"nojs\"")
+                && h.contains("lang=\"fa\" dir=\"rtl\"")
+                && !h.contains("<script")
+        );
         assert!(render("ko", "json").unwrap().contains("RJSON"));
     }
 }

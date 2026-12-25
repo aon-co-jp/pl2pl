@@ -1,60 +1,72 @@
-mod js2rust;
-mod cs2rust;
-mod fs2rust;
-mod vcpp;
-mod netrun;
-mod go2rust;
-mod py2rust;
-mod c2rust;
+#![allow(
+    clippy::regex_creation_in_loops,
+    clippy::type_complexity,
+    clippy::needless_range_loop,
+    clippy::if_same_then_else
+)]
+
+mod advice;
 mod basic2rust;
-mod wp;
-mod fbasic_ir;
-mod msx_tok;
-mod n88_tok;
-mod i18n;
+mod blade;
+mod c2rust;
 mod cobol;
-mod f2c;
-mod cxx;
-mod mini;
-mod test_mode;
-mod github;
-mod portable;
-mod self_rmojo;
-mod field_port;
-mod emit_go;
-mod gotype;
-mod emit_py;
-#[cfg(test)] mod util_files_tests;
-mod mojo_struct;
-mod f2rust;
 mod cport;
+mod cs2rust;
+mod cxx;
+mod db;
+mod emit_go;
+mod emit_py;
+mod f2c;
+mod f2rust;
+mod fbasic_ir;
+mod field_port;
+mod front;
+mod fs2rust;
+mod github;
+mod go2rust;
+mod gotype;
 mod gpu;
+mod i18n;
+mod info;
 mod ir;
+mod ir_emit;
+mod ir_js;
 mod ir_more;
 mod ir_skel;
-mod db;
 mod java_web;
-mod laravel;
-mod front;
-mod ir_emit;
+mod js2rust;
+mod kintone;
 mod kokkos;
-mod pyhpc;
-mod pyai;
+mod laravel;
 mod llm;
 mod loops;
-mod omp;
-mod blade;
+mod maturity;
 mod middleware;
+mod mini;
+mod mojo_struct;
+mod msx_tok;
+mod n88_tok;
+mod netrun;
+mod omp;
 mod php;
+mod portable;
+mod py2rust;
+mod pyai;
+mod pyhpc;
+mod self_rmojo;
+mod sqlapp;
+mod stack;
 #[cfg(feature = "tls")]
 mod startup;
+mod test_mode;
+mod util;
+#[cfg(test)]
+mod util_files_tests;
+mod vba;
+mod vcpp;
 mod watch;
-mod advice;
-mod info;
-mod maturity;
-mod stack;
 mod web;
-mod sqlapp; mod vba; mod kintone; mod ir_js; mod util;
+mod wp;
 
 use std::path::{Path, PathBuf};
 
@@ -128,7 +140,9 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
 ";
 
 fn arg(a: &[String], k: &str) -> Option<String> {
-    a.iter().position(|x| x == k).and_then(|i| a.get(i + 1).cloned())
+    a.iter()
+        .position(|x| x == k)
+        .and_then(|i| a.get(i + 1).cloned())
 }
 
 mod page_runtime;
@@ -136,27 +150,51 @@ mod preflight;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let cmd = a.get(1).map(String::as_str).unwrap_or("");
-    if cmd == "self-port" && a.len()==5 && a[2]=="rmojo" && Path::new(&a[3]).extension().is_some_and(|e| e=="rs") {
-        if let Err(e)=self_rmojo::export(&a[3],&a[4]) {eprintln!("{e}");std::process::exit(1)}
+    if cmd == "self-port"
+        && a.len() == 5
+        && a[2] == "rmojo"
+        && Path::new(&a[3]).extension().is_some_and(|e| e == "rs")
+    {
+        if let Err(e) = self_rmojo::export(&a[3], &a[4]) {
+            eprintln!("{e}");
+            std::process::exit(1)
+        }
         return;
     }
     if cmd == "self-port" {
-        let python=if cfg!(windows) {"python"}else{"python3"};
-        let status=std::process::Command::new(python).args(["-I","-c",include_str!("../studio/selfport.py")]).args(&a[2..]).env("PYTHONUTF8","1").status();
-        match status {Ok(s)=>std::process::exit(s.code().unwrap_or(1)),Err(e)=>{eprintln!("Python 3 required: {e}");std::process::exit(2)}}
+        let python = if cfg!(windows) { "python" } else { "python3" };
+        let status = std::process::Command::new(python)
+            .args(["-I", "-c", include_str!("../studio/selfport.py")])
+            .args(&a[2..])
+            .env("PYTHONUTF8", "1")
+            .status();
+        match status {
+            Ok(s) => std::process::exit(s.code().unwrap_or(1)),
+            Err(e) => {
+                eprintln!("Python 3 required: {e}");
+                std::process::exit(2)
+            }
+        }
     }
     if cmd == "test" || cmd == "--test" {
         let result = test_mode::run(&a[2..]);
-        if let Err(ref e) = result { eprintln!("{e}"); }
+        if let Err(ref e) = result {
+            eprintln!("{e}");
+        }
         if a.get(2).map(String::as_str) == Some("--interactive") {
             println!("Enter: close");
             let _ = std::io::stdin().read_line(&mut String::new());
         }
-        if result.is_err() { std::process::exit(1); }
+        if result.is_err() {
+            std::process::exit(1);
+        }
         return;
     }
     if cmd == "github" {
-        if let Err(e) = github::run(&a[2..]) { eprintln!("pl2pl github: {e}"); std::process::exit(1); }
+        if let Err(e) = github::run(&a[2..]) {
+            eprintln!("pl2pl github: {e}");
+            std::process::exit(1);
+        }
         return;
     }
     let manual = cmd == "self-update";
@@ -164,13 +202,24 @@ fn main() {
         #[cfg(feature = "tls")]
         if let Err(e) = startup::startup(manual) {
             eprintln!("Update skipped / 更新を見送りました: {e}");
-            if manual { std::process::exit(1); }
+            if manual {
+                std::process::exit(1);
+            }
         }
         #[cfg(not(feature = "tls"))]
-        if manual { eprintln!("TLS required / TLS が必要です"); std::process::exit(1); }
-        if manual { return; }
+        if manual {
+            eprintln!("TLS required / TLS が必要です");
+            std::process::exit(1);
+        }
+        if manual {
+            return;
+        }
     }
-    if matches!(cmd,"fields"|"portable") { if let Some(p)=a.get(4){preflight::check(Path::new(p),cmd);} }
+    if matches!(cmd, "fields" | "portable") {
+        if let Some(p) = a.get(4) {
+            preflight::check(Path::new(p), cmd);
+        }
+    }
     if cmd == "fields" {
         let result = match &a[2..] {
             [from, to, file] => std::fs::read_to_string(file)
@@ -199,7 +248,12 @@ fn main() {
         return;
     }
     if cmd == "--version" || cmd == "-V" {
-        println!("pl2pl {}", option_env!("PL2PL_RELEASE_TAG").unwrap_or(env!("CARGO_PKG_VERSION")).trim_start_matches('v'));
+        println!(
+            "pl2pl {}",
+            option_env!("PL2PL_RELEASE_TAG")
+                .unwrap_or(env!("CARGO_PKG_VERSION"))
+                .trim_start_matches('v')
+        );
         return;
     }
     if cmd == "net-run" {
@@ -207,7 +261,9 @@ fn main() {
             eprintln!("使い方 / usage: pl2pl net-run <file.cs|file.fs|file.cpp> [--work <dir>]");
             std::process::exit(2);
         };
-        let work = arg(&a, "--work").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join(format!("pl2pl-net-run-{}", std::process::id())));
+        let work = arg(&a, "--work").map(PathBuf::from).unwrap_or_else(|| {
+            std::env::temp_dir().join(format!("pl2pl-net-run-{}", std::process::id()))
+        });
         match netrun::run_original(Path::new(f), &work) {
             Ok(o) => {
                 use std::io::Write;
@@ -227,7 +283,11 @@ fn main() {
     }
     if cmd == "llm" && a.get(2).map(String::as_str) == Some("setup") {
         let url = arg(&a, "--url").unwrap_or_else(|| "http://127.0.0.1:4600".into());
-        std::process::exit(llm::setup(&url, a.iter().any(|x| x == "--dry-run"), arg(&a, "--model").as_deref()));
+        std::process::exit(llm::setup(
+            &url,
+            a.iter().any(|x| x == "--dry-run"),
+            arg(&a, "--model").as_deref(),
+        ));
     }
     if cmd == "config" {
         match (a.get(2).map(String::as_str), a.get(3)) {
@@ -238,8 +298,12 @@ fn main() {
                     std::process::exit(2);
                 }
             },
-            _ => println!("llm = {}(設定ファイル {})
-変更: pl2pl config llm <auto|off|モデルID>。環境変数 PL2PL_NO_LLM=1 でも外せます", llm::llm_choice(), llm::config_path().display()),
+            _ => println!(
+                "llm = {}(設定ファイル {})
+変更: pl2pl config llm <auto|off|モデルID>。環境変数 PL2PL_NO_LLM=1 でも外せます",
+                llm::llm_choice(),
+                llm::config_path().display()
+            ),
         }
         return;
     }
@@ -257,8 +321,12 @@ fn main() {
     if cmd == "watch" {
         // 毎晩・毎朝のスケジューラから呼ぶ: 新版の検知 → 確認 → 自動追従 → version-control で修正 → 通知
         let o = watch::Opts {
-            registry: arg(&a, "--registry").map(Into::into).unwrap_or_else(|| "registry/ecosystem.toml".into()),
-            repo: arg(&a, "--repo").map(Into::into).unwrap_or_else(|| ".".into()),
+            registry: arg(&a, "--registry")
+                .map(Into::into)
+                .unwrap_or_else(|| "registry/ecosystem.toml".into()),
+            repo: arg(&a, "--repo")
+                .map(Into::into)
+                .unwrap_or_else(|| ".".into()),
             dry: a.iter().any(|x| x == "--dry-run"),
             vc: arg(&a, "--vc").map(Into::into),
         };
@@ -270,13 +338,18 @@ fn main() {
     if cmd == "maturity" {
         // 互換の完成度を試験で判定(open-cpu で並列数を決め、aruaru-llm の参考意見つき)。--apply で台帳へ反映
         let repo = std::path::PathBuf::from(arg(&a, "--repo").unwrap_or_else(|| "..".into()));
-        std::process::exit(maturity::run_cmd(&repo, arg(&a, "--llm").as_deref(), a.iter().any(|x| x == "--apply")));
+        std::process::exit(maturity::run_cmd(
+            &repo,
+            arg(&a, "--llm").as_deref(),
+            a.iter().any(|x| x == "--apply"),
+        ));
     }
     // 変換後コメントの言語(既定 ja,en。--lang en / ja,en,fr / all)
     if let Some(l) = arg(&a, "--lang") {
         i18n::set_lang(&l);
     }
-    let (Some(input), Some(out)) = (a.get(2).filter(|x| !x.starts_with("--")), arg(&a, "--out")) else {
+    let (Some(input), Some(out)) = (a.get(2).filter(|x| !x.starts_with("--")), arg(&a, "--out"))
+    else {
         println!("{USAGE}");
         std::process::exit(if cmd.is_empty() { 0 } else { 2 });
     };
@@ -290,7 +363,7 @@ fn main() {
         println!("同梱コンポーネント / bundled components: open-cpu(ライブラリとして内蔵)。open-cuda・open-directx(試作の出力先)・aruaru-llm(任意のAI補助、別途導入)は components/README.md を参照");
         return;
     }
-    preflight::check(&input,cmd);
+    preflight::check(&input, cmd);
     if cmd == "web" {
         let dry = a.iter().any(|x| x == "--dry-run");
         // 組み合わせ選択: --backend / --frontend / --db のどれかがあれば、--target より優先して骨組みを足す
@@ -298,7 +371,13 @@ fn main() {
             if let Some(n) = advice::backend_notice(&b) {
                 println!("{n}");
             }
-            let fe = arg(&a, "--frontend").unwrap_or_else(|| if matches!(b.as_str(), "rpoem" | "rporea") { "rust-wasm".into() } else { "bootstrap-ts".into() });
+            let fe = arg(&a, "--frontend").unwrap_or_else(|| {
+                if matches!(b.as_str(), "rpoem" | "rporea") {
+                    "rust-wasm".into()
+                } else {
+                    "bootstrap-ts".into()
+                }
+            });
             if let Some(also) = arg(&a, "--also") {
                 let (why, notes) = advice::check_also(&b, &fe, &also);
                 for n in &notes {
@@ -311,9 +390,18 @@ fn main() {
                     std::process::exit(2);
                 }
             }
-            match stack::Stack::new(&b, arg(&a, "--frontend").as_deref(), arg(&a, "--db").as_deref()) {
+            match stack::Stack::new(
+                &b,
+                arg(&a, "--frontend").as_deref(),
+                arg(&a, "--db").as_deref(),
+            ) {
                 Ok(st) => {
-                    let front = match front::Front::new(arg(&a, "--html").as_deref(), arg(&a, "--css").as_deref(), arg(&a, "--script").as_deref(), arg(&a, "--ui").as_deref()) {
+                    let front = match front::Front::new(
+                        arg(&a, "--html").as_deref(),
+                        arg(&a, "--css").as_deref(),
+                        arg(&a, "--script").as_deref(),
+                        arg(&a, "--ui").as_deref(),
+                    ) {
                         Ok(f) => f,
                         Err(e) => {
                             eprintln!("pl2pl web: {e}");
@@ -344,14 +432,19 @@ fn main() {
         std::process::exit(web::run(&input, &out, &t, dry));
     }
     if cmd == "rkintone2sql" {
-        let sources: Vec<(String, String)> = util::files(&input, &["json"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();
+        let sources: Vec<(String, String)> = util::files(&input, &["json"])
+            .iter()
+            .map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p)))
+            .collect();
         let dialect = arg(&a, "--dialect").unwrap_or_else(|| "mysql".into());
         if dialect != "mysql" && dialect != "portable" {
             eprintln!("pl2pl rkintone2sql: --dialect は mysql か portable です / --dialect must be mysql or portable");
             std::process::exit(2);
         }
         let Some((sql, notes)) = sqlapp::export_sql(&sources, &dialect) else {
-            eprintln!("pl2pl rkintone2sql: RKintone のアプリが見つかりません / no RKintone app found");
+            eprintln!(
+                "pl2pl rkintone2sql: RKintone のアプリが見つかりません / no RKintone app found"
+            );
             std::process::exit(1);
         };
         let report = format!("# pl2pl rkintone2sql\n\n`schema.sql` は {dialect} 向けです。写真・動画・自動計算の項目は移しません。この SQL は `pl2pl sql2rkintone` で RKintone へ戻せます。\n`schema.sql` is for the {dialect} dialect. Photo, video and calc fields are not moved. `pl2pl sql2rkintone` can bring this SQL back into RKintone.\n\n{}\n", notes.iter().map(|n| format!("- {n}")).collect::<Vec<_>>().join("\n"));
@@ -361,11 +454,18 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        println!("pl2pl rkintone2sql: {} → {}/schema.sql", sources.len(), out.display());
+        println!(
+            "pl2pl rkintone2sql: {} → {}/schema.sql",
+            sources.len(),
+            out.display()
+        );
         return;
     }
     if cmd == "sql2rkintone" {
-        let sources: Vec<(String, String)> = util::files(&input, &["sql", "ddl"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();
+        let sources: Vec<(String, String)> = util::files(&input, &["sql", "ddl"])
+            .iter()
+            .map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p)))
+            .collect();
         let Some((body, notes)) = sqlapp::convert(&sources) else {
             eprintln!("pl2pl sql2rkintone: CREATE TABLE が見つかりません / no CREATE TABLE found");
             std::process::exit(1);
@@ -377,11 +477,18 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        println!("pl2pl sql2rkintone: {} → {}/rkintone-package.json", sources.len(), out.display());
+        println!(
+            "pl2pl sql2rkintone: {} → {}/rkintone-package.json",
+            sources.len(),
+            out.display()
+        );
         return;
     }
     if cmd == "sql2kintone" {
-        let sources: Vec<(String, String)> = util::files(&input, &["sql", "ddl"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();
+        let sources: Vec<(String, String)> = util::files(&input, &["sql", "ddl"])
+            .iter()
+            .map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p)))
+            .collect();
         let Some((body, notes)) = sqlapp::convert(&sources) else {
             eprintln!("pl2pl sql2kintone: CREATE TABLE が見つかりません / no CREATE TABLE found");
             std::process::exit(1);
@@ -406,9 +513,14 @@ fn main() {
         return;
     }
     if cmd == "rkintone2kintone" {
-        let sources: Vec<(String, String)> = util::files(&input, &["json"]).iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p))).collect();
+        let sources: Vec<(String, String)> = util::files(&input, &["json"])
+            .iter()
+            .map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p)))
+            .collect();
         let Some((mut files, notes)) = sqlapp::rkintone_to_kintone(&sources) else {
-            eprintln!("pl2pl rkintone2kintone: RKintone のアプリが見つかりません / no RKintone app found");
+            eprintln!(
+                "pl2pl rkintone2kintone: RKintone のアプリが見つかりません / no RKintone app found"
+            );
             std::process::exit(1);
         };
         let report = format!("# pl2pl rkintone2kintone\n\n`<名前>.fields.json` は kintone のフォーム項目定義、`<名前>.records.json` は `records` です。kintone へは送りません。\n`<name>.fields.json` is the kintone form `properties` and `<name>.records.json` the `records`. Nothing is sent to kintone.\n\n{}\n", notes.iter().map(|n| format!("- {n}")).collect::<Vec<_>>().join("\n"));
@@ -419,7 +531,11 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        println!("pl2pl rkintone2kintone: {} → {}", sources.len(), out.display());
+        println!(
+            "pl2pl rkintone2kintone: {} → {}",
+            sources.len(),
+            out.display()
+        );
         return;
     }
     if cmd == "kintone" {
@@ -433,7 +549,10 @@ fn main() {
         }
         let jsons: Vec<(String, String)> = util::files(&input, &["json"])
             .iter()
-            .filter(|(p, rel)| !rel.to_string_lossy().contains("node_modules") && std::fs::metadata(p).is_ok_and(|m| m.len() <= 4 * 1024 * 1024))
+            .filter(|(p, rel)| {
+                !rel.to_string_lossy().contains("node_modules")
+                    && std::fs::metadata(p).is_ok_and(|m| m.len() <= 4 * 1024 * 1024)
+            })
             .map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(p)))
             .collect();
         let mut outputs = kintone::outputs(&found);
@@ -447,16 +566,33 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        println!("pl2pl kintone: イベント {}・項目 {}・API {} → {}/KINTONE.md", found.events.len(), found.fields.len(), found.apis.len(), out.display());
+        println!(
+            "pl2pl kintone: イベント {}・項目 {}・API {} → {}/KINTONE.md",
+            found.events.len(),
+            found.fields.len(),
+            found.apis.len(),
+            out.display()
+        );
         return;
     }
     if cmd == "ir" {
         // 共通の中間表現(試作): 入力のルートを IR にして、json か openapi で書き出す
         let fmt = arg(&a, "--format").unwrap_or_else(|| "json".into());
-        let extensions: Vec<&str> = ["php", "py", "java"].iter().chain(ir_more::EXTENSIONS).copied().collect();
-        let files: Vec<(String, String)> = util::files(&input, &extensions).into_iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(&p))).collect();
+        let extensions: Vec<&str> = ["php", "py", "java"]
+            .iter()
+            .chain(ir_more::EXTENSIONS)
+            .copied()
+            .collect();
+        let files: Vec<(String, String)> = util::files(&input, &extensions)
+            .into_iter()
+            .map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(&p)))
+            .collect();
         let mut w: Vec<String> = vec![];
-        let php_files: Vec<(String, String)> = files.iter().filter(|(n, _)| n.ends_with(".php")).cloned().collect();
+        let php_files: Vec<(String, String)> = files
+            .iter()
+            .filter(|(n, _)| n.ends_with(".php"))
+            .cloned()
+            .collect();
         // 入力側は拡張子で自動判定(PHP / Python / Java)。出力側は --format で選ぶ
         let mut eps = ir::from_php(&php::extract(&php_files, &mut w));
         eps.extend(ir::from_python(&files));
@@ -467,7 +603,11 @@ fn main() {
             eprintln!("pl2pl ir: {warning}");
         }
         // ルートが1つも見つからなかったファイルは黙って捨てず、報告する(正規表現による検出なので取りこぼしがありうる)
-        let silent: Vec<&str> = files.iter().filter(|(n, _)| !eps.iter().any(|e| &e.source == n)).map(|(n, _)| n.as_str()).collect();
+        let silent: Vec<&str> = files
+            .iter()
+            .filter(|(n, _)| !eps.iter().any(|e| &e.source == n))
+            .map(|(n, _)| n.as_str())
+            .collect();
         if !silent.is_empty() {
             println!("pl2pl ir: ルートを検出しなかったファイル {} 件(ルートが無いか、未対応の書き方): {}", silent.len(), silent.iter().take(5).cloned().collect::<Vec<_>>().join(", "));
         }
@@ -495,31 +635,63 @@ fn main() {
             for (name, text) in &js {
                 let _ = util::write(&out, Path::new(name), text);
             }
-            println!("pl2pl ir: {} 件のルート → {}({fmt}。サーバーの本体は未移植で 501 を返します)", eps.len(), out.display());
+            println!(
+                "pl2pl ir: {} 件のルート → {}({fmt}。サーバーの本体は未移植で 501 を返します)",
+                eps.len(),
+                out.display()
+            );
             return;
         }
         if let Some(skeleton) = skeleton {
             for (name, text) in &skeleton {
                 let _ = util::write(&out, Path::new(name), text);
             }
-            println!("pl2pl ir: {} 件のルート → {}({fmt} の骨組み。本体は未移植で 501 を返します)", eps.len(), out.display());
+            println!(
+                "pl2pl ir: {} 件のルート → {}({fmt} の骨組み。本体は未移植で 501 を返します)",
+                eps.len(),
+                out.display()
+            );
             return;
         }
-        let (name, text) = match fmt.as_str() { "openapi" => ("openapi.json", ir::to_openapi(&eps)), "fastapi" => ("main.py", ir::to_fastapi(&eps)), _ => ("ir.json", ir::to_json(&eps)) };
+        let (name, text) = match fmt.as_str() {
+            "openapi" => ("openapi.json", ir::to_openapi(&eps)),
+            "fastapi" => ("main.py", ir::to_fastapi(&eps)),
+            _ => ("ir.json", ir::to_json(&eps)),
+        };
         let _ = util::write(&out, Path::new(name), &text);
-        println!("pl2pl ir: {} 件のルート → {}/{}", eps.len(), out.display(), name);
+        println!(
+            "pl2pl ir: {} 件のルート → {}/{}",
+            eps.len(),
+            out.display(),
+            name
+        );
         return;
     }
     if cmd == "basic-detok" {
         // 中間コードの BASIC(MSX は 0xFF で始まる)を文字の .bas へ。--format msx|fbasic(既定 msx)
-        let fmt = a.iter().position(|x| x == "--format").and_then(|k| a.get(k + 1)).map(|s| s.as_str()).unwrap_or("msx");
+        let fmt = a
+            .iter()
+            .position(|x| x == "--format")
+            .and_then(|k| a.get(k + 1))
+            .map(|s| s.as_str())
+            .unwrap_or("msx");
         let mut n = 0;
         for (p, rel) in util::files(&input, &["bas", "BAS", "bin", "BIN"]) {
             let raw = std::fs::read(&p).unwrap_or_default();
-            let t = if fmt == "fbasic" { wp::fbasic_detokenize(&raw) } else if fmt == "n88" { n88_tok::detokenize(&raw) } else { msx_tok::detokenize(&raw) };
+            let t = if fmt == "fbasic" {
+                wp::fbasic_detokenize(&raw)
+            } else if fmt == "n88" {
+                n88_tok::detokenize(&raw)
+            } else {
+                msx_tok::detokenize(&raw)
+            };
             let r = rel.with_extension("txt.bas");
             match t {
-                Some(t) if !out.join(&r).exists() => { let _ = util::write(&out, &r, &t); println!("  {}\t{} 行", r.display(), t.lines().count()); n += 1; }
+                Some(t) if !out.join(&r).exists() => {
+                    let _ = util::write(&out, &r, &t);
+                    println!("  {}\t{} 行", r.display(), t.lines().count());
+                    n += 1;
+                }
                 Some(_) => println!("  {}\t既にあるので上書きせず / exists", r.display()),
                 None => println!("  {}\t中間コードではない / not tokenized", rel.display()),
             }
@@ -530,47 +702,119 @@ fn main() {
     if cmd == "wp-extract" {
         // FAT12 のフロッピーイメージから全ファイルを取り出す(イメージには書き込まない)
         let mut img = std::fs::read(&input).unwrap_or_default();
-        let ext = input.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        let ext = input
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
         if ext == "d88" || ext == "d77" || ext == "d98" {
-            img = match wp::d88_to_raw(&img) { Ok(r) => r, Err(e) => { eprintln!("pl2pl wp-extract: D88 を読めない / cannot read D88: {e}"); std::process::exit(1); } };
+            img = match wp::d88_to_raw(&img) {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("pl2pl wp-extract: D88 を読めない / cannot read D88: {e}");
+                    std::process::exit(1);
+                }
+            };
         }
         let fbasic = a.iter().any(|x| x == "--fbasic");
-        let r = if fbasic { wp::extract_fbasic(&img, &out) } else { wp::extract_fat12(&img, &out) };
+        let r = if fbasic {
+            wp::extract_fbasic(&img, &out)
+        } else {
+            wp::extract_fat12(&img, &out)
+        };
         match r {
-            Ok(list) => { for l in &list { println!("  {l}"); } println!("pl2pl wp-extract: {} 件 → {}", list.len(), out.display()); }
-            Err(e) => { eprintln!("pl2pl wp-extract: 失敗 / failed: {e}"); std::process::exit(1); }
+            Ok(list) => {
+                for l in &list {
+                    println!("  {l}");
+                }
+                println!("pl2pl wp-extract: {} 件 → {}", list.len(), out.display());
+            }
+            Err(e) => {
+                eprintln!("pl2pl wp-extract: 失敗 / failed: {e}");
+                std::process::exit(1);
+            }
         }
         return;
     }
     if cmd == "wp-text" {
         // Shift_JIS の文書(ワープロの MS-DOS テキスト書き出しなど)を UTF-8 へ。元のファイルは変えない
         let mut n = 0;
-        for (p, rel) in util::files(&input, &["txt", "TXT", "doc", "DOC", "rtf", "RTF", "docx", "DOCX"]) {
+        for (p, rel) in util::files(
+            &input,
+            &["txt", "TXT", "doc", "DOC", "rtf", "RTF", "docx", "DOCX"],
+        ) {
             let raw = std::fs::read(&p).unwrap_or_default();
-            let ext = rel.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let ext = rel
+                .extension()
+                .map(|e| e.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
             let (is_rtf, is_docx) = (ext == "rtf", ext == "docx");
             let (t, bad) = if is_rtf {
                 (wp::from_rtf(&String::from_utf8_lossy(&raw)), 0)
             } else if is_docx {
-                match wp::from_docx(&raw) { Some(t) => (t, 0), None => { println!("  {}\tdocx を読めず / unreadable docx", rel.display()); continue; } }
-            } else { wp::sjis_to_utf8(&raw) };
-            let rel = if is_rtf || is_docx { rel.with_extension("txt") } else { rel };
-            if out.join(&rel).exists() { println!("  {}\t既にあるので上書きせず / exists", rel.display()); continue; }
+                match wp::from_docx(&raw) {
+                    Some(t) => (t, 0),
+                    None => {
+                        println!("  {}\tdocx を読めず / unreadable docx", rel.display());
+                        continue;
+                    }
+                }
+            } else {
+                wp::sjis_to_utf8(&raw)
+            };
+            let rel = if is_rtf || is_docx {
+                rel.with_extension("txt")
+            } else {
+                rel
+            };
+            if out.join(&rel).exists() {
+                println!("  {}\t既にあるので上書きせず / exists", rel.display());
+                continue;
+            }
             let rtf = a.iter().any(|x| x == "--rtf");
             if rtf {
                 let r = rel.with_extension("rtf");
-                if out.join(&r).exists() { println!("  {}\t既にあるので上書きせず / exists", r.display()); continue; }
+                if out.join(&r).exists() {
+                    println!("  {}\t既にあるので上書きせず / exists", r.display());
+                    continue;
+                }
                 let _ = util::write(&out, &r, &wp::to_rtf(&t));
             } else if a.iter().any(|x| x == "--docx") {
                 let r = out.join(rel.with_extension("docx"));
-                if r.exists() { println!("  {}\t既にあるので上書きせず / exists", r.display()); continue; }
-                if let Some(d) = r.parent() { let _ = std::fs::create_dir_all(d); }
+                if r.exists() {
+                    println!("  {}\t既にあるので上書きせず / exists", r.display());
+                    continue;
+                }
+                if let Some(d) = r.parent() {
+                    let _ = std::fs::create_dir_all(d);
+                }
                 let _ = std::fs::write(&r, wp::to_docx(&t));
             } else {
                 let _ = util::write(&out, &rel, &t);
             }
-            { let g = wp::gaiji_codes(&t); if !g.is_empty() { println!("  {}\t外字(私用領域に保持) / gaiji kept in PUA: {}", rel.display(), g.iter().map(|(u, s)| format!("U+{u:04X}=SJIS {s:04X}")).collect::<Vec<_>>().join(" ")); } }
-            println!("  {}\t{} 文字{}", rel.display(), t.chars().count(), if bad > 0 { format!("\t注記したバイト {bad} 個(〔SJIS:..〕) / {bad} annotated") } else { String::new() });
+            {
+                let g = wp::gaiji_codes(&t);
+                if !g.is_empty() {
+                    println!(
+                        "  {}\t外字(私用領域に保持) / gaiji kept in PUA: {}",
+                        rel.display(),
+                        g.iter()
+                            .map(|(u, s)| format!("U+{u:04X}=SJIS {s:04X}"))
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    );
+                }
+            }
+            println!(
+                "  {}\t{} 文字{}",
+                rel.display(),
+                t.chars().count(),
+                if bad > 0 {
+                    format!("\t注記したバイト {bad} 個(〔SJIS:..〕) / {bad} annotated")
+                } else {
+                    String::new()
+                }
+            );
             n += 1;
         }
         println!("pl2pl wp-text: {n} ファイル → {}", out.display());
@@ -580,42 +824,90 @@ fn main() {
         // ワープロ文書のバックアップ: 元には書き込まず、複製+SHA-256+形式推定+検査
         match wp::backup(&input, &out) {
             Ok((ok, skip, notes)) => {
-                for n in &notes { println!("  {n}"); }
+                for n in &notes {
+                    println!("  {n}");
+                }
                 println!("pl2pl wp-backup: {ok} ファイル複製・検査一致、{skip} 件は上書きせず → {}/WP-MANIFEST.tsv", out.display());
-                if notes.iter().any(|n| n.contains("MISMATCH")) { std::process::exit(1); }
+                if notes.iter().any(|n| n.contains("MISMATCH")) {
+                    std::process::exit(1);
+                }
             }
-            Err(e) => { eprintln!("pl2pl wp-backup: 失敗 / failed: {e}"); std::process::exit(1); }
+            Err(e) => {
+                eprintln!("pl2pl wp-backup: 失敗 / failed: {e}");
+                std::process::exit(1);
+            }
         }
         return;
     }
     let mut rep: Vec<String> = vec![];
     if cmd == "php" {
         let t = arg(&a, "--target").unwrap_or_else(|| "fastapi".into());
-        let files: Vec<(String, String)> = util::files(&input, &["php"]).into_iter().map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(&p))).collect();
+        let files: Vec<(String, String)> = util::files(&input, &["php"])
+            .into_iter()
+            .map(|(p, rel)| (rel.to_string_lossy().replace('\\', "/"), util::read(&p)))
+            .collect();
         for (n, c) in php::generate(&files, &t, &mut rep) {
             let _ = util::write(&out, Path::new(&n), &c);
         }
         if a.iter().any(|x| x == "--explain") {
             let url = arg(&a, "--url").unwrap_or_else(|| "http://127.0.0.1:4600".into());
             match llm::ensure_running(&url) {
-                Ok(()) => rep = llm::explain_todos(&url, &rep, arg(&a, "--explain-max").and_then(|x| x.parse().ok()).unwrap_or(3)),
+                Ok(()) => {
+                    rep = llm::explain_todos(
+                        &url,
+                        &rep,
+                        arg(&a, "--explain-max")
+                            .and_then(|x| x.parse().ok())
+                            .unwrap_or(3),
+                    )
+                }
                 Err(e) => eprintln!("--explain: {e}(説明なしで続けます)"),
             }
         }
         let _ = util::write_report(&out, "php", &rep);
-        println!("pl2pl php: {} ファイル処理、レポート {} 項目 → {}", files.len(), rep.len(), out.display());
+        println!(
+            "pl2pl php: {} ファイル処理、レポート {} 項目 → {}",
+            files.len(),
+            rep.len(),
+            out.display()
+        );
         return;
     }
     let n = match cmd {
-        "cobol" => run(&input, &out, &["cbl", "cob", "cobol", "cpy", "jcl"], &mut rep, cobol::convert),
+        "cobol" => run(
+            &input,
+            &out,
+            &["cbl", "cob", "cobol", "cpy", "jcl"],
+            &mut rep,
+            cobol::convert,
+        ),
         "c2rust" => {
-            let n = run(&input, &out, &["c", "cpp", "cc", "cxx"], &mut rep, c2rust::convert);
+            let n = run(
+                &input,
+                &out,
+                &["c", "cpp", "cc", "cxx"],
+                &mut rep,
+                c2rust::convert,
+            );
             write_hardening(&out);
-            let u: usize = util::files(&out, &["rs"]).iter().map(|(p, _)| util::read(p).matches("unsafe").count()).sum();
-            rep.push(if u == 0 { "unsafe: 0 件(forbid(unsafe_code) を付けられます)".to_string() } else { format!("unsafe: {u} 件(生ポインター等。仕様どおり人が確認し、減らしてください)") });
+            let u: usize = util::files(&out, &["rs"])
+                .iter()
+                .map(|(p, _)| util::read(p).matches("unsafe").count())
+                .sum();
+            rep.push(if u == 0 {
+                "unsafe: 0 件(forbid(unsafe_code) を付けられます)".to_string()
+            } else {
+                format!("unsafe: {u} 件(生ポインター等。仕様どおり人が確認し、減らしてください)")
+            });
             n
         }
-        "f2c" => run(&input, &out, &["f90", "f95", "f03", "f08", "f", "for"], &mut rep, f2c::convert),
+        "f2c" => run(
+            &input,
+            &out,
+            &["f90", "f95", "f03", "f08", "f", "for"],
+            &mut rep,
+            f2c::convert,
+        ),
         "c2f" => run(&input, &out, &["c"], &mut rep, mini::c2f),
         "c2cpp" => run(&input, &out, &["c", "h"], &mut rep, cxx::c2cpp),
         "cpp2c" => run(&input, &out, &["cpp", "cc", "cxx"], &mut rep, cxx::cpp2c),
@@ -627,7 +919,13 @@ fn main() {
         "rust2py" => run(&input, &out, &["rs"], &mut rep, emit_py::rust2py),
         "rust2mojo" => run(&input, &out, &["rs"], &mut rep, emit_py::rust2mojo),
         "vba2py" => {
-            let n = run(&input, &out, &["bas", "BAS", "cls", "vba"], &mut rep, vba::convert);
+            let n = run(
+                &input,
+                &out,
+                &["bas", "BAS", "cls", "vba"],
+                &mut rep,
+                vba::convert,
+            );
             if n > 0 {
                 let _ = util::write(&out, Path::new("vbart.py"), vba::RUNTIME);
             }
@@ -635,11 +933,25 @@ fn main() {
         }
         "basic2rust" => {
             let d = arg(&a, "--dialect").unwrap_or_else(|| "n88".into());
-            run(&input, &out, &["bas", "BAS", "n88"], &mut rep, |s, n, r| basic2rust::convert_dialect(s, n, r, &d))
+            run(&input, &out, &["bas", "BAS", "n88"], &mut rep, |s, n, r| {
+                basic2rust::convert_dialect(s, n, r, &d)
+            })
         }
-        "f2rust" => run(&input, &out, &["f90", "f95", "f03", "f08", "f", "for"], &mut rep, f2rust::convert),
+        "f2rust" => run(
+            &input,
+            &out,
+            &["f90", "f95", "f03", "f08", "f", "for"],
+            &mut rep,
+            f2rust::convert,
+        ),
         "cport" => run(&input, &out, &["c", "h"], &mut rep, cport::convert),
-        "kokkos" => run(&input, &out, &["cc", "cpp", "cxx", "hpp"], &mut rep, kokkos::convert),
+        "kokkos" => run(
+            &input,
+            &out,
+            &["cc", "cpp", "cxx", "hpp"],
+            &mut rep,
+            kokkos::convert,
+        ),
         "py2rust" => run(&input, &out, &["py"], &mut rep, py2rust::convert),
         "go2rust" => run(&input, &out, &["go"], &mut rep, go2rust::convert),
         "cs2rust" => run(&input, &out, &["cs"], &mut rep, cs2rust::convert),
@@ -649,13 +961,27 @@ fn main() {
         "pyai" => run(&input, &out, &["py"], &mut rep, pyai::convert),
         "pyhpc" => {
             let mpi = a.iter().any(|x| x == "--mpi");
-            run(&input, &out, &["py"], &mut rep, |s, n, r| pyhpc::convert(s, n, r, mpi))
+            run(&input, &out, &["py"], &mut rep, |s, n, r| {
+                pyhpc::convert(s, n, r, mpi)
+            })
         }
         "gpu" => {
             let t = arg(&a, "--target").unwrap_or_else(|| "open-cuda".into());
-            run(&input, &out, &["c", "cc", "cpp", "cxx"], &mut rep, |s, n, r| gpu::convert(s, n, r, &t))
+            run(
+                &input,
+                &out,
+                &["c", "cc", "cpp", "cxx"],
+                &mut rep,
+                |s, n, r| gpu::convert(s, n, r, &t),
+            )
         }
-        "omp" => run(&input, &out, &["c", "cc", "cpp", "cxx", "h", "hpp"], &mut rep, omp::convert),
+        "omp" => run(
+            &input,
+            &out,
+            &["c", "cc", "cpp", "cxx", "h", "hpp"],
+            &mut rep,
+            omp::convert,
+        ),
         _ => {
             println!("{USAGE}");
             std::process::exit(2);
@@ -671,24 +997,44 @@ fn main() {
         let os = arg(&a, "--os").unwrap_or_else(|| "linux".into());
         let dialect = arg(&a, "--dialect").unwrap_or_else(|| "ibm".into());
         if !cobol::OSES.contains(&os.as_str()) || !cobol::DIALECTS.contains(&dialect.as_str()) {
-            eprintln!("pl2pl cobol: --os は {} 、--dialect は {} から選んでください", cobol::OSES.join("|"), cobol::DIALECTS.join("|"));
+            eprintln!(
+                "pl2pl cobol: --os は {} 、--dialect は {} から選んでください",
+                cobol::OSES.join("|"),
+                cobol::DIALECTS.join("|")
+            );
             std::process::exit(2);
         }
         let (bn, bc) = cobol::build_script(&os, &dialect);
         let _ = util::write(&out, Path::new(&bn), &bc);
     }
     let _ = util::write_report(&out, cmd, &rep);
-    println!("pl2pl {cmd}: {n} ファイル処理、レポート {} 項目 → {}", rep.len(), out.display());
+    println!(
+        "pl2pl {cmd}: {n} ファイル処理、レポート {} 項目 → {}",
+        rep.len(),
+        out.display()
+    );
 }
 
-fn run<F: FnMut(&str, &str, &mut Vec<String>) -> Vec<(String, String)>>(input: &Path, out: &Path, exts: &[&str], rep: &mut Vec<String>, mut f: F) -> usize {
+fn run<F: FnMut(&str, &str, &mut Vec<String>) -> Vec<(String, String)>>(
+    input: &Path,
+    out: &Path,
+    exts: &[&str],
+    rep: &mut Vec<String>,
+    mut f: F,
+) -> usize {
     let fs = util::files(input, exts);
     for (p, rel) in &fs {
         let src = util::read(p);
         let name = rel.to_string_lossy().replace('\\', "/");
         for (rn, content) in f(&src, &name, rep) {
             // rn が空なら元の相対パス、そうでなければ同じディレクトリ内の別名
-            let target = if rn.is_empty() { rel.clone() } else { rel.parent().map(|d| d.join(&rn)).unwrap_or_else(|| PathBuf::from(&rn)) };
+            let target = if rn.is_empty() {
+                rel.clone()
+            } else {
+                rel.parent()
+                    .map(|d| d.join(&rn))
+                    .unwrap_or_else(|| PathBuf::from(&rn))
+            };
             if let Err(e) = util::write(out, &target, &content) {
                 eprintln!("pl2pl: 書き出せません {}: {e}", target.display());
             }

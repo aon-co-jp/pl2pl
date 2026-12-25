@@ -81,7 +81,11 @@ pub fn jexpr(e: &str) -> Result<String, String> {
     if let Some(i) = find_top(e, "?") {
         // 三項演算子 a ? b : c(入れ子は非対応)
         if let Some(j) = find_top(&e[i + 1..], ":") {
-            let (c, t, f) = (jexpr(&e[..i])?, jexpr(&e[i + 1..i + 1 + j])?, jexpr(&e[i + 2 + j..])?);
+            let (c, t, f) = (
+                jexpr(&e[..i])?,
+                jexpr(&e[i + 1..i + 1 + j])?,
+                jexpr(&e[i + 2 + j..])?,
+            );
             return Ok(format!("({t} if {c} else {f})"));
         }
     }
@@ -92,12 +96,39 @@ pub fn jexpr(e: &str) -> Result<String, String> {
                 return t;
             }
             let mut t = t;
-            for (a, b) in [("===", "=="), ("!==", "!="), ("&&", " and "), ("||", " or "), ("$loop->iteration", "loop.index"), ("$loop->index", "loop.index0"), ("$loop->first", "loop.first"), ("$loop->last", "loop.last"), ("->", "."), (".total()", ".total"), (" . ", " ~ ")] {
+            for (a, b) in [
+                ("===", "=="),
+                ("!==", "!="),
+                ("&&", " and "),
+                ("||", " or "),
+                ("$loop->iteration", "loop.index"),
+                ("$loop->index", "loop.index0"),
+                ("$loop->first", "loop.first"),
+                ("$loop->last", "loop.last"),
+                ("->", "."),
+                (".total()", ".total"),
+                (" . ", " ~ "),
+            ] {
                 t = t.replace(a, b);
             }
-            let t = Regex::new(r"!([^=])").unwrap().replace_all(&t, "not $1").to_string();
-            let t = Regex::new(r"\$(\w+)").unwrap().replace_all(&t, "$1").to_string();
-            Regex::new(r"\btrue\b").unwrap().replace_all(&Regex::new(r"\bfalse\b").unwrap().replace_all(&Regex::new(r"\bnull\b").unwrap().replace_all(&t, "none"), "False"), "True").to_string()
+            let t = Regex::new(r"!([^=])")
+                .unwrap()
+                .replace_all(&t, "not $1")
+                .to_string();
+            let t = Regex::new(r"\$(\w+)")
+                .unwrap()
+                .replace_all(&t, "$1")
+                .to_string();
+            Regex::new(r"\btrue\b")
+                .unwrap()
+                .replace_all(
+                    &Regex::new(r"\bfalse\b").unwrap().replace_all(
+                        &Regex::new(r"\bnull\b").unwrap().replace_all(&t, "none"),
+                        "False",
+                    ),
+                    "True",
+                )
+                .to_string()
         })
         .collect();
     let fns: [(&str, &str); 9] = [
@@ -116,7 +147,10 @@ pub fn jexpr(e: &str) -> Result<String, String> {
             s = Regex::new(re).unwrap().replace_all(&s, rep).to_string();
         }
     }
-    for m in Regex::new(r"(?:^|[^.\w])(\w+)\(").unwrap().captures_iter(&s) {
+    for m in Regex::new(r"(?:^|[^.\w])(\w+)\(")
+        .unwrap()
+        .captures_iter(&s)
+    {
         if !["default", "range", "super"].contains(&&m[1]) {
             return Err(format!("関数 `{}()` は未対応", &m[1]));
         }
@@ -124,7 +158,10 @@ pub fn jexpr(e: &str) -> Result<String, String> {
     if s.contains("::") || s.contains('$') {
         return Err("`::` や未対応の `$` を含む式は未対応".into());
     }
-    Ok(Regex::new(r" {2,}").unwrap().replace_all(s.trim(), " ").to_string())
+    Ok(Regex::new(r" {2,}")
+        .unwrap()
+        .replace_all(s.trim(), " ")
+        .to_string())
 }
 
 fn line_of(src: &str, at: usize) -> usize {
@@ -192,7 +229,10 @@ fn unquote(s: &str) -> String {
 /// `['a' => $x, 'b' => 2]` → Jinja の `with a=x, b=2` 用の `a=x, b=2`
 fn with_pairs(arr: &str) -> Result<String, String> {
     let a = arr.trim();
-    let inner = a.strip_prefix('[').and_then(|x| x.strip_suffix(']')).ok_or("配列でない")?;
+    let inner = a
+        .strip_prefix('[')
+        .and_then(|x| x.strip_suffix(']'))
+        .ok_or("配列でない")?;
     let mut parts = vec![];
     for it in split_top_commas(inner) {
         let (k, v) = it.split_once("=>").ok_or("キー付きでない配列")?;
@@ -205,7 +245,8 @@ fn with_pairs(arr: &str) -> Result<String, String> {
 fn convert_components(src: &str, name: &str, warn: &mut Vec<String>) -> String {
     let attr = Regex::new(r#"(:?)([\w-]+)\s*=\s*"([^"]*)""#).unwrap();
     let tag = Regex::new(r"(?s)<x-([\w.-]+)((?:\s+[^<>]*?)?)\s*(/>|>)").unwrap();
-    let slot = Regex::new(r#"(?s)<x-slot(?::(\w+)|\s+name="(\w+)")\s*>(.*?)</x-slot(?::\w+)?>"#).unwrap();
+    let slot =
+        Regex::new(r#"(?s)<x-slot(?::(\w+)|\s+name="(\w+)")\s*>(.*?)</x-slot(?::\w+)?>"#).unwrap();
     let mut s = src.to_string();
     for _ in 0..50 {
         let Some(m) = tag.captures(&s) else { break };
@@ -229,7 +270,8 @@ fn convert_components(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                         None
                     }
                 }
-            } else if val.starts_with("{{") && val.ends_with("}}") && val.matches("{{").count() == 1 {
+            } else if val.starts_with("{{") && val.ends_with("}}") && val.matches("{{").count() == 1
+            {
                 Some(val[2..val.len() - 2].trim().to_string())
             } else {
                 Some(format!("{:?}", val))
@@ -273,8 +315,15 @@ fn convert_components(src: &str, name: &str, warn: &mut Vec<String>) -> String {
         if !attrs.is_empty() {
             pairs.push(format!("attributes={{{}}}", attrs.join(", ")));
         }
-        let with = if pairs.is_empty() { String::new() } else { format!("{} ", pairs.join(", ")) };
-        s.replace_range(start..end, &format!("{{% with {with}%}}{sets}{{% include \"{t}\" %}}{{% endwith %}}"));
+        let with = if pairs.is_empty() {
+            String::new()
+        } else {
+            format!("{} ", pairs.join(", "))
+        };
+        s.replace_range(
+            start..end,
+            &format!("{{% with {with}%}}{sets}{{% include \"{t}\" %}}{{% endwith %}}"),
+        );
     }
     s
 }
@@ -288,10 +337,18 @@ fn php_sets(code: &str) -> Option<String> {
     let mut out = String::new();
     for st in code.split(';').map(|x| x.trim()).filter(|x| !x.is_empty()) {
         if let Some(c) = step.captures(st) {
-            out.push_str(&format!("{{% set {0} = {0} {1} 1 %}}", &c[1], if &c[2] == "++" { "+" } else { "-" }));
+            out.push_str(&format!(
+                "{{% set {0} = {0} {1} 1 %}}",
+                &c[1],
+                if &c[2] == "++" { "+" } else { "-" }
+            ));
         } else if let Some(c) = compound.captures(st) {
             let op = if &c[2] == "." { "~" } else { &c[2] };
-            out.push_str(&format!("{{% set {0} = {0} {op} ({1}) %}}", &c[1], jexpr(&c[3]).ok()?));
+            out.push_str(&format!(
+                "{{% set {0} = {0} {op} ({1}) %}}",
+                &c[1],
+                jexpr(&c[3]).ok()?
+            ));
         } else {
             let c = assign.captures(st)?;
             out.push_str(&format!("{{% set {} = {} %}}", &c[1], jexpr(&c[2]).ok()?));
@@ -322,14 +379,21 @@ fn kebab(s: &str) -> String {
 }
 
 /// PHP のファイルから、`View/Components/` の下にある `extends Component` のクラスを集める。
-pub fn collect_class_components(files: &[(String, String)], warn: &mut Vec<String>) -> Vec<ClassComp> {
+pub fn collect_class_components(
+    files: &[(String, String)],
+    warn: &mut Vec<String>,
+) -> Vec<ClassComp> {
     let cls = Regex::new(r"class\s+(\w+)\s+extends\s+Component\b").unwrap();
     let ctor = Regex::new(r"function\s+__construct\s*\(([^)]*)\)").unwrap();
-    let render_view = Regex::new(r#"function\s+render\s*\([^)]*\)[^{]*\{[^}]*?view\(\s*['"]([\w.\-]+)['"]"#).unwrap();
+    let render_view =
+        Regex::new(r#"function\s+render\s*\([^)]*\)[^{]*\{[^}]*?view\(\s*['"]([\w.\-]+)['"]"#)
+            .unwrap();
     let mut out = vec![];
     for (path, src) in files {
         let p = path.replace('\\', "/");
-        let Some(i) = p.find("View/Components/") else { continue };
+        let Some(i) = p.find("View/Components/") else {
+            continue;
+        };
         let Some(c) = cls.captures(src) else { continue };
         let rel = p[i + "View/Components/".len()..].trim_end_matches(".php");
         let tag = rel.split('/').map(kebab).collect::<Vec<_>>().join(".");
@@ -339,21 +403,35 @@ pub fn collect_class_components(files: &[(String, String)], warn: &mut Vec<Strin
         };
         let mut props = vec![];
         if let Some(k) = ctor.captures(src) {
-            for prm in split_top_commas(&k[1]).iter().filter(|x| !x.trim().is_empty()) {
+            for prm in split_top_commas(&k[1])
+                .iter()
+                .filter(|x| !x.trim().is_empty())
+            {
                 let (decl, def) = match prm.split_once('=') {
                     Some((a, b)) => (a.to_string(), Some(b.trim().to_string())),
                     None => (prm.clone(), None),
                 };
-                let Some(v) = Regex::new(r"\$(\w+)").unwrap().captures(&decl) else { continue };
+                let Some(v) = Regex::new(r"\$(\w+)").unwrap().captures(&decl) else {
+                    continue;
+                };
                 let dj = def.and_then(|d| jexpr(&d).ok());
                 props.push((v[1].to_string(), dj));
             }
         }
-        let methods = Regex::new(r"public\s+function\s+(\w+)\s*\(").unwrap().captures_iter(src).map(|m| m[1].to_string()).filter(|m| m != "__construct" && m != "render").count();
+        let methods = Regex::new(r"public\s+function\s+(\w+)\s*\(")
+            .unwrap()
+            .captures_iter(src)
+            .map(|m| m[1].to_string())
+            .filter(|m| m != "__construct" && m != "render")
+            .count();
         if methods > 0 {
             warn.push(format!("{path}: クラス部品 {} の公開メソッド {methods} 個は変換していません(テンプレートの `{{{{ $メソッド() }}}}` は TODO のまま)", &c[1]));
         }
-        out.push(ClassComp { class: c[1].to_string(), template, props });
+        out.push(ClassComp {
+            class: c[1].to_string(),
+            template,
+            props,
+        });
     }
     out
 }
@@ -381,18 +459,37 @@ pub fn apply_class_component(text: &str, cc: &ClassComp) -> String {
 /// `->class([...])`(class だけ。文字列の並び)、`->only([...])`、`->except([...])`。それ以外の形は触らず、あとの処理が TODO として残す。
 fn convert_attributes(src: &str) -> String {
     let plain = Regex::new(r"\{\{\s*\$attributes\s*\}\}").unwrap();
-    let call = Regex::new(r"(?s)\{\{\s*\$attributes->(merge|class|only|except)\(\s*\[(.*?)\]\s*\)\s*\}\}").unwrap();
+    let call =
+        Regex::new(r"(?s)\{\{\s*\$attributes->(merge|class|only|except)\(\s*\[(.*?)\]\s*\)\s*\}\}")
+            .unwrap();
     let pair = Regex::new(r#"(?s)^\s*['"]([\w-]+)['"]\s*=>\s*(.+?)\s*$"#).unwrap();
     let quoted = Regex::new(r#"^['"]([^'"{}]*)['"]$"#).unwrap();
     let key_list = |raw: &str| -> Option<Vec<String>> {
-        let ks: Vec<String> = split_top_commas(raw).iter().filter(|x| !x.trim().is_empty()).map(|x| x.trim().trim_matches(|c| c == '\'' || c == '"').to_string()).collect();
-        if ks.iter().all(|k| Regex::new(r"^[\w-]+$").unwrap().is_match(k)) { Some(ks) } else { None }
+        let ks: Vec<String> = split_top_commas(raw)
+            .iter()
+            .filter(|x| !x.trim().is_empty())
+            .map(|x| x.trim().trim_matches(|c| c == '\'' || c == '"').to_string())
+            .collect();
+        if ks
+            .iter()
+            .all(|k| Regex::new(r"^[\w-]+$").unwrap().is_match(k))
+        {
+            Some(ks)
+        } else {
+            None
+        }
     };
     // 属性を出すループ。`only` は指定した名前だけ、それ以外は _props と `skip`(別に出した名前)を除く
     let rest_loop = |only: Option<&[String]>, skip: &[String]| {
         let mut cond = String::new();
         match only {
-            Some(ks) => cond.push_str(&format!(" if k in [{}]", ks.iter().map(|k| format!("'{k}'")).collect::<Vec<_>>().join(", "))),
+            Some(ks) => cond.push_str(&format!(
+                " if k in [{}]",
+                ks.iter()
+                    .map(|k| format!("'{k}'"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
             None => {
                 cond.push_str(" if k not in (_props|default([]))");
                 for k in skip {
@@ -402,7 +499,9 @@ fn convert_attributes(src: &str) -> String {
         }
         format!("{{% for k, v in (attributes|default({{}})).items(){cond} %}} {{{{ k }}}}=\"{{{{ v }}}}\"{{% endfor %}}")
     };
-    let s = plain.replace_all(src, |_: &regex::Captures| rest_loop(None, &[])).to_string();
+    let s = plain
+        .replace_all(src, |_: &regex::Captures| rest_loop(None, &[]))
+        .to_string();
     call.replace_all(&s, |c: &regex::Captures| {
         let (kind, inner) = (&c[1], &c[2]);
         match kind {
@@ -452,7 +551,10 @@ fn convert_attributes(src: &str) -> String {
 pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
     let src = &convert_attributes(src);
     // 1) コメント・出力
-    let s = Regex::new(r"(?s)\{\{--(.*?)--\}\}").unwrap().replace_all(src, "{#$1#}").to_string();
+    let s = Regex::new(r"(?s)\{\{--(.*?)--\}\}")
+        .unwrap()
+        .replace_all(src, "{#$1#}")
+        .to_string();
     let echo_raw = Regex::new(r"(?s)\{!!(.*?)!!\}").unwrap();
     let mut errs: Vec<(usize, String)> = vec![];
     let s2 = echo_raw
@@ -486,7 +588,42 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
     // 2) ディレクティブ
     let s3 = convert_components(&s3, name, warn);
     let known = Regex::new(r"@(\w+)").unwrap();
-    let todo_names = ["php", "endphp", "can", "endcan", "cannot", "endcannot", "once", "endonce", "component", "endcomponent", "slot", "endslot", "livewire", "lang", "error", "enderror", "class", "style", "dd", "dump", "use", "inject", "continue", "while", "endwhile", "env", "endenv", "production", "endproduction", "hasSection", "sectionMissing", "csrf", "method", "vite"];
+    let todo_names = [
+        "php",
+        "endphp",
+        "can",
+        "endcan",
+        "cannot",
+        "endcannot",
+        "once",
+        "endonce",
+        "component",
+        "endcomponent",
+        "slot",
+        "endslot",
+        "livewire",
+        "lang",
+        "error",
+        "enderror",
+        "class",
+        "style",
+        "dd",
+        "dump",
+        "use",
+        "inject",
+        "continue",
+        "while",
+        "endwhile",
+        "env",
+        "endenv",
+        "production",
+        "endproduction",
+        "hasSection",
+        "sectionMissing",
+        "csrf",
+        "method",
+        "vite",
+    ];
     let mut out = String::new();
     let mut i = 0;
     let mut stack: Vec<&str> = vec![]; // "forelse" / "other"
@@ -499,7 +636,10 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
         // メールアドレス(直前が英数字)や `@@` は対象外
         let prev = s3[..m.start()].chars().last();
         let dname = m.as_str()[1..].to_string();
-        if prev.map(|c| c.is_alphanumeric() || c == '@' || c == '.').unwrap_or(false) {
+        if prev
+            .map(|c| c.is_alphanumeric() || c == '@' || c == '.')
+            .unwrap_or(false)
+        {
             out.push_str(&s3[i..m.end()]);
             i = m.end();
             continue;
@@ -550,9 +690,19 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             },
             "foreach" | "forelse" => {
                 let re = Regex::new(r"^\s*(.+?)\s+as\s+\$(\w+)(?:\s*=>\s*\$(\w+))?\s*$").unwrap();
-                match re.captures(&arg).map(|c| (jexpr(&c[1]), c[2].to_string(), c.get(3).map(|x| x.as_str().to_string()))) {
-                    Some((Ok(list), a, None)) => out.push_str(&format!("{{% for {a} in {list} %}}")),
-                    Some((Ok(list), k, Some(v))) => out.push_str(&format!("{{% for {k}, {v} in {list}.items() %}}")),
+                match re.captures(&arg).map(|c| {
+                    (
+                        jexpr(&c[1]),
+                        c[2].to_string(),
+                        c.get(3).map(|x| x.as_str().to_string()),
+                    )
+                }) {
+                    Some((Ok(list), a, None)) => {
+                        out.push_str(&format!("{{% for {a} in {list} %}}"))
+                    }
+                    Some((Ok(list), k, Some(v))) => {
+                        out.push_str(&format!("{{% for {k}, {v} in {list}.items() %}}"))
+                    }
                     Some((Err(why), _, _)) => {
                         fail!(&why);
                         continue_with(&mut stack, "other");
@@ -566,7 +716,11 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                         continue;
                     }
                 }
-                stack.push(if dname == "forelse" { "forelse" } else { "other" });
+                stack.push(if dname == "forelse" {
+                    "forelse"
+                } else {
+                    "other"
+                });
             }
             "empty" if !has_paren && stack.last() == Some(&"forelse") => out.push_str("{% else %}"),
             "empty" => match jexpr(&arg) {
@@ -585,8 +739,15 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 match re.captures(&arg) {
                     Some(c) if c[1] == c[3] && c[1] == c[6] => match jexpr(&c[5]) {
                         Ok(hi) => {
-                            let hi = if &c[4] == "<=" { format!("({hi}) + 1") } else { hi };
-                            out.push_str(&format!("{{% for {} in range({}, {}) %}}", &c[1], &c[2], hi));
+                            let hi = if &c[4] == "<=" {
+                                format!("({hi}) + 1")
+                            } else {
+                                hi
+                            };
+                            out.push_str(&format!(
+                                "{{% for {} in range({}, {}) %}}",
+                                &c[1], &c[2], hi
+                            ));
                             stack.push("other");
                         }
                         Err(why) => fail!(&why),
@@ -594,13 +755,18 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                     _ => fail!("単純な `for ($i = 0; $i < n; $i++)` 以外は未対応"),
                 }
             }
-            "extends" => out.push_str(&format!("{{% extends \"{}\" %}}", template_name(&unquote(&arg)))),
+            "extends" => out.push_str(&format!(
+                "{{% extends \"{}\" %}}",
+                template_name(&unquote(&arg))
+            )),
             "include" | "includeIf" => {
                 let parts = split_top_commas(&arg);
                 let t = template_name(&unquote(parts.first().map(|x| x.as_str()).unwrap_or("")));
                 match parts.get(1).map(|a| with_pairs(a)) {
                     None => out.push_str(&format!("{{% include \"{t}\" %}}")),
-                    Some(Ok(p)) => out.push_str(&format!("{{% with {p} %}}{{% include \"{t}\" %}}{{% endwith %}}")),
+                    Some(Ok(p)) => out.push_str(&format!(
+                        "{{% with {p} %}}{{% include \"{t}\" %}}{{% endwith %}}"
+                    )),
                     Some(Err(why)) => fail!(&why),
                 }
             }
@@ -608,7 +774,10 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 let parts = split_top_commas(&arg);
                 if parts.len() == 2 {
                     match jexpr(&parts[1]) {
-                        Ok(v) => out.push_str(&format!("{{% block {} %}}{{{{ {v} }}}}{{% endblock %}}", unquote(&parts[0]))),
+                        Ok(v) => out.push_str(&format!(
+                            "{{% block {} %}}{{{{ {v} }}}}{{% endblock %}}",
+                            unquote(&parts[0])
+                        )),
                         Err(why) => fail!(&why),
                     }
                 } else {
@@ -618,51 +787,100 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             "endsection" | "show" | "stop" | "append" => out.push_str("{% endblock %}"),
             "yield" => {
                 let parts = split_top_commas(&arg);
-                let def = parts.get(1).map(|d| jexpr(d).map(|j| format!("{{{{ {j} }}}}")).unwrap_or_default()).unwrap_or_default();
-                out.push_str(&format!("{{% block {} %}}{def}{{% endblock %}}", unquote(parts.first().map(|x| x.as_str()).unwrap_or(""))));
+                let def = parts
+                    .get(1)
+                    .map(|d| {
+                        jexpr(d)
+                            .map(|j| format!("{{{{ {j} }}}}"))
+                            .unwrap_or_default()
+                    })
+                    .unwrap_or_default();
+                out.push_str(&format!(
+                    "{{% block {} %}}{def}{{% endblock %}}",
+                    unquote(parts.first().map(|x| x.as_str()).unwrap_or(""))
+                ));
             }
             "parent" => out.push_str("{{ super() }}"),
             "props" => {
-                let inner = arg.trim().strip_prefix('[').and_then(|x| x.strip_suffix(']')).unwrap_or("");
-                let names: Vec<String> = split_top_commas(inner).iter().map(|it| format!("{:?}", unquote(it.split_once("=>").map(|x| x.0).unwrap_or(it)))).collect();
+                let inner = arg
+                    .trim()
+                    .strip_prefix('[')
+                    .and_then(|x| x.strip_suffix(']'))
+                    .unwrap_or("");
+                let names: Vec<String> = split_top_commas(inner)
+                    .iter()
+                    .map(|it| {
+                        format!(
+                            "{:?}",
+                            unquote(it.split_once("=>").map(|x| x.0).unwrap_or(it))
+                        )
+                    })
+                    .collect();
                 out.push_str(&format!("{{% set _props = [{}] %}}", names.join(", ")));
                 for it in split_top_commas(inner) {
                     if let Some((k, v)) = it.split_once("=>") {
                         match jexpr(v) {
-                            Ok(j) => out.push_str(&format!("{{% set {k} = {k}|default({j}) %}}", k = unquote(k))),
+                            Ok(j) => out.push_str(&format!(
+                                "{{% set {k} = {k}|default({j}) %}}",
+                                k = unquote(k)
+                            )),
                             Err(why) => fail!(&why),
                         }
                     }
                 }
             }
-            "stack" => out.push_str(&format!("{{% block stack_{} %}}{{% endblock %}}", unquote(&arg))),
+            "stack" => out.push_str(&format!(
+                "{{% block stack_{} %}}{{% endblock %}}",
+                unquote(&arg)
+            )),
             "push" | "prepend" => {
                 let n = unquote(&arg);
                 if pushed.insert(n.clone()) {
                     out.push_str(&format!("{{% block stack_{n} %}}{{{{ super() }}}}"));
                 } else {
-                    fail!("同じスタックへの2回目の @push は未対応(Jinja2 のブロックは名前が1つだけ)");
+                    fail!(
+                        "同じスタックへの2回目の @push は未対応(Jinja2 のブロックは名前が1つだけ)"
+                    );
                     out.push_str("{% block stack_dup_unsupported %}");
                 }
             }
             "endpush" | "endprepend" => out.push_str("{% endblock %}"),
             "auth" | "guest" => {
                 warn.push(format!("{name}:{line} @{dname}: 簡易判定(Authorization ヘッダーの有無)。本物の認証へ差し替えること"));
-                let c = if dname == "auth" { "request.headers.get('authorization')" } else { "not request.headers.get('authorization')" };
+                let c = if dname == "auth" {
+                    "request.headers.get('authorization')"
+                } else {
+                    "not request.headers.get('authorization')"
+                };
                 out.push_str(&format!("{{% if {c} %}}"));
                 stack.push("other");
             }
             "can" | "cannot" | "canany" => {
                 // 権限判定は本物の認可(Gate/Policy)の代わりに request.state.abilities(文字列の一覧)を見る。無ければ全て拒否。
-                let names: Vec<String> = regex::Regex::new(r#"['"]([^'"]+)['"]"#).unwrap().captures_iter(&arg).map(|c| c[1].to_string()).collect();
-                let names = if dname == "canany" { names } else { names.into_iter().take(1).collect() };
+                let names: Vec<String> = regex::Regex::new(r#"['"]([^'"]+)['"]"#)
+                    .unwrap()
+                    .captures_iter(&arg)
+                    .map(|c| c[1].to_string())
+                    .collect();
+                let names = if dname == "canany" {
+                    names
+                } else {
+                    names.into_iter().take(1).collect()
+                };
                 if names.is_empty() {
                     fail!("権限名が文字列でないため変換できません");
                     out.push_str("{% if false %}");
                 } else {
                     warn.push(format!("{name}:{line} @{dname}: 簡易判定(request.state.abilities に権限名の一覧を入れる。無ければ全て拒否)。Gate/Policy へ差し替えること"));
-                    let has: Vec<String> = names.iter().map(|n| format!("'{n}' in request.state.abilities")).collect();
-                    let c = if dname == "cannot" { format!("not ({})", has.join(" or ")) } else { has.join(" or ") };
+                    let has: Vec<String> = names
+                        .iter()
+                        .map(|n| format!("'{n}' in request.state.abilities"))
+                        .collect();
+                    let c = if dname == "cannot" {
+                        format!("not ({})", has.join(" or "))
+                    } else {
+                        has.join(" or ")
+                    };
                     out.push_str(&format!("{{% if {c} %}}"));
                 }
                 stack.push("other");
@@ -737,11 +955,25 @@ mod tests {
     fn stacks_auth_switch() {
         let mut w = vec![];
         let o = convert("@push('js')<a>@endpush @stack('js') @auth yes @endauth @switch($n) @case(1) one @break @default other @endswitch <i @checked($on)> @json($x)", "t", &mut w);
-        assert!(o.contains("{% block stack_js %}{{ super() }}<a>{% endblock %}"), "{o}");
+        assert!(
+            o.contains("{% block stack_js %}{{ super() }}<a>{% endblock %}"),
+            "{o}"
+        );
         assert!(o.contains("{% block stack_js %}{% endblock %}"), "{o}");
-        assert!(o.contains("{% if request.headers.get('authorization') %} yes {% endif %}"), "{o}");
-        assert!(o.contains("{% set _sw = n %}{% if false %}") && o.contains("{% elif _sw == 1 %}") && o.contains("{% else %}"), "{o}");
-        assert!(o.contains("{{ 'checked' if on else '' }}") && o.contains("{{ x|tojson }}"), "{o}");
+        assert!(
+            o.contains("{% if request.headers.get('authorization') %} yes {% endif %}"),
+            "{o}"
+        );
+        assert!(
+            o.contains("{% set _sw = n %}{% if false %}")
+                && o.contains("{% elif _sw == 1 %}")
+                && o.contains("{% else %}"),
+            "{o}"
+        );
+        assert!(
+            o.contains("{{ 'checked' if on else '' }}") && o.contains("{{ x|tojson }}"),
+            "{o}"
+        );
         let mut w2 = vec![];
         convert("@push('a')x@endpush @push('a')y@endpush", "t", &mut w2);
         assert!(w2.iter().any(|x| x.contains("2回目")), "{w2:?}");
@@ -750,9 +982,20 @@ mod tests {
     #[test]
     fn can_family() {
         let mut w = vec![];
-        let o = convert("@can('edit', $p) a @endcan @cannot('x') b @endcannot @canany(['p','q']) c @endcanany", "t", &mut w);
-        assert!(o.contains("{% if 'edit' in request.state.abilities %} a {% endif %}"), "{o}");
-        assert!(o.contains("not ('x' in request.state.abilities)") && o.contains("'p' in request.state.abilities or 'q' in request.state.abilities"), "{o}");
+        let o = convert(
+            "@can('edit', $p) a @endcan @cannot('x') b @endcannot @canany(['p','q']) c @endcanany",
+            "t",
+            &mut w,
+        );
+        assert!(
+            o.contains("{% if 'edit' in request.state.abilities %} a {% endif %}"),
+            "{o}"
+        );
+        assert!(
+            o.contains("not ('x' in request.state.abilities)")
+                && o.contains("'p' in request.state.abilities or 'q' in request.state.abilities"),
+            "{o}"
+        );
     }
 
     #[test]
@@ -761,12 +1004,28 @@ mod tests {
         let o = convert("<x-alert type=\"error\" :n=\"$count\" label=\"{{ $l }}\">Hi <b>x</b></x-alert><x-forms.input name=\"a\" />", "t", &mut w);
         assert!(o.contains("{% with type=\"error\", n=count, label=l, attributes={\"type\": \"error\", \"n\": count, \"label\": l} %}{% set slot %}Hi <b>x</b>{% endset %}{% include \"components/alert.html\" %}{% endwith %}"), "{o}");
         assert!(o.contains("{% with name=\"a\", attributes={\"name\": \"a\"} %}{% include \"components/forms/input.html\" %}{% endwith %}"), "{o}");
-        let p = convert("@props(['type' => 'info'])<p class=\"{{ $type }}\">{{ $slot }}</p>", "c", &mut w);
-        assert!(p.contains("{% set type = type|default('info') %}") && p.contains("{{ slot }}") && p.contains("{% set _props = [\"type\"] %}"), "{p}");
+        let p = convert(
+            "@props(['type' => 'info'])<p class=\"{{ $type }}\">{{ $slot }}</p>",
+            "c",
+            &mut w,
+        );
+        assert!(
+            p.contains("{% set type = type|default('info') %}")
+                && p.contains("{{ slot }}")
+                && p.contains("{% set _props = [\"type\"] %}"),
+            "{p}"
+        );
         let a = convert("@props(['type'])<div {{ $attributes->merge(['class' => 'box', 'role' => 'x']) }}>{{ $attributes }}</div>", "c", &mut w);
         assert!(a.contains("class=\"box{% if (attributes|default({})).get('class') %} {{ attributes.class }}{% endif %}\"") && a.contains("{% if 'role' in (attributes|default({})) %}") && a.contains("k not in (_props|default([]))") && !a.contains("TODO"), "{a}");
         let o2 = convert("<i {{ $attributes->only(['id']) }}></i><b {{ $attributes->except(['id']) }}></b><u {{ $attributes->class(['p', 'q']) }}></u><s {{ $attributes->merge(['title' => $t]) }}></s>", "c", &mut w);
-        assert!(o2.contains("if k in ['id']") && o2.contains("k != 'id'") && o2.contains("class=\"p q{% if") && o2.contains("title=\"{{ t }}\"") && !o2.contains("TODO"), "{o2}");
+        assert!(
+            o2.contains("if k in ['id']")
+                && o2.contains("k != 'id'")
+                && o2.contains("class=\"p q{% if")
+                && o2.contains("title=\"{{ t }}\"")
+                && !o2.contains("TODO"),
+            "{o2}"
+        );
     }
 
     #[test]
@@ -776,7 +1035,11 @@ mod tests {
         let o = convert(src, "x.blade.php", &mut w);
         assert!(o.contains("{% extends \"layouts/app.html\" %}"), "{o}");
         assert!(o.contains("{% block content %}") && o.contains("{% endblock %}"));
-        assert!(o.contains("{{ title }}") && o.contains("{{ u.name }}") && o.contains("{{ u.bio|safe }}"));
+        assert!(
+            o.contains("{{ title }}")
+                && o.contains("{{ u.name }}")
+                && o.contains("{{ u.bio|safe }}")
+        );
         assert!(o.contains("{% for u in users %}") && o.contains("{% endfor %}"));
         assert!(o.contains("{% if (users|length) > 0 and show %}"), "{o}");
         assert!(w.is_empty(), "{w:?}");
@@ -784,14 +1047,44 @@ mod tests {
     #[test]
     fn forelse_and_todo() {
         let mut w = vec![];
-        let o = convert("@forelse($a as $k => $v){{ $k }}@empty none @endforelse @php echo 1; @endphp a@b.com", "y", &mut w);
-        assert!(o.contains("{% for k, v in a.items() %}") && o.contains("{% else %}") && o.contains("{% endfor %}"), "{o}");
+        let o = convert(
+            "@forelse($a as $k => $v){{ $k }}@empty none @endforelse @php echo 1; @endphp a@b.com",
+            "y",
+            &mut w,
+        );
+        assert!(
+            o.contains("{% for k, v in a.items() %}")
+                && o.contains("{% else %}")
+                && o.contains("{% endfor %}"),
+            "{o}"
+        );
         assert!(o.contains("TODO(pl2pl): @php") && o.contains("a@b.com"));
-        let ph = convert("@php $a = 1; $b = $a + 2; @endphp{{ $b }} @php($c = 'x'){{ $c }}", "p", &mut w);
-        assert!(ph.contains("{% set a = 1 %}{% set b = a + 2 %}") && ph.contains("{% set c = 'x' %}") && !ph.contains("TODO"), "{ph}");
-        let pc = convert("@php $i = 1; $i++; $i += 4; $s = 'a'; $s .= 'b'; @endphp", "p", &mut w);
-        assert!(pc.contains("{% set i = i + 1 %}{% set i = i + (4) %}") && pc.contains("{% set s = s ~ ('b') %}") && !pc.contains("TODO"), "{pc}");
+        let ph = convert(
+            "@php $a = 1; $b = $a + 2; @endphp{{ $b }} @php($c = 'x'){{ $c }}",
+            "p",
+            &mut w,
+        );
+        assert!(
+            ph.contains("{% set a = 1 %}{% set b = a + 2 %}")
+                && ph.contains("{% set c = 'x' %}")
+                && !ph.contains("TODO"),
+            "{ph}"
+        );
+        let pc = convert(
+            "@php $i = 1; $i++; $i += 4; $s = 'a'; $s .= 'b'; @endphp",
+            "p",
+            &mut w,
+        );
+        assert!(
+            pc.contains("{% set i = i + 1 %}{% set i = i + (4) %}")
+                && pc.contains("{% set s = s ~ ('b') %}")
+                && !pc.contains("TODO"),
+            "{pc}"
+        );
         assert!(!w.is_empty());
-        assert_eq!(out_path("resources/views/users/index.blade.php"), "users/index.html");
+        assert_eq!(
+            out_path("resources/views/users/index.blade.php"),
+            "users/index.html"
+        );
     }
 }

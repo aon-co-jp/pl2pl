@@ -74,7 +74,16 @@ fn parts(body: &str) -> Option<Vec<String>> {
 
 /// RKintone の項目コード(文字・数字・_、64 バイトまで、数字で始めない、重ならない)にする。
 fn code(name: &str, used: &mut BTreeSet<String>) -> String {
-    let mut base: String = name.chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' }).collect();
+    let mut base: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
     if base.is_empty() || base.starts_with(char::is_numeric) {
         base.insert(0, 'f');
     }
@@ -112,13 +121,19 @@ fn tuples(text: &str, backslash: bool) -> (Vec<Vec<Literal>>, usize) {
         loop {
             skip_space!();
             c.next_if(|&(i, ch)| ch == 'N' && text[i + 1..].starts_with('\''));
-            let quote = c.next_if(|&(_, ch)| ch == '\'' || (backslash && ch == '"')).map(|(_, q)| q);
+            let quote = c
+                .next_if(|&(_, ch)| ch == '\'' || (backslash && ch == '"'))
+                .map(|(_, q)| q);
             let value = if let Some(q) = quote {
                 let mut s = String::new();
                 loop {
-                    let Some((_, ch)) = c.next() else { return (rows, end) };
+                    let Some((_, ch)) = c.next() else {
+                        return (rows, end);
+                    };
                     if backslash && ch == '\\' {
-                        let Some((_, next)) = c.next() else { return (rows, end) };
+                        let Some((_, next)) = c.next() else {
+                            return (rows, end);
+                        };
                         s.push(match next {
                             'n' => '\n',
                             't' => '\t',
@@ -160,7 +175,11 @@ fn tuples(text: &str, backslash: bool) -> (Vec<Vec<Literal>>, usize) {
                     "null" | "default" => Some(String::new()),
                     "true" => Some("1".into()),
                     "false" => Some("0".into()),
-                    _ => raw.parse::<f64>().ok().filter(|n| n.is_finite()).map(|_| raw.to_string()),
+                    _ => raw
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|n| n.is_finite())
+                        .map(|_| raw.to_string()),
                 }
             };
             row.push(value);
@@ -184,11 +203,14 @@ fn tuples(text: &str, backslash: bool) -> (Vec<Vec<Literal>>, usize) {
 
 fn is_date(s: &str) -> bool {
     let p: Vec<&str> = s.split('-').collect();
-    if p.len() != 3 || [p[0].len(), p[1].len(), p[2].len()] != [4, 2, 2] || !p.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit())) {
+    if p.len() != 3
+        || [p[0].len(), p[1].len(), p[2].len()] != [4, 2, 2]
+        || !p.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()))
+    {
         return false;
     }
     let n: Vec<u32> = p.iter().map(|x| x.parse().unwrap_or(0)).collect();
-    let leap = n[0] % 4 == 0 && (n[0] % 100 != 0 || n[0] % 400 == 0);
+    let leap = n[0].is_multiple_of(4) && (!n[0].is_multiple_of(100) || n[0].is_multiple_of(400));
     let days = match n[1] {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -203,7 +225,9 @@ fn fits(field: &Value, v: &str) -> bool {
     match field["type"].as_str() {
         Some("number") => v.parse::<f64>().is_ok_and(f64::is_finite),
         Some("date") => is_date(v),
-        Some("choice") => field["options"].as_array().is_some_and(|o| o.iter().any(|x| x == v)),
+        Some("choice") => field["options"]
+            .as_array()
+            .is_some_and(|o| o.iter().any(|x| x == v)),
         _ => v.len() <= 16 * 1024,
     }
 }
@@ -211,7 +235,13 @@ fn fits(field: &Value, v: &str) -> bool {
 /// INSERT の行を、表のアプリのレコードにする。
 fn records(file: &str, text: &str, backslash: bool, apps: &mut [Value], notes: &mut Vec<String>) {
     let insert = Regex::new(r#"(?i)\b(?:insert|replace)\s+(?:ignore\s+)?into\s+((?:[`"\[]?[\p{L}\p{N}_$]+[`"\]]?\.)*[`"\[]?[\p{L}\p{N}_$ ]+?[`"\]]?)\s*(?:\(([^)]*)\))?\s*values\b"#).expect("fixed pattern");
-    let bare = |s: &str| s.rsplit('.').next().unwrap_or_default().trim_matches(['`', '"', '[', ']', ' ']).to_string();
+    let bare = |s: &str| {
+        s.rsplit('.')
+            .next()
+            .unwrap_or_default()
+            .trim_matches(['`', '"', '[', ']', ' '])
+            .to_string()
+    };
     let mut at = 0;
     let mut counts: std::collections::BTreeMap<String, [usize; 3]> = Default::default();
     while let Some(c) = insert.captures_at(text, at) {
@@ -219,13 +249,27 @@ fn records(file: &str, text: &str, backslash: bool, apps: &mut [Value], notes: &
         let table = bare(&c[1]);
         let (rows, used) = tuples(&text[whole.end()..], backslash);
         at = whole.end() + used;
-        let Some(app) = apps.iter_mut().find(|a| a["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(&table))) else {
+        let Some(app) = apps.iter_mut().find(|a| {
+            a["name"]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case(&table))
+        }) else {
             notes.push(format!("{file}: `{table}` の CREATE TABLE が無いので、データを飛ばします / data without a table definition skipped"));
             continue;
         };
         let fields = app["fields"].as_array().cloned().unwrap_or_default();
         let columns: Vec<Option<&Value>> = match c.get(2) {
-            Some(list) => list.as_str().split(',').map(|n| fields.iter().find(|f| f["label"].as_str().is_some_and(|l| l.eq_ignore_ascii_case(&bare(n.trim()))))).collect(),
+            Some(list) => list
+                .as_str()
+                .split(',')
+                .map(|n| {
+                    fields.iter().find(|f| {
+                        f["label"]
+                            .as_str()
+                            .is_some_and(|l| l.eq_ignore_ascii_case(&bare(n.trim())))
+                    })
+                })
+                .collect(),
             None => fields.iter().map(Some).collect(),
         };
         let count = counts.entry(table.clone()).or_default();
@@ -240,7 +284,10 @@ fn records(file: &str, text: &str, backslash: bool, apps: &mut [Value], notes: &
                 match value {
                     Some(v) if v.is_empty() => {}
                     Some(v) if fits(field, &v) => {
-                        values.insert(field["code"].as_str().unwrap_or_default().to_string(), v.into());
+                        values.insert(
+                            field["code"].as_str().unwrap_or_default().to_string(),
+                            v.into(),
+                        );
                     }
                     _ => blanked += 1,
                 }
@@ -253,7 +300,11 @@ fn records(file: &str, text: &str, backslash: bool, apps: &mut [Value], notes: &
             }
             count[2] += blanked;
             count[0] += 1;
-            if let Some(list) = app.as_object_mut().and_then(|a| a.entry("records").or_insert_with(|| json!([])).as_array_mut()) {
+            if let Some(list) = app.as_object_mut().and_then(|a| {
+                a.entry("records")
+                    .or_insert_with(|| json!([]))
+                    .as_array_mut()
+            }) {
                 list.push(values.into());
             }
         }
@@ -266,33 +317,61 @@ fn records(file: &str, text: &str, backslash: bool, apps: &mut [Value], notes: &
 /// 戻り値は (パッケージの JSON, 説明の行)。表が無ければ None。
 pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
     let re = |p: &str| Regex::new(p).expect("fixed pattern");
-    let table = re(r#"(?i)\bcreate\s+(?:or\s+replace\s+)?(?:temporary\s+|global\s+temporary\s+)?table\s+(?:if\s+not\s+exists\s+)?((?:[`"\[]?[\p{L}\p{N}_$]+[`"\]]?\.)*[`"\[]?[\p{L}\p{N}_$ ]+?[`"\]]?)\s*\("#);
-    let column = re(r#"(?s)^(?:`([^`]+)`|"([^"]+)"|\[([^\]]+)\]|([\p{L}_][\p{L}\p{N}_$]*))\s+([A-Za-z][A-Za-z0-9_ ]*?)\s*(\(.*)?$"#);
-    let constraint = re(r"(?i)^(primary\s+key|foreign\s+key|unique(\s+(key|index))?\s*[\(`]|key\s|index\s|constraint\s|check\s*\(|fulltext\s|spatial\s|exclude\s)");
+    let table = re(
+        r#"(?i)\bcreate\s+(?:or\s+replace\s+)?(?:temporary\s+|global\s+temporary\s+)?table\s+(?:if\s+not\s+exists\s+)?((?:[`"\[]?[\p{L}\p{N}_$]+[`"\]]?\.)*[`"\[]?[\p{L}\p{N}_$ ]+?[`"\]]?)\s*\("#,
+    );
+    let column = re(
+        r#"(?s)^(?:`([^`]+)`|"([^"]+)"|\[([^\]]+)\]|([\p{L}_][\p{L}\p{N}_$]*))\s+([A-Za-z][A-Za-z0-9_ ]*?)\s*(\(.*)?$"#,
+    );
+    let constraint = re(
+        r"(?i)^(primary\s+key|foreign\s+key|unique(\s+(key|index))?\s*[\(`]|key\s|index\s|constraint\s|check\s*\(|fulltext\s|spatial\s|exclude\s)",
+    );
     let choice = re(r"'((?:[^']|'')*)'");
     let (mut apps, mut notes) = (Vec::new(), Vec::new());
     for (file, source) in files {
         let text = without_comments(source, source.contains('`'));
         for found in table.captures_iter(&text) {
             let whole = found.get(0).expect("match");
-            let name = found[1].rsplit('.').next().unwrap_or_default().trim_matches(['`', '"', '[', ']', ' ']).to_string();
+            let name = found[1]
+                .rsplit('.')
+                .next()
+                .unwrap_or_default()
+                .trim_matches(['`', '"', '[', ']', ' '])
+                .to_string();
             let Some(items) = parts(&text[whole.end()..]) else {
-                notes.push(format!("{file}: `{name}` の定義が閉じていないので飛ばします / unterminated definition"));
+                notes.push(format!(
+                    "{file}: `{name}` の定義が閉じていないので飛ばします / unterminated definition"
+                ));
                 continue;
             };
             let (mut fields, mut used) = (Vec::new(), BTreeSet::new());
-            for item in items.iter().filter(|i| !i.is_empty() && !constraint.is_match(i)) {
+            for item in items
+                .iter()
+                .filter(|i| !i.is_empty() && !constraint.is_match(i))
+            {
                 let Some(c) = column.captures(item) else {
-                    notes.push(format!("{file}: `{name}` の列を読めません / unread column: {}", item.chars().take(60).collect::<String>()));
+                    notes.push(format!(
+                        "{file}: `{name}` の列を読めません / unread column: {}",
+                        item.chars().take(60).collect::<String>()
+                    ));
                     continue;
                 };
-                let label = (1..=4).find_map(|i| c.get(i)).map(|m| m.as_str().to_string()).unwrap_or_default();
-                let kind = c[5].split_whitespace().next().unwrap_or_default().to_ascii_lowercase();
+                let label = (1..=4)
+                    .find_map(|i| c.get(i))
+                    .map(|m| m.as_str().to_string())
+                    .unwrap_or_default();
+                let kind = c[5]
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
                 let rest = item[c.get(5).expect("type").start()..].to_ascii_lowercase();
                 let arguments = c.get(6).map_or("", |m| m.as_str());
                 let mut options: Vec<String> = Vec::new();
                 let field_type = match kind.as_str() {
-                    "tinyint" | "smallint" | "mediumint" | "int" | "integer" | "bigint" | "decimal" | "numeric" | "number" | "float" | "double" | "real" | "money" | "serial" | "bigserial" | "int2" | "int4" | "int8" => "number",
+                    "tinyint" | "smallint" | "mediumint" | "int" | "integer" | "bigint"
+                    | "decimal" | "numeric" | "number" | "float" | "double" | "real" | "money"
+                    | "serial" | "bigserial" | "int2" | "int4" | "int8" => "number",
                     "date" => "date",
                     "enum" => {
                         let end = arguments.find(')').unwrap_or(arguments.len());
@@ -302,16 +381,31 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
                                 options.push(v);
                             }
                         }
-                        if options.is_empty() { "text" } else { "choice" }
+                        if options.is_empty() {
+                            "text"
+                        } else {
+                            "choice"
+                        }
                     }
-                    "char" | "varchar" | "nvarchar" | "nchar" | "text" | "tinytext" | "mediumtext" | "longtext" | "clob" | "varchar2" | "nvarchar2" | "character" | "string" => "text",
+                    "char" | "varchar" | "nvarchar" | "nchar" | "text" | "tinytext"
+                    | "mediumtext" | "longtext" | "clob" | "varchar2" | "nvarchar2"
+                    | "character" | "string" => "text",
                     _ => {
                         notes.push(format!("{file}: `{name}`.`{label}` の型 {kind} は文字にします / stored as text"));
                         "text"
                     }
                 };
                 // 自動で入る列は、必須にすると登録できなくなる
-                let filled = ["default", "auto_increment", "autoincrement", "identity", "serial", "generated"].iter().any(|w| rest.contains(w));
+                let filled = [
+                    "default",
+                    "auto_increment",
+                    "autoincrement",
+                    "identity",
+                    "serial",
+                    "generated",
+                ]
+                .iter()
+                .any(|w| rest.contains(w));
                 let required = rest.contains("not null") && !filled;
                 let field = code(&label, &mut used);
                 fields.push(json!({ "code": field, "label": label, "type": field_type, "required": required, "options": options }));
@@ -320,7 +414,11 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
                 notes.push(format!("{file}: `{name}` は項目が 0 か 200 を超えるので飛ばします / skipped (0 or more than 200 columns)"));
                 continue;
             }
-            notes.push(format!("{file}: `{name}` → アプリ({} 項目)/ app with {} fields", fields.len(), fields.len()));
+            notes.push(format!(
+                "{file}: `{name}` → アプリ({} 項目)/ app with {} fields",
+                fields.len(),
+                fields.len()
+            ));
             apps.push(json!({ "name": name, "fields": fields }));
         }
     }
@@ -329,7 +427,13 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
     }
     for (file, source) in files {
         let backslash = source.contains('`');
-        records(file, &without_comments(source, backslash), backslash, &mut apps, &mut notes);
+        records(
+            file,
+            &without_comments(source, backslash),
+            backslash,
+            &mut apps,
+            &mut notes,
+        );
     }
     let body: Value = json!({ "package": { "format": "rkintone-package", "apps": apps } });
     let text = format!("{body}\n");
@@ -343,7 +447,9 @@ pub fn convert(files: &[(String, String)]) -> Option<(String, Vec<String>)> {
 /// アプリごとに `<名前>.fields.json`(フィールド定義、`app/form/fields` に追加する本文)と
 /// `<名前>.records.json`(`records` の配列、`{"コード":{"value":..}}`)を返す。
 pub fn kintone_files(package: &str) -> Vec<(String, String)> {
-    let Ok(body) = serde_json::from_str::<Value>(package) else { return Vec::new() };
+    let Ok(body) = serde_json::from_str::<Value>(package) else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
     for app in body["package"]["apps"].as_array().into_iter().flatten() {
         let name = app["name"].as_str().unwrap_or("app");
@@ -352,27 +458,67 @@ pub fn kintone_files(package: &str) -> Vec<(String, String)> {
             let code = f["code"].as_str().unwrap_or_default();
             let label = f["label"].as_str().unwrap_or(code);
             let required = f["required"].as_bool().unwrap_or(false);
-            let options: Vec<&str> = f["options"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            let options: Vec<&str> = f["options"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
             let field = match f["type"].as_str().unwrap_or("text") {
-                "number" => json!({ "type": "NUMBER", "code": code, "label": label, "required": required }),
-                "date" => json!({ "type": "DATE", "code": code, "label": label, "required": required }),
-                "choice" => json!({ "type": "DROP_DOWN", "code": code, "label": label, "required": required, "options": options.iter().enumerate().map(|(i, o)| (o.to_string(), json!({ "label": o, "index": i.to_string() }))).collect::<serde_json::Map<_, _>>() }),
-                _ => json!({ "type": "SINGLE_LINE_TEXT", "code": code, "label": label, "required": required }),
+                "number" => {
+                    json!({ "type": "NUMBER", "code": code, "label": label, "required": required })
+                }
+                "date" => {
+                    json!({ "type": "DATE", "code": code, "label": label, "required": required })
+                }
+                "choice" => {
+                    json!({ "type": "DROP_DOWN", "code": code, "label": label, "required": required, "options": options.iter().enumerate().map(|(i, o)| (o.to_string(), json!({ "label": o, "index": i.to_string() }))).collect::<serde_json::Map<_, _>>() })
+                }
+                _ => {
+                    json!({ "type": "SINGLE_LINE_TEXT", "code": code, "label": label, "required": required })
+                }
             };
             properties.insert(code.to_string(), field);
         }
-        let rows: Vec<Value> = app["records"].as_array().into_iter().flatten().map(|r| Value::Object(r.as_object().into_iter().flatten().map(|(k, v)| (k.clone(), json!({ "value": v }))).collect())).collect();
-        out.push((format!("{name}.fields.json"), format!("{}
-", json!({ "properties": properties }))));
-        out.push((format!("{name}.records.json"), format!("{}
-", json!({ "records": rows }))));
+        let rows: Vec<Value> = app["records"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|r| {
+                Value::Object(
+                    r.as_object()
+                        .into_iter()
+                        .flatten()
+                        .map(|(k, v)| (k.clone(), json!({ "value": v })))
+                        .collect(),
+                )
+            })
+            .collect();
+        out.push((
+            format!("{name}.fields.json"),
+            format!(
+                "{}
+",
+                json!({ "properties": properties })
+            ),
+        ));
+        out.push((
+            format!("{name}.records.json"),
+            format!(
+                "{}
+",
+                json!({ "records": rows })
+            ),
+        ));
     }
     out
 }
 
 /// RKintone のアプリ(`rkintone.Data/Export` の JSON、またはその `package`、アプリ 1 つ)→ kintone に渡す形のファイル。
 /// 写真・動画の項目は移さず、自動計算の項目は文字として移す(値だけ)。戻り値は (ファイル, 説明の行)。アプリが無ければ None。
-pub fn rkintone_to_kintone(sources: &[(String, String)]) -> Option<(Vec<(String, String)>, Vec<String>)> {
+pub fn rkintone_to_kintone(
+    sources: &[(String, String)],
+) -> Option<(Vec<(String, String)>, Vec<String>)> {
     let (mut apps, mut notes) = (Vec::new(), Vec::new());
     for (file, source) in sources {
         let Ok(root) = serde_json::from_str::<Value>(source.trim_start_matches('\u{feff}')) else {
@@ -405,31 +551,80 @@ pub fn rkintone_to_kintone(sources: &[(String, String)]) -> Option<(Vec<(String,
     if apps.is_empty() {
         return None;
     }
-    Some((kintone_files(&json!({ "package": { "apps": apps } }).to_string()), notes))
+    Some((
+        kintone_files(&json!({ "package": { "apps": apps } }).to_string()),
+        notes,
+    ))
 }
 
 /// kintone のフィールド定義(`app/form/fields` の応答)と、あればレコードの JSON から、RKintone のアプリ 1 つ分を作る。
 /// 移せない種類(添付ファイル・サブテーブル・システムの項目・ラベルなど)は飛ばして `notes` に書く。
-fn kintone_app(file: &str, definition: &Value, records: Option<&Value>, notes: &mut Vec<String>) -> Value {
-    let stem = std::path::Path::new(file).file_stem().and_then(|s| s.to_str()).unwrap_or("app");
-    let mut properties: Vec<&Value> = definition["properties"].as_object().into_iter().flat_map(|p| p.values()).collect();
+fn kintone_app(
+    file: &str,
+    definition: &Value,
+    records: Option<&Value>,
+    notes: &mut Vec<String>,
+) -> Value {
+    let stem = std::path::Path::new(file)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("app");
+    let mut properties: Vec<&Value> = definition["properties"]
+        .as_object()
+        .into_iter()
+        .flat_map(|p| p.values())
+        .collect();
     properties.sort_by_key(|f| f["code"].as_str().unwrap_or_default().to_string());
     let (mut fields, mut kept) = (Vec::new(), Vec::new());
     for f in properties {
-        let (code, kind) = (f["code"].as_str().unwrap_or_default(), f["type"].as_str().unwrap_or_default());
+        let (code, kind) = (
+            f["code"].as_str().unwrap_or_default(),
+            f["type"].as_str().unwrap_or_default(),
+        );
         let mapped = match kind {
-            "SINGLE_LINE_TEXT" | "MULTI_LINE_TEXT" | "RICH_TEXT" | "LINK" | "TIME" | "DATETIME" | "CHECK_BOX" | "MULTI_SELECT" | "USER_SELECT" | "ORGANIZATION_SELECT" | "GROUP_SELECT" => "text",
+            "SINGLE_LINE_TEXT"
+            | "MULTI_LINE_TEXT"
+            | "RICH_TEXT"
+            | "LINK"
+            | "TIME"
+            | "DATETIME"
+            | "CHECK_BOX"
+            | "MULTI_SELECT"
+            | "USER_SELECT"
+            | "ORGANIZATION_SELECT"
+            | "GROUP_SELECT" => "text",
             "NUMBER" => "number",
-            "CALC" if f["format"].as_str().is_some_and(|x| x.starts_with("NUMBER")) => "number",
+            "CALC"
+                if f["format"]
+                    .as_str()
+                    .is_some_and(|x| x.starts_with("NUMBER")) =>
+            {
+                "number"
+            }
             "CALC" => "text",
             "DATE" => "date",
             "DROP_DOWN" | "RADIO_BUTTON" => "choice",
             _ => {
-                notes.push(format!("{file}: `{code}`({kind})は SQL に移しません / skipped ({kind})"));
+                notes.push(format!(
+                    "{file}: `{code}`({kind})は SQL に移しません / skipped ({kind})"
+                ));
                 continue;
             }
         };
-        let mut options: Vec<(u64, String)> = f["options"].as_object().into_iter().flat_map(|o| o.iter()).map(|(k, v)| (v["index"].as_str().and_then(|i| i.parse().ok()).unwrap_or(0), k.clone())).collect();
+        let mut options: Vec<(u64, String)> = f["options"]
+            .as_object()
+            .into_iter()
+            .flat_map(|o| o.iter())
+            .map(|(k, v)| {
+                (
+                    v["index"]
+                        .as_str()
+                        .and_then(|i| i.parse().ok())
+                        .unwrap_or(0),
+                    k.clone(),
+                )
+            })
+            .collect();
         options.sort();
         let options: Vec<String> = options.into_iter().map(|o| o.1).collect();
         fields.push(json!({ "code": code, "label": f["label"].as_str().unwrap_or(code), "type": if mapped == "choice" && options.is_empty() { "text" } else { mapped }, "required": f["required"].as_bool().unwrap_or(false), "options": options }));
@@ -438,7 +633,17 @@ fn kintone_app(file: &str, definition: &Value, records: Option<&Value>, notes: &
     let flat = |v: &Value| -> String {
         match v {
             Value::String(s) => s.clone(),
-            Value::Array(list) => list.iter().map(|x| x.get("code").and_then(Value::as_str).or_else(|| x.as_str()).unwrap_or_default().to_string()).collect::<Vec<_>>().join(","),
+            Value::Array(list) => list
+                .iter()
+                .map(|x| {
+                    x.get("code")
+                        .and_then(Value::as_str)
+                        .or_else(|| x.as_str())
+                        .unwrap_or_default()
+                        .to_string()
+                })
+                .collect::<Vec<_>>()
+                .join(","),
             Value::Number(n) => n.to_string(),
             _ => String::new(),
         }
@@ -447,13 +652,28 @@ fn kintone_app(file: &str, definition: &Value, records: Option<&Value>, notes: &
         .and_then(|r| r["records"].as_array())
         .into_iter()
         .flatten()
-        .map(|r| Value::Object(kept.iter().filter_map(|code| r.get(code).map(|c| (code.clone(), Value::String(flat(&c["value"]))))).collect()))
+        .map(|r| {
+            Value::Object(
+                kept.iter()
+                    .filter_map(|code| {
+                        r.get(code)
+                            .map(|c| (code.clone(), Value::String(flat(&c["value"]))))
+                    })
+                    .collect(),
+            )
+        })
         .collect();
     json!({ "name": stem, "fields": fields, "records": rows })
 }
 
 fn is_kintone_definition(v: &Value) -> bool {
-    v.get("properties").and_then(Value::as_object).is_some_and(|p| !p.is_empty() && p.values().all(|f| f["type"].is_string() && f["code"].is_string()))
+    v.get("properties")
+        .and_then(Value::as_object)
+        .is_some_and(|p| {
+            !p.is_empty()
+                && p.values()
+                    .all(|f| f["type"].is_string() && f["code"].is_string())
+        })
 }
 
 /// RKintone のアプリ(`rkintone.Data/Export` の応答、またはその `package`、アプリ 1 つ)や、
@@ -461,7 +681,13 @@ fn is_kintone_definition(v: &Value) -> bool {
 /// `mysql` は選択肢を ENUM にし、`portable` は TEXT にする。戻り値は (SQL, 説明の行)。アプリが無ければ None。
 pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String, Vec<String>)> {
     let mysql = dialect != "portable";
-    let quote = |name: &str| if mysql { format!("`{}`", name.replace('`', "``")) } else { format!("\"{}\"", name.replace('"', "\"\"")) };
+    let quote = |name: &str| {
+        if mysql {
+            format!("`{}`", name.replace('`', "``"))
+        } else {
+            format!("\"{}\"", name.replace('"', "\"\""))
+        }
+    };
     let text = |v: &str| {
         let v = v.replace('\'', "''");
         format!("'{}'", if mysql { v.replace('\\', "\\\\") } else { v })
@@ -476,8 +702,20 @@ pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String
         }
     }
     // kintone のレコードは、定義が 1 つだけのときに、その定義に付ける
-    let definitions = parsed.iter().filter(|(_, v)| is_kintone_definition(v)).count();
-    let kintone_records = parsed.iter().find(|(_, v)| v["records"].as_array().is_some_and(|a| !a.is_empty() && a.iter().all(|r| r.is_object() && r.as_object().is_some_and(|o| o.values().all(|c| c.get("value").is_some())))));
+    let definitions = parsed
+        .iter()
+        .filter(|(_, v)| is_kintone_definition(v))
+        .count();
+    let kintone_records = parsed.iter().find(|(_, v)| {
+        v["records"].as_array().is_some_and(|a| {
+            !a.is_empty()
+                && a.iter().all(|r| {
+                    r.is_object()
+                        && r.as_object()
+                            .is_some_and(|o| o.values().all(|c| c.get("value").is_some()))
+                })
+        })
+    });
     let mut found: Vec<(&String, Value)> = Vec::new();
     for (file, root) in &parsed {
         if is_kintone_definition(root) {
@@ -498,7 +736,10 @@ pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String
             let table = code(name, &mut names);
             let mut columns: Vec<(&str, &str, bool, Vec<&str>)> = Vec::new();
             for f in app["fields"].as_array().into_iter().flatten() {
-                let (code, kind) = (f["code"].as_str().unwrap_or_default(), f["type"].as_str().unwrap_or("text"));
+                let (code, kind) = (
+                    f["code"].as_str().unwrap_or_default(),
+                    f["type"].as_str().unwrap_or("text"),
+                );
                 if code.is_empty() {
                     continue;
                 }
@@ -506,8 +747,18 @@ pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String
                     notes.push(format!("{file}: `{name}`.`{code}`({kind})は SQL に移しません / skipped ({kind} fields are not moved)"));
                     continue;
                 }
-                let options = f["options"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-                columns.push((code, kind, f["required"].as_bool().unwrap_or(false), options));
+                let options = f["options"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect();
+                columns.push((
+                    code,
+                    kind,
+                    f["required"].as_bool().unwrap_or(false),
+                    options,
+                ));
             }
             if columns.is_empty() {
                 notes.push(format!("{file}: `{name}` は移せる項目が無いので飛ばします / skipped (no movable fields)"));
@@ -519,13 +770,29 @@ pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String
                     let ty = match *kind {
                         "number" => "DOUBLE".to_string(),
                         "date" => "DATE".to_string(),
-                        "choice" if mysql && !options.is_empty() => format!("ENUM({})", options.iter().map(|o| text(o)).collect::<Vec<_>>().join(", ")),
+                        "choice" if mysql && !options.is_empty() => format!(
+                            "ENUM({})",
+                            options
+                                .iter()
+                                .map(|o| text(o))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ),
                         _ => "TEXT".to_string(),
                     };
-                    format!("  {} {}{}", quote(code), ty, if *required { " NOT NULL" } else { "" })
+                    format!(
+                        "  {} {}{}",
+                        quote(code),
+                        ty,
+                        if *required { " NOT NULL" } else { "" }
+                    )
                 })
                 .collect();
-            out.push_str(&format!("CREATE TABLE {} (\n{}\n);\n", quote(&table), defs.join(",\n")));
+            out.push_str(&format!(
+                "CREATE TABLE {} (\n{}\n);\n",
+                quote(&table),
+                defs.join(",\n")
+            ));
             let (mut rows, mut blanked) = (Vec::new(), 0usize);
             for r in app["records"].as_array().into_iter().flatten() {
                 let values: Vec<String> = columns
@@ -554,7 +821,15 @@ pub fn export_sql(sources: &[(String, String)], dialect: &str) -> Option<(String
                     .collect();
                 rows.push(format!("({})", values.join(", ")));
             }
-            let header = format!("INSERT INTO {} ({}) VALUES\n", quote(&table), columns.iter().map(|c| quote(c.0)).collect::<Vec<_>>().join(", "));
+            let header = format!(
+                "INSERT INTO {} ({}) VALUES\n",
+                quote(&table),
+                columns
+                    .iter()
+                    .map(|c| quote(c.0))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
             for chunk in rows.chunks(50) {
                 out.push_str(&format!("{header}{};\n", chunk.join(",\n")));
             }
@@ -574,8 +849,16 @@ mod tests {
         let sql = "CREATE TABLE `t` (id INT, name VARCHAR(20) NOT NULL, d DATE, s ENUM('a','b'));\nINSERT INTO `t` VALUES (1,'it\\'s; -- not a comment','2028-02-29','a'),(2,'x''y','2026-02-29','z'),(3,NULL,NULL,'b');\ninsert into t (name, id) values ('(1,2)', -4.5), (upper('q'), 5);\nINSERT INTO other VALUES (1);\n";
         let (body, notes) = convert(&[("a.sql".into(), sql.into())]).unwrap();
         let v: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(v["package"]["apps"][0]["records"], json!([{ "id": "1", "name": "it's; -- not a comment", "d": "2028-02-29", "s": "a" }, { "id": "2", "name": "x'y" }, { "id": "-4.5", "name": "(1,2)" }]));
-        assert!(notes.iter().any(|n| n.contains("records moved 3, rows skipped 2, values blanked 2")), "{notes:?}");
+        assert_eq!(
+            v["package"]["apps"][0]["records"],
+            json!([{ "id": "1", "name": "it's; -- not a comment", "d": "2028-02-29", "s": "a" }, { "id": "2", "name": "x'y" }, { "id": "-4.5", "name": "(1,2)" }])
+        );
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.contains("records moved 3, rows skipped 2, values blanked 2")),
+            "{notes:?}"
+        );
         assert!(notes.iter().any(|n| n.contains("`other`")));
     }
 
@@ -584,11 +867,21 @@ mod tests {
         let sql = "CREATE TABLE items (\n  name VARCHAR(80) NOT NULL,\n  price DECIMAL(10,2),\n  state ENUM('on','it''s'),\n  bought DATE\n);\nINSERT INTO items VALUES ('a\\\\b', 1.5, 'on', '2026-12-01'),('it''s; x', NULL, 'it''s', NULL);\n";
         let (first, _) = convert(&[("a.sql".into(), sql.into())]).unwrap();
         let (back, notes) = export_sql(&[("p.json".into(), first.clone())], "mysql").unwrap();
-        assert!(back.contains("CREATE TABLE `items`") && back.contains("ENUM('on', 'it''s')"), "{back}");
+        assert!(
+            back.contains("CREATE TABLE `items`") && back.contains("ENUM('on', 'it''s')"),
+            "{back}"
+        );
         let (second, _) = convert(&[("b.sql".into(), back)]).unwrap();
-        assert_eq!(serde_json::from_str::<Value>(&first).unwrap(), serde_json::from_str::<Value>(&second).unwrap(), "{notes:?}");
+        assert_eq!(
+            serde_json::from_str::<Value>(&first).unwrap(),
+            serde_json::from_str::<Value>(&second).unwrap(),
+            "{notes:?}"
+        );
         let (portable, _) = export_sql(&[("p.json".into(), first)], "portable").unwrap();
-        assert!(portable.contains("\"state\" TEXT") && !portable.contains("ENUM"), "{portable}");
+        assert!(
+            portable.contains("\"state\" TEXT") && !portable.contains("ENUM"),
+            "{portable}"
+        );
         assert!(export_sql(&[("x.json".into(), "{}".into())], "mysql").is_none());
     }
 
@@ -605,7 +898,14 @@ INSERT INTO c (id,rank,since) VALUES (1,'a','2026-01-02');";
         assert_eq!(fields["properties"]["id"]["type"], "NUMBER");
         let records: Value = serde_json::from_str(&files[1].1).unwrap();
         assert_eq!(records["records"][0]["rank"]["value"], "a");
-        let back = export_sql(&[("c.fields.json".into(), files[0].1.clone()), ("c.records.json".into(), files[1].1.clone())], "portable").expect("sql");
+        let back = export_sql(
+            &[
+                ("c.fields.json".into(), files[0].1.clone()),
+                ("c.records.json".into(), files[1].1.clone()),
+            ],
+            "portable",
+        )
+        .expect("sql");
         assert!(back.0.contains("'2026-01-02'"));
     }
 
@@ -623,9 +923,24 @@ INSERT INTO c (id,rank,since) VALUES (1,'a','2026-01-02');";
     fn kintone_definitions_become_sql() {
         let fields = r#"{"properties":{"件名":{"code":"件名","type":"SINGLE_LINE_TEXT","required":true},"ランク":{"code":"ランク","type":"DROP_DOWN","options":{"B":{"label":"B","index":"1"},"A":{"label":"A","index":"0"}}},"数":{"code":"数","type":"NUMBER"},"日":{"code":"日","type":"DATE"},"添付":{"code":"添付","type":"FILE"},"タグ":{"code":"タグ","type":"CHECK_BOX","options":{}}}}"#;
         let records = r#"{"records":[{"件名":{"value":"a"},"ランク":{"value":"A"},"数":{"value":"3"},"日":{"value":"2026-01-02"},"タグ":{"value":["x","y"]}}]}"#;
-        let (sql, notes) = export_sql(&[("fields.json".into(), fields.into()), ("rec.json".into(), records.into())], "mysql").unwrap();
-        assert!(sql.contains("`ランク` ENUM('A', 'B')") && sql.contains("`件名` TEXT NOT NULL") && sql.contains("('x,y', 'A', 'a', 3, '2026-01-02')"), "{sql}");
-        assert!(!sql.contains("添付") && notes.iter().any(|n| n.contains("FILE")), "{notes:?}");
+        let (sql, notes) = export_sql(
+            &[
+                ("fields.json".into(), fields.into()),
+                ("rec.json".into(), records.into()),
+            ],
+            "mysql",
+        )
+        .unwrap();
+        assert!(
+            sql.contains("`ランク` ENUM('A', 'B')")
+                && sql.contains("`件名` TEXT NOT NULL")
+                && sql.contains("('x,y', 'A', 'a', 3, '2026-01-02')"),
+            "{sql}"
+        );
+        assert!(
+            !sql.contains("添付") && notes.iter().any(|n| n.contains("FILE")),
+            "{notes:?}"
+        );
     }
 
     #[test]
@@ -635,8 +950,30 @@ INSERT INTO c (id,rank,since) VALUES (1,'a','2026-01-02');";
         let v: Value = serde_json::from_str(&body).unwrap();
         let app = &v["package"]["apps"][0];
         assert_eq!(app["name"], "items");
-        let got: Vec<String> = app["fields"].as_array().unwrap().iter().map(|f| format!("{} {} {}", f["code"].as_str().unwrap(), f["type"].as_str().unwrap(), f["required"])).collect();
-        assert_eq!(got, ["id number false", "item_name text true", "price number false", "state choice true", "bought date false", "at text false"]);
+        let got: Vec<String> = app["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                format!(
+                    "{} {} {}",
+                    f["code"].as_str().unwrap(),
+                    f["type"].as_str().unwrap(),
+                    f["required"]
+                )
+            })
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "id number false",
+                "item_name text true",
+                "price number false",
+                "state choice true",
+                "bought date false",
+                "at text false"
+            ]
+        );
         assert_eq!(app["fields"][3]["options"], json!(["on", "it's"]));
         assert_eq!(v["package"]["apps"].as_array().unwrap().len(), 1);
         assert!(notes.iter().any(|n| n.contains("datetime")));

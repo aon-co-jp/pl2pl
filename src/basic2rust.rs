@@ -35,7 +35,8 @@ fn lex(s: &str) -> Vec<Tok> {
             }
             v.push(Tok::Str(c[i + 1..j.min(c.len())].iter().collect()));
             i = j + 1;
-        } else if ch.is_ascii_digit() || (ch == '.' && i + 1 < c.len() && c[i + 1].is_ascii_digit()) {
+        } else if ch.is_ascii_digit() || (ch == '.' && i + 1 < c.len() && c[i + 1].is_ascii_digit())
+        {
             let mut j = i;
             while j < c.len() && (c[j].is_ascii_digit() || c[j] == '.') {
                 j += 1;
@@ -50,7 +51,9 @@ fn lex(s: &str) -> Vec<Tok> {
             if j < c.len() && (c[j] == '$' || c[j] == '%' || c[j] == '!' || c[j] == '#') {
                 j += 1;
             }
-            v.push(Tok::Id(c[i..j].iter().collect::<String>().to_ascii_uppercase()));
+            v.push(Tok::Id(
+                c[i..j].iter().collect::<String>().to_ascii_uppercase(),
+            ));
             i = j;
         } else {
             let two: String = c[i..(i + 2).min(c.len())].iter().collect();
@@ -68,7 +71,11 @@ fn lex(s: &str) -> Vec<Tok> {
 
 fn var(name: &str, vars: &mut BTreeSet<String>) -> String {
     let base = name.trim_end_matches(['%', '!', '#']);
-    let r = if let Some(b) = base.strip_suffix('$') { format!("s_{}", b.to_ascii_lowercase()) } else { format!("v_{}", base.to_ascii_lowercase()) };
+    let r = if let Some(b) = base.strip_suffix('$') {
+        format!("s_{}", b.to_ascii_lowercase())
+    } else {
+        format!("v_{}", base.to_ascii_lowercase())
+    };
     vars.insert(r.clone());
     r
 }
@@ -77,7 +84,11 @@ fn var(name: &str, vars: &mut BTreeSet<String>) -> String {
 fn index(a: &str, ixs: &[(String, bool, bool)]) -> Option<String> {
     match ixs {
         [i] => Some(format!("({}) as usize", tn(i))),
-        [i, j] => Some(format!("({}) as usize * d_{a} + ({}) as usize", tn(i), tn(j))),
+        [i, j] => Some(format!(
+            "({}) as usize * d_{a} + ({}) as usize",
+            tn(i),
+            tn(j)
+        )),
         _ => None,
     }
 }
@@ -103,7 +114,11 @@ fn split_toks(t: &[Tok]) -> Vec<Vec<Tok>> {
 
 fn arr(name: &str, vars: &mut BTreeSet<String>) -> String {
     let base = name.trim_end_matches(['%', '!', '#']);
-    let r = if let Some(b) = base.strip_suffix('$') { format!("as_{}", b.to_ascii_lowercase()) } else { format!("a_{}", base.to_ascii_lowercase()) };
+    let r = if let Some(b) = base.strip_suffix('$') {
+        format!("as_{}", b.to_ascii_lowercase())
+    } else {
+        format!("a_{}", base.to_ascii_lowercase())
+    };
     vars.insert(r.clone());
     r
 }
@@ -120,7 +135,8 @@ impl<'a> P<'a> {
         self.t.get(self.i)
     }
     fn op(&self, s: &str) -> bool {
-        matches!(self.peek(), Some(Tok::Op(o)) if o == s) || matches!(self.peek(), Some(Tok::Id(o)) if o == s)
+        matches!(self.peek(), Some(Tok::Op(o)) if o == s)
+            || matches!(self.peek(), Some(Tok::Id(o)) if o == s)
     }
     // 結果は (式, is_str, is_bool)
     fn or(&mut self) -> Option<(String, bool, bool)> {
@@ -143,7 +159,14 @@ impl<'a> P<'a> {
     }
     fn cmp(&mut self) -> Option<(String, bool, bool)> {
         let l = self.add()?;
-        for (b, r) in [("=", "=="), ("<>", "!="), ("<=", "<="), (">=", ">="), ("<", "<"), (">", ">")] {
+        for (b, r) in [
+            ("=", "=="),
+            ("<>", "!="),
+            ("<=", "<="),
+            (">=", ">="),
+            ("<", "<"),
+            (">", ">"),
+        ] {
             if self.op(b) {
                 self.i += 1;
                 let rr = self.add()?;
@@ -158,7 +181,15 @@ impl<'a> P<'a> {
             let o = if self.op("+") { "+" } else { "-" };
             self.i += 1;
             let r = self.mul()?;
-            l = if l.1 { (format!("format!(\"{{}}{{}}\", {}, {})", l.0, r.0), true, false) } else { (format!("({} {} {})", tn(&l), o, tn(&r)), false, false) };
+            l = if l.1 {
+                (
+                    format!("format!(\"{{}}{{}}\", {}, {})", l.0, r.0),
+                    true,
+                    false,
+                )
+            } else {
+                (format!("({} {} {})", tn(&l), o, tn(&r)), false, false)
+            };
         }
         Some(l)
     }
@@ -179,8 +210,16 @@ impl<'a> P<'a> {
             self.i += 1;
             let r = self.pow()?;
             l = match o {
-                "%" => (format!("(({}).trunc() % ({}).trunc())", tn(&l), tn(&r)), false, false),
-                "\\" => (format!("(({}).trunc() / ({}).trunc()).trunc()", tn(&l), tn(&r)), false, false),
+                "%" => (
+                    format!("(({}).trunc() % ({}).trunc())", tn(&l), tn(&r)),
+                    false,
+                    false,
+                ),
+                "\\" => (
+                    format!("(({}).trunc() / ({}).trunc()).trunc()", tn(&l), tn(&r)),
+                    false,
+                    false,
+                ),
                 _ => (format!("({} {} {})", tn(&l), o, tn(&r)), false, false),
             };
         }
@@ -212,7 +251,22 @@ impl<'a> P<'a> {
         let t = self.peek()?.clone();
         self.i += 1;
         match t {
-            Tok::Num(n) => Some((if n.contains('.') { format!("{}f64", if n.starts_with('.') { format!("0{n}") } else { n }) } else { format!("{n}.0f64") }, false, false)),
+            Tok::Num(n) => Some((
+                if n.contains('.') {
+                    format!(
+                        "{}f64",
+                        if n.starts_with('.') {
+                            format!("0{n}")
+                        } else {
+                            n
+                        }
+                    )
+                } else {
+                    format!("{n}.0f64")
+                },
+                false,
+                false,
+            )),
             Tok::Str(s) => Some((format!("String::from({:?})", s), true, false)),
             Tok::Op(o) if o == "(" => {
                 let e = self.or()?;
@@ -222,7 +276,12 @@ impl<'a> P<'a> {
                 self.i += 1;
                 Some((format!("({})", e.0), e.1, e.2))
             }
-            Tok::Id(f) if ["INT", "ABS", "SQR", "SGN", "FIX", "LEN", "STR$", "VAL", "CHR$", "ASC"].contains(&f.as_str()) => {
+            Tok::Id(f)
+                if [
+                    "INT", "ABS", "SQR", "SGN", "FIX", "LEN", "STR$", "VAL", "CHR$", "ASC",
+                ]
+                .contains(&f.as_str()) =>
+            {
                 if !self.op("(") {
                     return None;
                 }
@@ -241,9 +300,24 @@ impl<'a> P<'a> {
                     "SGN" => (format!("sgn({x})"), false, false),
                     "LEN" => (format!("({}.chars().count() as f64)", a.0), false, false),
                     "STR$" => (format!("str_num({x})"), true, false),
-                    "VAL" => (format!("({}.trim().parse::<f64>().unwrap_or(0.0))", a.0), false, false),
-                    "CHR$" => (format!("(char::from_u32({x} as u32).unwrap_or(' ').to_string())"), true, false),
-                    _ => (format!("({}.chars().next().map(|c| c as u32 as f64).unwrap_or(0.0))", a.0), false, false),
+                    "VAL" => (
+                        format!("({}.trim().parse::<f64>().unwrap_or(0.0))", a.0),
+                        false,
+                        false,
+                    ),
+                    "CHR$" => (
+                        format!("(char::from_u32({x} as u32).unwrap_or(' ').to_string())"),
+                        true,
+                        false,
+                    ),
+                    _ => (
+                        format!(
+                            "({}.chars().next().map(|c| c as u32 as f64).unwrap_or(0.0))",
+                            a.0
+                        ),
+                        false,
+                        false,
+                    ),
                 })
             }
             Tok::Id(f) if f.starts_with("FN") && DEFS.with(|d| d.borrow().contains_key(&f)) => {
@@ -284,10 +358,18 @@ impl<'a> P<'a> {
                     }
                 }
                 t2.push(Tok::Op(")".into()));
-                let mut p = P { t: &t2, i: 0, vars: self.vars };
+                let mut p = P {
+                    t: &t2,
+                    i: 0,
+                    vars: self.vars,
+                };
                 p.or()
             }
-            Tok::Id(v) if self.op("(") && !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"].contains(&v.as_str()) => {
+            Tok::Id(v)
+                if self.op("(")
+                    && !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"]
+                        .contains(&v.as_str()) =>
+            {
                 self.i += 1;
                 let mut ixs = vec![self.or()?];
                 while self.op(",") {
@@ -300,11 +382,27 @@ impl<'a> P<'a> {
                 self.i += 1;
                 let st = v.contains('$');
                 let a = arr(&v, self.vars);
-                Some((format!("{a}[{}]{}", index(&a, &ixs)?, if st { ".clone()" } else { "" }), st, false))
+                Some((
+                    format!(
+                        "{a}[{}]{}",
+                        index(&a, &ixs)?,
+                        if st { ".clone()" } else { "" }
+                    ),
+                    st,
+                    false,
+                ))
             }
-            Tok::Id(v) if !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"].contains(&v.as_str()) => {
+            Tok::Id(v)
+                if !["THEN", "ELSE", "TO", "STEP", "AND", "OR", "MOD", "NOT"]
+                    .contains(&v.as_str()) =>
+            {
                 let s = v.contains('$');
-                Some((format!("{}.clone()", var(&v, self.vars)).replace(".clone()", if s { ".clone()" } else { "" }), s, false))
+                Some((
+                    format!("{}.clone()", var(&v, self.vars))
+                        .replace(".clone()", if s { ".clone()" } else { "" }),
+                    s,
+                    false,
+                ))
             }
             _ => None,
         }
@@ -312,17 +410,29 @@ impl<'a> P<'a> {
 }
 
 fn tn(e: &(String, bool, bool)) -> String {
-    if e.2 { format!("(if {} {{ -1.0 }} else {{ 0.0 }})", e.0) } else { e.0.clone() }
+    if e.2 {
+        format!("(if {} {{ -1.0 }} else {{ 0.0 }})", e.0)
+    } else {
+        e.0.clone()
+    }
 }
 fn tb(e: &(String, bool, bool)) -> String {
-    if e.2 { e.0.clone() } else { format!("({} != 0.0)", e.0) }
+    if e.2 {
+        e.0.clone()
+    } else {
+        format!("({} != 0.0)", e.0)
+    }
 }
 
 /// 式を全部読めたときだけ Some。
 fn expr(t: &[Tok], vars: &mut BTreeSet<String>) -> Option<(String, bool, bool)> {
     let mut p = P { t, i: 0, vars };
     let e = p.or()?;
-    if p.i == t.len() { Some(e) } else { None }
+    if p.i == t.len() {
+        Some(e)
+    } else {
+        None
+    }
 }
 
 /// `:` で文を分ける(文字列の中は分けない)。
@@ -339,7 +449,10 @@ fn split_stmts(s: &str) -> Vec<String> {
         }
     }
     v.push(cur);
-    v.into_iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
+    v.into_iter()
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty())
+        .collect()
 }
 
 /// 括弧と文字列の外の `,` で分ける。
@@ -380,25 +493,48 @@ impl Ctx<'_> {
         match self.lines.iter().find(|x| x.0 == n).map(|x| x.1) {
             Some(p) => Some(format!("{{ pc = {p}; continue; }}")),
             None => {
-                self.rep.push(format!("{}: {} 行: 存在しない行番号 {} / no such line", self.name, self.ln, n));
+                self.rep.push(format!(
+                    "{}: {} 行: 存在しない行番号 {} / no such line",
+                    self.name, self.ln, n
+                ));
                 Some("{ break; }".into())
             }
         }
     }
     fn todo(&mut self, s: &str) -> String {
-        let kw = s.to_ascii_uppercase().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_string();
+        let kw = s
+            .to_ascii_uppercase()
+            .split(|c: char| !c.is_ascii_alphabetic())
+            .next()
+            .unwrap_or("")
+            .to_string();
         let d = DIALECT.with(|d| d.borrow().clone());
-        let kw2: String = s.to_ascii_uppercase().split_whitespace().take(2).collect::<Vec<_>>().join(" ");
+        let kw2: String = s
+            .to_ascii_uppercase()
+            .split_whitespace()
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(" ");
         if model_specific(&d, &kw) || model_specific(&d, &kw2) {
-            self.rep.push(format!("{}: {} 行: 機種固有({d}) / model-specific ({d}): `{}`", self.name, self.ln, s));
+            self.rep.push(format!(
+                "{}: {} 行: 機種固有({d}) / model-specific ({d}): `{}`",
+                self.name, self.ln, s
+            ));
             return format!("// TODO(basic2rust, {d}): {s}");
         }
-        self.rep.push(format!("{}: {} 行: 未対応 / unsupported: `{}`", self.name, self.ln, s));
+        self.rep.push(format!(
+            "{}: {} 行: 未対応 / unsupported: `{}`",
+            self.name, self.ln, s
+        ));
         format!("// TODO(basic2rust): {s}")
     }
     fn stmt(&mut self, s: &str) -> String {
         let up = s.to_ascii_uppercase();
-        let kw = up.split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_string();
+        let kw = up
+            .split(|c: char| !c.is_ascii_alphabetic())
+            .next()
+            .unwrap_or("")
+            .to_string();
         if kw == "REM" || s.starts_with('\'') {
             return format!("// {s}");
         }
@@ -421,7 +557,17 @@ impl Ctx<'_> {
             if let Some(eq) = eq {
                 let head: Vec<Tok> = lex(&up2[..eq]);
                 if let Some(Tok::Id(n)) = head.first() {
-                    let params: Vec<String> = head.iter().skip(1).filter_map(|t| if let Tok::Id(x) = t { Some(x.clone()) } else { None }).collect();
+                    let params: Vec<String> = head
+                        .iter()
+                        .skip(1)
+                        .filter_map(|t| {
+                            if let Tok::Id(x) = t {
+                                Some(x.clone())
+                            } else {
+                                None
+                            }
+                        })
+                        .collect();
                     let body = lex(&s[3 + eq + 1..]);
                     DEFS.with(|d| d.borrow_mut().insert(n.clone(), (params, body)));
                     return format!("// {s}");
@@ -444,7 +590,10 @@ impl Ctx<'_> {
         if kw == "LOCATE" {
             let a: Vec<String> = split_top(&s[6..]);
             if a.len() >= 2 {
-                if let (Some(x), Some(y)) = (expr(&lex(&a[0]), &mut self.vars), expr(&lex(&a[1]), &mut self.vars)) {
+                if let (Some(x), Some(y)) = (
+                    expr(&lex(&a[0]), &mut self.vars),
+                    expr(&lex(&a[1]), &mut self.vars),
+                ) {
                     // BASIC は 0 始まり、ANSI は 1 始まり。
                     return format!("{{ print!(\"{{}}[{{}};{{}}H\", out, ({}) as i64 + 1, ({}) as i64 + 1); out.clear(); }}", tn(&y), tn(&x));
                 }
@@ -455,13 +604,19 @@ impl Ctx<'_> {
             // F-BASIC・N88 共通: SWAP A, B
             let a: Vec<&str> = s[4..].split(',').map(|x| x.trim()).collect();
             if a.len() == 2 {
-                let (x, y) = (var(&a[0].to_ascii_uppercase(), &mut self.vars), var(&a[1].to_ascii_uppercase(), &mut self.vars));
+                let (x, y) = (
+                    var(&a[0].to_ascii_uppercase(), &mut self.vars),
+                    var(&a[1].to_ascii_uppercase(), &mut self.vars),
+                );
                 return format!("std::mem::swap(&mut {x}, &mut {y});");
             }
         }
         if kw == "BEEP" {
             // 音は出さない(試験で音を鳴らさない決まり)。報告だけ残す。
-            self.rep.push(format!("{}: {} 行: BEEP は無視 / BEEP ignored", self.name, self.ln));
+            self.rep.push(format!(
+                "{}: {} 行: BEEP は無視 / BEEP ignored",
+                self.name, self.ln
+            ));
             return "// BEEP".into();
         }
         if kw == "GOTO" {
@@ -475,7 +630,7 @@ impl Ctx<'_> {
             };
         }
         if kw == "PRINT" || s.starts_with('?') {
-            let rest = if s.starts_with('?') { &s[1..] } else { &s[5..] };
+            let rest = s.strip_prefix('?').unwrap_or_else(|| &s[5..]);
             return self.print(rest).unwrap_or_else(|| self.todo(s));
         }
         if kw == "IF" {
@@ -492,7 +647,11 @@ impl Ctx<'_> {
             let (l, r) = (body[..eq].trim(), body[eq + 1..].trim());
             if let Some((name, st)) = self.lvalue(l) {
                 if let Some(e) = expr(&lex(r), &mut self.vars) {
-                    return if st { format!("{name} = {};", e.0) } else { format!("{name} = {};", tn(&e)) };
+                    return if st {
+                        format!("{name} = {};", e.0)
+                    } else {
+                        format!("{name} = {};", tn(&e))
+                    };
                 }
             }
         }
@@ -503,7 +662,9 @@ impl Ctx<'_> {
         let t = lex(l);
         match t.as_slice() {
             [Tok::Id(v)] => Some((var(v, &mut self.vars), v.contains('$'))),
-            [Tok::Id(v), Tok::Op(o), rest @ ..] if o == "(" && matches!(rest.last(), Some(Tok::Op(c)) if c == ")") => {
+            [Tok::Id(v), Tok::Op(o), rest @ ..]
+                if o == "(" && matches!(rest.last(), Some(Tok::Op(c)) if c == ")") =>
+            {
                 let mut ixs = vec![];
                 for part in split_toks(&rest[..rest.len() - 1]) {
                     ixs.push(expr(&part, &mut self.vars)?);
@@ -517,8 +678,8 @@ impl Ctx<'_> {
     /// INPUT ["文言";|,] 変数, ... : `;` なら文言の後に "? "、`,` なら付けない(N88 系)。1 行を `,` で分けて順に入れる。
     fn input(&mut self, rest: &str) -> Option<String> {
         let rest = rest.trim();
-        let (prompt, vars) = if rest.starts_with('"') {
-            let e = rest[1..].find('"')? + 1;
+        let (prompt, vars) = if let Some(q) = rest.strip_prefix('"') {
+            let e = q.find('"')? + 1;
             let p = &rest[1..e];
             let after = rest[e + 1..].trim_start();
             let q = if after.starts_with(';') { "? " } else { "" };
@@ -529,7 +690,11 @@ impl Ctx<'_> {
         let mut o = format!("{{ out.push_str({prompt:?}); print!(\"{{}}\", out); out.clear(); let _ = std::io::Write::flush(&mut std::io::stdout()); let mut line = String::new(); let _ = std::io::stdin().read_line(&mut line); let mut it = line.trim_end().split(','); ");
         for v in split_top(&vars) {
             let (lhs, st) = self.lvalue(&v)?;
-            o += &if st { format!("{lhs} = it.next().unwrap_or(\"\").trim().trim_matches('\"').to_string(); ") } else { format!("{lhs} = it.next().unwrap_or(\"\").trim().parse().unwrap_or(0.0); ") };
+            o += &if st {
+                format!("{lhs} = it.next().unwrap_or(\"\").trim().trim_matches('\"').to_string(); ")
+            } else {
+                format!("{lhs} = it.next().unwrap_or(\"\").trim().parse().unwrap_or(0.0); ")
+            };
         }
         o += "}";
         Some(o)
@@ -539,13 +704,19 @@ impl Ctx<'_> {
         for it in split_top(rest) {
             let t = lex(&it);
             match t.as_slice() {
-                [Tok::Id(v), Tok::Op(l), r @ ..] if l == "(" && matches!(r.last(), Some(Tok::Op(c)) if c == ")") => {
+                [Tok::Id(v), Tok::Op(l), r @ ..]
+                    if l == "(" && matches!(r.last(), Some(Tok::Op(c)) if c == ")") =>
+                {
                     let mut ns = vec![];
                     for part in split_toks(&r[..r.len() - 1]) {
                         ns.push(tn(&expr(&part, &mut self.vars)?));
                     }
                     let a = arr(v, &mut self.vars);
-                    let init = if v.contains('$') { "String::new()" } else { "0.0" };
+                    let init = if v.contains('$') {
+                        "String::new()"
+                    } else {
+                        "0.0"
+                    };
                     match ns.as_slice() {
                         [n] => o += &format!("{a} = vec![{init}; ({n}) as usize + 1]; "),
                         [n, m] => o += &format!("{a} = vec![{init}; (({n}) as usize + 1) * (({m}) as usize + 1)]; d_{a} = ({m}) as usize + 1; "),
@@ -561,7 +732,11 @@ impl Ctx<'_> {
         let mut o = String::new();
         for it in split_top(rest) {
             let (lhs, st) = self.lvalue(&it)?;
-            o += &if st { format!("{lhs} = data_s(&mut dp); ") } else { format!("{lhs} = data_n(&mut dp); ") };
+            o += &if st {
+                format!("{lhs} = data_s(&mut dp); ")
+            } else {
+                format!("{lhs} = data_n(&mut dp); ")
+            };
         }
         Some(o)
     }
@@ -590,7 +765,11 @@ impl Ctx<'_> {
         for (p, sep) in parts {
             if !p.is_empty() {
                 let e = expr(&p, &mut self.vars)?;
-                if e.1 { out += &format!("out.push_str(&{}); ", e.0) } else { out += &format!("out.push_str(&prn_num({})); ", tn(&e)) }
+                if e.1 {
+                    out += &format!("out.push_str(&{}); ", e.0)
+                } else {
+                    out += &format!("out.push_str(&prn_num({})); ", tn(&e))
+                }
             }
             if sep == Tok::Op(",".into()) {
                 out += "tab14(&mut out); ";
@@ -625,7 +804,12 @@ impl Ctx<'_> {
         let tb_ = self.branch(t)?;
         Some(match e {
             Some(e) => format!("if {} {} else {}", tb(&cond), tb_, self.branch(e)?),
-            None => format!("if {} {} else {{ pc = {}; continue; }}", tb(&cond), tb_, self.next_line),
+            None => format!(
+                "if {} {} else {{ pc = {}; continue; }}",
+                tb(&cond),
+                tb_,
+                self.next_line
+            ),
         })
     }
     fn fors(&mut self, s: &str) -> Option<String> {
@@ -645,26 +829,55 @@ impl Ctx<'_> {
         let li = tn(&expr(&lex(lim), &mut self.vars)?);
         let sp = tn(&expr(&lex(step), &mut self.vars)?);
         // 文ごとに pc を振るので、FOR の本体は次の文から(同じ行の続きでもよい)。
-        Some(format!("{name} = {st}; fors.push((\"{name}\", {li}, {sp}, {}));", self.pos + 1))
+        Some(format!(
+            "{name} = {st}; fors.push((\"{name}\", {li}, {sp}, {}));",
+            self.pos + 1
+        ))
     }
 }
 
 /// 機種固有の命令(画面・音・入出力・機械語)。変換はせず「機種固有」と報告する。
 /// 一覧は記憶と検索結果からの目安で、各マニュアルとの突き合わせは未確認。
 fn model_specific(d: &str, kw: &str) -> bool {
-    let common = ["SCREEN", "COLOR", "LINE", "PSET", "PRESET", "CIRCLE", "PAINT", "WIDTH", "CONSOLE", "PEEK", "POKE", "EXEC", "CALL", "OUT", "INP", "PLAY", "SOUND", "OPEN", "CLOSE", "LOAD", "SAVE", "DEFUSR", "USR", "KEY", "GET", "PUT"];
+    let common = [
+        "SCREEN", "COLOR", "LINE", "PSET", "PRESET", "CIRCLE", "PAINT", "WIDTH", "CONSOLE", "PEEK",
+        "POKE", "EXEC", "CALL", "OUT", "INP", "PLAY", "SOUND", "OPEN", "CLOSE", "LOAD", "SAVE",
+        "DEFUSR", "USR", "KEY", "GET", "PUT",
+    ];
     let own: &[&str] = match d {
         "fbasic" => &["SYMBOL", "CONNECT", "TERM", "MON", "INTERVAL", "MERGE"],
         // 日立 ベーシックマスター レベル3(MB-6890)の解説書(archive.org、一部のみ読了)で見た機種寄りの命令。
         // INPUT WAIT(時間制限つき入力)・TERM(端末モード)・PEN(ライトペン)・DSKINI(ディスク初期化)など。
-        "hitachi" => &["TERM", "MON", "EXEC", "PEN", "DSKINI", "FILES", "FIELD", "LSET", "RSET", "NAME", "DRAW", "INPUT WAIT"],
-        "msx" => &["VPOKE", "VPEEK", "SPRITE", "BASE", "VDP", "STRIG", "STICK", "BSAVE", "BLOAD"],
-        _ => &["DEF SEG", "MOUSE", "ROLL", "VIEW", "WINDOW", "BSAVE", "BLOAD"],
+        "hitachi" => &[
+            "TERM",
+            "MON",
+            "EXEC",
+            "PEN",
+            "DSKINI",
+            "FILES",
+            "FIELD",
+            "LSET",
+            "RSET",
+            "NAME",
+            "DRAW",
+            "INPUT WAIT",
+        ],
+        "msx" => &[
+            "VPOKE", "VPEEK", "SPRITE", "BASE", "VDP", "STRIG", "STICK", "BSAVE", "BLOAD",
+        ],
+        _ => &[
+            "DEF SEG", "MOUSE", "ROLL", "VIEW", "WINDOW", "BSAVE", "BLOAD",
+        ],
     };
     common.contains(&kw) || own.contains(&kw)
 }
 
-pub fn convert_dialect(src: &str, name: &str, rep: &mut Vec<String>, dialect: &str) -> Vec<(String, String)> {
+pub fn convert_dialect(
+    src: &str,
+    name: &str,
+    rep: &mut Vec<String>,
+    dialect: &str,
+) -> Vec<(String, String)> {
     DIALECT.with(|d| *d.borrow_mut() = dialect.to_ascii_lowercase());
     DEFS.with(|d| d.borrow_mut().clear());
     let mut lines: Vec<(u32, String)> = vec![];
@@ -676,7 +889,9 @@ pub fn convert_dialect(src: &str, name: &str, rep: &mut Vec<String>, dialect: &s
         let d: String = l.chars().take_while(|c| c.is_ascii_digit()).collect();
         match d.parse::<u32>() {
             Ok(n) => lines.push((n, spacify(l[d.len()..].trim()))),
-            Err(_) => rep.push(format!("{name}: 行番号がない行 / line without a number: `{l}`")),
+            Err(_) => rep.push(format!(
+                "{name}: 行番号がない行 / line without a number: `{l}`"
+            )),
         }
     }
     lines.sort_by_key(|x| x.0);
@@ -707,18 +922,34 @@ pub fn convert_dialect(src: &str, name: &str, rep: &mut Vec<String>, dialect: &s
             }
         }
     }
-    let mut cx = Ctx { lines: &map, next_line: 0, vars: BTreeSet::new(), rep, name, ln: 0, pos: 0 };
+    let mut cx = Ctx {
+        lines: &map,
+        next_line: 0,
+        vars: BTreeSet::new(),
+        rep,
+        name,
+        ln: 0,
+        pos: 0,
+    };
     let mut arms = String::new();
     for (i, (n, stx)) in flat.iter().enumerate() {
         cx.ln = *n;
         cx.pos = i;
-        cx.next_line = map.iter().find(|x| x.0 > *n).map(|x| x.1).unwrap_or(flat.len());
+        cx.next_line = map
+            .iter()
+            .find(|x| x.0 > *n)
+            .map(|x| x.1)
+            .unwrap_or(flat.len());
         let st = cx.stmt(stx);
-        arms += &format!("            {i} => {{ // {n}
+        arms += &format!(
+            "            {i} => {{ // {n}
                 {}
                 pc = {};
             }}
-", st, i + 1);
+",
+            st,
+            i + 1
+        );
     }
     let nums_v: Vec<&String> = cx.vars.iter().filter(|v| v.starts_with("v_")).collect();
     let strs_v: Vec<&String> = cx.vars.iter().filter(|v| v.starts_with("s_")).collect();
@@ -732,7 +963,9 @@ pub fn convert_dialect(src: &str, name: &str, rep: &mut Vec<String>, dialect: &s
     }
     // 配列は DIM が無くても添字 10 まで使える(BASIC の既定)。
     for v in cx.vars.iter().filter(|v| v.starts_with("a_")) {
-        decl += &format!("    let mut {v}: Vec<f64> = vec![0.0; 121];\n    let mut d_{v}: usize = 11;\n");
+        decl += &format!(
+            "    let mut {v}: Vec<f64> = vec![0.0; 121];\n    let mut d_{v}: usize = 11;\n"
+        );
     }
     for v in cx.vars.iter().filter(|v| v.starts_with("as_")) {
         decl += &format!("    let mut {v}: Vec<String> = vec![String::new(); 121];\n    let mut d_{v}: usize = 11;\n");
@@ -802,7 +1035,10 @@ fn main() {{
         data = data_lit.join(", ")
     );
     let _ = (&nums_v, &strs_v);
-    let stem = std::path::Path::new(name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "out".into());
+    let stem = std::path::Path::new(name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "out".into());
     vec![(format!("{stem}.rs"), code)]
 }
 
@@ -810,35 +1046,173 @@ fn main() {{
 /// 文字列の中と REM・`'` の後ろは変えない。
 fn spacify(s: &str) -> String {
     const KW: &[&str] = &[
-        "RESTORE", "RETURN", "LOCATE", "SCREEN", "CIRCLE", "PRESET", "STRING$", "RIGHT$", "INKEY$",
-        "PRINT", "GOSUB", "INPUT", "COLOR", "PAINT", "WIDTH", "LEFT$", "SOUND", "CLOSE", "WHILE", "RANDOMIZE",
-        "GOTO", "THEN", "ELSE", "NEXT", "STEP", "STOP", "DATA", "READ", "SWAP", "BEEP", "MID$", "STR$", "CHR$", "LINE", "PSET", "PEEK", "POKE", "OPEN", "WEND",
-        "FOR", "END", "LET", "DIM", "REM", "AND", "NOT", "MOD", "DEF", "INT", "FIX", "ABS", "SQR", "SGN", "LEN", "VAL", "ASC", "RND", "SIN", "COS", "TAN", "ATN", "EXP", "LOG", "TAB", "SPC", "CLS", "XOR",
-        "INTERVAL", "CONNECT", "CONSOLE", "DEFUSR", "DSKINI", "SPRITE", "SYMBOL", "WINDOW", "VPOKE", "VPEEK", "BSAVE", "BLOAD", "STRIG", "STICK", "FIELD", "FILES", "MERGE", "MOUSE", "LSET", "RSET", "DRAW", "ROLL", "VIEW", "EXEC", "CALL", "PLAY", "LOAD", "SAVE", "TERM", "WAIT", "NAME", "BASE", "KEY", "GET", "PUT", "OUT", "INP", "USR", "MON", "PEN", "VDP", "SEG",
-        "IF", "TO", "OR", "FN", "ON",
+        "RESTORE",
+        "RETURN",
+        "LOCATE",
+        "SCREEN",
+        "CIRCLE",
+        "PRESET",
+        "STRING$",
+        "RIGHT$",
+        "INKEY$",
+        "PRINT",
+        "GOSUB",
+        "INPUT",
+        "COLOR",
+        "PAINT",
+        "WIDTH",
+        "LEFT$",
+        "SOUND",
+        "CLOSE",
+        "WHILE",
+        "RANDOMIZE",
+        "GOTO",
+        "THEN",
+        "ELSE",
+        "NEXT",
+        "STEP",
+        "STOP",
+        "DATA",
+        "READ",
+        "SWAP",
+        "BEEP",
+        "MID$",
+        "STR$",
+        "CHR$",
+        "LINE",
+        "PSET",
+        "PEEK",
+        "POKE",
+        "OPEN",
+        "WEND",
+        "FOR",
+        "END",
+        "LET",
+        "DIM",
+        "REM",
+        "AND",
+        "NOT",
+        "MOD",
+        "DEF",
+        "INT",
+        "FIX",
+        "ABS",
+        "SQR",
+        "SGN",
+        "LEN",
+        "VAL",
+        "ASC",
+        "RND",
+        "SIN",
+        "COS",
+        "TAN",
+        "ATN",
+        "EXP",
+        "LOG",
+        "TAB",
+        "SPC",
+        "CLS",
+        "XOR",
+        "INTERVAL",
+        "CONNECT",
+        "CONSOLE",
+        "DEFUSR",
+        "DSKINI",
+        "SPRITE",
+        "SYMBOL",
+        "WINDOW",
+        "VPOKE",
+        "VPEEK",
+        "BSAVE",
+        "BLOAD",
+        "STRIG",
+        "STICK",
+        "FIELD",
+        "FILES",
+        "MERGE",
+        "MOUSE",
+        "LSET",
+        "RSET",
+        "DRAW",
+        "ROLL",
+        "VIEW",
+        "EXEC",
+        "CALL",
+        "PLAY",
+        "LOAD",
+        "SAVE",
+        "TERM",
+        "WAIT",
+        "NAME",
+        "BASE",
+        "KEY",
+        "GET",
+        "PUT",
+        "OUT",
+        "INP",
+        "USR",
+        "MON",
+        "PEN",
+        "VDP",
+        "SEG",
+        "IF",
+        "TO",
+        "OR",
+        "FN",
+        "ON",
     ];
     let u: Vec<char> = s.chars().collect();
     let up: Vec<char> = s.to_ascii_uppercase().chars().collect();
     let (mut o, mut i, mut in_str) = (String::new(), 0usize, false);
     while i < u.len() {
         let c = u[i];
-        if in_str { o.push(c); if c == '"' { in_str = false; } i += 1; continue; }
-        if c == '"' { in_str = true; o.push(c); i += 1; continue; }
-        if c == '\'' { o.extend(&u[i..]); break; }
-        let prev_ident = i > 0 && (up[i - 1].is_ascii_alphanumeric() || up[i - 1] == '$') && !o.ends_with(' ');
+        if in_str {
+            o.push(c);
+            if c == '"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if c == '"' {
+            in_str = true;
+            o.push(c);
+            i += 1;
+            continue;
+        }
+        if c == '\'' {
+            o.extend(&u[i..]);
+            break;
+        }
+        let prev_ident =
+            i > 0 && (up[i - 1].is_ascii_alphanumeric() || up[i - 1] == '$') && !o.ends_with(' ');
         let _ = prev_ident;
-        if let Some(k) = KW.iter().filter(|k| up[i..].starts_with(&k.chars().collect::<Vec<_>>())).max_by_key(|k| k.len()) {
+        if let Some(k) = KW
+            .iter()
+            .filter(|k| up[i..].starts_with(&k.chars().collect::<Vec<_>>()))
+            .max_by_key(|k| k.len())
+        {
             let n = k.chars().count();
-            if !o.is_empty() && !o.ends_with(' ') && !o.ends_with('(') && !o.ends_with(',') { o.push(' '); }
+            if !o.is_empty() && !o.ends_with(' ') && !o.ends_with('(') && !o.ends_with(',') {
+                o.push(' ');
+            }
             o.extend(&u[i..i + n]);
             i += n;
-            if *k == "REM" { o.extend(&u[i..]); break; }
+            if *k == "REM" {
+                o.extend(&u[i..]);
+                break;
+            }
             if *k == "FN" {
                 // FN の直後の関数名は 1 語として残す(FNSQ を FN SQ にしない)
-                while i < u.len() && (u[i].is_ascii_alphanumeric() || u[i] == '$') { o.push(u[i]); i += 1; }
+                while i < u.len() && (u[i].is_ascii_alphanumeric() || u[i] == '$') {
+                    o.push(u[i]);
+                    i += 1;
+                }
                 continue;
             }
-            if i < u.len() && u[i] != ' ' && u[i] != '(' && u[i] != '$' { o.push(' '); }
+            if i < u.len() && u[i] != ' ' && u[i] != '(' && u[i] != '$' {
+                o.push(' ');
+            }
             continue;
         }
         o.push(c);

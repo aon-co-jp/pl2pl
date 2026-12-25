@@ -28,10 +28,16 @@ if __name__ == \"__main__\":
         print(total)
 ";
 
-const REJECT: [&str; 20] = ["print(", "open(", "import ", "lambda", "yield", "try:", "with ", ".append(", "self", "{", "class ", "input(", "os.", "sys.", "random.", "dict(", "list(", "str(", "f\"", "f'"];
+const REJECT: [&str; 20] = [
+    "print(", "open(", "import ", "lambda", "yield", "try:", "with ", ".append(", "self", "{",
+    "class ", "input(", "os.", "sys.", "random.", "dict(", "list(", "str(", "f\"", "f'",
+];
 
 fn strip_docstrings(s: &str) -> String {
-    Regex::new(r#"(?s)("""|''').*?("""|''')"#).unwrap().replace_all(s, "").to_string()
+    Regex::new(r#"(?s)("""|''').*?("""|''')"#)
+        .unwrap()
+        .replace_all(s, "")
+        .to_string()
 }
 
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>, _mpi: bool) -> Vec<(String, String)> {
@@ -45,11 +51,18 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>, _mpi: bool) -> Vec<
         if let Some(c) = def.captures(l) {
             // 本体 = 次の「字下げ 0 の空でない行」まで
             let mut j = i + 1;
-            while j < lines.len() && (lines[j].trim().is_empty() || lines[j].starts_with(' ') || lines[j].starts_with('\t')) {
+            while j < lines.len()
+                && (lines[j].trim().is_empty()
+                    || lines[j].starts_with(' ')
+                    || lines[j].starts_with('\t'))
+            {
                 j += 1;
             }
             let block = lines[i..j].join("\n");
-            let has_deco = out.last().map(|p| p.trim_start().starts_with('@')).unwrap_or(false);
+            let has_deco = out
+                .last()
+                .map(|p| p.trim_start().starts_with('@'))
+                .unwrap_or(false);
             let code = strip_docstrings(&block);
             let fname = &c[1];
             let verdict: Result<(), String> = if has_deco {
@@ -82,7 +95,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>, _mpi: bool) -> Vec<
     if applied > 0 && !text.contains("from numba import") {
         // 最後のトップレベル import の後ろへ
         let ls: Vec<&str> = text.lines().collect();
-        let pos = ls.iter().rposition(|l| l.starts_with("import ") || l.starts_with("from ")).map(|p| p + 1).unwrap_or(0);
+        let pos = ls
+            .iter()
+            .rposition(|l| l.starts_with("import ") || l.starts_with("from "))
+            .map(|p| p + 1)
+            .unwrap_or(0);
         let mut v: Vec<String> = ls.iter().map(|s| s.to_string()).collect();
         v.insert(pos, "from numba import njit".into());
         text = v.join("\n") + "\n";

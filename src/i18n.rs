@@ -14,7 +14,8 @@ use std::cell::RefCell;
 
 /// 選べる言語(日本語・英語、世界20か国語、アラビア語、ペルシャ語)
 pub const LANGS: &[&str] = &[
-    "ja", "en", "zh", "zh-TW", "ko", "de", "fr", "es", "pt", "ru", "it", "nl", "pl", "tr", "vi", "th", "id", "hi", "sv", "uk", "cs", "el", "ar", "fa",
+    "ja", "en", "zh", "zh-TW", "ko", "de", "fr", "es", "pt", "ru", "it", "nl", "pl", "tr", "vi",
+    "th", "id", "hi", "sv", "uk", "cs", "el", "ar", "fa",
 ];
 
 /// 同時に選べる言語の最大数(ユーザー指定: 最大4言語)
@@ -274,26 +275,49 @@ pub fn cm(key: &str, vars: &[(&str, &str)]) -> String {
     parts.join(" / ")
 }
 
+/// Fortran 用: 1行 132 桁の制限があるので、言語ごとに別の `! ` 行へ分ける(`indent` は行頭の空白)。
+pub fn cm_f(key: &str, vars: &[(&str, &str)], indent: &str) -> String {
+    cm(key, vars).replace(" / ", &format!("\n{indent}! "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn default_is_ja_and_en() {
-        let t = cm("fn_from", &[("from", "Rust"), ("n", "f"), ("tool", "rust2c")]);
+        let t = cm(
+            "fn_from",
+            &[("from", "Rust"), ("n", "f"), ("tool", "rust2c")],
+        );
         assert_eq!(t, "元の Rust の関数 `f`。pl2pl rust2c で変換 / Original Rust function `f`, converted by pl2pl rust2c");
     }
 
     #[test]
     fn all_languages_have_every_key() {
-        for key in ["unsafe_reason", "c_fn_doc", "fn_from", "fn_from_void", "hdr", "note_heap", "note_ptr", "note_global"] {
+        for key in [
+            "unsafe_reason",
+            "c_fn_doc",
+            "fn_from",
+            "fn_from_void",
+            "hdr",
+            "note_heap",
+            "note_ptr",
+            "note_global",
+        ] {
             for l in LANGS {
                 assert!(!text(key, l).is_empty(), "{key} {l}");
             }
         }
         set_lang("ar,fa,ko,de,fr");
         let t = cm("unsafe_reason", &[]);
-        assert!(t.contains("السبب") && t.contains("دلیل") && t.contains("원래 C") && t.contains("Grund"), "{t}");
+        assert!(
+            t.contains("السبب")
+                && t.contains("دلیل")
+                && t.contains("원래 C")
+                && t.contains("Grund"),
+            "{t}"
+        );
         assert!(!t.contains("raison"), "5つ目は無視: {t}");
         set_lang("en");
         assert!(!cm("unsafe_reason", &[]).contains(" / "));
@@ -307,9 +331,4 @@ mod tests {
         set_lang("xx");
         assert!(cm("unsafe_reason", &[]).contains("pointer operation"));
     }
-}
-
-/// Fortran 用: 1行 132 桁の制限があるので、言語ごとに別の `! ` 行へ分ける(`indent` は行頭の空白)。
-pub fn cm_f(key: &str, vars: &[(&str, &str)], indent: &str) -> String {
-    cm(key, vars).replace(" / ", &format!("\n{indent}! "))
 }

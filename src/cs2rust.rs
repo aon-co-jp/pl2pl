@@ -2,7 +2,6 @@
 //! `Console.WriteLine`/`Write`・補間文字列・キャスト)を Rust へ変換する最初の一歩。
 //! クラスのインスタンス・LINQ・ジェネリクス・例外・async・配列は TODO として残しレポートに載せる。
 //! 注意: C# の int は 32 ビット(桁あふれは折り返す)、変換後の Rust は debug ではパニックする。
-use regex::Regex;
 
 fn ty(t: &str) -> Option<&'static str> {
     match t.trim() {
@@ -29,13 +28,27 @@ thread_local! {
 fn elem_of(n: &str) -> &'static str {
     if let Some(g) = n.strip_prefix("__g_") {
         if let Some((_, et)) = GROUPS.with(|v| v.borrow().iter().find(|(a, _)| a == g).cloned()) {
-            return match et.as_str() { "f64" => "f64", "i64" => "i64", "&str" => "&str", "bool" => "bool", _ => "i32" };
+            return match et.as_str() {
+                "f64" => "f64",
+                "i64" => "i64",
+                "&str" => "&str",
+                "bool" => "bool",
+                _ => "i32",
+            };
         }
     }
     SRC.with(|s| {
         let s = s.borrow();
-        let re = crate::util::rxc(&format!(r"\b(?:(\w+)\[\]|List<(\w+)>)\s+{}\b", regex::escape(n))).unwrap();
-        match re.captures(&s).and_then(|c| c.get(1).or(c.get(2)).map(|m| m.as_str().to_string())).as_deref() {
+        let re = crate::util::rxc(&format!(
+            r"\b(?:(\w+)\[\]|List<(\w+)>)\s+{}\b",
+            regex::escape(n)
+        ))
+        .unwrap();
+        match re
+            .captures(&s)
+            .and_then(|c| c.get(1).or(c.get(2)).map(|m| m.as_str().to_string()))
+            .as_deref()
+        {
             Some("double") | Some("float") => "f64",
             Some("long") => "i64",
             Some("string") => "&str",
@@ -79,17 +92,32 @@ fn wrap_ints(s: &str) -> String {
         } else if c == ']' {
             depth -= 1;
         }
-        if depth == 0 && (c.is_alphabetic() || c == '_') && (i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_' || chars[i - 1] == '.')) {
+        if depth == 0
+            && (c.is_alphabetic() || c == '_')
+            && (i == 0
+                || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_' || chars[i - 1] == '.'))
+        {
             let mut j = i;
-            while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_' || chars[j] == '.') {
+            while j < chars.len()
+                && (chars[j].is_alphanumeric() || chars[j] == '_' || chars[j] == '.')
+            {
                 j += 1;
             }
             let word: String = chars[i..j].iter().collect();
-            let bare = word.strip_prefix("self.").or_else(|| word.strip_prefix("self_.")).unwrap_or(&word);
+            let bare = word
+                .strip_prefix("self.")
+                .or_else(|| word.strip_prefix("self_."))
+                .unwrap_or(&word);
             let next = chars.get(j).copied().unwrap_or(' ');
             let is_call = next == '(' || (next == ':' && chars.get(j + 1) == Some(&':'));
             let prev_as = out.trim_end().ends_with(" as") || out.trim_end().ends_with("as");
-            if !is_call && !prev_as && names.iter().any(|n| n == &word || (n == bare && !word.starts_with("self"))) && !word.contains(".len") {
+            if !is_call
+                && !prev_as
+                && names
+                    .iter()
+                    .any(|n| n == &word || (n == bare && !word.starts_with("self")))
+                && !word.contains(".len")
+            {
                 out.push_str(&format!("({word} as f64)"));
                 i = j;
                 continue;
@@ -142,7 +170,11 @@ fn boolish(e: &str) -> bool {
     if BOOLS.with(|b| b.borrow().iter().any(|x| x == t)) {
         return true;
     }
-    if t.contains("ContainsKey(") || t.contains(".Contains(") || t.contains(".StartsWith(") || t.contains(".EndsWith(") {
+    if t.contains("ContainsKey(")
+        || t.contains(".Contains(")
+        || t.contains(".StartsWith(")
+        || t.contains(".EndsWith(")
+    {
         return true;
     }
     if BOOLFNS.with(|f| f.borrow().iter().any(|n| t.starts_with(&format!("{n}(")))) {
@@ -204,7 +236,9 @@ fn elem_ty(t: &str) -> Option<&'static str> {
     if let Some(i) = t.strip_suffix("[]") {
         return ty(i);
     }
-    t.strip_prefix("List<").and_then(|x| x.strip_suffix('>')).and_then(ty)
+    t.strip_prefix("List<")
+        .and_then(|x| x.strip_suffix('>'))
+        .and_then(ty)
 }
 
 thread_local! {
@@ -223,7 +257,11 @@ fn floatify(s: &str) -> String {
     let has_float = s.contains("as f64")
         || s.contains("consts::PI")
         || s.contains("as f32")
-        || names.iter().any(|n| crate::util::rxc(&format!(r"\b{}\b", regex::escape(n))).unwrap().is_match(s));
+        || names.iter().any(|n| {
+            crate::util::rxc(&format!(r"\b{}\b", regex::escape(n)))
+                .unwrap()
+                .is_match(s)
+        });
     if !has_float {
         return s.to_string();
     }
@@ -296,7 +334,26 @@ fn linq(e: &str) -> String {
                 let before = text[..i].chars().last();
                 let after = &text[i + pat.len()..];
                 !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
-                    && ["Where(", "Select(", "Sum(", "Count(", "Max(", "Min(", "Any(", "All(", "OrderBy(", "OrderByDescending(", "Distinct(", "Take(", "Skip(", "First(", "ToList(", "ToArray("].iter().any(|m| after.starts_with(m))
+                    && [
+                        "Where(",
+                        "Select(",
+                        "Sum(",
+                        "Count(",
+                        "Max(",
+                        "Min(",
+                        "Any(",
+                        "All(",
+                        "OrderBy(",
+                        "OrderByDescending(",
+                        "Distinct(",
+                        "Take(",
+                        "Skip(",
+                        "First(",
+                        "ToList(",
+                        "ToArray(",
+                    ]
+                    .iter()
+                    .any(|m| after.starts_with(m))
             }) else {
                 break;
             };
@@ -329,7 +386,28 @@ fn linq(e: &str) -> String {
             let mut result: Option<String> = None;
             while !done {
                 let rest: String = chars[k..].iter().collect();
-                let Some(m) = ["Where", "Select", "Sum", "Count", "Max", "Min", "Any", "All", "OrderByDescending", "OrderBy", "ThenByDescending", "ThenBy", "Distinct", "Take", "Skip", "First", "ToList", "ToArray"].iter().find(|m| rest.starts_with(&format!("{m}("))) else {
+                let Some(m) = [
+                    "Where",
+                    "Select",
+                    "Sum",
+                    "Count",
+                    "Max",
+                    "Min",
+                    "Any",
+                    "All",
+                    "OrderByDescending",
+                    "OrderBy",
+                    "ThenByDescending",
+                    "ThenBy",
+                    "Distinct",
+                    "Take",
+                    "Skip",
+                    "First",
+                    "ToList",
+                    "ToArray",
+                ]
+                .iter()
+                .find(|m| rest.starts_with(&format!("{m}("))) else {
                     break;
                 };
                 let open = k + m.chars().count();
@@ -337,7 +415,10 @@ fn linq(e: &str) -> String {
                     break;
                 };
                 let arg: String = chars[open + 1..close].iter().collect();
-                let lam = crate::util::rxc(r"^\s*(\w+)\s*=>\s*(.+)$").unwrap().captures(&arg).map(|c| (c[1].to_string(), expr(&c[2])));
+                let lam = crate::util::rxc(r"^\s*(\w+)\s*=>\s*(.+)$")
+                    .unwrap()
+                    .captures(&arg)
+                    .map(|c| (c[1].to_string(), expr(&c[2])));
                 k = close + 1;
                 if !m.starts_with("ThenBy") && !m.starts_with("OrderBy") {
                     flush(&mut iter, &mut keys);
@@ -424,7 +505,9 @@ fn linq(e: &str) -> String {
 /// (`(from ..)` の括弧つき、または式の終わりまでの形)。
 fn query(e: &str) -> String {
     let re = crate::util::rxc(r"(\()?\bfrom\s+(\w+)\s+in\s+(\w+)((?:\s+where\s+.+?)?)(?:\s+orderby\s+(.+?)(\s+descending)?)?\s+select\s+(.+)$").unwrap();
-    let Some(c) = re.captures(e) else { return e.to_string() };
+    let Some(c) = re.captures(e) else {
+        return e.to_string();
+    };
     let (x, xs) = (&c[2], &c[3]);
     let mut sel = c[7].to_string();
     let mut rest = String::new();
@@ -435,7 +518,10 @@ fn query(e: &str) -> String {
         for (i, ch) in sel.char_indices() {
             match ch {
                 '(' => d += 1,
-                ')' if d == 0 => { cut = i; break; }
+                ')' if d == 0 => {
+                    cut = i;
+                    break;
+                }
                 ')' => d -= 1,
                 _ => {}
             }
@@ -448,7 +534,15 @@ fn query(e: &str) -> String {
         chain += &format!(".Where({x} => {})", w.trim());
     }
     if let Some(k) = c.get(5) {
-        chain += &format!(".{}({x} => {})", if c.get(6).is_some() { "OrderByDescending" } else { "OrderBy" }, k.as_str().trim());
+        chain += &format!(
+            ".{}({x} => {})",
+            if c.get(6).is_some() {
+                "OrderByDescending"
+            } else {
+                "OrderBy"
+            },
+            k.as_str().trim()
+        );
     }
     if sel.trim() != x {
         chain += &format!(".Select({x} => {})", sel.trim());
@@ -472,15 +566,45 @@ fn expr(e: &str) -> String {
     // グループ変数: g.Key → g.0、g.Count() → 要素数、g.Sum()/Max()/Min() → 要素の集計
     for (g, et) in GROUPS.with(|v| v.borrow().clone()) {
         let gq = regex::escape(&g);
-        e = crate::util::rxc(&format!(r"\b{gq}\.Key\b")).unwrap().replace_all(&e, format!("{g}.0")).to_string();
-        e = crate::util::rxc(&format!(r"\b{gq}\.Count\(\s*\)")).unwrap().replace_all(&e, format!("({g}.1.len() as i32)")).to_string();
-        e = crate::util::rxc(&format!(r"\b{gq}\.Sum\(\s*\)")).unwrap().replace_all(&e, format!("{g}.1.iter().copied().sum::<{et}>()")).to_string();
-        e = crate::util::rxc(&format!(r"\b{gq}\.Max\(\s*\)")).unwrap().replace_all(&e, format!("{g}.1.iter().copied().fold({g}.1[0], |a, b| if b > a {{ b }} else {{ a }})")).to_string();
-        e = crate::util::rxc(&format!(r"\b{gq}\.Min\(\s*\)")).unwrap().replace_all(&e, format!("{g}.1.iter().copied().fold({g}.1[0], |a, b| if b < a {{ b }} else {{ a }})")).to_string();
+        e = crate::util::rxc(&format!(r"\b{gq}\.Key\b"))
+            .unwrap()
+            .replace_all(&e, format!("{g}.0"))
+            .to_string();
+        e = crate::util::rxc(&format!(r"\b{gq}\.Count\(\s*\)"))
+            .unwrap()
+            .replace_all(&e, format!("({g}.1.len() as i32)"))
+            .to_string();
+        e = crate::util::rxc(&format!(r"\b{gq}\.Sum\(\s*\)"))
+            .unwrap()
+            .replace_all(&e, format!("{g}.1.iter().copied().sum::<{et}>()"))
+            .to_string();
+        e = crate::util::rxc(&format!(r"\b{gq}\.Max\(\s*\)"))
+            .unwrap()
+            .replace_all(
+                &e,
+                format!(
+                    "{g}.1.iter().copied().fold({g}.1[0], |a, b| if b > a {{ b }} else {{ a }})"
+                ),
+            )
+            .to_string();
+        e = crate::util::rxc(&format!(r"\b{gq}\.Min\(\s*\)"))
+            .unwrap()
+            .replace_all(
+                &e,
+                format!(
+                    "{g}.1.iter().copied().fold({g}.1[0], |a, b| if b < a {{ b }} else {{ a }})"
+                ),
+            )
+            .to_string();
     }
     // string.Join("区切り", リスト) → 要素を文字列にしてつなぐ
-    e = crate::util::rxc(r#"\b[sS]tring\.Join\(\s*("(?:[^"\\]|\\.)*")\s*,\s*(\w+)\s*\)"#).unwrap()
-        .replace_all(&e, "$2.iter().map(|x| x.to_string()).collect::<Vec<String>>().join($1)").to_string();
+    e = crate::util::rxc(r#"\b[sS]tring\.Join\(\s*("(?:[^"\\]|\\.)*")\s*,\s*(\w+)\s*\)"#)
+        .unwrap()
+        .replace_all(
+            &e,
+            "$2.iter().map(|x| x.to_string()).collect::<Vec<String>>().join($1)",
+        )
+        .to_string();
     e = e.replace("Console.ReadLine()", "__read_line().unwrap_or_default()");
     // Convert.ToInt32 / ToDouble / ToString(文字列は解析、小数は偶数丸め、それ以外は変換)
     let conv = crate::util::rxc(r"\bConvert\.(ToInt32|ToInt64|ToDouble|ToString)\(((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*)\)").unwrap();
@@ -489,7 +613,8 @@ fn expr(e: &str) -> String {
             .replace_all(&e, |m: &regex::Captures| {
                 let a = m[2].trim();
                 let is_s = a.starts_with('"') || a.contains("__read_line") || is_str(a);
-                let is_f = FLOATS.with(|f| f.borrow().iter().any(|x| x == a)) || a.contains('.') && a.chars().all(|c| c.is_ascii_digit() || c == '.');
+                let is_f = FLOATS.with(|f| f.borrow().iter().any(|x| x == a))
+                    || a.contains('.') && a.chars().all(|c| c.is_ascii_digit() || c == '.');
                 match (&m[1], is_s, is_f) {
                     ("ToInt32", true, _) => format!("({a}).trim().parse::<i32>().unwrap()"),
                     ("ToInt64", true, _) => format!("({a}).trim().parse::<i64>().unwrap()"),
@@ -504,18 +629,38 @@ fn expr(e: &str) -> String {
             })
             .into_owned();
     }
-    for (ty_name, rust) in [("int", "i32"), ("long", "i64"), ("double", "f64"), ("float", "f32")] {
-        let r = crate::util::rxc(&format!(r"\b{ty_name}\.Parse\(((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*)\)")).unwrap();
+    for (ty_name, rust) in [
+        ("int", "i32"),
+        ("long", "i64"),
+        ("double", "f64"),
+        ("float", "f32"),
+    ] {
+        let r = crate::util::rxc(&format!(
+            r"\b{ty_name}\.Parse\(((?:[^()]|\([^()]*(?:\([^()]*\))?[^()]*\))*)\)"
+        ))
+        .unwrap();
         for _ in 0..3 {
-            e = r.replace_all(&e, format!("(${{1}}).trim().parse::<{rust}>().unwrap()").as_str()).into_owned();
+            e = r
+                .replace_all(
+                    &e,
+                    format!("(${{1}}).trim().parse::<{rust}>().unwrap()").as_str(),
+                )
+                .into_owned();
         }
     }
     for n in VECS.with(|v| v.borrow().clone()) {
-        e = e.replace(&format!("{n}.Sort()"), &format!("{n}.sort_by(|a, b| a.partial_cmp(b).unwrap())"));
+        e = e.replace(
+            &format!("{n}.Sort()"),
+            &format!("{n}.sort_by(|a, b| a.partial_cmp(b).unwrap())"),
+        );
         e = e.replace(&format!("{n}.Reverse()"), &format!("{n}.reverse()"));
     }
     for (cn, types) in CTORS.with(|c| c.borrow().clone()) {
-        let r = crate::util::rxc(&format!(r"\b(?:new\s+{c}|{c}::new)\(([^()]*)\)", c = regex::escape(&cn))).unwrap();
+        let r = crate::util::rxc(&format!(
+            r"\b(?:new\s+{c}|{c}::new)\(([^()]*)\)",
+            c = regex::escape(&cn)
+        ))
+        .unwrap();
         e = r
             .replace_all(&e, |m: &regex::Captures| {
                 let args: Vec<String> = split_args(&m[1])
@@ -523,7 +668,11 @@ fn expr(e: &str) -> String {
                     .enumerate()
                     .map(|(i, a)| {
                         let float = types.get(i).is_some_and(|t| t == "f64" || t == "f32");
-                        if float && !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) { format!("{a}.0") } else { a }
+                        if float && !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) {
+                            format!("{a}.0")
+                        } else {
+                            a
+                        }
                     })
                     .collect();
                 format!("{cn}::new({})", args.join(", "))
@@ -533,7 +682,9 @@ fn expr(e: &str) -> String {
     for v in OWNED.with(|c| c.borrow().clone()) {
         let r = crate::util::rxc(&format!(r"([(,]\s*){}(\s*[,)])", regex::escape(&v))).unwrap();
         for _ in 0..2 {
-            e = r.replace_all(&e, format!("${{1}}&mut {v}${{2}}").as_str()).into_owned();
+            e = r
+                .replace_all(&e, format!("${{1}}&mut {v}${{2}}").as_str())
+                .into_owned();
         }
     }
     for v in CATCHES.with(|c| c.borrow().clone()) {
@@ -543,13 +694,25 @@ fn expr(e: &str) -> String {
         e = e.replace(&format!("new {c}("), &format!("{c}::new("));
     }
     for (fnm, idxs) in REFFNS.with(|r| r.borrow().clone()) {
-        let r = crate::util::rxc(&format!(r"\b{}\(((?:[^()]|\([^()]*\))*)\)", regex::escape(&fnm))).unwrap();
+        let r = crate::util::rxc(&format!(
+            r"\b{}\(((?:[^()]|\([^()]*\))*)\)",
+            regex::escape(&fnm)
+        ))
+        .unwrap();
         e = r
             .replace_all(&e, |m: &regex::Captures| {
                 let args: Vec<String> = split_args(&m[1])
                     .into_iter()
                     .enumerate()
-                    .map(|(i, a)| if idxs.contains(&i) && crate::util::rxc(r"^\w+::new\(.*\)$").unwrap().is_match(&a) { format!("&mut {a}") } else { a })
+                    .map(|(i, a)| {
+                        if idxs.contains(&i)
+                            && crate::util::rxc(r"^\w+::new\(.*\)$").unwrap().is_match(&a)
+                        {
+                            format!("&mut {a}")
+                        } else {
+                            a
+                        }
+                    })
                     .collect();
                 format!("{fnm}({})", args.join(", "))
             })
@@ -557,12 +720,27 @@ fn expr(e: &str) -> String {
     }
     for n in DICTS.with(|d| d.borrow().clone()) {
         let r = crate::util::rxc(&format!(r"\b{}\[([^\[\]]+)\]", regex::escape(&n))).unwrap();
-        e = r.replace_all(&e, format!("{n}.get(&($1)).copied().expect(\"KeyNotFoundException\")").as_str()).into_owned();
-        let c = crate::util::rxc(&format!(r#"\b{}\.ContainsKey\(([^()]+)\)"#, regex::escape(&n))).unwrap();
-        e = c.replace_all(&e, format!("{n}.contains_key(&($1))").as_str()).into_owned();
+        e = r
+            .replace_all(
+                &e,
+                format!("{n}.get(&($1)).copied().expect(\"KeyNotFoundException\")").as_str(),
+            )
+            .into_owned();
+        let c = crate::util::rxc(&format!(
+            r#"\b{}\.ContainsKey\(([^()]+)\)"#,
+            regex::escape(&n)
+        ))
+        .unwrap();
+        e = c
+            .replace_all(&e, format!("{n}.contains_key(&($1))").as_str())
+            .into_owned();
     }
-    let mut e = e.replace("Math.PI", "std::f64::consts::PI").replace("double.NaN", "f64::NAN");
-    let math = crate::util::rxc(r"Math\.(Sqrt|Abs|Floor|Ceiling|Pow|Max|Min|Round|Truncate)\(([^()]*)\)").unwrap();
+    let mut e = e
+        .replace("Math.PI", "std::f64::consts::PI")
+        .replace("double.NaN", "f64::NAN");
+    let math =
+        crate::util::rxc(r"Math\.(Sqrt|Abs|Floor|Ceiling|Pow|Max|Min|Round|Truncate)\(([^()]*)\)")
+            .unwrap();
     for _ in 0..4 {
         let n = math.replace_all(&e, |m: &regex::Captures| {
             let a = split_args(&m[2]);
@@ -598,7 +776,7 @@ fn expr(e: &str) -> String {
     let e = lc
         .replace_all(e, |m: &regex::Captures| {
             let n = m[1].to_string();
-            let known = VECS.with(|v| v.borrow().iter().any(|x| *x == n)) || is_dict(&n) || is_str(&n);
+            let known = VECS.with(|v| v.borrow().contains(&n)) || is_dict(&n) || is_str(&n);
             if known {
                 format!("({n}.len() as i32)")
             } else {
@@ -615,19 +793,43 @@ fn expr(e: &str) -> String {
         .replace(".EndsWith(", ".ends_with(")
         .replace(".Key ", ".0 ")
         .replace(".Value ", ".1 ");
-    let e = crate::util::rxc(r"\.Key\b").unwrap().replace_all(&e, ".0").into_owned();
-    let e = crate::util::rxc(r"\.Value\b").unwrap().replace_all(&e, ".1").into_owned();
-    let e = crate::util::rxc(r"\b(\w+)\.Length\b").unwrap().replace_all(&e, "($1.len() as i32)").into_owned();
-    let e = crate::util::rxc(r"\b(\w+)\.IndexOf\(([^()]*)\)").unwrap().replace_all(&e, "($1.find($2).map(|i| i as i32).unwrap_or(-1))").into_owned();
-    let e = crate::util::rxc(r"\b(\w+)\.Substring\(([^(),]+),\s*([^(),]+)\)").unwrap().replace_all(&e, "$1.get(($2) as usize..(($2) + ($3)) as usize).unwrap_or_default()").into_owned();
-    let e = crate::util::rxc(r"\b(\w+)\.Substring\(([^(),]+)\)").unwrap().replace_all(&e, "$1.get(($2) as usize..).unwrap_or_default()").into_owned();
-    let e = e.replace(".Replace(", ".replace(");    let ix = crate::util::rxc(r"\b(\w+)\[([^\[\]]+)\]").unwrap();
+    let e = crate::util::rxc(r"\.Key\b")
+        .unwrap()
+        .replace_all(&e, ".0")
+        .into_owned();
+    let e = crate::util::rxc(r"\.Value\b")
+        .unwrap()
+        .replace_all(&e, ".1")
+        .into_owned();
+    let e = crate::util::rxc(r"\b(\w+)\.Length\b")
+        .unwrap()
+        .replace_all(&e, "($1.len() as i32)")
+        .into_owned();
+    let e = crate::util::rxc(r"\b(\w+)\.IndexOf\(([^()]*)\)")
+        .unwrap()
+        .replace_all(&e, "($1.find($2).map(|i| i as i32).unwrap_or(-1))")
+        .into_owned();
+    let e = crate::util::rxc(r"\b(\w+)\.Substring\(([^(),]+),\s*([^(),]+)\)")
+        .unwrap()
+        .replace_all(
+            &e,
+            "$1.get(($2) as usize..(($2) + ($3)) as usize).unwrap_or_default()",
+        )
+        .into_owned();
+    let e = crate::util::rxc(r"\b(\w+)\.Substring\(([^(),]+)\)")
+        .unwrap()
+        .replace_all(&e, "$1.get(($2) as usize..).unwrap_or_default()")
+        .into_owned();
+    let e = e.replace(".Replace(", ".replace(");
+    let ix = crate::util::rxc(r"\b(\w+)\[([^\[\]]+)\]").unwrap();
     let e = ix.replace_all(&e, "$1[($2) as usize]").into_owned();
     let mut e = e;
     for n in VECS.with(|v| v.borrow().clone()) {
         let r = crate::util::rxc(&format!(r"([(,]\s*){}\s*([,)])", regex::escape(&n))).unwrap();
         for _ in 0..2 {
-            e = r.replace_all(&e, format!("${{1}}&{n}${{2}}").as_str()).into_owned();
+            e = r
+                .replace_all(&e, format!("${{1}}&{n}${{2}}").as_str())
+                .into_owned();
         }
     }
     let e = e.as_str();
@@ -647,7 +849,9 @@ fn expr(e: &str) -> String {
 
 /// 外側の括弧を1組だけ外す(`(f(x))` → `f(x)`)。
 fn strip_one_paren(c: &str) -> &str {
-    c.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(c)
+    c.strip_prefix('(')
+        .and_then(|x| x.strip_suffix(')'))
+        .unwrap_or(c)
 }
 
 fn split_args(a: &str) -> Vec<String> {
@@ -726,7 +930,11 @@ fn concat_call(arg: &str, m: &str) -> Option<String> {
             args.push(show(&p));
         }
     }
-    let tail = if args.is_empty() { String::new() } else { format!(", {}", args.join(", ")) };
+    let tail = if args.is_empty() {
+        String::new()
+    } else {
+        format!(", {}", args.join(", "))
+    };
     Some(format!("{m}!(\"{fmt}\"{tail});"))
 }
 
@@ -738,7 +946,11 @@ fn write_call(arg: &str, newline: bool) -> Option<String> {
     }
     if arg.starts_with("$\"") {
         let (f, a) = interp(arg)?;
-        let tail = if a.is_empty() { String::new() } else { format!(", {}", a.join(", ")) };
+        let tail = if a.is_empty() {
+            String::new()
+        } else {
+            format!(", {}", a.join(", "))
+        };
         return Some(format!("{m}!(\"{f}\"{tail});"));
     }
     if arg.starts_with('"') && arg.ends_with('"') && arg.matches('"').count() == 2 {
@@ -780,8 +992,11 @@ fn block(lines: &[&str], start: usize) -> Option<(Vec<String>, usize)> {
 /// インスタンスを持つクラス(Main を含まないもの)を `struct` + `impl` に直し、元のソースから取り除く。
 fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, String, Vec<String>) {
     let lines: Vec<&str> = src.lines().collect();
-    let class_re = crate::util::rxc(r"^(?:public\s+|internal\s+)?class\s+(\w+)(?:\s*:\s*([\w\s,]+?))?\s*\{?$").unwrap();
-    let iface_re = crate::util::rxc(r"^(?:public\s+|internal\s+)?interface\s+(\w+)\s*\{?$").unwrap();
+    let class_re =
+        crate::util::rxc(r"^(?:public\s+|internal\s+)?class\s+(\w+)(?:\s*:\s*([\w\s,]+?))?\s*\{?$")
+            .unwrap();
+    let iface_re =
+        crate::util::rxc(r"^(?:public\s+|internal\s+)?interface\s+(\w+)\s*\{?$").unwrap();
     let isig_re = crate::util::rxc(r"^(\w+)\s+(\w+)\((.*)\);$").unwrap();
     if lines.iter().any(|l| iface_re.is_match(l.trim())) {
         IFACES.with(|v| v.borrow_mut().clear());
@@ -791,18 +1006,39 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
         if let Some(c) = iface_re.captures(l.trim()) {
             IFACES.with(|v| v.borrow_mut().push(c[1].to_string()));
             let sigs = block(&lines, k)
-                .map(|(b, _)| b.iter().filter_map(|x| isig_re.captures(x.trim()).map(|m| (m[2].to_string(), m[3].to_string(), m[1].to_string()))).collect())
+                .map(|(b, _)| {
+                    b.iter()
+                        .filter_map(|x| {
+                            isig_re
+                                .captures(x.trim())
+                                .map(|m| (m[2].to_string(), m[3].to_string(), m[1].to_string()))
+                        })
+                        .collect()
+                })
                 .unwrap_or_default();
             iface_sigs.push((c[1].to_string(), sigs));
         }
     }
     {
         let mut ref_types: Vec<String> = IFACES.with(|v| v.borrow().clone());
-        ref_types.extend(lines.iter().filter_map(|l| class_re.captures(l.trim()).map(|c| c[1].to_string())));
+        ref_types.extend(
+            lines
+                .iter()
+                .filter_map(|l| class_re.captures(l.trim()).map(|c| c[1].to_string())),
+        );
         let sig = crate::util::rxc(r"static\s+\w+\s+(\w+)\(([^()]*)\)").unwrap();
         let mut fns: Vec<(String, Vec<usize>)> = Vec::new();
         for c in sig.captures_iter(src) {
-            let idxs: Vec<usize> = split_args(&c[2]).iter().enumerate().filter(|(_, p)| p.split_whitespace().next().is_some_and(|t| ref_types.iter().any(|r| r == t))).map(|(i, _)| i).collect();
+            let idxs: Vec<usize> = split_args(&c[2])
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| {
+                    p.split_whitespace()
+                        .next()
+                        .is_some_and(|t| ref_types.iter().any(|r| r == t))
+                })
+                .map(|(i, _)| i)
+                .collect();
             if !idxs.is_empty() && &c[1] != "Main" {
                 fns.push((c[1].to_string(), idxs));
             }
@@ -822,7 +1058,9 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
     for l in &lines {
         if let Some(c) = class_re.captures(l.trim()) {
             let text = src;
-            if !text.contains(&format!("class {} ", &c[1])) && text.contains("static void Main") || true {
+            if !text.contains(&format!("class {} ", &c[1])) && text.contains("static void Main")
+                || true
+            {
                 names.push(c[1].to_string());
             }
         }
@@ -832,7 +1070,10 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
         if n.starts_with("__") {
             return false;
         }
-        let start = lines.iter().position(|l| class_re.captures(l.trim()).is_some_and(|c| &c[1] == n)).unwrap_or(0);
+        let start = lines
+            .iter()
+            .position(|l| class_re.captures(l.trim()).is_some_and(|c| &c[1] == n))
+            .unwrap_or(0);
         block(&lines, start).is_some_and(|(b, _)| !b.iter().any(|x| x.contains("static void Main")))
     });
     if names.is_empty() {
@@ -843,19 +1084,39 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
         let l = lines[i].trim();
         if let Some(c) = iface_re.captures(l) {
             if let Some((_, end)) = block(&lines, i) {
-                let sigs = iface_sigs.iter().find(|x| x.0 == c[1]).map(|x| x.1.clone()).unwrap_or_default();
+                let sigs = iface_sigs
+                    .iter()
+                    .find(|x| x.0 == c[1])
+                    .map(|x| x.1.clone())
+                    .unwrap_or_default();
                 rust.push_str(&format!("trait {} {{\n", &c[1]));
                 for (m, params, ret) in &sigs {
                     let ps: Vec<String> = split_args(params)
                         .iter()
                         .filter_map(|p| {
                             let parts: Vec<&str> = p.split_whitespace().collect();
-                            (parts.len() == 2).then(|| ty(parts[0]).map(|t| format!("{}: {t}", parts[1]))).flatten()
+                            (parts.len() == 2)
+                                .then(|| ty(parts[0]).map(|t| format!("{}: {t}", parts[1])))
+                                .flatten()
                         })
                         .collect();
-                    let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {}", if t == "&str" { "String" } else { t })).unwrap_or_default() };
-                    let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
-                    let recv = if m.starts_with("Set_") { "&mut self" } else { "&self" };
+                    let r = if ret == "void" {
+                        String::new()
+                    } else {
+                        ty(ret)
+                            .map(|t| format!(" -> {}", if t == "&str" { "String" } else { t }))
+                            .unwrap_or_default()
+                    };
+                    let sep = if ps.is_empty() {
+                        String::new()
+                    } else {
+                        format!(", {}", ps.join(", "))
+                    };
+                    let recv = if m.starts_with("Set_") {
+                        "&mut self"
+                    } else {
+                        "&self"
+                    };
                     rust.push_str(&format!("fn {m}({recv}{sep}){r};\n"));
                 }
                 rust.push_str("}\n");
@@ -870,7 +1131,16 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
             continue;
         };
         let cname = c[1].to_string();
-        let bases: Vec<String> = c.get(2).map(|m| m.as_str().split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()).unwrap_or_default();
+        let bases: Vec<String> = c
+            .get(2)
+            .map(|m| {
+                m.as_str()
+                    .split(',')
+                    .map(|x| x.trim().to_string())
+                    .filter(|x| !x.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
         let Some((body, end)) = block(&lines, i) else {
             out_src.push_str(lines[i]);
             out_src.push('\n');
@@ -891,8 +1161,14 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
         let mut ctor: Option<(String, Vec<String>)> = None;
         let mut methods: Vec<(String, String, String, Vec<String>)> = Vec::new(); // (戻り値の型, 名前, 引数, 本体)
         let bl: Vec<&str> = body.iter().map(|x| x.as_str()).collect();
-        let method_re = crate::util::rxc(r"^(?:public\s+|private\s+|internal\s+)?(\w+)\s+(\w+)\((.*)\)\s*\{?$").unwrap();
-        let ctor_re = crate::util::rxc(&format!(r"^(?:public\s+|internal\s+)?{}\((.*)\)\s*\{{?$", regex::escape(&cname))).unwrap();
+        let method_re =
+            crate::util::rxc(r"^(?:public\s+|private\s+|internal\s+)?(\w+)\s+(\w+)\((.*)\)\s*\{?$")
+                .unwrap();
+        let ctor_re = crate::util::rxc(&format!(
+            r"^(?:public\s+|internal\s+)?{}\((.*)\)\s*\{{?$",
+            regex::escape(&cname)
+        ))
+        .unwrap();
         let mut k = 0;
         while k < bl.len() {
             let t = bl[k].trim();
@@ -901,7 +1177,11 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                 continue;
             }
             if let Some(f) = field_re.captures(t).or_else(|| prop_re.captures(t)) {
-                fields.push((f[2].to_string(), ty(&f[1]).unwrap_or("i32"), f.get(3).map(|m| m.as_str().to_string())));
+                fields.push((
+                    f[2].to_string(),
+                    ty(&f[1]).unwrap_or("i32"),
+                    f.get(3).map(|m| m.as_str().to_string()),
+                ));
                 k += 1;
                 continue;
             }
@@ -921,12 +1201,26 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                     }
                 }
             }
-            rep.push(format!("{name}: TODO(cs2rust) クラス {cname} の対応外のメンバー: {t}"));
+            rep.push(format!(
+                "{name}: TODO(cs2rust) クラス {cname} の対応外のメンバー: {t}"
+            ));
             k += 1;
         }
         let fnames: Vec<String> = fields.iter().map(|f| f.0.clone()).collect();
-        INTS.with(|v| *v.borrow_mut() = fields.iter().filter(|x| x.1 == "i32" || x.1 == "i64").map(|x| format!("self.{}", x.0)).collect());
-        FFLOATS.with(|f| *f.borrow_mut() = fields.iter().filter(|x| x.1 == "f64" || x.1 == "f32").map(|x| x.0.clone()).collect());
+        INTS.with(|v| {
+            *v.borrow_mut() = fields
+                .iter()
+                .filter(|x| x.1 == "i32" || x.1 == "i64")
+                .map(|x| format!("self.{}", x.0))
+                .collect()
+        });
+        FFLOATS.with(|f| {
+            *f.borrow_mut() = fields
+                .iter()
+                .filter(|x| x.1 == "f64" || x.1 == "f32")
+                .map(|x| x.0.clone())
+                .collect()
+        });
         rust.push_str(&format!("#[derive(Clone, Debug)]\nstruct {cname} {{\n"));
         for (n, t, _) in &fields {
             let t = if *t == "&str" { "String" } else { t };
@@ -939,11 +1233,16 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
             let mut t = text.replace("this.", "self.");
             for f in &fnames {
                 let r = crate::util::rxc(&format!(r"(^|[^\w\.]){}\b", regex::escape(f))).unwrap();
-                t = r.replace_all(&t, format!("${{1}}self.{f}").as_str()).into_owned();
+                t = r
+                    .replace_all(&t, format!("${{1}}self.{f}").as_str())
+                    .into_owned();
             }
             for m in &methods {
-                let r = crate::util::rxc(&format!(r"(^|[^\w\.]){}\(", regex::escape(&m.1))).unwrap();
-                t = r.replace_all(&t, format!("${{1}}self.{}(", m.1).as_str()).into_owned();
+                let r =
+                    crate::util::rxc(&format!(r"(^|[^\w\.]){}\(", regex::escape(&m.1))).unwrap();
+                t = r
+                    .replace_all(&t, format!("${{1}}self.{}(", m.1).as_str())
+                    .into_owned();
             }
             t
         };
@@ -970,16 +1269,27 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                     format!("{n}: {}", d.as_ref().map(|x| expr(x)).unwrap_or(z))
                 })
                 .collect();
-            rust.push_str(&format!("fn new({}) -> {cname} {{\nlet mut self_ = {cname} {{ {} }};\n", ps.join(", "), inits.join(", ")));
+            rust.push_str(&format!(
+                "fn new({}) -> {cname} {{\nlet mut self_ = {cname} {{ {} }};\n",
+                ps.join(", "),
+                inits.join(", ")
+            ));
             for b in cbody {
                 let b = b.trim();
                 if b.is_empty() || b == "{" || b == "}" {
                     continue;
                 }
                 let b = b.replace("this.", "self_.");
-                match crate::util::rxc(r"^(\w+(?:\.\w+)?)\s*=\s*(.+);$").unwrap().captures(&b) {
+                match crate::util::rxc(r"^(\w+(?:\.\w+)?)\s*=\s*(.+);$")
+                    .unwrap()
+                    .captures(&b)
+                {
                     Some(m) => {
-                        let lhs = if m[1].contains('.') { m[1].to_string() } else { format!("self_.{}", &m[1]) };
+                        let lhs = if m[1].contains('.') {
+                            m[1].to_string()
+                        } else {
+                            format!("self_.{}", &m[1])
+                        };
                         let fname = lhs.rsplit('.').next().unwrap_or("");
                         let is_str = fields.iter().any(|f| f.0 == fname && f.1 == "&str");
                         let rhs = if is_str && !m[2].trim().starts_with('"') {
@@ -991,35 +1301,68 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                         };
                         rust.push_str(&format!("{lhs} = {rhs};\n"));
                     }
-                    None => rep.push(format!("{name}: TODO(cs2rust) コンストラクターの対応外の文: {b}")),
+                    None => rep.push(format!(
+                        "{name}: TODO(cs2rust) コンストラクターの対応外の文: {b}"
+                    )),
                 }
             }
             rust.push_str("self_\n}\n");
         } else {
-            let inits: Vec<String> = fields.iter().map(|(n, t, d)| {
-                let z = match *t { "f64" | "f32" => "0.0", "bool" => "false", "&str" => "String::new()", _ => "0" };
-                format!("{n}: {}", d.as_ref().map(|x| expr(x)).unwrap_or_else(|| z.to_string()))
-            }).collect();
-            rust.push_str(&format!("fn new() -> {cname} {{\n{cname} {{ {} }}\n}}\n", inits.join(", ")));
+            let inits: Vec<String> = fields
+                .iter()
+                .map(|(n, t, d)| {
+                    let z = match *t {
+                        "f64" | "f32" => "0.0",
+                        "bool" => "false",
+                        "&str" => "String::new()",
+                        _ => "0",
+                    };
+                    format!(
+                        "{n}: {}",
+                        d.as_ref().map(|x| expr(x)).unwrap_or_else(|| z.to_string())
+                    )
+                })
+                .collect();
+            rust.push_str(&format!(
+                "fn new() -> {cname} {{\n{cname} {{ {} }}\n}}\n",
+                inits.join(", ")
+            ));
         }
         for (ret, mname, params, mbody) in &methods {
             let text = selfify(&mbody.join("\n"));
-            let mutating = crate::util::rxc(r"self\.\w+\s*(\+\+|--|[+\-*/%]?=)[^=]").unwrap().is_match(&text);
-            let wrapper = format!("class __W\n{{\n    static {ret} {mname}({params})\n    {{\n{text}\n    }}\n}}\n");
+            let mutating = crate::util::rxc(r"self\.\w+\s*(\+\+|--|[+\-*/%]?=)[^=]")
+                .unwrap()
+                .is_match(&text);
+            let wrapper = format!(
+                "class __W\n{{\n    static {ret} {mname}({params})\n    {{\n{text}\n    }}\n}}\n"
+            );
             let mut sub = Vec::new();
             let conv = convert(&wrapper, name, &mut sub);
             rep.extend(sub);
             let code = conv.first().map(|x| x.1.clone()).unwrap_or_default();
-            let code = code.lines().filter(|l| !l.starts_with("#![allow")).collect::<Vec<_>>().join("\n");
+            let code = code
+                .lines()
+                .filter(|l| !l.starts_with("#![allow"))
+                .collect::<Vec<_>>()
+                .join("\n");
             let selfp = if mutating { "&mut self" } else { "&self" };
-            let code = code.replacen(&format!("fn {mname}("), &format!("fn {mname}({selfp}{}", if params.trim().is_empty() { "" } else { ", " }), 1);
+            let code = code.replacen(
+                &format!("fn {mname}("),
+                &format!(
+                    "fn {mname}({selfp}{}",
+                    if params.trim().is_empty() { "" } else { ", " }
+                ),
+                1,
+            );
             rust.push_str(&code);
             rust.push('\n');
         }
         rust.push_str("}\n");
         for b in &bases {
             let Some((_, sigs)) = iface_sigs.iter().find(|x| &x.0 == b) else {
-                rep.push(format!("{name}: TODO(cs2rust) クラス {cname} の継承 {b}(クラスの継承は未対応)"));
+                rep.push(format!(
+                    "{name}: TODO(cs2rust) クラス {cname} の継承 {b}(クラスの継承は未対応)"
+                ));
                 continue;
             };
             rust.push_str(&format!("impl {b} for {cname} {{\n"));
@@ -1033,11 +1376,31 @@ fn extract_classes(src: &str, name: &str, rep: &mut Vec<String>) -> (String, Str
                         an.push(format!("p{k}"));
                     }
                 }
-                let r = if ret == "void" { String::new() } else { ty(ret).map(|t| format!(" -> {}", if t == "&str" { "String" } else { t })).unwrap_or_default() };
-                let sep = if ps.is_empty() { String::new() } else { format!(", {}", ps.join(", ")) };
-                let args = if an.is_empty() { String::new() } else { format!(", {}", an.join(", ")) };
-                let recv = if m.starts_with("Set_") { "&mut self" } else { "&self" };
-                rust.push_str(&format!("fn {m}({recv}{sep}){r} {{ {cname}::{m}(self{args}) }}\n"));
+                let r = if ret == "void" {
+                    String::new()
+                } else {
+                    ty(ret)
+                        .map(|t| format!(" -> {}", if t == "&str" { "String" } else { t }))
+                        .unwrap_or_default()
+                };
+                let sep = if ps.is_empty() {
+                    String::new()
+                } else {
+                    format!(", {}", ps.join(", "))
+                };
+                let args = if an.is_empty() {
+                    String::new()
+                } else {
+                    format!(", {}", an.join(", "))
+                };
+                let recv = if m.starts_with("Set_") {
+                    "&mut self"
+                } else {
+                    "&self"
+                };
+                rust.push_str(&format!(
+                    "fn {m}({recv}{sep}){r} {{ {cname}::{m}(self{args}) }}\n"
+                ));
             }
             rust.push_str("}\n");
         }
@@ -1054,9 +1417,15 @@ fn expand_one_line_members(src: &str) -> String {
     for line in src.lines() {
         if let Some(c) = re.captures(line) {
             let head = c[1].trim_start();
-            let kw = head.split(|ch: char| ch == '(' || ch.is_whitespace()).next().unwrap_or("");
+            let kw = head
+                .split(|ch: char| ch == '(' || ch.is_whitespace())
+                .next()
+                .unwrap_or("");
             let body = &c[2];
-            if !body.contains('{') && !body.contains('}') && !matches!(kw, "if" | "while" | "for" | "foreach" | "switch" | "catch") {
+            if !body.contains('{')
+                && !body.contains('}')
+                && !matches!(kw, "if" | "while" | "for" | "foreach" | "switch" | "catch")
+            {
                 out.push_str(&format!("{}\n{{\n", &c[1]));
                 for st in split_args_semi(body) {
                     out.push_str(&format!("{st};\n"));
@@ -1072,47 +1441,99 @@ fn expand_one_line_members(src: &str) -> String {
 }
 
 fn split_args_semi(body: &str) -> Vec<String> {
-    crate::js2rust::split_args(body, ';').into_iter().map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
+    crate::js2rust::split_args(body, ';')
+        .into_iter()
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty())
+        .collect()
 }
 
 /// 基底クラス型の変数・引数・リスト(`Shape x`・`List<Shape>`)が使われているとき、基底クラスの `virtual` メソッドから
 /// インターフェース `IShape` を作り、基底クラスと派生クラスにそれを実装させ、型の使用箇所を `IShape` に置き換える。
 /// (継承は別に平坦化されているので、ここでは平坦化後のソース `flat` を書き換える。)
 fn interfaceize_bases(pre: &str, flat: &str) -> String {
-    let derived = crate::util::rxc(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*:\s*(\w+)\s*\{?\s*$").unwrap();
-    let virt = crate::util::rxc(r"(?m)^\s*public\s+(?:virtual|abstract)\s+(\w+)\s+(\w+)\(([^()]*)\)").unwrap();
+    let derived = crate::util::rxc(
+        r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*:\s*(\w+)\s*\{?\s*$",
+    )
+    .unwrap();
+    let virt =
+        crate::util::rxc(r"(?m)^\s*public\s+(?:virtual|abstract)\s+(\w+)\s+(\w+)\(([^()]*)\)")
+            .unwrap();
     let mut out = flat.to_string();
-    let mut bases: Vec<String> = derived.captures_iter(pre).map(|c| c[2].to_string()).collect();
+    let mut bases: Vec<String> = derived
+        .captures_iter(pre)
+        .map(|c| c[2].to_string())
+        .collect();
     bases.sort();
     bases.dedup();
     for b in bases {
         // 基底クラスの本体(次の `class` の手前まで)から virtual のシグネチャを集める
-        let Some(start) = crate::util::rxc(&format!(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{}\b", regex::escape(&b))).unwrap().find(pre).map(|m| m.start()) else { continue };
-        let body_end = crate::util::rxc(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+\w+").unwrap().find_at(pre, start + 6).map(|m| m.start()).unwrap_or(pre.len());
-        let sigs: Vec<String> = virt.captures_iter(&pre[start..body_end]).map(|c| format!("    {} {}({});", &c[1], &c[2], &c[3])).collect();
+        let Some(start) = crate::util::rxc(&format!(
+            r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{}\b",
+            regex::escape(&b)
+        ))
+        .unwrap()
+        .find(pre)
+        .map(|m| m.start()) else {
+            continue;
+        };
+        let body_end =
+            crate::util::rxc(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+\w+")
+                .unwrap()
+                .find_at(pre, start + 6)
+                .map(|m| m.start())
+                .unwrap_or(pre.len());
+        let sigs: Vec<String> = virt
+            .captures_iter(&pre[start..body_end])
+            .map(|c| format!("    {} {}({});", &c[1], &c[2], &c[3]))
+            .collect();
         let used = crate::util::rxc(&format!(r"(?m)List<{b}>|\(\s*{b}\s+\w+|,\s*{b}\s+\w+|^\s*{b}\s+\w+\s*=|foreach\s*\(\s*{b}\s+|^\s*(?:(?:public|private|internal)\s+)?static\s+{b}\s+\w+\s*\(", b = regex::escape(&b))).unwrap();
         if sigs.is_empty() || !used.is_match(&out) {
             continue;
         }
         let iname = format!("I{b}");
         // 基底クラスの公開フィールドは、トレイトに出せないのでゲッターのメソッド(`Get_X`)にする
-        let fld = crate::util::rxc(r"(?m)^\s*public\s+(int|long|double|float|bool|string)\s+(\w+)\s*;").unwrap();
-        let fields: Vec<(String, String)> = fld.captures_iter(&pre[start..body_end]).map(|c| (c[1].to_string(), c[2].to_string())).collect();
+        let fld =
+            crate::util::rxc(r"(?m)^\s*public\s+(int|long|double|float|bool|string)\s+(\w+)\s*;")
+                .unwrap();
+        let fields: Vec<(String, String)> = fld
+            .captures_iter(&pre[start..body_end])
+            .map(|c| (c[1].to_string(), c[2].to_string()))
+            .collect();
         let mut sigs = sigs;
         for (ft, fnm) in &fields {
             sigs.push(format!("    {ft} Get_{fnm}();"));
             sigs.push(format!("    void Set_{fnm}({ft} v);"));
         }
-        let mut family: Vec<String> = derived.captures_iter(pre).filter(|c| c[2] == b).map(|c| c[1].to_string()).collect();
+        let mut family: Vec<String> = derived
+            .captures_iter(pre)
+            .filter(|c| c[2] == b)
+            .map(|c| c[1].to_string())
+            .collect();
         family.push(b.clone());
         for cn in &family {
             let head = crate::util::rxc(&format!(r"(?m)^(\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{})([ \t]*\{{?)[ \t]*$", regex::escape(cn))).unwrap();
-            out = head.replace(&out, format!("${{1}} : {iname}${{2}}").as_str()).into_owned();
+            out = head
+                .replace(&out, format!("${{1}} : {iname}${{2}}").as_str())
+                .into_owned();
         }
-        out = crate::util::rxc(&format!(r"\bList<{}>", regex::escape(&b))).unwrap().replace_all(&out, format!("List<{iname}>").as_str()).into_owned();
-        out = crate::util::rxc(&format!(r"(\(\s*|,\s*|foreach\s*\(\s*|(?m)^\s*){}(\s+\w+)", regex::escape(&b))).unwrap().replace_all(&out, format!("${{1}}{iname}${{2}}").as_str()).into_owned();
+        out = crate::util::rxc(&format!(r"\bList<{}>", regex::escape(&b)))
+            .unwrap()
+            .replace_all(&out, format!("List<{iname}>").as_str())
+            .into_owned();
+        out = crate::util::rxc(&format!(
+            r"(\(\s*|,\s*|foreach\s*\(\s*|(?m)^\s*){}(\s+\w+)",
+            regex::escape(&b)
+        ))
+        .unwrap()
+        .replace_all(&out, format!("${{1}}{iname}${{2}}").as_str())
+        .into_owned();
         for cn in &family {
-            let head = crate::util::rxc(&format!(r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{}\b[^\n]*\n", regex::escape(cn))).unwrap();
+            let head = crate::util::rxc(&format!(
+                r"(?m)^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+{}\b[^\n]*\n",
+                regex::escape(cn)
+            ))
+            .unwrap();
             if let Some(m) = head.find(&out) {
                 if m.as_str().contains('{') {
                     let at = m.end() - 1;
@@ -1131,26 +1552,106 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
             }
         }
         if !fields.is_empty() {
-            let lists: Vec<String> = crate::util::rxc(&format!(r"List<{}>\s+(\w+)\b", regex::escape(&iname))).unwrap().captures_iter(&out).map(|c| c[1].to_string()).collect();
+            let lists: Vec<String> =
+                crate::util::rxc(&format!(r"List<{}>\s+(\w+)\b", regex::escape(&iname)))
+                    .unwrap()
+                    .captures_iter(&out)
+                    .map(|c| c[1].to_string())
+                    .collect();
             for l in lists {
                 for (ft, fnm) in &fields {
-                    out = crate::util::rxc(&format!(r"\b{}\[([^\[\]]+)\]\.{}(\+\+|--)\s*;", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, |m: &regex::Captures| format!("{ft} __v = {l}[{}].Get_{fnm}() {} 1;\n        {l}[{}].Set_{fnm}(__v);", &m[1], if &m[2] == "++" { "+" } else { "-" }, &m[1])).into_owned();
+                    out = crate::util::rxc(&format!(
+                        r"\b{}\[([^\[\]]+)\]\.{}(\+\+|--)\s*;",
+                        regex::escape(&l),
+                        regex::escape(fnm)
+                    ))
+                    .unwrap()
+                    .replace_all(&out, |m: &regex::Captures| {
+                        format!(
+                            "{ft} __v = {l}[{}].Get_{fnm}() {} 1;\n        {l}[{}].Set_{fnm}(__v);",
+                            &m[1],
+                            if &m[2] == "++" { "+" } else { "-" },
+                            &m[1]
+                        )
+                    })
+                    .into_owned();
                     out = crate::util::rxc(&format!(r"\b{}\[([^\[\]]+)\]\.{}\s*([+\-*/%])=\s*([^;]+);", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, format!("{ft} __v = {l}[$1].Get_{fnm}() $2 ($3);\n        {l}[$1].Set_{fnm}(__v);").as_str()).into_owned();
-                    out = crate::util::rxc(&format!(r"\b{}\[([^\[\]]+)\]\.{}\s*=\s*([^=;][^;]*);", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, format!("{l}[$1].Set_{fnm}($2);").as_str()).into_owned();
-                    out = crate::util::rxc(&format!(r"\b{}\[([^\[\]]+)\]\.{}\b(\s*[^=\s(;,)\]]|\s*[;,)\]]|\s*==)", regex::escape(&l), regex::escape(fnm))).unwrap().replace_all(&out, format!("{l}[$1].Get_{fnm}()$2").as_str()).into_owned();
+                    out = crate::util::rxc(&format!(
+                        r"\b{}\[([^\[\]]+)\]\.{}\s*=\s*([^=;][^;]*);",
+                        regex::escape(&l),
+                        regex::escape(fnm)
+                    ))
+                    .unwrap()
+                    .replace_all(&out, format!("{l}[$1].Set_{fnm}($2);").as_str())
+                    .into_owned();
+                    out = crate::util::rxc(&format!(
+                        r"\b{}\[([^\[\]]+)\]\.{}\b(\s*[^=\s(;,)\]]|\s*[;,)\]]|\s*==)",
+                        regex::escape(&l),
+                        regex::escape(fnm)
+                    ))
+                    .unwrap()
+                    .replace_all(&out, format!("{l}[$1].Get_{fnm}()$2").as_str())
+                    .into_owned();
                 }
             }
-            let vars: Vec<String> = crate::util::rxc(&format!(r"\b{}\s+(\w+)\b", regex::escape(&iname))).unwrap().captures_iter(&out).map(|c| c[1].to_string()).collect();
+            let vars: Vec<String> =
+                crate::util::rxc(&format!(r"\b{}\s+(\w+)\b", regex::escape(&iname)))
+                    .unwrap()
+                    .captures_iter(&out)
+                    .map(|c| c[1].to_string())
+                    .collect();
             for v in vars {
                 for (_, fnm) in &fields {
-                    out = crate::util::rxc(&format!(r"\b{}\.{}(\+\+|--)\s*;", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, |m: &regex::Captures| format!("{v}.Set_{fnm}({v}.Get_{fnm}() {} 1);", if &m[1] == "++" { "+" } else { "-" })).into_owned();
-                    out = crate::util::rxc(&format!(r"\b{}\.{}\s*([+\-*/%])=\s*([^;]+);", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Set_{fnm}({v}.Get_{fnm}() $1 ($2));").as_str()).into_owned();
-                    out = crate::util::rxc(&format!(r"\b{}\.{}\s*=\s*([^=;][^;]*);", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Set_{fnm}($1);").as_str()).into_owned();
-                    out = crate::util::rxc(&format!(r"\b{}\.{}\b", regex::escape(&v), regex::escape(fnm))).unwrap().replace_all(&out, format!("{v}.Get_{fnm}()").as_str()).into_owned();
+                    out = crate::util::rxc(&format!(
+                        r"\b{}\.{}(\+\+|--)\s*;",
+                        regex::escape(&v),
+                        regex::escape(fnm)
+                    ))
+                    .unwrap()
+                    .replace_all(&out, |m: &regex::Captures| {
+                        format!(
+                            "{v}.Set_{fnm}({v}.Get_{fnm}() {} 1);",
+                            if &m[1] == "++" { "+" } else { "-" }
+                        )
+                    })
+                    .into_owned();
+                    out = crate::util::rxc(&format!(
+                        r"\b{}\.{}\s*([+\-*/%])=\s*([^;]+);",
+                        regex::escape(&v),
+                        regex::escape(fnm)
+                    ))
+                    .unwrap()
+                    .replace_all(
+                        &out,
+                        format!("{v}.Set_{fnm}({v}.Get_{fnm}() $1 ($2));").as_str(),
+                    )
+                    .into_owned();
+                    out = crate::util::rxc(&format!(
+                        r"\b{}\.{}\s*=\s*([^=;][^;]*);",
+                        regex::escape(&v),
+                        regex::escape(fnm)
+                    ))
+                    .unwrap()
+                    .replace_all(&out, format!("{v}.Set_{fnm}($1);").as_str())
+                    .into_owned();
+                    out = crate::util::rxc(&format!(
+                        r"\b{}\.{}\b",
+                        regex::escape(&v),
+                        regex::escape(fnm)
+                    ))
+                    .unwrap()
+                    .replace_all(&out, format!("{v}.Get_{fnm}()").as_str())
+                    .into_owned();
                 }
             }
         }
-        out = crate::util::rxc(&format!(r"(?m)^(\s*(?:(?:public|private|internal)\s+)?static\s+){}(\s+\w+\s*\()", regex::escape(&b))).unwrap().replace_all(&out, format!("${{1}}{iname}${{2}}").as_str()).into_owned();
+        out = crate::util::rxc(&format!(
+            r"(?m)^(\s*(?:(?:public|private|internal)\s+)?static\s+){}(\s+\w+\s*\()",
+            regex::escape(&b)
+        ))
+        .unwrap()
+        .replace_all(&out, format!("${{1}}{iname}${{2}}").as_str())
+        .into_owned();
         out = format!("{out}\ninterface {iname} {{\n{}\n}}\n", sigs.join("\n"));
     }
     out
@@ -1159,8 +1660,13 @@ fn interfaceize_bases(pre: &str, flat: &str) -> String {
 /// 継承(`class D : B`)を、基底クラスのメンバーを派生クラスへ写して平らにする(`virtual`/`override` は外す)。
 /// 型を基底として扱う多態(`Animal a = new Dog()`)には対応しない。
 fn flatten_inheritance(src: &str) -> String {
-    let head = crate::util::rxc(r"^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*:\s*(\w+)\s*\{?\s*$").unwrap();
-    let plain = crate::util::rxc(r"^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*\{?\s*$").unwrap();
+    let head = crate::util::rxc(
+        r"^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*:\s*(\w+)\s*\{?\s*$",
+    )
+    .unwrap();
+    let plain =
+        crate::util::rxc(r"^\s*(?:public\s+|internal\s+)?(?:abstract\s+)?class\s+(\w+)\s*\{?\s*$")
+            .unwrap();
     let lines: Vec<&str> = src.lines().collect();
     // クラスごとの本体(波括弧の内側の行)を集める
     let mut bodies: Vec<(String, Option<String>, usize, usize)> = Vec::new(); // 名前, 基底, 本体の開始行, 終了行(含まない)
@@ -1193,7 +1699,9 @@ fn flatten_inheritance(src: &str) -> String {
     if !bodies.iter().any(|b| b.1.is_some()) {
         return src.to_string();
     }
-    let ctor_re = |c: &str| crate::util::rxc(&format!(r"^\s*(?:public\s+|protected\s+)?{c}\s*\(([^)]*)\)\s*(?::\s*base\(([^)]*)\))?\s*(?:\{{.*\}})?\s*\{{?\s*$")).unwrap();
+    let ctor_re = |c: &str| {
+        crate::util::rxc(&format!(r"^\s*(?:public\s+|protected\s+)?{c}\s*\(([^)]*)\)\s*(?::\s*base\(([^)]*)\))?\s*(?:\{{.*\}})?\s*\{{?\s*$")).unwrap()
+    };
     let meth = crate::util::rxc(r"^\s*(?:public\s+|protected\s+|internal\s+)?(?:virtual\s+|override\s+)?[\w<>\[\],]+\s+(\w+)\s*\(").unwrap();
     // 本体を「メンバー(複数行のかたまり)」に分ける
     let members = |s: usize, e: usize| -> Vec<Vec<String>> {
@@ -1207,7 +1715,11 @@ fn flatten_inheritance(src: &str) -> String {
             cur.push(l.to_string());
             d += l.matches('{').count() as i32 - l.matches('}').count() as i32;
             if d == 0 {
-                let next_open = lines[s..e].iter().skip_while(|x| !std::ptr::eq(*x, l)).nth(1).is_some_and(|x| x.trim() == "{");
+                let next_open = lines[s..e]
+                    .iter()
+                    .skip_while(|x| !std::ptr::eq(*x, l))
+                    .nth(1)
+                    .is_some_and(|x| x.trim() == "{");
                 if !next_open {
                     out.push(std::mem::take(&mut cur));
                 }
@@ -1221,7 +1733,10 @@ fn flatten_inheritance(src: &str) -> String {
         let Some(base) = base else { continue };
         let Some(b) = by_name(base) else { continue };
         let own = members(*s, *e);
-        let own_methods: Vec<String> = own.iter().filter_map(|m| meth.captures(&m[0]).map(|c| c[1].to_string())).collect();
+        let own_methods: Vec<String> = own
+            .iter()
+            .filter_map(|m| meth.captures(&m[0]).map(|c| c[1].to_string()))
+            .collect();
         let base_members = members(b.2, b.3);
         let mut out: Vec<String> = Vec::new();
         for m in &base_members {
@@ -1232,9 +1747,16 @@ fn flatten_inheritance(src: &str) -> String {
             if let Some(c) = meth.captures(first) {
                 if own_methods.contains(&c[1].to_string()) {
                     let n = c[1].to_string();
-                    if own.iter().any(|om| om.iter().any(|l| l.contains(&format!("base.{n}(")))) {
+                    if own
+                        .iter()
+                        .any(|om| om.iter().any(|l| l.contains(&format!("base.{n}("))))
+                    {
                         for (k, l) in m.iter().enumerate() {
-                            out.push(if k == 0 { l.replacen(&format!("{n}("), &format!("base_{n}("), 1) } else { l.clone() });
+                            out.push(if k == 0 {
+                                l.replacen(&format!("{n}("), &format!("base_{n}("), 1)
+                            } else {
+                                l.clone()
+                            });
                         }
                     }
                     continue;
@@ -1245,10 +1767,18 @@ fn flatten_inheritance(src: &str) -> String {
         for m in &own {
             if let Some(c) = ctor_re(name).captures(&m[0]) {
                 let args = c.get(2).map(|a| split_top(a.as_str())).unwrap_or_default();
-                let sig = crate::util::rxc(r"^(\s*(?:public\s+|protected\s+)?\w+\s*\([^)]*\))").unwrap().captures(&m[0]).map(|x| x[1].to_string()).unwrap_or_default();
+                let sig = crate::util::rxc(r"^(\s*(?:public\s+|protected\s+)?\w+\s*\([^)]*\))")
+                    .unwrap()
+                    .captures(&m[0])
+                    .map(|x| x[1].to_string())
+                    .unwrap_or_default();
                 // 本体(自分のコンストラクターの波括弧の内側)
                 let mut inner: Vec<String> = Vec::new();
-                if let Some(one) = crate::util::rxc(r"\{(.*)\}\s*$").unwrap().captures(&m[0]).filter(|_| m.len() == 1) {
+                if let Some(one) = crate::util::rxc(r"\{(.*)\}\s*$")
+                    .unwrap()
+                    .captures(&m[0])
+                    .filter(|_| m.len() == 1)
+                {
                     if !one[1].trim().is_empty() {
                         inner.push(one[1].trim().to_string());
                     }
@@ -1260,27 +1790,46 @@ fn flatten_inheritance(src: &str) -> String {
                 }
                 out.push(sig);
                 out.push("{".to_string());
-                if let Some(bc) = base_members.iter().find(|bm| ctor_re(base).is_match(&bm[0])) {
-                    let bp = ctor_re(base).captures(&bc[0]).map(|x| split_top(&x[1])).unwrap_or_default();
-                    let bbody: Vec<&String> = bc.iter().skip(1).filter(|l| l.trim() != "{").collect();
+                if let Some(bc) = base_members
+                    .iter()
+                    .find(|bm| ctor_re(base).is_match(&bm[0]))
+                {
+                    let bp = ctor_re(base)
+                        .captures(&bc[0])
+                        .map(|x| split_top(&x[1]))
+                        .unwrap_or_default();
+                    let bbody: Vec<&String> =
+                        bc.iter().skip(1).filter(|l| l.trim() != "{").collect();
                     let n = bbody.len().saturating_sub(1);
                     for bl in bbody.into_iter().take(n) {
                         let mut line = bl.to_string();
                         for (k, p) in bp.iter().enumerate() {
                             let pname = p.split_whitespace().last().unwrap_or("");
                             if let Some(a) = args.get(k) {
-                                line = crate::util::rxc(&format!(r"\b{}\b", regex::escape(pname))).unwrap().replace_all(&line, a.as_str()).into_owned();
+                                line = crate::util::rxc(&format!(r"\b{}\b", regex::escape(pname)))
+                                    .unwrap()
+                                    .replace_all(&line, a.as_str())
+                                    .into_owned();
                             }
                         }
                         out.push(line);
                     }
                 }
                 out.extend(inner);
-                out.push("}".to_string());            } else {
-                out.extend(m.iter().map(|l| crate::util::rxc(r"\bbase\.(\w+)\(").unwrap().replace_all(l, "base_${1}(").into_owned()));
+                out.push("}".to_string());
+            } else {
+                out.extend(m.iter().map(|l| {
+                    crate::util::rxc(r"\bbase\.(\w+)\(")
+                        .unwrap()
+                        .replace_all(l, "base_${1}(")
+                        .into_owned()
+                }));
             }
         }
-        let out = out.into_iter().map(|l| l.replace("virtual ", "").replace("override ", "")).collect();
+        let out = out
+            .into_iter()
+            .map(|l| l.replace("virtual ", "").replace("override ", ""))
+            .collect();
         repl.push((*s, *e, out));
     }
     let mut result: Vec<String> = Vec::new();
@@ -1293,7 +1842,9 @@ fn flatten_inheritance(src: &str) -> String {
         }
         let l = lines[k];
         result.push(match head.captures(l) {
-            Some(c) if bodies.iter().any(|b| b.0 == c[2]) => l.replacen(&format!(": {}", &c[2]), "", 1).replacen(&format!(":{}", &c[2]), "", 1),
+            Some(c) if bodies.iter().any(|b| b.0 == c[2]) => l
+                .replacen(&format!(": {}", &c[2]), "", 1)
+                .replacen(&format!(":{}", &c[2]), "", 1),
             Some(_) => l.to_string(),
             None => l.replace("virtual ", "").replace("override ", ""),
         });
@@ -1333,10 +1884,17 @@ fn string_expr(r: &str) -> String {
     parts.push(cur.trim().to_string());
     if parts.len() == 1 {
         let e = expr(&parts[0]);
-        return if parts[0].starts_with('"') { format!("{e}.to_string()") } else { e };
+        return if parts[0].starts_with('"') {
+            format!("{e}.to_string()")
+        } else {
+            e
+        };
     }
     let fmt = vec!["{}"; parts.len()].join("");
-    format!("format!(\"{fmt}\", {})", parts.iter().map(|p| expr(p)).collect::<Vec<_>>().join(", "))
+    format!(
+        "format!(\"{fmt}\", {})",
+        parts.iter().map(|p| expr(p)).collect::<Vec<_>>().join(", ")
+    )
 }
 /// K&R 形式の `} else {`・`} else if (c) {` を、`}` と `else` を別の行にした形へ直す(変換器は `else` を単独の行として扱う)。
 fn split_k_and_r_else(src: &str) -> String {
@@ -1357,8 +1915,13 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     SRC.with(|s| *s.borrow_mut() = src.to_string());
     GROUPS.with(|v| v.borrow_mut().clear());
     GVARS.with(|v| v.borrow_mut().clear());
-    let method = crate::util::rxc(r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$").unwrap();
-    let pre = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(&split_k_and_r_else(src)));
+    let method = crate::util::rxc(
+        r"^(?:public\s+|private\s+|internal\s+)?static\s+(\w+)\s+(\w+)\((.*)\)\s*(\{)?$",
+    )
+    .unwrap();
+    let pre = expand_one_line_members(&crate::js2rust::expand_one_line_if_only(
+        &split_k_and_r_else(src),
+    ));
     let expanded = expand_one_line_members(&flatten_inheritance(&pre));
     let expanded = interfaceize_bases(&pre, &expanded);
     if std::env::var("PL2PL_DEBUG_FLAT").is_ok() {
@@ -1368,9 +1931,19 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let src = src.as_str();
     let mut decl_names = class_names.clone();
     decl_names.extend(IFACES.with(|v| v.borrow().clone()));
-    let class_alt = if decl_names.is_empty() { String::new() } else { format!("|{}", decl_names.join("|")) };
-    let decl = crate::util::rxc(&format!(r"^(int|long|double|float|bool|string|var{class_alt})\s+(\w+)\s*(?:=\s*(.+))?;$")).unwrap();
-    let for3 = crate::util::rxc(r"^for\s*\(\s*(?:int|long)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*(\{)?$").unwrap();
+    let class_alt = if decl_names.is_empty() {
+        String::new()
+    } else {
+        format!("|{}", decl_names.join("|"))
+    };
+    let decl = crate::util::rxc(&format!(
+        r"^(int|long|double|float|bool|string|var{class_alt})\s+(\w+)\s*(?:=\s*(.+))?;$"
+    ))
+    .unwrap();
+    let for3 = crate::util::rxc(
+        r"^for\s*\(\s*(?:int|long)\s+(\w+)\s*=\s*(.+?);\s*(.+?);\s*(\w+)(\+\+|--)\s*\)\s*(\{)?$",
+    )
+    .unwrap();
     let wr = crate::util::rxc(r"^Console\.(WriteLine|Write)\((.*)\);$").unwrap();
     let assign = crate::util::rxc(r"^([\w\.]+)\s*([+\-*/%]?=)\s*(.+);$").unwrap();
     let incr = crate::util::rxc(r"^([\w\.]+)(\+\+|--);$").unwrap();
@@ -1382,7 +1955,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             f.push(c[1].to_string());
         }
     });
-    let mut out = String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code)]\n");
+    let mut out =
+        String::from("#![allow(unused_mut, unused_variables, unused_parens, dead_code)]\n");
     out.push_str(&class_rust);
     // 開き括弧を待っている見出し(Allman 形式の `{` 単独行用)と、閉じるときの後処理の積み上げ
     let mut pending: Option<(String, String)> = None; // (出力する見出し, 閉じるときの後処理)
@@ -1402,9 +1976,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             out.push_str(&format!("{l}\n"));
             continue;
         }
-        if let Some(c) = crate::util::rxc(r"^throw\s+new\s+\w+\((.*)\);$").unwrap().captures(l) {
+        if let Some(c) = crate::util::rxc(r"^throw\s+new\s+\w+\((.*)\);$")
+            .unwrap()
+            .captures(l)
+        {
             let a = c[1].trim();
-            out.push_str(&if a.is_empty() { "panic!(\"error\");\n".to_string() } else { format!("panic!(\"{{}}\", {});\n", expr(a)) });
+            out.push_str(&if a.is_empty() {
+                "panic!(\"error\");\n".to_string()
+            } else {
+                format!("panic!(\"{{}}\", {});\n", expr(a))
+            });
             continue;
         }
         if l == "try" || l == "try {" {
@@ -1424,7 +2005,8 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 todo(rep, &mut out, "try の中の return・break・continue");
                 continue;
             }
-            let h = "let __r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {\n".to_string();
+            let h = "let __r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {\n"
+                .to_string();
             if l == "try {" {
                 out.push_str(&h);
                 stack.push("\u{1}try".to_string());
@@ -1433,9 +2015,16 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        if let Some(c) = crate::util::rxc(r"^(\})?\s*finally\s*(\{)?$").unwrap().captures(l) {
+        if let Some(c) = crate::util::rxc(r"^(\})?\s*finally\s*(\{)?$")
+            .unwrap()
+            .captures(l)
+        {
             let had_close = c.get(1).is_some();
-            let after_catch = if had_close { stack.last().is_some_and(|x| x == "\u{1}catch") } else { !TRY_OPEN.with(|t| *t.borrow()) };
+            let after_catch = if had_close {
+                stack.last().is_some_and(|x| x == "\u{1}catch")
+            } else {
+                !TRY_OPEN.with(|t| *t.borrow())
+            };
             if after_catch {
                 if had_close {
                     stack.pop();
@@ -1456,7 +2045,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        if let Some(c) = crate::util::rxc(r"^(\})?\s*catch\s*(?:\(\s*\w+(?:\s+(\w+))?\s*\))?\s*(\{)?$").unwrap().captures(l) {
+        if let Some(c) =
+            crate::util::rxc(r"^(\})?\s*catch\s*(?:\(\s*\w+(?:\s+(\w+))?\s*\))?\s*(\{)?$")
+                .unwrap()
+                .captures(l)
+        {
             let had_close = c.get(1).is_some();
             if had_close {
                 stack.pop();
@@ -1524,7 +2117,10 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             continue;
         }
-        if let Some(c) = crate::util::rxc(r"^\}\s*while\s*\((.*)\)\s*;$").unwrap().captures(l) {
+        if let Some(c) = crate::util::rxc(r"^\}\s*while\s*\((.*)\)\s*;$")
+            .unwrap()
+            .captures(l)
+        {
             if stack.pop().is_some() {
                 out.push_str(&format!("if !({}) {{ break; }}\n}}\n", expr(&c[1])));
             }
@@ -1762,9 +2358,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     "=" => out.push_str(&format!("{n}.insert({k}, {});\n", expr(rhs))),
                     "++" | "--" => {
                         let o = if op == "++" { "+=" } else { "-=" };
-                        out.push_str(&format!("*{n}.get_mut(&({k})).expect(\"KeyNotFoundException\") {o} 1;\n"));
+                        out.push_str(&format!(
+                            "*{n}.get_mut(&({k})).expect(\"KeyNotFoundException\") {o} 1;\n"
+                        ));
                     }
-                    _ => out.push_str(&format!("*{n}.get_mut(&({k})).expect(\"KeyNotFoundException\") {op} {};\n", expr(rhs))),
+                    _ => out.push_str(&format!(
+                        "*{n}.get_mut(&({k})).expect(\"KeyNotFoundException\") {op} {};\n",
+                        expr(rhs)
+                    )),
                 }
                 continue;
             }
@@ -1774,10 +2375,17 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let t = ty(&c[1]).unwrap_or("i32");
             note_vec(&c[2]);
             let items: Vec<String> = split_args(&c[3]).iter().map(|x| expr(x)).collect();
-            out.push_str(&format!("let mut {}: Vec<{t}> = vec![{}];\n", &c[2], items.join(", ")));
+            out.push_str(&format!(
+                "let mut {}: Vec<{t}> = vec![{}];\n",
+                &c[2],
+                items.join(", ")
+            ));
             continue;
         }
-        let arrnew = crate::util::rxc(r"^(int|long|double|float|bool)\[\]\s+(\w+)\s*=\s*new\s+\w+\[(.+)\];$").unwrap();
+        let arrnew = crate::util::rxc(
+            r"^(int|long|double|float|bool)\[\]\s+(\w+)\s*=\s*new\s+\w+\[(.+)\];$",
+        )
+        .unwrap();
         if let Some(c) = arrnew.captures(l) {
             let t = ty(&c[1]).unwrap_or("i32");
             let z = match t {
@@ -1786,14 +2394,26 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 _ => "0",
             };
             note_vec(&c[2]);
-            out.push_str(&format!("let mut {}: Vec<{t}> = vec![{z}; ({}) as usize];\n", &c[2], expr(&c[3])));
+            out.push_str(&format!(
+                "let mut {}: Vec<{t}> = vec![{z}; ({}) as usize];\n",
+                &c[2],
+                expr(&c[3])
+            ));
             continue;
         }
         // GroupBy の結果を変数で受ける `var gs = xs.GroupBy(x => キー);`
-        if let Some(c) = crate::util::rxc(r"^var\s+(\w+)\s*=\s*(\w+)\.GroupBy\(\s*(\w+)\s*=>\s*(.+)\);$").unwrap().captures(l) {
+        if let Some(c) =
+            crate::util::rxc(r"^var\s+(\w+)\s*=\s*(\w+)\.GroupBy\(\s*(\w+)\s*=>\s*(.+)\);$")
+                .unwrap()
+                .captures(l)
+        {
             let et = elem_of(&c[2]);
             GVARS.with(|v| v.borrow_mut().push((c[1].to_string(), et.to_string())));
-            out.push_str(&format!("let {} = {};\n", &c[1], group_vec(&c[2], &c[3], &expr(&c[4]), et)));
+            out.push_str(&format!(
+                "let {} = {};\n",
+                &c[1],
+                group_vec(&c[2], &c[3], &expr(&c[4]), et)
+            ));
             continue;
         }
         // LINQ の結果を受け取るリスト `List<int> s = xs.OrderBy(..).ToList();`
@@ -1807,16 +2427,33 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 continue;
             }
         }
-        let listdecl = crate::util::rxc(r"^(?:List<(\w+)>|var)\s+(\w+)\s*=\s*new\s+List<(\w+)>\s*(?:\(\)\s*)?(?:\{(.*)\})?;$").unwrap();
-        if let Some(c) = listdecl.captures(l).filter(|c| IFACES.with(|k| k.borrow().iter().any(|n| n == &c[3]))) {
+        let listdecl = crate::util::rxc(
+            r"^(?:List<(\w+)>|var)\s+(\w+)\s*=\s*new\s+List<(\w+)>\s*(?:\(\)\s*)?(?:\{(.*)\})?;$",
+        )
+        .unwrap();
+        if let Some(c) = listdecl
+            .captures(l)
+            .filter(|c| IFACES.with(|k| k.borrow().iter().any(|n| n == &c[3])))
+        {
             DYNLISTS.with(|d| d.borrow_mut().push(c[2].to_string()));
             note_vec(&c[2]);
             match c.get(4) {
                 Some(items) => {
-                    let v: Vec<String> = split_args(items.as_str()).iter().map(|x| format!("Box::new({})", expr(x))).collect();
-                    out.push_str(&format!("let mut {}: Vec<Box<dyn {}>> = vec![{}];\n", &c[2], &c[3], v.join(", ")));
+                    let v: Vec<String> = split_args(items.as_str())
+                        .iter()
+                        .map(|x| format!("Box::new({})", expr(x)))
+                        .collect();
+                    out.push_str(&format!(
+                        "let mut {}: Vec<Box<dyn {}>> = vec![{}];\n",
+                        &c[2],
+                        &c[3],
+                        v.join(", ")
+                    ));
                 }
-                None => out.push_str(&format!("let mut {}: Vec<Box<dyn {}>> = Vec::new();\n", &c[2], &c[3])),
+                None => out.push_str(&format!(
+                    "let mut {}: Vec<Box<dyn {}>> = Vec::new();\n",
+                    &c[2], &c[3]
+                )),
             }
             continue;
         }
@@ -1825,15 +2462,23 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             note_vec(&c[2]);
             match c.get(4) {
                 Some(items) => {
-                    let v: Vec<String> = split_args(items.as_str()).iter().map(|x| expr(x)).collect();
-                    out.push_str(&format!("let mut {}: Vec<{t}> = vec![{}];\n", &c[2], v.join(", ")));
+                    let v: Vec<String> =
+                        split_args(items.as_str()).iter().map(|x| expr(x)).collect();
+                    out.push_str(&format!(
+                        "let mut {}: Vec<{t}> = vec![{}];\n",
+                        &c[2],
+                        v.join(", ")
+                    ));
                 }
                 None => out.push_str(&format!("let mut {}: Vec<{t}> = Vec::new();\n", &c[2])),
             }
             continue;
         }
         let add = crate::util::rxc(r"^(\w+)\.Add\((.+)\);$").unwrap();
-        if let Some(c) = add.captures(l).filter(|c| VECS.with(|v| v.borrow().iter().any(|x| x == &c[1]))) {
+        if let Some(c) = add
+            .captures(l)
+            .filter(|c| VECS.with(|v| v.borrow().iter().any(|x| x == &c[1])))
+        {
             if DYNLISTS.with(|d| d.borrow().iter().any(|x| x == &c[1])) {
                 out.push_str(&format!("{}.push(Box::new({}));\n", &c[1], expr(&c[2])));
                 continue;
@@ -1855,7 +2500,11 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         if let Some(c) = decl.captures(l) {
             let is_iface_var = IFACES.with(|k| k.borrow().iter().any(|n| n == &c[1]));
-            let t = if &c[1] == "var" || is_iface_var { None } else { ty(&c[1]) };
+            let t = if &c[1] == "var" || is_iface_var {
+                None
+            } else {
+                ty(&c[1])
+            };
             if matches!(&c[1], "double" | "float") {
                 note_float(&c[2]);
             }
@@ -1873,17 +2522,30 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             }
             let is_class_new = c.get(3).is_some_and(|m| {
                 let t = m.as_str().trim_start();
-                class_names.iter().any(|n| t.starts_with(&format!("new {n}(")))
+                class_names
+                    .iter()
+                    .any(|n| t.starts_with(&format!("new {n}(")))
             });
-            if !is_class_new && c.get(3).is_some_and(|m| m.as_str().contains("new ") || m.as_str().trim_start().starts_with('{')) {
+            if !is_class_new
+                && c.get(3).is_some_and(|m| {
+                    m.as_str().contains("new ") || m.as_str().trim_start().starts_with('{')
+                })
+            {
                 todo(rep, &mut out, "対応外の初期化(new・配列)");
                 continue;
             }
             let init = c.get(3).map(|m| expr(m.as_str()));
             match (t, init) {
-                (Some("&str"), Some(i)) if i.contains("__read_line") => out.push_str(&format!("let mut {}: String = {i};\n", &c[2])),
+                (Some("&str"), Some(i)) if i.contains("__read_line") => {
+                    out.push_str(&format!("let mut {}: String = {i};\n", &c[2]))
+                }
                 (Some(t), Some(i)) => {
-                    let i = if t == "f64" && !i.is_empty() && i.chars().all(|ch| ch.is_ascii_digit()) { format!("{i}.0") } else { i };
+                    let i =
+                        if t == "f64" && !i.is_empty() && i.chars().all(|ch| ch.is_ascii_digit()) {
+                            format!("{i}.0")
+                        } else {
+                            i
+                        };
                     out.push_str(&format!("let mut {}: {t} = {i};\n", &c[2]))
                 }
                 (Some(t), None) => {
@@ -1915,18 +2577,34 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                     out.push_str(&format!("return {};\n", string_expr(r)));
                 } else {
                     // `double F() { return 0; }` → `return 0.0;`(直近の fn ヘッダーが f64 を返すとき)
-                    let ret_dyn = out.lines().rev().find(|x| x.starts_with("fn ")).is_some_and(|h| h.contains("-> Box<dyn"));
+                    let ret_dyn = out
+                        .lines()
+                        .rev()
+                        .find(|x| x.starts_with("fn "))
+                        .is_some_and(|h| h.contains("-> Box<dyn"));
                     if ret_dyn {
                         out.push_str(&format!("return Box::new({});\n", expr(r)));
                         continue;
                     }
-                    let ret_f64 = out.lines().rev().find(|x| x.starts_with("fn ")).is_some_and(|h| h.contains("-> f64"));
+                    let ret_f64 = out
+                        .lines()
+                        .rev()
+                        .find(|x| x.starts_with("fn "))
+                        .is_some_and(|h| h.contains("-> f64"));
                     if ret_f64 && !r.is_empty() && r.chars().all(|c| c.is_ascii_digit()) {
                         out.push_str(&format!("return {r}.0;\n"));
                     } else {
                         let e = expr(r);
-                        let ret_string = out.lines().rev().find(|x| x.starts_with("fn ")).is_some_and(|h| h.contains("-> String"));
-                        if ret_string && e.starts_with("self.") && e.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.') {
+                        let ret_string = out
+                            .lines()
+                            .rev()
+                            .find(|x| x.starts_with("fn "))
+                            .is_some_and(|h| h.contains("-> String"));
+                        if ret_string
+                            && e.starts_with("self.")
+                            && e.chars()
+                                .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                        {
                             out.push_str(&format!("return {e}.clone();\n"));
                         } else {
                             out.push_str(&format!("return {e};\n"));
@@ -1938,9 +2616,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         }
         if l == "continue;" {
             // for → while 変換ではカウンターの更新が飛ばないよう、continue の前に更新を入れる
-            let inner = stack.iter().rev().find(|p| p.as_str() == "\u{2}loop" || p.ends_with("1;\n} "));
+            let inner = stack
+                .iter()
+                .rev()
+                .find(|p| p.as_str() == "\u{2}loop" || p.ends_with("1;\n} "));
             match inner {
-                Some(p) if p != "\u{2}loop" => out.push_str(&format!("{{ {} continue; }}\n", p.trim_end_matches("} ").trim_end())),
+                Some(p) if p != "\u{2}loop" => out.push_str(&format!(
+                    "{{ {} continue; }}\n",
+                    p.trim_end_matches("} ").trim_end()
+                )),
                 _ => out.push_str("continue;\n"),
             }
             continue;
@@ -1970,17 +2654,27 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         out.push_str("fn __read_line() -> Option<String> {\n    let mut s = String::new();\n    match std::io::stdin().read_line(&mut s) {\n        Ok(0) | Err(_) => None,\n        Ok(_) => Some(s.trim_end_matches(['\\r', '\\n']).to_string()),\n    }\n}\n");
     }
     if out.contains("__msg(") {
-        out = out.replacen("fn main() {
-", "fn main() {
+        out = out.replacen(
+            "fn main() {
+",
+            "fn main() {
 std::panic::set_hook(Box::new(|_| {}));
-", 1);
+",
+            1,
+        );
         out.push_str("fn __msg(p: Box<dyn std::any::Any + Send>) -> String {
     if let Some(s) = p.downcast_ref::<String>() { s.clone() } else if let Some(s) = p.downcast_ref::<&str>() { s.to_string() } else { String::from(\"error\") }
 }
 ");
     }
     CATCHES.with(|c| c.borrow_mut().clear());
-    let rname = name.rsplit('/').next().unwrap_or(name).trim_end_matches(".cs").to_string() + ".rs";
+    let rname = name
+        .rsplit('/')
+        .next()
+        .unwrap_or(name)
+        .trim_end_matches(".cs")
+        .to_string()
+        + ".rs";
     vec![(rname, out)]
 }
 
@@ -2013,8 +2707,14 @@ mod concat_tests {
     use super::*;
     #[test]
     fn string_concatenation() {
-        assert_eq!(write_call("\"n=\" + n + \" r\"", true).unwrap(), "println!(\"n={} r\", n);");
-        assert_eq!(write_call("\"{}\" + n", false).unwrap(), "print!(\"{{}}{}\", n);");
+        assert_eq!(
+            write_call("\"n=\" + n + \" r\"", true).unwrap(),
+            "println!(\"n={} r\", n);"
+        );
+        assert_eq!(
+            write_call("\"{}\" + n", false).unwrap(),
+            "print!(\"{{}}{}\", n);"
+        );
     }
 }
 
@@ -2152,7 +2852,12 @@ mod exception_tests {
         let o = convert(src, "x.cs", &mut rep);
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("panic!(\"{}\", \"zero\");") && s.contains("catch_unwind") && s.contains("let e = __msg(__p);") && s.contains("e.clone()"));
+        assert!(
+            s.contains("panic!(\"{}\", \"zero\");")
+                && s.contains("catch_unwind")
+                && s.contains("let e = __msg(__p);")
+                && s.contains("e.clone()")
+        );
     }
 }
 
@@ -2166,7 +2871,11 @@ mod class_param_tests {
         let o = convert(src, "k.cs", &mut rep);
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("fn Bump(c: &mut Counter, d: i32)") && s.contains("Bump(&mut c, 3);") && s.contains("c.Add(d);"));
+        assert!(
+            s.contains("fn Bump(c: &mut Counter, d: i32)")
+                && s.contains("Bump(&mut c, 3);")
+                && s.contains("c.Add(d);")
+        );
     }
 }
 
@@ -2215,7 +2924,12 @@ mod iface_tests {
         let o = convert(src, "n.cs", &mut rep);
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("trait IShape {\nfn Area(&self) -> f64;\n}") && s.contains("impl IShape for Rect {") && s.contains("fn Total(a: &dyn IShape, b: &dyn IShape) -> f64 {"), "{s}");
+        assert!(
+            s.contains("trait IShape {\nfn Area(&self) -> f64;\n}")
+                && s.contains("impl IShape for Rect {")
+                && s.contains("fn Total(a: &dyn IShape, b: &dyn IShape) -> f64 {"),
+            "{s}"
+        );
     }
 }
 
@@ -2229,7 +2943,12 @@ mod linq_tests {
         let o = convert(src, "o.cs", &mut rep);
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("xs.iter().copied().reduce(|a, b| a + b).unwrap_or_default()") && s.contains(".filter(|&x| x > 2).count() as i32") && s.contains(".any(|x| x > 7)"), "{s}");
+        assert!(
+            s.contains("xs.iter().copied().reduce(|a, b| a + b).unwrap_or_default()")
+                && s.contains(".filter(|&x| x > 2).count() as i32")
+                && s.contains(".any(|x| x > 7)"),
+            "{s}"
+        );
     }
 }
 
@@ -2243,7 +2962,13 @@ mod inherit_tests {
         let o = convert(src, "n.cs", &mut rep);
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("struct Dog {\n    Name: String,") && s.contains("self_.Name = name.to_string();") && s.contains("return \"Woof\".to_string();") && s.contains("format!(\"{}{}\", \"I am \", self.Name)"), "{s}");
+        assert!(
+            s.contains("struct Dog {\n    Name: String,")
+                && s.contains("self_.Name = name.to_string();")
+                && s.contains("return \"Woof\".to_string();")
+                && s.contains("format!(\"{}{}\", \"I am \", self.Name)"),
+            "{s}"
+        );
     }
 }
 
@@ -2256,7 +2981,10 @@ mod poly_tests {
         let mut rep = Vec::new();
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
-        assert!(s.contains("return 0.0;") && s.contains("let mut a = Sq::new(3.0);"), "{s}");
+        assert!(
+            s.contains("return 0.0;") && s.contains("let mut a = Sq::new(3.0);"),
+            "{s}"
+        );
     }
 }
 
@@ -2270,7 +2998,12 @@ mod iface_poly_tests {
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("let mut a = Sq::new(3.0);") && s.contains("Show(&mut a);") && s.contains("Show(&mut Sq::new(2.0));"), "{s}");
+        assert!(
+            s.contains("let mut a = Sq::new(3.0);")
+                && s.contains("Show(&mut a);")
+                && s.contains("Show(&mut Sq::new(2.0));"),
+            "{s}"
+        );
     }
 }
 
@@ -2284,10 +3017,25 @@ mod dyn_list_tests {
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        let src2 = src.replace("new List<IShape>();", "new List<IShape> { new Sq(1), new Sq(2) };");
+        let src2 = src.replace(
+            "new List<IShape>();",
+            "new List<IShape> { new Sq(1), new Sq(2) };",
+        );
         let out2 = convert(&src2, "p.cs", &mut Vec::new());
-        assert!(out2[0].1.contains("vec![Box::new(Sq::new(1.0)), Box::new(Sq::new(2.0))]"), "{}", out2[0].1);
-        assert!(s.contains("Vec<Box<dyn IShape>>") && s.contains("shapes.push(Box::new(Sq::new(3.0)));") && s.contains("for s in shapes.iter() {") && s.contains("let mut total: f64 = 0.0;"), "{s}");
+        assert!(
+            out2[0]
+                .1
+                .contains("vec![Box::new(Sq::new(1.0)), Box::new(Sq::new(2.0))]"),
+            "{}",
+            out2[0].1
+        );
+        assert!(
+            s.contains("Vec<Box<dyn IShape>>")
+                && s.contains("shapes.push(Box::new(Sq::new(3.0)));")
+                && s.contains("for s in shapes.iter() {")
+                && s.contains("let mut total: f64 = 0.0;"),
+            "{s}"
+        );
     }
 }
 
@@ -2301,7 +3049,13 @@ mod base_class_poly_tests {
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("trait IShape") && s.contains("Vec<Box<dyn IShape>>") && s.contains("x: &dyn IShape") && s.contains("impl IShape for Sq"), "{s}");
+        assert!(
+            s.contains("trait IShape")
+                && s.contains("Vec<Box<dyn IShape>>")
+                && s.contains("x: &dyn IShape")
+                && s.contains("impl IShape for Sq"),
+            "{s}"
+        );
     }
 }
 
@@ -2315,7 +3069,14 @@ mod console_input_tests {
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("std::env::args().skip(1)") && s.contains("let mut line: String = __read_line()") && s.contains(".parse::<i32>().unwrap()") && s.contains("while let Some(rest) = __read_line()") && s.contains("fn __read_line()"), "{s}");
+        assert!(
+            s.contains("std::env::args().skip(1)")
+                && s.contains("let mut line: String = __read_line()")
+                && s.contains(".parse::<i32>().unwrap()")
+                && s.contains("while let Some(rest) = __read_line()")
+                && s.contains("fn __read_line()"),
+            "{s}"
+        );
     }
 }
 
@@ -2329,7 +3090,10 @@ mod tryparse_tests {
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("if let Ok(n) = (s).trim().parse::<i32>() {"), "{s}");
+        assert!(
+            s.contains("if let Ok(n) = (s).trim().parse::<i32>() {"),
+            "{s}"
+        );
     }
 }
 
@@ -2343,7 +3107,12 @@ mod convert_class_tests {
         let out = convert(src, "p.cs", &mut rep);
         let s = &out[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("(s).trim().parse::<i32>().unwrap()") && s.contains("round_ties_even() as i32") && s.contains("(\"1.5\").trim().parse::<f64>().unwrap()"), "{s}");
+        assert!(
+            s.contains("(s).trim().parse::<i32>().unwrap()")
+                && s.contains("round_ties_even() as i32")
+                && s.contains("(\"1.5\").trim().parse::<f64>().unwrap()"),
+            "{s}"
+        );
     }
 
     #[test]
@@ -2353,7 +3122,10 @@ mod convert_class_tests {
         let out = convert(src, "t.cs", &mut rep);
         let s = &out[0].1;
         assert!(s.contains("{ i += 1; continue; }"), "{s}");
-        assert!(s.contains("let mut n: i32 = 0;") && s.contains("if !(match"), "{s}");
+        assert!(
+            s.contains("let mut n: i32 = 0;") && s.contains("if !(match"),
+            "{s}"
+        );
     }
 
     #[test]
@@ -2362,7 +3134,10 @@ mod convert_class_tests {
         let mut rep = Vec::new();
         let o = convert(src, "t.cs", &mut rep);
         let s = &o[0].1;
-        assert!(s.contains("-> Box<dyn IAnimal>") && s.contains("return Box::new(Dog::new("), "{s}");
+        assert!(
+            s.contains("-> Box<dyn IAnimal>") && s.contains("return Box::new(Dog::new("),
+            "{s}"
+        );
     }
 
     #[test]
@@ -2372,7 +3147,10 @@ mod convert_class_tests {
         let o = convert(src, "t.cs", &mut rep);
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("fn Get_Legs(&self) -> i32;") && s.contains("a.Get_Legs()"), "{s}");
+        assert!(
+            s.contains("fn Get_Legs(&self) -> i32;") && s.contains("a.Get_Legs()"),
+            "{s}"
+        );
     }
 
     #[test]
@@ -2382,13 +3160,24 @@ mod convert_class_tests {
         let o = convert(src, "t.cs", &mut rep);
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(s.contains("fn Set_Legs(&mut self, v: i32);") && s.contains("a.Set_Legs(7);"), "{s}");
+        assert!(
+            s.contains("fn Set_Legs(&mut self, v: i32);") && s.contains("a.Set_Legs(7);"),
+            "{s}"
+        );
         let src2 = src.replace("a.Legs = 7;", "a.Legs += 3;");
         let o2 = convert(&src2, "t.cs", &mut rep);
-        assert!(o2[0].1.contains("a.Set_Legs(a.Get_Legs() + (3));"), "{}", o2[0].1);
+        assert!(
+            o2[0].1.contains("a.Set_Legs(a.Get_Legs() + (3));"),
+            "{}",
+            o2[0].1
+        );
         let src3 = src.replace("a.Legs = 7;", "a.Legs++;");
         let o3 = convert(&src3, "t.cs", &mut rep);
-        assert!(o3[0].1.contains("a.Set_Legs(a.Get_Legs() + 1);"), "{}", o3[0].1);
+        assert!(
+            o3[0].1.contains("a.Set_Legs(a.Get_Legs() + 1);"),
+            "{}",
+            o3[0].1
+        );
     }
 
     #[test]
@@ -2399,12 +3188,27 @@ mod convert_class_tests {
         let s = &o[0].1;
         assert!(rep.is_empty(), "{rep:?}");
         assert!(s.contains("z.Get_Legs()"), "{s}");
-        let src2 = src.replace("Console.WriteLine(total);", "Console.WriteLine(zoo[0].Legs + 1);");
+        let src2 = src.replace(
+            "Console.WriteLine(total);",
+            "Console.WriteLine(zoo[0].Legs + 1);",
+        );
         let o2 = convert(&src2, "t.cs", &mut rep);
-        assert!(o2[0].1.contains("zoo[(0) as usize].Get_Legs()"), "{}", o2[0].1);
-        let src3 = src.replace("Console.WriteLine(total);", "zoo[0].Legs = 9;\n        zoo[0].Legs += 1;\n        zoo[0].Legs++;");
+        assert!(
+            o2[0].1.contains("zoo[(0) as usize].Get_Legs()"),
+            "{}",
+            o2[0].1
+        );
+        let src3 = src.replace(
+            "Console.WriteLine(total);",
+            "zoo[0].Legs = 9;\n        zoo[0].Legs += 1;\n        zoo[0].Legs++;",
+        );
         let o3 = convert(&src3, "t.cs", &mut rep);
         assert!(rep.is_empty(), "{rep:?}");
-        assert!(o3[0].1.contains("zoo[(0) as usize].Set_Legs(9);") && o3[0].1.contains("zoo[(0) as usize].Set_Legs(__v);"), "{}", o3[0].1);
+        assert!(
+            o3[0].1.contains("zoo[(0) as usize].Set_Legs(9);")
+                && o3[0].1.contains("zoo[(0) as usize].Set_Legs(__v);"),
+            "{}",
+            o3[0].1
+        );
     }
 }

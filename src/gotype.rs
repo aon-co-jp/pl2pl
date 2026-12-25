@@ -40,7 +40,11 @@ fn convert(o: Out, want: Ty, changed: &mut bool) -> Out {
     if o.1 == Some(Ty::Bool) && rank(want) > 0 {
         *changed = true;
         let v = format!("b2i({})", o.0);
-        let v = if want == Ty::Int { v } else { format!("{}({v})", go_ty(want)) };
+        let v = if want == Ty::Int {
+            v
+        } else {
+            format!("{}({v})", go_ty(want))
+        };
         return (v, Some(want), ATOM);
     }
     match o.1 {
@@ -53,7 +57,11 @@ fn convert(o: Out, want: Ty, changed: &mut bool) -> Out {
 }
 
 fn wrap(o: Out, min: u8) -> String {
-    if o.2 < min { format!("({})", o.0) } else { o.0 }
+    if o.2 < min {
+        format!("({})", o.0)
+    } else {
+        o.0
+    }
 }
 
 /// Go の二項演算子の優先順位(C と違い、`<< >> &` は `*` と、`| ^` は `+` と同じ)。
@@ -70,43 +78,61 @@ fn prec(op: &str) -> u8 {
 impl<'a> Types<'a> {
     pub fn signatures(units: &[Unit]) -> Sigs {
         // `mini::lower_args` が使う補助関数も型を持つ
-        let args = [("pl_len", vec![Some(Ty::Str)], Ty::Int),
-        ("pl_cat", vec![Some(Ty::Str), Some(Ty::Str)], Ty::Str),
-        ("pl_itoa", vec![Some(Ty::Int)], Ty::Str),
-        ("pl_fmtd", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
-        ("pl_fmtl", vec![Some(Ty::Str), Some(Ty::Long)], Ty::Str),
-        ("pl_fmtf", vec![Some(Ty::Str), Some(Ty::Double)], Ty::Str),
-        ("pl_fmtx", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
-        ("pl_fmtlx", vec![Some(Ty::Str), Some(Ty::Long)], Ty::Str),
-        ("pl_chr", vec![Some(Ty::Int)], Ty::Str),
-        ("pl_char", vec![Some(Ty::Int)], Ty::Int),
-        ("pl_getchar", vec![], Ty::Int),
-        ("pl_skip", vec![], Ty::Int),
-        ("pl_word", vec![Some(Ty::Int)], Ty::Str),
-        ("pl_more", vec![], Ty::Int),
-        ("pl_fgets", vec![Some(Ty::Int)], Ty::Str),
-        ("pl_chomp", vec![Some(Ty::Str)], Ty::Str),
-        ("pl_stoi", vec![Some(Ty::Str)], Ty::Int),
-        ("pl_pad", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
-        ("pl_trunc", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str), ("pl_argc", vec![], Ty::Int), ("pl_atoi", vec![Some(Ty::Int)], Ty::Int), ("pl_atof", vec![Some(Ty::Int)], Ty::Double), ("pl_arg", vec![Some(Ty::Int)], Ty::Str)];
+        let args = [
+            ("pl_len", vec![Some(Ty::Str)], Ty::Int),
+            ("pl_cat", vec![Some(Ty::Str), Some(Ty::Str)], Ty::Str),
+            ("pl_itoa", vec![Some(Ty::Int)], Ty::Str),
+            ("pl_fmtd", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
+            ("pl_fmtl", vec![Some(Ty::Str), Some(Ty::Long)], Ty::Str),
+            ("pl_fmtf", vec![Some(Ty::Str), Some(Ty::Double)], Ty::Str),
+            ("pl_fmtx", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
+            ("pl_fmtlx", vec![Some(Ty::Str), Some(Ty::Long)], Ty::Str),
+            ("pl_chr", vec![Some(Ty::Int)], Ty::Str),
+            ("pl_char", vec![Some(Ty::Int)], Ty::Int),
+            ("pl_getchar", vec![], Ty::Int),
+            ("pl_skip", vec![], Ty::Int),
+            ("pl_word", vec![Some(Ty::Int)], Ty::Str),
+            ("pl_more", vec![], Ty::Int),
+            ("pl_fgets", vec![Some(Ty::Int)], Ty::Str),
+            ("pl_chomp", vec![Some(Ty::Str)], Ty::Str),
+            ("pl_stoi", vec![Some(Ty::Str)], Ty::Int),
+            ("pl_pad", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
+            ("pl_trunc", vec![Some(Ty::Str), Some(Ty::Int)], Ty::Str),
+            ("pl_argc", vec![], Ty::Int),
+            ("pl_atoi", vec![Some(Ty::Int)], Ty::Int),
+            ("pl_atof", vec![Some(Ty::Int)], Ty::Double),
+            ("pl_arg", vec![Some(Ty::Int)], Ty::Str),
+        ];
         units
             .iter()
             .map(|(n, params, ret, _)| {
-                let p = params.iter().map(|(p, t)| (!p.ends_with("[]")).then_some(*t)).collect();
+                let p = params
+                    .iter()
+                    .map(|(p, t)| (!p.ends_with("[]")).then_some(*t))
+                    .collect();
                 (n.clone(), (p, *ret))
             })
-            .chain(args.into_iter().map(|(n, p, r)| (n.to_string(), (p, Some(r)))))
+            .chain(
+                args.into_iter()
+                    .map(|(n, p, r)| (n.to_string(), (p, Some(r)))),
+            )
             .collect()
     }
 
     pub fn new(sigs: &'a Sigs, params: &[(String, Ty)], ret: Option<Ty>, sts: &[St]) -> Self {
-        let mut t = Types { sigs, vars: HashMap::new(), ret };
+        let mut t = Types {
+            sigs,
+            vars: HashMap::new(),
+            ret,
+        };
         for (p, ty) in params {
             t.declare(p.trim_end_matches("[]"), *ty);
         }
         for s in sts {
             match s {
-                St::Decl { name, ty, .. } | St::Array { name, ty, .. } | St::Grid { name, ty, .. } => t.declare(name, *ty),
+                St::Decl { name, ty, .. }
+                | St::Array { name, ty, .. }
+                | St::Grid { name, ty, .. } => t.declare(name, *ty),
                 // 先に `long` で宣言した変数を数える場合は、その型のまま
                 St::For { var, .. } => {
                     t.vars.entry(var.clone()).or_insert(Some(Ty::Int));
@@ -187,7 +213,11 @@ impl<'a> Types<'a> {
                 };
                 if let Some(v) = constant.filter(|_| matches!(t, Ty::Int | Ty::Long)) {
                     *changed = true;
-                    return Some((format!("{}({})", go_ty(*t), v.trunc() as i64), Some(*t), ATOM));
+                    return Some((
+                        format!("{}({})", go_ty(*t), v.trunc() as i64),
+                        Some(*t),
+                        ATOM,
+                    ));
                 }
                 let o = self.render(x, fix, changed)?;
                 if o.1 == Some(Ty::Bool) {
@@ -256,7 +286,11 @@ impl<'a> Types<'a> {
     /// 式を Go にする。`want` は代入先などの型。
     pub fn expr(&self, src: &str, want: Option<Ty>) -> String {
         // 小数の定数が 2 つ以上ある式は float64 に固定する(`go_expr` と同じ理由)
-        let fix = regex::Regex::new(r"\d+\.\d*").unwrap().find_iter(src).count() >= 2;
+        let fix = regex::Regex::new(r"\d+\.\d*")
+            .unwrap()
+            .find_iter(src)
+            .count()
+            >= 2;
         let mut changed = false;
         let out = parse(src).and_then(|e| self.render(&e, fix, &mut changed));
         let out = out.map(|o| match want {
@@ -271,13 +305,19 @@ impl<'a> Types<'a> {
 
     /// 表示する値。比較の結果は C と同じく 0 / 1 にする。
     pub fn value(&self, src: &str, ty: Ty) -> String {
-        let found = parse(src).and_then(|e| self.render(&e, false, &mut false)).and_then(|o| o.1);
+        let found = parse(src)
+            .and_then(|e| self.render(&e, false, &mut false))
+            .and_then(|o| o.1);
         self.expr(src, (found == Some(Ty::Bool)).then_some(ty))
     }
 
     /// 代入。整数に小数を `+=` する場合は、C と同じく小数で計算してから切り捨てる。
     pub fn assign(&self, lhs: &str, op: &str, rhs: &str) -> String {
-        let ty_of = |s: &str| parse(s).and_then(|e| self.render(&e, false, &mut false)).and_then(|o| o.1);
+        let ty_of = |s: &str| {
+            parse(s)
+                .and_then(|e| self.render(&e, false, &mut false))
+                .and_then(|o| o.1)
+        };
         let (l, r) = (ty_of(lhs), ty_of(rhs));
         match (l, r) {
             (Some(l @ (Ty::Int | Ty::Long)), Some(Ty::Double)) if !op.is_empty() => {
