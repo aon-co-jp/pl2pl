@@ -7423,3 +7423,7 @@ pl2pl github results
 
 The wasm build of the browser converter (`webpage/converter`) was failing (CI "Publish easy-web documentation"). `lib.rs` lacked `mod mojo_struct;` / `mod util;` and `Cargo.toml` lacked the `walkdir` (rstd-walk) dependency; both were added. When adding a `mod` or dependency under `src/`, mirror it in `webpage/converter`.
 Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo test --release --locked` 319 passed / 0 failed.
+
+## 2026-12-25 Documentation publish CI fix
+
+`scripts/guide-site/build.cjs` looked for the literal `<h2>ダウンロード` and failed on `<h2 id="download">`. It now matches the heading with attributes. Locally, `build.cjs pl2pl <out>` exits 0. The GitHub Actions result is checked after the push.

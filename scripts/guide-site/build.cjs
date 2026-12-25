@@ -346,8 +346,9 @@ ${Object.entries(langs).map(([id,name])=>'<div lang="'+id+'" dir="'+(['ar','fa']
 </section>
 <!-- guides:end -->`;
 const page=read(landing).replace(/<!-- guides:start -->[\s\S]*?<!-- guides:end -->\n?/,'');
-if(!page.includes('<h2>ダウンロード')) throw Error(landing);
-out.set("index.html",page.replace('<h2>ダウンロード',menu+panel+'\n<h2>ダウンロード'));
+const downloadHeading=/<h2[^>]*>ダウンロード/;
+if(!downloadHeading.test(page)) throw Error(landing);
+out.set("index.html",page.replace(downloadHeading,heading=>menu+panel+'\n'+heading));
 
 out.set('docs/index.html',read('webpage/docs/index.html').replace('<section>',menu+'<section>'));
 }
