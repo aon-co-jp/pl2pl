@@ -1,3 +1,15 @@
+<!-- memory-guides:start -->
+**[23言語の相互変換ガイド](0-LATEST-GUIDES.md)** · [README](docs/memory/ja/README.md) · [PORTING](docs/memory/ja/PORTING.md) · [AGENTS](docs/memory/ja/AGENTS.md) · [POLICY](docs/memory/ja/POLICY.md)
+
+最近更新されたガイド · [全92件を更新順で見る](0-LATEST-GUIDES.md)
+
+- 2026-12-20 · [日本語 / README](docs/memory/ja/README.md)
+- 2026-12-20 · [English / README](docs/memory/en/README.md)
+- 2026-12-20 · [العربية / README](docs/memory/ar/README.md)
+- 2026-12-20 · [فارسی / README](docs/memory/fa/README.md)
+- 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
+<!-- memory-guides:end -->
+
 # pl2pl
 
 ## 2026-12-25 `stars-loop-fix` を `main` へ統合
@@ -32,17 +44,7 @@ Rust 製の言語変換ツール (`rust2mojo`, `c2rust`, `rust2c`, `rust2f`, `c2
 - RMojo `rmojo-pycompat` は RMojo main にマージ済み (9fcbd05)。main で `PL2PL_MOJO_NATIVE_IO=rmojo` が動作 (read 11 / write 7 / report 5 一致)。「既定ブランチに関数がない」という以前の記述はこれで置き換えます。
 - `scripts/vps-upload.ps1` を追加 (`-HostName -User -KeyPath [-Destination] [-DryRun]`)。実アップロードを 1 回実施しました (コミット `651ca44`)。
 
-<!-- memory-guides:start -->
-**[23言語の相互変換ガイド](0-LATEST-GUIDES.md)** · [README](docs/memory/ja/README.md) · [PORTING](docs/memory/ja/PORTING.md) · [AGENTS](docs/memory/ja/AGENTS.md) · [POLICY](docs/memory/ja/POLICY.md)
 
-最近更新されたガイド · [全92件を更新順で見る](0-LATEST-GUIDES.md)
-
-- 2026-12-20 · [日本語 / README](docs/memory/ja/README.md)
-- 2026-12-20 · [English / README](docs/memory/en/README.md)
-- 2026-12-20 · [العربية / README](docs/memory/ar/README.md)
-- 2026-12-20 · [فارسی / README](docs/memory/fa/README.md)
-- 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
-<!-- memory-guides:end -->
 
 <!-- pl2pl-platforms:start -->
 ## 対応環境と検証結果 · 2026-12-21

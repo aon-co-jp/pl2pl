@@ -1,3 +1,15 @@
+<!-- memory-guides:start -->
+**[Interoperability guides in 23 languages](0-LATEST-GUIDES.md)** · [README](docs/memory/en/README.md) · [PORTING](docs/memory/en/PORTING.md) · [AGENTS](docs/memory/en/AGENTS.md) · [POLICY](docs/memory/en/POLICY.md)
+
+Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
+
+- 2026-12-20 · [日本語 / README](docs/memory/ja/README.md)
+- 2026-12-20 · [English / README](docs/memory/en/README.md)
+- 2026-12-20 · [العربية / README](docs/memory/ar/README.md)
+- 2026-12-20 · [فارسی / README](docs/memory/fa/README.md)
+- 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
+<!-- memory-guides:end -->
+
 # pl2pl
 
 ## 2026-12-25 Merge of `stars-loop-fix` into `main`
@@ -32,17 +44,7 @@ Full history of the previous README is kept in git; this file is a digest only.
 - RMojo `rmojo-pycompat` is merged into RMojo main (9fcbd05); `PL2PL_MOJO_NATIVE_IO=rmojo` works there (read 11 / write 7 / report 5 matched). This replaces older notes saying the default branch lacks the functions.
 - New `scripts/vps-upload.ps1` (`-HostName -User -KeyPath [-Destination] [-DryRun]`). One real upload (commit `651ca44`) has been run.
 
-<!-- memory-guides:start -->
-**[Interoperability guides in 23 languages](0-LATEST-GUIDES.md)** · [README](docs/memory/en/README.md) · [PORTING](docs/memory/en/PORTING.md) · [AGENTS](docs/memory/en/AGENTS.md) · [POLICY](docs/memory/en/POLICY.md)
 
-Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
-
-- 2026-12-20 · [日本語 / README](docs/memory/ja/README.md)
-- 2026-12-20 · [English / README](docs/memory/en/README.md)
-- 2026-12-20 · [العربية / README](docs/memory/ar/README.md)
-- 2026-12-20 · [فارسی / README](docs/memory/fa/README.md)
-- 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
-<!-- memory-guides:end -->
 
 <!-- pl2pl-platforms:start -->
 ## Platforms and verification · 2026-12-21
