@@ -15,7 +15,10 @@ Rust 製の言語変換ツール (`rust2mojo`, `c2rust`, `rust2c`, `rust2f`, `c2
 - RMojo: 書き込み (`--write-file 'out\PL2PL-REPORT.md'`) と読み込み (`--read-file`) がともに exit=0。
 
 ## 未確認
-- Mojo `files()` のベンチ、rmojo モード専用テスト。
+- RMojo の `rmojo-pycompat` ブランチを既定ブランチへマージすること (持ち主の判断)。未マージの既定ブランチ (`e704acb`) では pl2pl の `rmojo` IO モードは `read_utf8_or_ascii` 未定義で失敗します。
+- 実測済み (2026-12-25, Mojo 1.2.0, 7回の中央値, `scripts/bench-files.py`): `files()` を挿入ソートから `sort` に変更。平坦 10,000 ファイル: Mojo 433.3 ms → 132.8 ms (2回の計測の Rust は 28.6 / 34.0 ms)、平坦 1,000: 31.0 → 29.8 ms、入れ子 10,000: 106.7 → 104.6 ms。Mojo はまだ Rust の 3.9〜7.8 倍遅いです。
+- 実測済み (2026-12-25, RMojo `rmojo-pycompat` `b5a7c61`): read 11件・write 7件・report 5件が一致、権限拒否も確認。
+- 実測済み (2026-12-25, ソート変更込み): フル `cargo test --release --locked` は終了コード 0、失敗 0。
 - 実測済み (2026-12-25, `cf715ac`): WSL Ubuntu-24.04 のフル `cargo test --release --locked` は 317 passed / 0 failed。.NET テストには `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet` が必要。
 ## 作業メモ
 - repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix。未追跡の `.tmp-*` と `scripts/env-health.py` は追加しません。

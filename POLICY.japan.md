@@ -101,3 +101,5 @@ pl2plは次の順序で移植します。後続段階の生成アプリがビル
 - クリーンなチェックアウトから文書化した手順でビルド・起動できる。
 - 共通フィクスチャを使った直前段階との出力比較に合格する。
 - 段階固有の依存関係と制約を英語・日本語で記録する。
+## 2026-12-25 (Claude Code) Mojo benchmark / Mojo ベンチ
+- JA: Mojo `files()` を計測 (`scripts/bench-files.py`) し、挿入ソートを `sort` に置換: 平坦1万件 433.3 → 132.8 ms。rmojo モードは RMojo `rmojo-pycompat` が必要 (`b5a7c61` で確認)。フル `cargo test` は終了コード 0。再開は docs/DIGEST.md から。
