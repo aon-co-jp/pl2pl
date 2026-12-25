@@ -2,6 +2,21 @@
 
 Rust memory interoperability · [日本語](docs/memory/ja/POLICY.md) · [English](docs/memory/en/POLICY.md) · [العربية](docs/memory/ar/POLICY.md) · [فارسی](docs/memory/fa/POLICY.md) · [Українська](docs/memory/uk/POLICY.md) · [Español](docs/memory/es/POLICY.md) · [Français](docs/memory/fr/POLICY.md) · [Deutsch](docs/memory/de/POLICY.md) · [Português](docs/memory/pt/POLICY.md) · [Italiano](docs/memory/it/POLICY.md) · [简体中文](docs/memory/zh-CN/POLICY.md) · [繁體中文](docs/memory/zh-TW/POLICY.md) · [한국어](docs/memory/ko/POLICY.md) · [Русский](docs/memory/ru/POLICY.md) · [हिन्दी](docs/memory/hi/POLICY.md) · [Bahasa Indonesia](docs/memory/id/POLICY.md) · [Tiếng Việt](docs/memory/vi/POLICY.md) · [ไทย](docs/memory/th/POLICY.md) · [Türkçe](docs/memory/tr/POLICY.md) · [Polski](docs/memory/pl/POLICY.md) · [Nederlands](docs/memory/nl/POLICY.md) · [বাংলা](docs/memory/bn/POLICY.md) · [Svenska](docs/memory/sv/POLICY.md)
 
+<!-- pl2pl-platforms:start -->
+## Source handling, remote access and distribution · 2026-12-21
+
+### Communication
+
+Use versionless GraphQL with trusted operations or ConnectRPC/gRPC. Use Cosmo, open-cosmo, RPoem or RPoRea for gateway functions. Keep static pages separate from API operations. Do not introduce REST controllers. Keep a single server framework per service. Protect active fields, deprecate first, confirm zero use and run `wgc subgraph check` before subgraph or Protobuf deployment.
+
+### Storage and access
+
+Keep ordinary downloads under `pl2pl/[project]/repository`. The optional project may use `E-commerce（通販サイト）`. Never translate repository names or overwrite existing directories. Keep local aruaru-db data and AI guide paths private. The public sample catalog may list public repository metadata without a password. Limit sampling by available storage, retain provenance and keep isolated probes out of whole-file success counts.
+
+SSH requires verified host keys and authorized accounts. Do not forward credentials, bypass agent approvals, expose a debugger port or upload source automatically. Treat model recommendations as advisory. Publish only reviewed builds with checksums and disclose signing and platform limitations.
+<!-- pl2pl-platforms:end -->
+
+
 
 ## Cross-language stacks and native dependencies / 多言語構成とネイティブ依存
 
@@ -6937,3 +6952,17 @@ Hyper + Tokio + WASM を主構成としても RHTML / HTML5、RCSS / CSS3、RJav
 ### Rendering compatibility records
 
 Hyper + Tokio + WASM may form the main stack while RHTML / HTML5, RCSS / CSS3, RJavaScript / JavaScript, RTypeScript / TypeScript and RBootStrap / Bootstrap are used as appropriate. Verify support with executable tests. Mark unverified technologies as goals or unverified. Do not add REST APIs.
+
+<!-- pl2pl-native-self -->
+## Windows self-port and RFaRea
+
+On Windows, pl2pl generates RMojo conversion rules from its own Rust syntax table. RMojo handles integer calculation bodies, test combinations and Web predicate code generation. RFaRea renders the history heading. The CLI, input validation, other converters and aruaru-db remain in Rust. Predicate checks cover only the tested conditions within each file.
+
+Choose an unused output filename. Standalone execution requires an RMojo build with RFaRea support. Run the last command in the history directory to regenerate results.html.
+
+```text
+pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+```
