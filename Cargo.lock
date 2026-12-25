@@ -1155,7 +1155,7 @@ source = "git+https://github.com/aon-co-jp/RStd#bb748fe4cae9a75ca66825cbed466925
 [[package]]
 name = "rtypescript"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RTypeScript#dd2513a643a4c501358e8435ace302280147ceb4"
+source = "git+https://github.com/aon-co-jp/RTypeScript#5ee0fe813b607f194631dd71ac23301dfe842239"
 
 [[package]]
 name = "rustc-hash"
