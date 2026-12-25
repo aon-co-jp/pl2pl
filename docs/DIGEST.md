@@ -1,19 +1,8 @@
-# DIGEST (2026-12-25) — 毎回これだけ読み、作業後は追記せず全体を書き直す
+# DIGEST (2026-12-25) — これだけ読む。追記せず全体を書き直す / Read only this; rewrite, never append
 
-- repo aon-co-jp/pl2pl、clone の branch `stars-loop-fix`。push: `HEAD:stars-loop-fix HEAD:main`。
-- VPS: `ssh conoha 'cd /root/repository/pl2pl && git fetch -q && git merge --ff-only origin/main'`(ディスク 91%)。
-- 禁止: `git pull`、`rm -rf`、`F:\pl2pl` の変更、鍵の読み取り、`.tmp-*` の add。
-- 返答は日本語、出力は小さく。テストは WSL(`PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`)。
-- `src/` に mod や依存を増やしたら `webpage/converter` にも反映。
-
-## 実測済み
-- wasm ビルド、test.cjs、fortran-test.cjs 14/14、cargo test 319/0。mojo-diff.sh 7/7(`/root/mojo-venv/bin/mojo`)。
-- 文書公開 CI は ff21531 で成功。CI "test": queued 。
-- files() 1万件 132.8 ms。RMojo は main にマージ済み。
-
-## 未実施
-- RMojo auto-repair の失敗分岐(本物の Actions)、util.rs の RMojo 実行、RMojo の rmem/iOS/panic=abort。
-- 12 リポジトリのメジャー更新、aruaru-db の libsqlite3-sys、aruaru-llm。
-
-## English
-Read only this file; rewrite it whole (do not append). Work on `stars-loop-fix`, push to both refs, fast-forward the VPS. Measured results and open items are listed above.
+- main `5d0769a` push 済み。cargo test 331/0、mojo-diff 7/7。
+- 禁止: `git pull`、`rm -rf`、`F:\pl2pl` 変更、鍵の読取、`.tmp-*` add、stash 削除。
+- テスト: WSL で `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet cargo test --release --locked`
+- VPS: `ssh conoha 'cd /root/repository/pl2pl && git fetch -q && git merge --ff-only origin/main'`
+- `src/` の mod/依存追加は `webpage/converter` にも反映。`src/util.rs` は rustfmt 禁止。
+- 未対応: util.rs の RMojo 実行、RMojo rmem/iOS/panic=abort、auto-repair 失敗分岐、依存12リポのメジャー更新、aruaru-db/llm、VPS 実アップロード。
