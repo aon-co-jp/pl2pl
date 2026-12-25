@@ -185,3 +185,13 @@ For each stage, preserve the previous stage as the behavioral reference. Record 
 - The stage builds and starts from a clean checkout using documented commands.
 - Output comparisons against the preceding stage pass on the shared fixture set.
 - Stage-specific dependencies and limitations are documented in English and Japanese.
+
+## 2026-12-25 (Claude Code) Re-verification
+- `scripts/mojo-diff.sh` with real Mojo 1.2.0: 7/7 samples match (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct).
+- RMojo `rmojo-pycompat` is merged into RMojo main (9fcbd05); `PL2PL_MOJO_NATIVE_IO=rmojo` works there (read 11 / write 7 / report 5 matched). This replaces older notes saying the default branch lacks the functions.
+- New `scripts/vps-upload.ps1` (`-HostName -User -KeyPath [-Destination] [-DryRun]`). No real VPS upload has been run.
+
+## 2026-12-25 (Claude Code) 再確認
+- 本物の Mojo 1.2.0 で `scripts/mojo-diff.sh`: 試料 7/7 が一致 (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct)。
+- RMojo `rmojo-pycompat` は RMojo main にマージ済み (9fcbd05)。main で `PL2PL_MOJO_NATIVE_IO=rmojo` が動作 (read 11 / write 7 / report 5 一致)。「既定ブランチに関数がない」という以前の記述はこれで置き換えます。
+- `scripts/vps-upload.ps1` を追加 (`-HostName -User -KeyPath [-Destination] [-DryRun]`)。実際の VPS へのアップロードは未実行です。

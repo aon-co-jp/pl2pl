@@ -25,3 +25,7 @@ Rust 製の言語変換ツール (`rust2mojo`, `c2rust`, `rust2c`, `rust2f`, `c2
 - 未コミットの lint 整理 (`src/cobol.rs`, `cs2rust.rs`, `f2c.rs`, `fs2rust.rs`, `go2rust.rs`, `js2rust.rs`, `py2rust.rs`) は保護のためそのまま残します。
 - VPS には pl2pl の clone がないため、アップロード対象はありません (未実施)。
 - 13:00 以降は cron `41c31fd4` を削除して終了します。
+## 2026-12-25 (Claude Code) 再確認
+- 本物の Mojo 1.2.0 で `scripts/mojo-diff.sh`: 試料 7/7 が一致 (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct)。
+- RMojo `rmojo-pycompat` は RMojo main にマージ済み (9fcbd05)。main で `PL2PL_MOJO_NATIVE_IO=rmojo` が動作 (read 11 / write 7 / report 5 一致)。「既定ブランチに関数がない」という以前の記述はこれで置き換えます。
+- `scripts/vps-upload.ps1` を追加 (`-HostName -User -KeyPath [-Destination] [-DryRun]`)。実際の VPS へのアップロードは未実行です。

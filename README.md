@@ -25,3 +25,7 @@ Full history of the previous README is kept in git; this file is a digest only.
 - Uncommitted lint cleanups (`src/cobol.rs`, `cs2rust.rs`, `f2c.rs`, `fs2rust.rs`, `go2rust.rs`, `js2rust.rs`, `py2rust.rs`) are left untouched for protection.
 - The VPS has no pl2pl clone, so there is nothing to upload (not done).
 - At or after 13:00: delete cron `41c31fd4` and finish.
+## 2026-12-25 (Claude Code) Re-verification
+- `scripts/mojo-diff.sh` with real Mojo 1.2.0: 7/7 samples match (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct).
+- RMojo `rmojo-pycompat` is merged into RMojo main (9fcbd05); `PL2PL_MOJO_NATIVE_IO=rmojo` works there (read 11 / write 7 / report 5 matched). This replaces older notes saying the default branch lacks the functions.
+- New `scripts/vps-upload.ps1` (`-HostName -User -KeyPath [-Destination] [-DryRun]`). No real VPS upload has been run.
