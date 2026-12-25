@@ -1,0 +1,21 @@
+﻿<!doctype html><html lang="ja"><meta charset="utf-8"><title>pl2pl 再テスト</title>
+<style>body{font:16px/1.6 system-ui;margin:4%;color:#182f43}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left;overflow-wrap:anywhere}th{background:#173750;color:white}select,input{padding:8px;font:inherit}tr[data-state=regressed]{background:#ffe8e5}tr[data-state=new]{background:#e0f6ee}</style>
+<a href="results.html">実行履歴</a><h1>保存済みソースの再テスト</h1><p id="stats"></p>
+<p>同じコミット・ファイル・内容・言語・変換先は1件に集約。新規成功は初回と比較します。生成コードの変更は実行一致した直近のコードを優先して比較します。今回は生成のみで、実行は行いません。</p>
+<select id="filter"><option value="">すべて</option></select> <input id="query" placeholder="リポジトリ・ファイル・理由">
+<table><thead><tr><th>判定</th><th>リポジトリ / ファイル</th><th>変換</th><th>詳細</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const report=/*REPORT*/,s=report.summary,el=id=>document.getElementById(id);
+el('stats').textContent=new Date(+s.id).toLocaleString('ja-JP')+'　生成 '+s.generated+' / '+s.total+'　初回からの新規成功 '+s.added_since_first+'　退行 '+s.regressed+'　コード変更 '+s.changed+'　過去の実行一致と同一 '+s.same_as_verified;
+const labels={regressed:'退行',changed:'再検証が必要',new:'新規成功',stable:'生成維持',unsupported:'未対応'};
+for(const [k,v] of Object.entries(labels))el('filter').add(new Option(v,k));
+function draw(){
+ el('rows').replaceChildren();
+ for(const r of report.rows){
+ if(el('filter').value&&el('filter').value!==r.state)continue;
+ if(!JSON.stringify(r).toLowerCase().includes(el('query').value.toLowerCase()))continue;
+ const row=el('rows').insertRow();row.dataset.state=r.state;
+ for(const val of [labels[r.state],r.repo+' · '+r.commit.slice(0,8)+' / '+r.path,r.lang+' → '+r.target,r.error||(r.previous_execution_same_code?'過去の実行一致と同一':'実行未検証')])row.insertCell().textContent=val;
+ }}
+el('filter').onchange=el('query').oninput=draw;draw();
+</script></html>

@@ -2,6 +2,21 @@
 
 Rust のメモリ操作と相互変換 · [日本語](docs/memory/ja/POLICY.md) · [English](docs/memory/en/POLICY.md) · [العربية](docs/memory/ar/POLICY.md) · [فارسی](docs/memory/fa/POLICY.md) · [Українська](docs/memory/uk/POLICY.md) · [Español](docs/memory/es/POLICY.md) · [Français](docs/memory/fr/POLICY.md) · [Deutsch](docs/memory/de/POLICY.md) · [Português](docs/memory/pt/POLICY.md) · [Italiano](docs/memory/it/POLICY.md) · [简体中文](docs/memory/zh-CN/POLICY.md) · [繁體中文](docs/memory/zh-TW/POLICY.md) · [한국어](docs/memory/ko/POLICY.md) · [Русский](docs/memory/ru/POLICY.md) · [हिन्दी](docs/memory/hi/POLICY.md) · [Bahasa Indonesia](docs/memory/id/POLICY.md) · [Tiếng Việt](docs/memory/vi/POLICY.md) · [ไทย](docs/memory/th/POLICY.md) · [Türkçe](docs/memory/tr/POLICY.md) · [Polski](docs/memory/pl/POLICY.md) · [Nederlands](docs/memory/nl/POLICY.md) · [বাংলা](docs/memory/bn/POLICY.md) · [Svenska](docs/memory/sv/POLICY.md)
 
+<!-- pl2pl-platforms:start -->
+## ソース管理・遠隔操作・配布 · 2026-12-21
+
+### 通信
+
+バージョン番号を付けない GraphQL の登録済み操作、または ConnectRPC/gRPC を使います。ゲートウェイは Cosmo、open-cosmo、RPoem、RPoRea を利用します。静的ページと API 操作は区別し、REST コントローラーを追加しません。各サービスのサーバーフレームワークは1つとします。利用中のフィールドは維持し、非推奨化後に利用ゼロを確認します。サブグラフまたは Protobuf のデプロイ前に `wgc subgraph check` を実行します。
+
+### 保存とアクセス
+
+通常の保存先は `pl2pl/[project]/repository` です。省略可能なプロジェクト名には `E-commerce（通販サイト）` などを使えます。リポジトリ名は翻訳せず、既存のフォルダは上書きしません。ローカルの aruaru-db と AI 用案内のパスは非公開です。公開サンプルのリポジトリ情報はパスワードなしで閲覧可能にできます。空き容量に応じて取得を制限し、出典を残し、部分検査をファイル全体の成功に含めません。
+
+SSH は確認済みのホスト鍵と権限のあるアカウントを使います。認証情報の転送、AI の承認回避、デバッガーポートの公開、ソースの自動送信を行いません。モデルの推奨は参考情報として扱います。確認した成果物にチェックサムを付けて公開し、署名や動作環境の制限を明記します。
+<!-- pl2pl-platforms:end -->
+
+
 
 この文書は [POLICY.md](POLICY.md) の日本語版です。履歴は英語版の記録を参照してください。
 
@@ -103,3 +118,17 @@ pl2plは次の順序で移植します。後続段階の生成アプリがビル
 - 段階固有の依存関係と制約を英語・日本語で記録する。
 ## 2026-12-25 (Claude Code) Mojo benchmark / Mojo ベンチ
 - JA: Mojo `files()` を計測 (`scripts/bench-files.py`) し、挿入ソートを `sort` に置換: 平坦1万件 433.3 → 132.8 ms。rmojo モードは RMojo `rmojo-pycompat` が必要 (`b5a7c61` で確認)。フル `cargo test` は終了コード 0。再開は docs/DIGEST.md から。
+
+<!-- pl2pl-native-self -->
+## Windows 版の自己変換と RFaRea
+
+Windows 版は pl2pl 自身の Rust の構文表から RMojo の変換規則を生成します。整数計算の本体、テストの組み合わせ、Web 条件式のコード生成を RMojo で処理し、RFaRea で履歴の見出しを描画します。CLI、入力検査、その他の変換器、aruaru-db は Rust に残ります。Web 条件式の検証はファイル全体の移植を保証しません。
+
+出力には未使用のファイル名を指定してください。単体実行には RFaRea 対応の RMojo が必要です。最後のコマンドは履歴のあるディレクトリで実行すると results.html を再生成します。
+
+```text
+pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+```

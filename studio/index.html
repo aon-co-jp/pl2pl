@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>pl2pl Studio</title><meta name="theme-color" content="#142536"><meta name="apple-mobile-web-app-capable" content="yes">
+<!--PWA-->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#142536;font:15px/1.55 system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}header{background:#142536;color:white;padding:16px max(4vw,16px);display:flex;align-items:center;gap:12px}header b{font-size:21px}header small{margin-left:auto;color:#86f6cb;font:13px monospace}
+main{max-width:1140px;margin:auto;padding:0 4vw 24px}nav{display:flex;gap:8px;border-bottom:1px solid #c7d1db;margin:12px 0 20px;overflow:auto}button,select,input,.button{background:white;font:inherit;color:#132b41;border:1px solid #c6d1da;border-radius:8px;padding:10px 14px;min-height:44px;max-width:100%;cursor:pointer}nav button{background:none;white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0}nav button.active{color:#005e52;border-color:#008370;font-weight:700}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}article{min-width:0;background:white;padding:16px;border:1px solid #d8e0e8;border-radius:14px}h2{font-size:19px;margin:0 0 12px}label{display:block;margin:6px 0;color:#415970}select,input{width:100%;font-size:16px}textarea,pre{width:100%;display:block;background:#16283b;color:#dbf5ef;border-radius:9px;padding:14px;font:14px/1.65 Consolas,monospace;tab-size:4;white-space:pre-wrap;overflow-wrap:anywhere}textarea{height:clamp(200px,42vh,520px);margin:12px 0;resize:vertical;border:0}pre{max-height:52vh;overflow:auto}footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}button.go,.button{background:#007765;color:white;border-color:#007765;font-weight:600;text-decoration:none;display:inline-block}button:disabled{opacity:.45}small,p{color:#4d6276}#status{margin:12px 0;padding:10px;background:#e2edf4;white-space:pre-wrap;overflow-wrap:anywhere}#status.fail{background:#ffe5db;color:#8f3017}button:focus-visible,a:focus-visible{outline:3px solid #e69321}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #d6dee5;padding:10px;text-align:left}td.ok{color:#087561}a{color:#035ba9}
+@media(max-width:740px){.cols{grid-template-columns:1fr}main{padding:0 12px 24px}textarea{height:190px;font-size:16px}article{padding:12px}nav{gap:0;margin:4px 0 10px}nav button{padding:9px 10px;font-size:14px}header{padding:12px 16px}button{padding:8px 10px}}
+</style>
+<header><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#70ecc5"/><path d="M14 10 6 18l8 8m8-16 8 8-8 8" fill="none" stroke="#142536" stroke-width="3"/></svg><b>pl2pl Studio</b><small id="state">Loading…</small></header>
+<main><nav><button class="active">変換</button><button>GitHub</button><button>TEST</button><button>AI・SSH</button></nav>
+<section><div class="cols">
+<article><label for="src">01　変換元 / Source</label><select id="src"></select>
+<textarea id="input" spellcheck="false" autocapitalize="none" autocorrect="off" aria-label="Input code"></textarea>
+<footer><button id="open">読込</button><button id="example">例を表示</button><button class="go" id="run">変換 →</button></footer>
+<input hidden type="file" id="file" style="display:none"></article>
+<article><label for="dst">02　変換先 / Target</label><select id="dst"></select>
+<textarea id="output" readonly placeholder="変換結果 / Output" aria-label="Converted code"></textarea>
+<footer><button id="copy" disabled>コピー</button><button id="save" disabled>保存</button></footer></article>
+</div><div id="status" role="status">端末内で変換します。UTF-8 / 1 MB まで。</div>
+<small>単一整数 x の代入・加減算・出力、または対応する固定文字列の出力が対象です。ファイル全体が未対応の場合は変換を中止します。</small></section>
+<section hidden><article><h2>GitHub / 公開リポジトリ</h2>
+<label>カテゴリの言語 / Category language<select id="lang"></select></label><label>カテゴリ / Category<select id="cat"></select></label>
+<p><a class="button" id="find" target="_blank" rel="noopener">GitHub で星順検索 ↗</a></p>
+<label>owner/repository<input id="repo" placeholder="clementwzk/OpenCalc" autocapitalize="none"></label>
+<p><a id="zip" target="_blank" rel="noopener">ZIP ダウンロード ↗</a></p>
+<small>ブラウザで公開ソースを取得します。解凍後に「変換」からファイルを選択してください。PCのGit作業ツリーとDB管理はデスクトップ版で利用できます。</small></article></section>
+<section hidden><article><h2>TEST / 7言語 × 5構成</h2><p>往復変換、命令順、未対応入力の拒否を検査します。生成先の実行は含みません。</p>
+<footer><button class="go" id="test">TEST 開始</button><button id="report" disabled>JSON 保存</button></footer><h2 id="summary" role="status"></h2><table><thead><tr><th>入力</th><th>出力</th><th>判定</th></tr></thead><tbody id="rows"></tbody></table></article></section>
+<section hidden><article><h2>AI / SSH</h2><p>接続先の ~/pl2pl 内にあるプロジェクトを指定します。生成されたコマンドを信頼できる端末のターミナルで実行してください。</p>
+<label>SSH ホスト別名<input id="host" value="compute" autocapitalize="none"></label><label>プロジェクトの相対パス<input id="project" placeholder="E-commerce（通販サイト）/OpenCalc"></label><label>ツール<select id="tool"></select></label><pre id="command"></pre><button id="cmdcopy">コマンドをコピー</button><p>ローカル・接続先に pl2pl-node が必要です。AIへのログインやファイル送信は自動では行いません。</p></article></section>
+<p><a href="https://github.com/aon-co-jp/pl2pl/releases" target="_blank" rel="noopener">GitHub Releases ↗</a>　·　Rust / WebAssembly</p></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const inputs={cobol:'COBOL',c:'C',cpp:'C++',fortran:'Fortran',pascal:'Pascal',php:'PHP',perl:'Perl'};
+const targets={spring:'Java · Spring','spring-boot':'Java · Spring Boot',fastapi:'Python · FastAPI',axum:'Rust · Axum',poem:'Rust · Poem'};
+const tabs=[...document.querySelectorAll('nav button')];
+tabs.forEach((b,i)=>b.onclick=()=>{tabs.forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j)});
+for(const [id,items] of [['src',inputs],['dst',targets]])for(const [k,v] of Object.entries(items))$(id).add(new Option(v,k));
+let wasm,report;
+const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
+function call(from,to,text,op='convert'){
+ if(!wasm)throw Error('WASM loading');
+ const inp=enc.encode([op,from,to,text].join('\n')),ptr=wasm.reserve(inp.length);
+ if(!ptr)throw Error('1 MB limit');
+ new Uint8Array(wasm.memory.buffer,ptr,inp.length).set(inp);
+ const count=wasm.run(),msg=dec.decode(new Uint8Array(wasm.memory.buffer,wasm.result(),count));
+ if(msg[0]!=='+' )throw Error(msg.slice(1));return msg.slice(1)
+}
+function status(s,bad=false){$('status').textContent=s;$('status').className=bad?'fail':''}
+function clear(){ $('output').value='';$('copy').disabled=$('save').disabled=true;status('変換待ち / Ready') }
+let exampleText;
+function sample(){clear();$('input').value=exampleText=call('python',$('src').value,'x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n')}
+$('example').onclick=()=>{if(!$('input').value||$('input').value===exampleText||confirm('入力内容を置き換えますか？'))sample()};
+$('src').onchange=()=>{if($('input').value===exampleText)sample();else clear()};
+$('dst').onchange=$('input').oninput=clear;
+$('run').onclick=()=>{clear();try{
+ $('output').value=call($('src').value,$('dst').value,$('input').value);
+ $('copy').disabled=$('save').disabled=false;status('✓ コード生成済み / Generated · コンパイル未検証')
+}catch(e){status(e.message,true)}};
+function save(name,s){
+ if(window.LocalFile){LocalFile.save(name,s);return}
+ const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([s],{type:'text/plain;charset=UTF-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+async function copy(text){try{if(window.LocalFile){LocalFile.copy(text);return}await navigator.clipboard.writeText(text)}catch{prompt('コピー / Copy',text)}}
+$('copy').onclick=()=>copy($('output').value);
+$('save').onclick=()=>save(({fastapi:'app.py',axum:'lib.rs',poem:'lib.rs'})[$('dst').value]||'Calculation.java',$('output').value);
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{
+ if(f.size>1000000)throw Error('1 MB limit');
+ const text=dec.decode(await f.arrayBuffer());clear();$('input').value=text;
+ const lang=({c:'c',cpp:'cpp',cxx:'cpp',cob:'cobol',cbl:'cobol',f90:'fortran',pas:'pascal',p:'pascal',php:'php',pl:'perl'})[f.name.split('.').pop().toLowerCase()];
+ if(lang)$('src').value=lang;
+ status(f.name)
+}catch(err){status(err.message,true)}finally{e.target.value=''}};
+$('test').onclick=()=>{
+ report=[];$('rows').replaceChildren();
+ for(const a in inputs)for(const b in targets){
+ let result;try{result=call(a,b,'','test')}catch(e){result=e.message}
+ report.push({source:a,target:b,result});
+ const row=$('rows').insertRow();for(const s of [inputs[a],targets[b],result])row.insertCell().textContent=s;
+ if(result==='PASS')row.lastChild.className='ok'
+ }
+ $('summary').textContent=report.filter(x=>x.result==='PASS').length+' / 35 PASS';$('report').disabled=false;
+};
+$('report').onclick=()=>save('pl2pl-test.json',JSON.stringify({compiled:false,executed:false,results:report},null,2));
+const names=/*CATEGORIES*/,topics='ecommerce website mobile-app blog portfolio booking education game business developer-tools calendar chat'.split(' ');
+for(const r of names)$('lang').add(new Option(r[1],r[0]));
+const pref=navigator.language||'en';
+$('lang').value=(names.find(r=>r[0]===(pref.startsWith('zh')?(/Hant|HK|TW|MO/.test(pref)?'zh-TW':'zh-CN'):pref.split('-')[0]))||names[1])[0];
+$('lang').onchange=()=>{const n=Math.max(0,$('cat').selectedIndex);$('cat').replaceChildren();topics.forEach((t,i)=>$('cat').add(new Option(names[1][i+2]+'（'+names[$('lang').selectedIndex][i+2]+'）',t)));$('cat').selectedIndex=n;$('cat').onchange()};
+$('cat').onchange=()=>{$('find').href='https://github.com/search?type=repositories&s=stars&o=desc&q=topic%3A'+$('cat').value};
+$('lang').onchange();
+$('repo').oninput=()=>{const r=$('repo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\.git$/,'');if(/^[\w-]+\/[\w-][\w.-]*$/.test(r))$('zip').href='https://github.com/'+r+'/archive/HEAD.zip';else $('zip').removeAttribute('href')};
+for(const id of 'codex claude cursor grok gemini copilot aider opencode goose qwen cline kiro gdb lldb'.split(' '))$('tool').add(new Option(id,id));
+function command(){
+ const h=$('host').value,p=$('project').value;
+ const valid=/^[a-zA-Z0-9_][\w.-]*$/.test(h)&&/^[\p{L}\p{M}\p{N} _./（）+\-]+$/u.test(p)&&!p.startsWith('/')&&!p.split('/').includes('..');
+ $('command').textContent=valid?'pl2pl-node ssh '+h+' open '+$('tool').value+' "' +p+'"':'ホストとプロジェクトを指定してください。';
+ $('cmdcopy').disabled=!valid
+}
+for(const i of ['host','project','tool'])$(i).oninput=command;command();$('cmdcopy').onclick=()=>copy($('command').textContent);
+$('test').disabled=$('run').disabled=true;
+WebAssembly.instantiate(Uint8Array.from(atob('/*WASM*/'),c=>c.charCodeAt(0))).then(({instance})=>{
+ wasm=instance.exports;$('state').textContent='● LOCAL';$('test').disabled=$('run').disabled=false;
+ if(!$('input').value)sample()
+}).catch(e=>status(String(e),true));
+if(location.protocol==='https:'&&location.hostname==='easy-web.tokyo'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./studio-sw.js').catch(()=>{});
+</script></html>

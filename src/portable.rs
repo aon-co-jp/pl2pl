@@ -10,8 +10,8 @@ mod memport;
 #[path = "memffi.rs"]
 mod memffi;
 
-type Syntax = [&'static str; 7];
-const LANGS:&[Syntax]=&[
+pub(crate) type Syntax = [&'static str; 7];
+pub(crate) const LANGS:&[Syntax]=&[
 ["c","#include <stdio.h>\nint main(void) {","return 0;\n}","int x = #;","x += #;","x -= #;",r#"printf("%d\n", x);"#],
 ["cpp","#include <iostream>\nint main() {","return 0;\n}","int x = #;","x += #;","x -= #;",r#"std::cout << x << '\n';"#],
 ["fortran","program calc\nimplicit none\ninteger :: x","end program calc","x = #","x = x + #","x = x - #","print '(i0)', x"],
@@ -69,6 +69,7 @@ fn language(name: &str) -> Result<&'static Syntax, String> {
         )
     })
 }
+#[cfg(not(pl2pl_rmojo))]
 fn number(pattern: &str, line: &str) -> Option<i32> {
     let (a, b) = pattern.split_once('#')?;
     let raw = line.strip_prefix(a)?.strip_suffix(b)?;
@@ -84,10 +85,15 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
         "fortran" | "pascal" => { normalized = src.to_ascii_lowercase(); &normalized }
         _ => src,
     };
+    let js = matches!(from[0], "javascript" | "typescript");
     let mut lines = src
         .lines()
         .enumerate()
-        .map(|(i, s)| (i + 1, s.trim()))
+        .map(|(i, s)| {
+            // This grammar accepts only integer operations, with no strings or regex literals.
+            let code = if js { s.split_once("//").map_or(s, |(head, _)| head) } else { s };
+            (i + 1, code.trim())
+        })
         .filter(|(_, s)| !s.is_empty())
         .collect::<Vec<_>>()
         .into_iter();
@@ -107,6 +113,10 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
     if quiet_go && lines.next_back().map(|(_, s)| s) != Some("_ = x") {
         return Err("Expected: _ = x".into());
     }
+    #[cfg(pl2pl_rmojo)]
+    return crate::self_rmojo::convert(from,to,lines);
+    #[cfg(not(pl2pl_rmojo))]
+    {
     let mut printed = false;
     let mut out = Vec::new();
     if !to[1].is_empty() {
@@ -114,6 +124,11 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
     }
     let mut value = None;
     for (i, line) in lines {
+        let terminated;
+        let line = if js && !line.ends_with(';') {
+            terminated = format!("{line};");
+            terminated.as_str()
+        } else { line };
         let error =
             || format!("Line {i}: unsupported statement or out of range / 未対応の文または範囲外");
         let (op, n, next) = if let Some(x) = value {
@@ -150,6 +165,7 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
         out.push(to[2].into());
     }
     Ok(out.join("\n") + "\n")
+    }
 }
 // A single ordinary Unicode string named title. Match entire templates, never
 // evaluate source expressions or approximate unsupported template languages.
@@ -343,6 +359,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
 }
 
 pub(crate) fn translate(from: &str, to: &str, src: &str) -> Result<String, String> {
+    #[cfg(pl2pl_rmojo)]
+    if matches!(from,"javascript"|"typescript") && matches!(to,"spring"|"spring-boot"|"fastapi"|"axum"|"poem") {
+        if let Some(result)=crate::self_rmojo::data_module(src,to){return result}
+    }
     let output = if matches!(to,"spring"|"spring-boot"|"fastapi"|"axum"|"poem") {
         framework(language(from)?,to,src)?
     } else if from.starts_with("page-") || to.starts_with("page-") {
@@ -472,6 +492,16 @@ mod tests {
             "<h1>X</h1><script/>",
         ] {
             assert!(view("html", "phoenix", invalid).is_err());
+        }
+    }
+    #[test]
+    fn js_comments_keep_line_numbers() {
+        for (lang, decl) in [("javascript", "let x = 2"), ("typescript", "let x: number = 2")] {
+            let input = format!("// header\r\n{decl} // init\r\nx += 3;\nconsole.log(x) // result");
+            assert_eq!(translate(lang, "python", &input).unwrap(), "x = 2\nx += 3\nprint(x)\n");
+            let bad = format!("// header\n{decl}\nimport foo from 'foo';");
+            assert!(translate(lang, "python", &bad).unwrap_err().contains("Line 3:"));
+            assert!(translate(lang, "python", "// empty").is_err());
         }
     }
     #[test]

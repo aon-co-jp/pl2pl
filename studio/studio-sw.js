@@ -1,0 +1,3 @@
+const CACHE='pl2pl-studio-024-1',urls=['studio.html','studio-icon.png','studio.webmanifest'].map(x=>new URL(x,self.location.href).href);
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(urls))));
+self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&urls.includes(e.request.url))e.respondWith(fetch(e.request).then(resp=>{if(!resp.ok) throw Error('offline');return resp}).catch(()=>caches.match(e.request)))})

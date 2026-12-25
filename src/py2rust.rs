@@ -39,6 +39,7 @@ fn is_float(e: &str, vars: &HashMap<String, T>, fns: &HashMap<String, T>) -> boo
     let s = rxc(r"\bint\([^()]*\)").unwrap().replace_all(&s, "0").into_owned();
     // count() は要素の型によらず整数。
     let s = rxc(r"\b\w+\.(count|index)\([^()]*\)").unwrap().replace_all(&s, "0").into_owned();
+    let s = rxc(r"\bround\([^(),]*\)").unwrap().replace_all(&s, "0").into_owned();
     if s.contains("float(") { return true; }
     if s.contains("math.") { return true; }
     if rxc(r"\bself\.(\w+)").unwrap().captures_iter(&s).any(|c| FFIELDS.with(|f| f.borrow().iter().any(|x| *x == c[1]))) { return true; }
@@ -73,6 +74,8 @@ fn gen_aggs(e: &str) -> String {
         let neg = if c.get(3).is_some() { "!" } else { "" };
         format!("{neg}({v}).contains(&\"{}\".to_string())", c.get(1).or(c.get(2)).unwrap().as_str())
     }).into_owned();
+    // "-".join(["a", "b"])
+    let e = Regex::new(r#"("[^"\\{}]*")\.join\((\[\s*"[^"\\]*"(?:\s*,\s*"[^"\\]*")*\s*\])\)"#).unwrap().replace_all(&e, "$2.join($1)").into_owned();
     // "-".join([文字列内包表記])
     let e = rxc(r#"(?:"([^"'\\{}]*)"|'([^"'\\{}]*)')\.join\((\[[^\[\]]+\])\)"#).unwrap().replace_all(&e, |c: &regex::Captures| {
         let Some(v) = str_comp(&c[3]) else { return c[0].to_string() };
@@ -110,7 +113,7 @@ fn gen_aggs(e: &str) -> String {
         let known = |w: &str| w == v || w.parse::<i64>().is_ok();
         let parts: Vec<&str> = x.split(' ').collect();
         if !ints(src) || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(5).is_some_and(|m| m.as_str() != v) { return c[0].to_string(); }
-        let filter = c.get(6).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[7])).unwrap_or_default();
+        let filter = c.get(6).map(|op| { let l = if &c[5] == v { format!("**{v}") } else { c[5].replacen(&format!("({v},"), &format!("(**{v},"), 1) }; format!(".filter(|{v}| {l} {} {})", op.as_str(), &c[7]) }).unwrap_or_default();
         if f == "sum" && x == "1" { return format!("({src}.iter(){filter}.count() as i64)"); }
         let map = if x == v { String::from(".copied()") } else if x == "1" { return c[0].to_string() } else { format!(".map(|&{v}| {x})") };
         if f != "sum" { return format!("{src}.iter(){filter}{map}.{f}().unwrap()"); }
@@ -123,7 +126,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         let cf = if rxc(r"\d\.\d|/").unwrap().is_match(&c[2]) { T::F } else { T::I };
         return format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&c[2], cf, vars), conv_expr(&c[1], want, vars), conv_expr(&c[3], want, vars));
     }
-    let mut s = gen_aggs(&join_lists(e.trim(), vars));
+    let mut s = gen_aggs(&join_lists(&dict_fix(e.trim()), vars));
     // max / min は引数が3つ以上でも順に畳む
     s = rxc(r"\b(max|min)\(([^()]*,[^()]*)\)").unwrap().replace_all(&s, |c: &regex::Captures| {
         let ty = if want == T::F { "f64" } else { "i64" };
@@ -131,11 +134,17 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         let first = a.next().unwrap_or("").to_string();
         a.fold(first, |acc, x| format!("{ty}::{}({acc}, {x})", &c[1]))
     }).into_owned();
+    // 文字列リテラルからの数値化と、整数リテラルの str()。
+    s = rxc(r#"\b(int|float)\(("[^"\\]*")\)"#).unwrap().replace_all(&s, |c: &regex::Captures| {
+        format!("{}.trim().parse::<{}>().unwrap()", &c[2], if &c[1] == "int" { "i64" } else { "f64" })
+    }).into_owned();
+    s = rxc(r"\bstr\((\d+)\)").unwrap().replace_all(&s, "$1.to_string()").into_owned();
     s = rxc(r"\bint\(([^()]*)\)").unwrap().replace_all(&s, "(($1) as i64)").into_owned();
     s = rxc(r"\bfloat\(([^()]*)\)").unwrap().replace_all(&s, "(($1) as f64)").into_owned();
     s = rxc(r"math\.sqrt\(([^()]*)\)").unwrap().replace_all(&s, "f64::sqrt($1)").into_owned();
     s = rxc(r"math\.pi\b").unwrap().replace_all(&s, "std::f64::consts::PI").into_owned();
     s = rxc(r"\babs\(([^()]*)\)").unwrap().replace_all(&s, if want == T::F { "f64::abs($1)" } else { "i64::abs($1)" }).into_owned();
+    s = rxc(r"\bround\(([^(),]*)\)").unwrap().replace_all(&s, "((($1) as f64).round_ties_even() as i64)").into_owned();
     if want != T::F {
         s = rxc(r"(-?\w+|\([^()]*\))\s*//\s*(-?\w+|\([^()]*\))").unwrap().replace_all(&s, "__fdiv($1, $2)").into_owned();
     } else {
@@ -336,6 +345,34 @@ fn split_args(s: &str) -> Vec<String> {
     v
 }
 
+/// `x.upper()` や文字列リテラルだけを返す関数の呼び出しは、文字列の引数とみなす
+fn is_str_call(a: &str, src: &str) -> bool {
+    if Regex::new(r"\.(upper|lower|strip|lstrip|rstrip|title|capitalize|replace|join|format)\([^()]*\)$").unwrap().is_match(a) {
+        return true;
+    }
+    let Some(c) = Regex::new(r"^(\w+)\(.*\)$").unwrap().captures(a) else { return false };
+    if &c[1] == "str" {
+        return true;
+    }
+    let def = Regex::new(&format!(r"^([ \t]*)def[ \t]+{}[ \t]*\(", regex::escape(&c[1]))).unwrap();
+    let mut ind: Option<usize> = None;
+    let mut rets = vec![];
+    for l in src.lines() {
+        if def.is_match(l) {
+            ind = Some(indent_of(l));
+            continue;
+        }
+        let Some(i) = ind else { continue };
+        if !l.trim().is_empty() && indent_of(l) <= i {
+            break;
+        }
+        if let Some(r) = l.trim().strip_prefix("return ") {
+            rets.push(r.trim());
+        }
+    }
+    !rets.is_empty() && rets.iter().all(|r| r.len() >= 2 && ((r.starts_with('"') && r.ends_with('"')) || (r.starts_with('\'') && r.ends_with('\''))))
+}
+
 fn indent_of(l: &str) -> usize {
     l.len() - l.trim_start().len()
 }
@@ -356,24 +393,67 @@ fn is_sparam(f: &str, k: usize) -> bool { SPARAMS.with(|m| m.borrow().get(f).and
 
 /// `str` 注釈の引数へは String を渡す(リテラルは `.to_string()`、変数は `.clone()`)。
 fn str_args(s: &str) -> String {
-    let mut out = s.to_string();
     let names: Vec<String> = SPARAMS.with(|m| m.borrow().iter().filter(|(_, v)| v.contains(&true)).map(|(k, _)| k.clone()).collect());
-    for n in names {
-        let re = rxc(&format!(r"\b{}\(([^()]*)\)", regex::escape(&n))).unwrap();
-        out = re
-            .replace_all(&out, |c: &regex::Captures| {
-                let args: Vec<String> = split_args(&c[1]).into_iter().enumerate().map(|(k, x)| {
-                    let x = x.trim().to_string();
-                    if !is_sparam(&n, k) { x }
-                    else if x.len() >= 2 && (x.starts_with('"') || x.starts_with('\'')) { format!("\"{}\".to_string()", &x[1..x.len() - 1]) }
-                    else if !x.is_empty() && x.chars().all(|ch| ch.is_alphanumeric() || ch == '_') { format!("{x}.clone()") }
-                    else { x }
-                }).collect();
-                format!("{n}({})", args.join(", "))
-            })
-            .into_owned();
+    if names.is_empty() { return s.to_string(); }
+    let call = rxc(r"^(\w+)\(").unwrap();
+    let mut out = String::new();
+    let mut i = 0;
+    let mut quote: Option<char> = None;
+    let mut prev = ' ';
+    while i < s.len() {
+        let ch = s[i..].chars().next().unwrap();
+        if let Some(q) = quote {
+            if ch == q && prev != '\\' { quote = None; }
+        } else if ch == '"' || ch == '\'' {
+            quote = Some(ch);
+        } else if !(prev.is_alphanumeric() || prev == '_') {
+            if let Some(c) = call.captures(&s[i..]) {
+                let n = c[1].to_string();
+                let open = i + n.len();
+                if let (true, Some(close)) = (names.contains(&n), matching_paren(s, open)) {
+                    let args: Vec<String> = split_args(&s[open + 1..close]).into_iter().enumerate().map(|(k, x)| str_arg(&n, k, x.trim())).collect();
+                    out.push_str(&format!("{n}({})", args.join(", ")));
+                    i = close + 1;
+                    prev = ')';
+                    continue;
+                }
+            }
+        }
+        out.push(ch);
+        prev = if prev == '\\' && ch == '\\' { ' ' } else { ch };
+        i += ch.len_utf8();
     }
     out
+}
+
+fn str_arg(n: &str, k: usize, x: &str) -> String {
+    let x = str_args(x);
+    let lit_len = Regex::new(r#"\blen\(("[^"\\]*"|'[^'\\]*')\)"#).unwrap();
+    let x = lit_len.replace_all(&x, |c: &regex::Captures| format!("{}_i64", c[1].chars().count() - 2)).into_owned();
+    if !is_sparam(n, k) { x }
+    else if x.len() >= 2 && ((x.starts_with('"') && x.ends_with('"')) || (x.starts_with('\'') && x.ends_with('\''))) { format!("\"{}\".to_string()", &x[1..x.len() - 1]) }
+    else if !x.is_empty() && x.chars().all(|ch| ch.is_alphanumeric() || ch == '_') { format!("{x}.clone()") }
+    else { x }
+}
+
+/// Byte index of the ')' closing the '(' at `open`, skipping string literals.
+fn matching_paren(s: &str, open: usize) -> Option<usize> {
+    let (mut depth, mut quote, mut escaped) = (0usize, None, false);
+    for (i, ch) in s[open..].char_indices() {
+        if let Some(q) = quote {
+            if escaped { escaped = false; }
+            else if ch == '\\' { escaped = true; }
+            else if ch == q { quote = None; }
+        } else {
+            match ch {
+                '"' | '\'' => quote = Some(ch),
+                '(' => depth += 1,
+                ')' => { depth -= 1; if depth == 0 { return Some(open + i); } }
+                _ => {}
+            }
+        }
+    }
+    None
 }
 
 /// def 行の型注釈(`a: int`、`-> int`)を外し、利用者の `main` は Rust の main と重ならないよう `py_main` にする。
@@ -393,6 +473,39 @@ fn strip_hints(src: &str) -> String {
         }
         SPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), sl));
         FPARAMS.with(|m| m.borrow_mut().insert(c[1].to_string(), fl));
+    }
+    // 注釈のない関数引数も、文字列の既定値があるか呼び出し側で文字列リテラルを渡していれば str とみなす
+    let is_quoted = |a: &str| a.len() >= 2 && ((a.starts_with('"') && a.ends_with('"')) || (a.starts_with('\'') && a.ends_with('\'')));
+    for c in Regex::new(r"(?m)^[ \t]*def[ \t]+(\w+)[ \t]*\(([^()\n]*)\)").unwrap().captures_iter(src) {
+        let fname = c[1].to_string();
+        if fname == "__init__" {
+            continue;
+        }
+        let params: Vec<(&str, Option<&str>)> = c[2].split(',').map(str::trim).filter(|p| !p.is_empty() && *p != "self")
+            .map(|p| match p.split_once('=') { Some((n, d)) => (n.trim(), Some(d.trim())), None => (p, None) }).collect();
+        let mut found: Vec<bool> = params.iter().map(|(n, d)| !n.contains(':') && d.is_some_and(is_quoted)).collect();
+        let call = Regex::new(&format!(r"(?m)(?:^|[^.\w]){}\(", regex::escape(&fname))).unwrap();
+        for cm in call.find_iter(src) {
+            let line = src[cm.end()..].lines().next().unwrap_or("");
+            let Some(end) = matching_paren(&src[..cm.end() + line.len()], cm.end() - 1) else { continue };
+            for (k, a) in split_args(&src[cm.end()..end]).iter().enumerate() {
+                let (k, a) = match a.split_once('=') {
+                    Some((n, v)) if params.iter().any(|(p, _)| *p == n.trim()) => (params.iter().position(|(p, _)| *p == n.trim()).unwrap_or(k), v.trim()),
+                    _ => (k, a.trim()),
+                };
+                if k < found.len() && !params[k].0.contains(':') && (is_quoted(a) || is_str_call(a, src)) {
+                    found[k] = true;
+                }
+            }
+        }
+        SPARAMS.with(|m| {
+            let mut m = m.borrow_mut();
+            let v = m.entry(fname.clone()).or_default();
+            v.resize(v.len().max(found.len()), false);
+            for (k, f) in found.iter().enumerate() {
+                v[k] |= *f;
+            }
+        });
     }
     // 注釈がなくても、`Class("文字列")` の呼び出しで文字列リテラルを渡している `__init__` の引数は str とみなす
     {
@@ -690,7 +803,7 @@ fn flatten_inheritance(src: &str) -> String {
 pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let src_owned = escape_kw(&flatten_inheritance(&single_to_double(&strip_hints(src))));
     let lines: Vec<&str> = src_owned.lines().collect();
-    for c in [&LISTS, &FLISTS, &SLISTS, &DICTS, &OBJS, &NORET, &RETLIST, &LPARAMS] { c.with(|v| v.borrow_mut().clear()); }
+    for c in [&LISTS, &FLISTS, &SLISTS, &DICTS, &OBJS, &NORET, &RETLIST, &LPARAMS, &SETS, &TUPLES] { c.with(|v| v.borrow_mut().clear()); }
     TRIES.with(|v| v.borrow_mut().clear());
     LISTPARAMS.with(|m| m.borrow_mut().clear());
     let mut fns: HashMap<String, T> = HashMap::new();
@@ -717,9 +830,12 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
                 if let Some(r) = l2.trim().strip_prefix("return ") {
                     has_ret = true;
                     if is_float(r, &vars, &fns) { t = T::F; }
+                    // 三項式は条件ではなく値の側で型を決める
                     let rt = r.trim();
+                    let rt = match rt.split_once(" if ") { Some((v, rest)) if rest.contains(" else ") => v, _ => rt };
                     if rt == "True" || rt == "False" || rxc(r"(==|!=|<=|>=|<|>)").unwrap().is_match(rt) { t = T::B; }
                     if is_strexpr(r, &vars) { t = T::S; }
+                    if let Some((v, _)) = rt.split_once('*') { if vars.get(v.trim()) == Some(&T::S) { t = T::S; } }
                     break;
                 }
             }
@@ -977,7 +1093,7 @@ impl {} {{
             vars.insert(v.clone(), T::I);
             sink.push_str(&format!("{pad}for {v} in {it} {{\n"));
             stack.push((ind, false));
-        } else if let Some(c) = rxc(r#"^(\w+)\s*=\s*\{(.*)\}$"#).unwrap().captures(t) {
+        } else if let Some(c) = rxc(r#"^(\w+)\s*=\s*\{(.*)\}$"#).unwrap().captures(t).filter(|c| c[2].trim().is_empty() || split_args(&c[2]).iter().any(|k| k.contains(':'))) {
             DICTS.with(|l| l.borrow_mut().push(c[1].to_string()));
             let mut items = vec![];
             for kv in split_args(&c[2]) {
@@ -1116,6 +1232,11 @@ impl {} {{
             if isf { FLISTS.with(|l| l.borrow_mut().push(c[1].to_string())); }
             let items: Vec<String> = split_args(&c[2]).iter().map(|x| conv_expr(x, if isf { T::F } else { T::I }, &vars)).collect();
             sink.push_str(&format!("{pad}let mut {}: Vec<{}> = vec![{}];\n", &c[1], if isf { "f64" } else { "i64" }, items.join(", ")));
+        } else if let Some((v1, t1, v2, t2, it)) = tuple_for(t, &vars) {
+            sink.push_str(&format!("{pad}for ({v1}, {v2}) in {it} {{\n"));
+            vars.insert(v1, t1);
+            vars.insert(v2, t2);
+            stack.push((ind, false));
         } else if let Some(c) = forr.captures(t) {
             let a = split_args(&c[2]);
             let v = c[1].to_string();
@@ -1148,6 +1269,10 @@ impl {} {{
                 else { pargs.push(x); }
             }
             for x in pargs {
+                if let Some(r) = coll_print(&x) {
+                    f.push("{}".into());
+                    a.push(r);
+                } else
                 if let Some(t) = str_ternary(&x, &vars) {
                     f.push("{}".into());
                     a.push(t);
@@ -1160,11 +1285,19 @@ impl {} {{
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, T::I, &vars)));
                 } else
-                if is_str_bool(&x, &vars) {
+                if let Some(c) = Regex::new(r#"^(\w+)\.split\(("[^"\\]*")\)$"#).unwrap().captures(&x) {
+                    f.push("[{}]".into());
+                    a.push(format!("{}.split({}).map(|p| format!(\"'{{p}}'\")).collect::<Vec<_>>().join(\", \")", &c[1], &c[2]));
+                } else
+                if let Some(b) = dict_in(&x) {
+                    f.push("{}".into());
+                    a.push(format!("(if {b} {{ \"True\" }} else {{ \"False\" }})"));
+                } else
+                if !is_fstr(&x) && is_str_bool(&x, &vars) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, T::I, &vars)));
                 } else
-                if (rxc(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) || x.ends_with(')') && x.split_once('(').is_some_and(|(n, _)| fns.get(n) == Some(&T::B) || n.ends_with(".startswith") || n.ends_with(".endswith")) || rxc(r"\.(starts|ends)with\([^()]*\)$").unwrap().is_match(&x)) && !x.starts_with('"') && !rxc(r"\sif\s").unwrap().is_match(&x) {
+                if !is_fstr(&x) && (rxc(r"(==|!=|<=|>=|<|>)").unwrap().is_match(&x) || x.ends_with(')') && x.split_once('(').is_some_and(|(n, _)| fns.get(n) == Some(&T::B) || n.ends_with(".startswith") || n.ends_with(".endswith")) || rxc(r"\.(starts|ends)with\([^()]*\)$").unwrap().is_match(&x)) && !x.starts_with('"') && !rxc(r"\sif\s").unwrap().is_match(&x) {
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, ftype(&x, &vars), &vars)));
                 } else
@@ -1178,8 +1311,9 @@ impl {} {{
                             let mut e = String::new();
                             k += 1;
                             while k < b.len() && b[k] != '}' { e.push(b[k]); k += 1; }
-                            fs.push_str("{}");
-                            if is_float(&e, &vars, &fns) { a.push(format!("__pf({})", fix_calls(&conv_expr(&e, T::F, &vars), &fns))); } else { a.push(conv_expr(&e, T::I, &vars)); }
+                            let (e, spec) = split_spec(&e);
+                            fs.push_str(&format!("{{{spec}}}"));
+                            if spec.contains('.') { a.push(format!("(({}) as f64)", fix_calls(&conv_expr(&e, T::F, &vars), &fns))); } else if is_float(&e, &vars, &fns) { a.push(format!("__pf({})", fix_calls(&conv_expr(&e, T::F, &vars), &fns))); } else { a.push(conv_expr(&e, T::I, &vars)); }
                         } else { fs.push(b[k]); }
                         k += 1;
                     }
@@ -1190,7 +1324,7 @@ impl {} {{
                     f.push("{}".into());
                     a.push(conv_str(&x, &vars));
                 } else
-                if (x.starts_with('"') || x.starts_with('\'')) && !is_str_op(&x, &vars) {
+                if is_single_literal(&x) && !is_str_op(&x, &vars) {
                     f.push(x[1..x.len() - 1].replace('{', "{{").replace('}', "}}"));
                 } else if is_float(&x, &vars, &fns) {
                     f.push("{}".into());
@@ -1203,9 +1337,12 @@ impl {} {{
             let fmt = format!("{}{}", f.join(&sep.replace('{', "{{").replace('}', "}}")), endc.replace('{', "{{").replace('}', "}}").replace('\n', "\n"));
             sink.push_str(&format!("{pad}print!(\"{}\"{}{});\n", fmt, if a.is_empty() { "" } else { ", " }, a.join(", ")));
         } else if let Some(r) = t.strip_prefix("return ") {
-            let v = if ret_t == T::S { str_args(&conv_str(r, &vars)) } else { fix_calls(&conv_expr(r, ret_t, &vars), &fns) };
+            let rep = r.split_once('*').map(|(a, b)| (a.trim(), b.trim())).filter(|(a, b)| vars.get(*a) == Some(&T::S) && vars.get(*b) == Some(&T::I));
+            let v = if let Some((a, b)) = rep { format!("{a}.repeat({b} as usize)") } else if ret_t == T::S { str_args(&conv_str(r, &vars)) } else { fix_calls(&conv_expr(r, ret_t, &vars), &fns) };
             sink.push_str(&format!("{pad}return {v};
 "));
+        } else if let Some(line) = coll_stmt(t) {
+            sink.push_str(&format!("{pad}{line}\n"));
         } else if let Some(c) = rxc(r"^(\w+)\s*,\s*(\w+)\s*=\s*(.+?)\s*,\s*(.+)$").unwrap().captures(t) {
             let (n1, n2) = (c[1].to_string(), c[2].to_string());
             let f = is_float(&c[3], &vars, &fns) || is_float(&c[4], &vars, &fns);
@@ -1401,6 +1538,205 @@ fn is_strexpr(e: &str, vars: &HashMap<String, T>) -> bool {
     split_plus(t).iter().any(|p| { let p = p.trim(); p.starts_with('"') || p.starts_with('\'') || p.starts_with("str(") || vars.get(p) == Some(&T::S) })
 }
 
+/// 全体が1個の文字列リテラルか（`"a" in d` のような式は含まない）。
+fn is_fstr(x: &str) -> bool {
+    (x.starts_with("f\"") && x.ends_with('"')) || (x.starts_with("f'") && x.ends_with('\''))
+}
+
+/// f-string の `{式:書式}` を式と Rust の書式（`:>4` / `:.2` など）に分ける。
+fn split_spec(e: &str) -> (String, String) {
+    let re = Regex::new(r"^(.+?):([<>^]?\+?0?\d*)(?:(\.\d+)f|(f)|d)?$").unwrap();
+    match re.captures(e) {
+        Some(c) => {
+            let prec = c.get(3).map_or(if c.get(4).is_some() { ".6" } else { "" }, |m| m.as_str());
+            let spec = format!("{}{prec}", &c[2]);
+            (c[1].to_string(), if spec.is_empty() { spec } else { format!(":{spec}") })
+        }
+        None => (e.to_string(), String::new()),
+    }
+}
+
+thread_local! { static SETS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new()); }
+thread_local! { static TUPLES: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new()); }
+
+/// set / tuple / lambda assignments and `set.add`, limited to integer elements.
+fn coll_stmt(t: &str) -> Option<String> {
+    let re = |p: &str| Regex::new(p).unwrap().captures(t);
+    if let Some(c) = re(r"^(\w+)\s*=\s*set\(\s*(?:\[([\d\s,\-]*)\])?\s*\)$") {
+        SETS.with(|v| v.borrow_mut().push(c[1].to_string()));
+        let items = c.get(2).map_or("", |m| m.as_str());
+        return Some(format!("let mut {}: std::collections::BTreeSet<i64> = std::collections::BTreeSet::from([{items}]);", &c[1]));
+    }
+    if let Some(c) = re(r"^(\w+)\.add\((\w+)\)$") {
+        if SETS.with(|v| v.borrow().contains(&c[1].to_string())) {
+            return Some(format!("{}.insert({});", &c[1], &c[2]));
+        }
+    }
+    if let Some(c) = re(r#"^(\w+)\s*=\s*\(\s*((?:-?\d+|"[^"\\]*")(?:\s*,\s*(?:-?\d+|"[^"\\]*"))+)\s*\)$"#) {
+        TUPLES.with(|v| v.borrow_mut().push(c[1].to_string()));
+        return Some(format!("let {} = ({});", &c[1], &c[2]));
+    }
+    if let Some(c) = re(r"^(\w+)\s*=\s*lambda\s+(\w+)\s*:\s*([\w\s+\-*]+)$") {
+        return Some(format!("let {} = |{}: i64| {};", &c[1], &c[2], &c[3]));
+    }
+    if let Some(c) = re(r"^(\w+)\s*=\s*\{([^{}:\[\]'\x22]+)\}$") {
+        let n = c[1].to_string();
+        SETS.with(|v| v.borrow_mut().push(n.clone()));
+        let items: Vec<String> = c[2].split(',').map(|x| mods(x.trim())).filter(|x| !x.is_empty()).collect();
+        return Some(format!("let mut {n}: std::collections::BTreeSet<i64> = std::collections::BTreeSet::from([{}]);", items.join(", ")));
+    }
+    if let Some(c) = re(r"^(\w+)\s*=\s*set\(\s*(\w+)\s*\)$") {
+        if is_list(&c[2]) {
+            SETS.with(|v| v.borrow_mut().push(c[1].to_string()));
+            return Some(format!("let mut {}: std::collections::BTreeSet<_> = {}.iter().cloned().collect();", &c[1], &c[2]));
+        }
+    }
+    if let Some(c) = re(r"^(\w+)\s*=\s*(.+)$") {
+        if let Some((expr, list)) = lambda_iter(&c[2]) {
+            if list {
+                LISTS.with(|v| v.borrow_mut().push(c[1].to_string()));
+                return Some(format!("let mut {}: Vec<i64> = {expr};", &c[1]));
+            }
+            return Some(format!("let mut {}: i64 = {expr};", &c[1]));
+        }
+    }
+    None
+}
+
+fn is_list(n: &str) -> bool {
+    LISTS.with(|l| l.borrow().contains(&n.to_string())) || SLISTS.with(|l| l.borrow().contains(&n.to_string()))
+}
+
+/// Python integer expression in a lambda body or set literal -> Rust (None if unsupported).
+fn lambda_body(e: &str) -> Option<String> {
+    if !Regex::new(r"^[\w\s+\-*%<>=!()]+$").unwrap().is_match(e) || e.contains("**") {
+        return None;
+    }
+    let e = Regex::new(r"\band\b").unwrap().replace_all(e, "&&").into_owned();
+    let e = Regex::new(r"\bor\b").unwrap().replace_all(&e, "||").into_owned();
+    let e = Regex::new(r"\bnot\s+").unwrap().replace_all(&e, "!").into_owned();
+    Some(mods(e.trim()))
+}
+
+fn mods(e: &str) -> String {
+    Regex::new(r"(\w+|\([^()]*\))\s*%\s*(\w+|\([^()]*\))").unwrap().replace_all(e, "__mod($1, $2)").into_owned()
+}
+
+/// filter/map/sorted/sum with a lambda over an int list. Returns (expr, is_list).
+fn lambda_iter(x: &str) -> Option<(String, bool)> {
+    let ints = |n: &str| {
+        LISTS.with(|l| l.borrow().contains(&n.to_string()))
+            && !FLISTS.with(|l| l.borrow().contains(&n.to_string()))
+            && !SLISTS.with(|l| l.borrow().contains(&n.to_string()))
+    };
+    let re = |p: &str| Regex::new(p).unwrap().captures(x);
+    if let Some(c) = re(r"^list\(\s*(map|filter)\(\s*lambda\s+(\w+)\s*:\s*(.+?)\s*,\s*(\w+)\s*\)\s*\)$") {
+        if !ints(&c[4]) { return None; }
+        let (v, b, l) = (&c[2], lambda_body(&c[3])?, &c[4]);
+        let tail = if &c[1] == "map" { format!("map(|{v}| {b})") } else { format!("filter(|&{v}| {b})") };
+        return Some((format!("{l}.iter().copied().{tail}.collect::<Vec<i64>>()"), true));
+    }
+    if let Some(c) = re(r"^sum\(\s*map\(\s*lambda\s+(\w+)\s*:\s*(.+?)\s*,\s*(\w+)\s*\)\s*\)$") {
+        if !ints(&c[3]) { return None; }
+        return Some((format!("{}.iter().copied().map(|{}| {}).sum::<i64>()", &c[3], &c[1], lambda_body(&c[2])?), false));
+    }
+    if let Some(c) = re(r"^sorted\(\s*(\w+)\s*,\s*key\s*=\s*lambda\s+(\w+)\s*:\s*(.+?)\s*(,\s*reverse\s*=\s*True\s*)?\)$") {
+        if !ints(&c[1]) { return None; }
+        let (l, v, b) = (&c[1], &c[2], lambda_body(&c[3])?);
+        // Python keeps the original order of equal keys, also with reverse=True.
+        let key = if c.get(4).is_some() { format!("std::cmp::Reverse({b})") } else { b };
+        return Some((format!("{{ let mut s = {l}.clone(); s.sort_by_key(|&{v}| {key}); s }}"), true));
+    }
+    None
+}
+
+/// Printable Rust expression for set/tuple reads, any/all, and list(map/filter).
+fn coll_print(x: &str) -> Option<String> {
+    let re = |p: &str| Regex::new(p).unwrap().captures(x);
+    let is_set = |n: &str| SETS.with(|v| v.borrow().contains(&n.to_string()));
+    if let Some((expr, list)) = lambda_iter(x) {
+        return Some(if list { format!("format!(\"{{:?}}\", {expr})") } else { expr });
+    }
+    if let Some(c) = re(r"^len\(\s*set\(\s*(\w+)\s*\)\s*\)$") {
+        if is_list(&c[1]) { return Some(format!("{}.iter().collect::<std::collections::BTreeSet<_>>().len()", &c[1])); }
+    }
+    let py_bool = |e: String| format!("(if {e} {{ \"True\" }} else {{ \"False\" }})");
+    if let Some(c) = re(r"^len\((\w+)\)$") {
+        if is_set(&c[1]) {
+            return Some(format!("{}.len()", &c[1]));
+        }
+    }
+    if let Some(c) = re(r"^(-?\d+|\w+)\s+(not\s+)?in\s+(\w+)$") {
+        if is_set(&c[3]) {
+            let not = if c.get(2).is_some() { "!" } else { "" };
+            return Some(py_bool(format!("{not}{}.contains(&({}))", &c[3], &c[1])));
+        }
+    }
+    if let Some(c) = re(r"^(\w+)\[(\d+)\]$") {
+        if TUPLES.with(|v| v.borrow().contains(&c[1].to_string())) {
+            return Some(format!("{}.{}", &c[1], &c[2]));
+        }
+    }
+    if let Some(c) = re(r"^(any|all)\(([\w\s<>=!%+\-*]+?)\s+for\s+(\w+)\s+in\s+(\w+)\)$") {
+        return Some(py_bool(format!("{}.iter().any_or_all(|&{}| {})", &c[4], &c[3], &c[2]).replace("any_or_all", &c[1])));
+    }
+    if let Some(c) = re(r"^list\(map\(str,\s*\[([\d\s,\-]*)\]\)\)$") {
+        let items: Vec<String> = c[1].split(',').map(|i| format!("'{}'", i.trim())).collect();
+        return Some(format!("\"[{}]\"", items.join(", ")));
+    }
+    if let Some(c) = re(r"^list\(filter\(lambda\s+(\w+)\s*:\s*([\w\s<>=!%+\-*]+),\s*\[([\d\s,\-]*)\]\)\)$") {
+        return Some(format!("format!(\"{{:?}}\", [{}].into_iter().filter(|&{}: &i64| {}).collect::<Vec<i64>>())", &c[3], &c[1], &c[2]));
+    }
+    None
+}
+
+fn is_single_literal(x: &str) -> bool {
+    Regex::new(r#"^(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')$"#).unwrap().is_match(x)
+}
+
+/// `k in d` / `k not in d`（d は辞書）。
+fn dict_in(x: &str) -> Option<String> {
+    let c = Regex::new(r#"^("[^"\\]*"|\w+)\s+(not\s+)?in\s+(\w+)$"#).unwrap().captures(x)?;
+    if !DICTS.with(|l| l.borrow().contains(&c[3].to_string())) {
+        return None;
+    }
+    let not = if c.get(2).is_some() { "!" } else { "" };
+    Some(format!("{not}{}.iter().any(|p| p.0 == {})", &c[3], &c[1]))
+}
+
+/// `for a, b in enumerate(xs) / d.items() / zip(x, y):`。対象外は None。
+fn tuple_for(t: &str, vars: &std::collections::HashMap<String, T>) -> Option<(String, T, String, T, String)> {
+    let c = Regex::new(r"^for\s+\(?\s*(\w+)\s*,\s*(\w+)\s*\)?\s+in\s+(.+):$").unwrap().captures(t)?;
+    let (a, b, src) = (c[1].to_string(), c[2].to_string(), c[3].trim().to_string());
+    let elem = |n: &str| -> Option<T> {
+        let n = n.to_string();
+        if SLISTS.with(|l| l.borrow().contains(&n)) {
+            Some(T::S)
+        } else if FLISTS.with(|l| l.borrow().contains(&n)) {
+            Some(T::F)
+        } else if LISTS.with(|l| l.borrow().contains(&n)) {
+            Some(T::I)
+        } else {
+            None
+        }
+    };
+    if let Some(m) = Regex::new(r"^enumerate\(\s*(\w+)\s*(?:,\s*(?:start\s*=\s*)?(-?\w+)\s*)?\)$").unwrap().captures(&src) {
+        let ty = elem(&m[1])?;
+        let start = m.get(2).map(|s| conv_expr(s.as_str(), T::I, vars)).unwrap_or_else(|| "0".into());
+        let it = format!("{}.iter().cloned().enumerate().map(|(i, v)| (i as i64 + {start}, v))", &m[1]);
+        return Some((a, T::I, b, ty, it));
+    }
+    if let Some(m) = Regex::new(r"^(\w+)\.items\(\)$").unwrap().captures(&src) {
+        if DICTS.with(|l| l.borrow().contains(&m[1].to_string())) {
+            return Some((a, T::S, b, T::I, format!("{}.iter().cloned()", &m[1])));
+        }
+        return None;
+    }
+    let m = Regex::new(r"^zip\(\s*(\w+)\s*,\s*(\w+)\s*\)$").unwrap().captures(&src)?;
+    let (ta, tb) = (elem(&m[1])?, elem(&m[2])?);
+    Some((a, ta, b, tb, format!("{}.iter().cloned().zip({}.iter().cloned())", &m[1], &m[2])))
+}
+
 fn split_plus(s: &str) -> Vec<String> {
     let (mut v, mut cur, mut q, mut d) = (vec![], String::new(), ' ', 0i32);
     for ch in s.chars() {
@@ -1488,15 +1824,16 @@ fn slice_ops(src: &str, lo: &str, hi: &str) -> String {
 
 /// 整数リストの単純な内包表記(sorted も可)を `Vec<i64>` を作る式にする。
 fn int_comp(n: &str) -> Option<String> {
-    let c = rxc(r"^(?:(sorted)\(\[?|\[)(\w+(?: [*+-] \w+)?) for (\w+) in (\w+|range\((?:-?\d+|[a-z_]\w*)(?:, (?:-?\d+|[a-z_]\w*)(?:, [1-9]\d*)?)?\))(?: if (\w+) (==|!=|<=|>=|<|>) (-?\d+))?(?:\]?\)|\])$").unwrap().captures(n)?;
+    let n = &*rxc(r" if (\w+) % (-?[1-9]\d*) ").unwrap().replace(n, " if __mod($1, $2) ");
+    let c = rxc(r"^(?:(sorted)\(\[?|\[)(\w+(?: [*+-] \w+)?) for (\w+) in (\w+|range\((?:-?\d+|[a-z_]\w*)(?:, (?:-?\d+|[a-z_]\w*)(?:, [1-9]\d*)?)?\))(?: if (\w+|__mod\(\w+, -?[1-9]\d*\)) (==|!=|<=|>=|<|>) (-?\d+))?(?:\]?\)|\])$").unwrap().captures(n)?;
     let (x, v, mut src) = (&c[2], &c[3], c[4].to_string());
     let range = src.strip_prefix("range(").and_then(|r| r.strip_suffix(')')).map(|r| { let p: Vec<&str> = r.split(", ").collect(); let (a, b) = if p.len() == 1 { ("0", p[0]) } else { (p[0], p[1]) }; let step = p.get(2).map(|k| format!(".step_by({k})")).unwrap_or_default(); format!("({a}..{b}){step}.collect::<Vec<i64>>()") });
     let ints = range.is_some() || LISTS.with(|l| l.borrow().contains(&src)) && !FLISTS.with(|l| l.borrow().contains(&src)) && !SLISTS.with(|l| l.borrow().contains(&src));
     if let Some(r) = range { src = r; }
     let known = |w: &str| w == v || w.parse::<i64>().is_ok();
     let parts: Vec<&str> = x.split(' ').collect();
-    if !ints || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(5).is_some_and(|m| m.as_str() != v) { return None; }
-    let filter = c.get(6).map(|op| format!(".filter(|{v}| **{v} {} {})", op.as_str(), &c[7])).unwrap_or_default();
+    if !ints || !known(parts[0]) || parts.get(2).is_some_and(|w| !known(w)) || c.get(5).is_some_and(|m| m.as_str() != v && !m.as_str().starts_with(&format!("__mod({v}, "))) { return None; }
+    let filter = c.get(6).map(|op| { let l = if &c[5] == v { format!("**{v}") } else { c[5].replacen(&format!("({v},"), &format!("(**{v},"), 1) }; format!(".filter(|{v}| {l} {} {})", op.as_str(), &c[7]) }).unwrap_or_default();
     let sort = if c.get(1).is_some() { "__v.sort(); " } else { "" };
     let m = if sort.is_empty() { "" } else { "mut " };
     Some(format!("{{ let {m}__v: Vec<i64> = {src}.iter(){filter}.map(|&{v}| {x}).collect(); {sort}__v }}"))
@@ -1572,6 +1909,8 @@ thread_local! { static DICTS: std::cell::RefCell<Vec<String>> = std::cell::RefCe
 fn dict_fix(s: &str) -> String {
     let mut o = s.to_string();
     for n in DICTS.with(|l| l.borrow().clone()) {
+        let get = Regex::new(&format!(r#"\b{}\.get\(\s*("[^"]*"|\w+)\s*,\s*([^()]+?)\s*\)"#, regex::escape(&n))).unwrap();
+        o = get.replace_all(&o, |c: &regex::Captures| format!("{n}.iter().find(|p| p.0 == ({}).to_string()).map(|p| p.1).unwrap_or({})", &c[1], &c[2])).into_owned();
         o = o.replace(&format!("len({n})"), &format!("({n}.len() as i64)"));
         let re = rxc(&format!(r"\b{}\[([^\]]+)\]", regex::escape(&n))).unwrap();
         o = re.replace_all(&o, |c: &regex::Captures| format!("__dget(&{n}, &({}).to_string())", &c[1])).into_owned();
@@ -1618,6 +1957,20 @@ fn escape_kw(src: &str) -> String {
 #[cfg(test)]
 mod super_tests {
     use super::*;
+
+    #[test]
+    fn str_param_times_int_param_repeats() {
+        let mut rep = Vec::new();
+        let o = convert("def tag(s, k):\n    return s * k\n\nprint(tag(\"ab\", 3))\n", "t.py", &mut rep);
+        assert!(o[0].1.contains("s.repeat(k as usize)"), "{}", o[0].1);
+    }
+
+    #[test]
+    fn set_literal_becomes_btreeset() {
+        let mut rep = Vec::new();
+        let o = convert("s = {1, 2, 2}\nprint(len(s))\n", "t.py", &mut rep);
+        assert!(o[0].1.contains("BTreeSet"), "{}", o[0].1);
+    }
 
     #[test]
     fn super_init_inlined_and_single_quotes() {
@@ -1717,5 +2070,40 @@ mod super_tests {
         let rust = &files[0].1;
         assert!(report.is_empty(), "{report:?}");
         assert!(rust.contains("\"x=\".to_string() + &x"), "{rust}");
+    }
+
+    #[test]
+    fn tuple_loops_and_dict_membership() {
+        let src = "d = {\"a\": 1}\nxs = [3, 4]\nfor i, v in enumerate(xs):\n    print(i, v)\nfor k, n in d.items():\n    print(k, n)\nfor a, b in zip(xs, xs):\n    print(a + b)\nprint(\"a\" in d)\n";
+        let mut report = Vec::new();
+        let files = convert(src, "t.py", &mut report);
+        let rust = &files[0].1;
+        assert!(report.is_empty(), "{report:?}");
+        assert!(rust.contains(".enumerate()"), "{rust}");
+        assert!(rust.contains(".zip("), "{rust}");
+        assert!(rust.contains("d.iter().any(|p| p.0 == \"a\")"), "{rust}");
+    }
+
+    #[test]
+    fn sets_tuples_lambdas_and_format_specs() {
+        let src = "s = set([1, 2])\ns.add(3)\nt = (1, 2)\ng = lambda x: x + 1\nx = 3.5\nprint(len(s), 1 in s, t[0], g(1))\nprint(any([0, 1]), list(filter(lambda v: v > 1, [1, 2])))\nprint(f\"{x:.2f}\")\n";
+        let mut report = Vec::new();
+        let files = convert(src, "t.py", &mut report);
+        let rust = &files[0].1;
+        assert!(report.is_empty(), "{report:?}");
+        assert!(rust.contains("BTreeSet<i64>"), "{rust}");
+        assert!(rust.contains(".insert("), "{rust}");
+        assert!(rust.contains("|a: i64|") || rust.contains("|x: i64|"), "{rust}");
+        assert!(rust.contains(":.2"), "{rust}");
+    }
+
+    #[test]
+    fn unannotated_params_become_str_from_calls_and_defaults() {
+        let src = "def greet(name, punct=\"!\"):\n    print(\"hi \" + name + punct)\n\ngreet(\"a\")\ngreet(\"b\", punct=\"?\")\n";
+        let mut report = Vec::new();
+        let files = convert(src, "t.py", &mut report);
+        let rust = &files[0].1;
+        assert!(report.is_empty(), "{report:?}");
+        assert!(rust.contains("name: String") && rust.contains("punct: String"), "{rust}");
     }
 }
