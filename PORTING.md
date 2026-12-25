@@ -6642,3 +6642,6 @@ For each stage, preserve the previous stage as the behavioral reference. Record 
 ## 2026-12-23 (Claude Code) files() tests and verification / files() テストと検証
 - EN: Added src/util_files_tests.rs (5 tests; util.rs untouched). Verified: Windows host 4 passed, emit_py::tests 10 passed, Mojo four-check matched 10 cases, WSL non-root 5 passed. Not done: Mojo-side benchmark, full cargo test, Android (no adb), VPS upload (pl2pl has no VPS clone).
 - JA: src/util_files_tests.rs を追加(5テスト、util.rs は無変更)。検証: Windows本体 4 passed、emit_py::tests 10 passed、Mojo4チェック 10ケース一致、WSL非root 5 passed。未実施: Mojo側ベンチ、全体cargo test、Android(adbなし)、VPSアップロード(VPS cloneなし)。
+## 2026-12-25 (Claude Code) full test run / フルテスト
+- EN: `cf715ac`, WSL Ubuntu-24.04, `cargo test --release --locked`: 317 passed, 0 failed. An earlier .NET test failure came from missing `PATH`/`DOTNET_ROOT`; no code change. Resume from README.md.
+- JA: `cf715ac`、WSL Ubuntu-24.04 で `cargo test --release --locked`: 317 passed / 0 failed。以前の .NET テスト失敗は `PATH`/`DOTNET_ROOT` 未設定が原因で、コード変更なし。再開は README.japan.md から。
