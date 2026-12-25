@@ -7419,4 +7419,9 @@ pl2pl test --out target/rmojo-check
 pl2pl github results
 ```
 
+## 2026-12-25 Browser converter build fix
+
+The wasm build of the browser converter (`webpage/converter`) was failing (CI "Publish easy-web documentation"). `lib.rs` lacked `mod mojo_struct;` / `mod util;` and `Cargo.toml` lacked the `walkdir` (rstd-walk) dependency; both were added. When adding a `mod` or dependency under `src/`, mirror it in `webpage/converter`.
+Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo test --release --locked` 319 passed / 0 failed.
+
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
