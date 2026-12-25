@@ -1991,7 +1991,8 @@ mod super_tests {
     #[test]
     fn tuple_return_locals_len_and_list_literal() {
         let src = "def stats(xs):\n    total = 0\n    for x in xs:\n        total += x\n    avg = total / len(xs)\n    name = \"n\"\n    return total, avg, name\n\nt, a, n = stats([1, 2, 3, 4])\nprint(t, a, n)\n\nclass P:\n    def __init__(self):\n        self.x = 5\n        self.y = 7\n    def pair(self):\n        return self.x, self.y\n\np = P()\nu, v = p.pair()\nprint(u + v)\n";
-        let o = convert_project(&[("a.py".to_string(), src.to_string())]);
+        let mut rep = Vec::new();
+        let o = convert(src, "a.py", &mut rep);
         assert!(o[0].1.contains("stats(&mut vec![1, 2, 3, 4])"), "{}", o[0].1);
         assert!(o[0].1.contains("(xs.len() as f64)"));
         assert!(o[0].1.contains("= p.pair();"));
