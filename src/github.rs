@@ -267,6 +267,7 @@ fn again(report: &Path, target: &str, dest: &Path) -> Result<()> {
 }
 
 include!("github_matrix.rs");
+include!("github_regression.rs");
 include!("github_folders.rs");
 pub fn run(args: &[String]) -> Result<()> {
     match args{
@@ -274,6 +275,8 @@ pub fn run(args: &[String]) -> Result<()> {
  [cmd,name,parent] if cmd=="download"=>download(name,parent,""),
  [cmd,name,parent,project] if cmd=="download"=>download(name,parent,project),
  [cmd,parent] if cmd=="folders"=>folders(parent),
+ [cmd,path] if cmd=="guard-checks"=>record_guard_checks(path),
+ [cmd] if cmd=="regress"=>regress(),
  [cmd] if cmd=="results"=>matrix_report(),
  [cmd,path] if cmd=="matrix"=>matrix(path,false),
  [cmd,path] if cmd=="import-checked"=>matrix(path,true),

@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="jp.co.aon.pl2pl" android:versionCode="20401" android:versionName="0.2.4">
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+<application android:label="pl2pl Studio" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+<activity android:name=".Studio" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+</activity></application></manifest>

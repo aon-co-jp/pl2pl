@@ -19,6 +19,7 @@ mod mini;
 mod test_mode;
 mod github;
 mod portable;
+mod self_rmojo;
 mod field_port;
 mod emit_go;
 mod gotype;
@@ -80,8 +81,10 @@ const USAGE: &str = "pl2pl — プラットフォーム/HPC 移植コンバー�
   pl2pl c2cpp <dir|file> --out <dir>         C → C++(ヘッダー・予約語の名前・malloc のキャストを報告)
   pl2pl cpp2c <dir|file> --out <dir>         (最初の一歩)単純な C++(cout・nullptr・bool)→ C。class 等は TODO で残す
   pl2pl fields <from> <to> <file>            項目定義 / kintone, rkintone, raccess
+  pl2pl self-port <rmojo|mojo|flask> INPUT OUTPUT   Port Studio selectors or src/portable.rs to RMojo
   pl2pl test [--out DIR]                  Offline TEST / 35 cases
   pl2pl github download OWNER/REPO PARENT [PROJECT]   Download to pl2pl/[PROJECT]/REPO
+  pl2pl github regress                     Recheck saved inputs, write regression.html
   pl2pl github search|get|convert           GitHub samples / サンプル検索・変換
   pl2pl portable <from> <to> <file>          整数 x の代入・加減算・出力 / integer x, +/- and print or static/bound h1
   pl2pl rust2c <dir|file> --out <dir>        (最初の一歩)単純な Rust(fn main の let・for・while・if・println!)→ C
@@ -129,6 +132,15 @@ mod preflight;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let cmd = a.get(1).map(String::as_str).unwrap_or("");
+    if cmd == "self-port" && a.len()==5 && a[2]=="rmojo" && Path::new(&a[3]).extension().is_some_and(|e| e=="rs") {
+        if let Err(e)=self_rmojo::export(&a[3],&a[4]) {eprintln!("{e}");std::process::exit(1)}
+        return;
+    }
+    if cmd == "self-port" {
+        let python=if cfg!(windows) {"python"}else{"python3"};
+        let status=std::process::Command::new(python).args(["-I","-c",include_str!("../studio/selfport.py")]).args(&a[2..]).env("PYTHONUTF8","1").status();
+        match status {Ok(s)=>std::process::exit(s.code().unwrap_or(1)),Err(e)=>{eprintln!("Python 3 required: {e}");std::process::exit(2)}}
+    }
     if cmd == "test" || cmd == "--test" {
         let result = test_mode::run(&a[2..]);
         if let Err(ref e) = result { eprintln!("{e}"); }

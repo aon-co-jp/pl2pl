@@ -10,6 +10,39 @@
 - 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
 
+<!-- pl2pl-platforms:start -->
+## 対応環境と検証結果 · 2026-12-21
+
+[v0.2.4](https://github.com/aon-co-jp/pl2pl/releases/tag/v0.2.4) は GitHub の Windows x64・ARM64、Linux amd64・ARM64、macOS Intel・Apple Silicon でインストール試験に合格しました。デスクトップ CLI と Windows のダウンロード画面はこの版に含まれます。以下の追加機能は別途ビルドと検証を行っています。
+
+### 実行環境の選び方
+
+| 環境 | 入口 | 確認結果と制限 |
+|---|---|---|
+| ブラウザ | `pl2pl-studio.html` | Rust を WebAssembly にコンパイル。読込、変換、保存、検査結果の出力に対応。Chromium の幅 390、1024、1366 で各35件合格。 |
+| Android | `pl2pl-studio.apk` | WebView 内で動く署名済み APK。エミュレーターの 1080×2250 と 1920×1200 で各35件合格。 |
+| iPhone / iPad | Safari 用 Web アプリ | ネイティブ IPA はありません。iOS・iPadOS 実機では未検証です。 |
+| Linux / HPC / IBM Z | `pl2pl-node` | Linux x86-64 は直接、Arm64、ARMv7、POWER リトルエンディアン、RISC-V 64、s390x は QEMU 上で実行。z/OS 用バイナリはありません。 |
+| HP-UX / Solaris | `pl2pl-hpux.sh`, `pl2pl-solaris.sh` | シェルと AWK の軽量計算器。Linux 上で各48件の出力が Rust 版と一致。実機への導入は未検証です。 |
+
+### ローカルと遠隔での使い方
+
+Linux のアーカイブを空のディレクトリに展開し、その中でインストーラーを実行します。一括処理は入力と出力のディレクトリを分けます。SSH の例では、ホスト鍵を確認済みの接続先、遠隔側の `~/.local/bin` への導入、`~/pl2pl` 配下のプロジェクトを前提にします。
+
+```sh
+sh install-linux.sh
+export PATH="$HOME/.local/bin:$PATH"
+pl2pl-node test
+pl2pl-node batch cobol fastapi ./inputs ./outputs
+pl2pl-node ssh compute tools
+pl2pl-node ssh compute convert cobol spring-boot < calc.cob > Calculation.java
+pl2pl-node ssh compute open codex 'E-commerce（通販サイト）/OpenCalc'
+```
+
+起動対象は `codex`, `claude`, `cursor`, `grok`, `gemini`, `copilot`, `aider`, `opencode`, `goose`, `qwen`, `cline`, `kiro`, `gdb`, `lldb` です。各ツールのインストールと認証は別途必要です。起動対象の登録だけでは各社への接続確認にはなりません。[移植ガイド](PORTING.japan.md) と [運用方針](POLICY.japan.md) も参照してください。
+<!-- pl2pl-platforms:end -->
+
+
 ## インストーラーと TEST モード
 
 [Windows x64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe) · [Windows ARM64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip) · [Linux amd64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb) · [Linux ARM64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb) · [Mac Apple Silicon](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg) · [Mac Intel](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg)
@@ -7335,3 +7368,17 @@ Mojo ルートバックエンドは、文字列・整数・真偽値・`None` �
 ## 描画・互換技術ダイジェスト（2026-12-24）
 
 Hyper + Tokio + WASM を主構成にする場合も、HTML5 / RHTML、CSS3 / RCSS、JavaScript / RJavaScript、TypeScript / RTypeScript、Bootstrap / RBootStrap を用途に応じて併用します。ブラウザーへ配信する形式、変換・ビルド経路、検証済み範囲を区別して記録します。対応を明記する際は実行テストを根拠にし、未検証の技術は目標または未確認と記します。
+
+<!-- pl2pl-native-self -->
+## Windows 版の自己変換と RFaRea
+
+Windows 版は pl2pl 自身の Rust の構文表から RMojo の変換規則を生成します。整数計算の本体、テストの組み合わせ、Web 条件式のコード生成を RMojo で処理し、RFaRea で履歴の見出しを描画します。CLI、入力検査、その他の変換器、aruaru-db は Rust に残ります。Web 条件式の検証はファイル全体の移植を保証しません。
+
+出力には未使用のファイル名を指定してください。単体実行には RFaRea 対応の RMojo が必要です。最後のコマンドは履歴のあるディレクトリで実行すると results.html を再生成します。
+
+```text
+pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+```

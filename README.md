@@ -10,6 +10,39 @@ Recently updated guides · [All 92 guides by latest change](0-LATEST-GUIDES.md)
 - 2026-12-20 · [Українська / README](docs/memory/uk/README.md)
 <!-- memory-guides:end -->
 
+<!-- pl2pl-platforms:start -->
+## Platforms and verification · 2026-12-21
+
+[v0.2.4](https://github.com/aon-co-jp/pl2pl/releases/tag/v0.2.4) passed installation tests on GitHub runners for Windows x64 and ARM64, Linux amd64 and ARM64, and macOS Intel and Apple Silicon. The desktop CLI and the Windows download dialog are in this release. The following additions have separate build and verification records.
+
+### Choose a runtime
+
+| Environment | Entry point | Evidence and limits |
+|---|---|---|
+| Browser | `pl2pl-studio.html` | Rust compiled to WebAssembly. Import, convert, save, export a test report. Chromium passed 35 checks at widths 390, 1024 and 1366. |
+| Android | `pl2pl-studio.apk` | Signed APK with a local WebView. The emulator passed 35 checks at 1080×2250 and 1920×1200. |
+| iPhone / iPad | Safari web app | No native IPA. Physical iOS and iPadOS devices have not been tested. |
+| Linux / HPC / IBM Z | `pl2pl-node` | Linux x86-64 ran directly. Arm64, ARMv7, POWER little-endian, RISC-V 64 and s390x ran under QEMU. No z/OS binary. |
+| HP-UX / Solaris | `pl2pl-hpux.sh`, `pl2pl-solaris.sh` | Portable shell and AWK calculator. Each matched 48 Rust outputs on Linux. Native installation remains unverified. |
+
+### Local and remote use
+
+Extract the Linux bundle into an empty directory and run the installer there. Use a separate output directory for batch jobs. The SSH example assumes a verified host alias, a remote installation under `~/.local/bin` and a project under `~/pl2pl`.
+
+```sh
+sh install-linux.sh
+export PATH="$HOME/.local/bin:$PATH"
+pl2pl-node test
+pl2pl-node batch cobol fastapi ./inputs ./outputs
+pl2pl-node ssh compute tools
+pl2pl-node ssh compute convert cobol spring-boot < calc.cob > Calculation.java
+pl2pl-node ssh compute open codex 'E-commerce（通販サイト）/OpenCalc'
+```
+
+Supported launcher names include `codex`, `claude`, `cursor`, `grok`, `gemini`, `copilot`, `aider`, `opencode`, `goose`, `qwen`, `cline`, `kiro`, `gdb` and `lldb`. Install and authenticate the desired tool separately. A launcher entry does not certify a provider session. See [porting](PORTING.md) and [policy](POLICY.md).
+<!-- pl2pl-platforms:end -->
+
+
 ## Installers and TEST mode
 
 [Windows x64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe) · [Windows ARM64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip) · [Linux amd64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb) · [Linux ARM64](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb) · [Mac Apple Silicon](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg) · [Mac Intel](https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg)
@@ -7335,3 +7368,17 @@ Python integer expressions can also appear inside lists and dictionaries. Decima
 ## Rendering and compatibility digest (2026-12-24)
 
 Hyper + Tokio + WASM may form the main stack while HTML5 / RHTML, CSS3 / RCSS, JavaScript / RJavaScript, TypeScript / RTypeScript and Bootstrap / RBootStrap are used as appropriate. Record browser-delivered formats, conversion and build paths, and verified scope separately. Claims of support must cite runtime tests. Mark unverified technologies as goals or unverified.
+
+<!-- pl2pl-native-self -->
+## Windows self-port and RFaRea
+
+On Windows, pl2pl generates RMojo conversion rules from its own Rust syntax table. RMojo handles integer calculation bodies, test combinations and Web predicate code generation. RFaRea renders the history heading. The CLI, input validation, other converters and aruaru-db remain in Rust. Predicate checks cover only the tested conditions within each file.
+
+Choose an unused output filename. Standalone execution requires an RMojo build with RFaRea support. Run the last command in the history directory to regenerate results.html.
+
+```text
+pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+```

@@ -3,23 +3,46 @@
 <h1>pl2pl · 変換テスト履歴</h1><p id="total"></p>
 <select id="runs"></select> <input id="query" placeholder="言語・リポジトリ・失敗理由">
 <p>全体はファイル単位。部分は整数の代入値から作った最小例の生成結果を比較。実行一致は別に判定します。更新は再読み込みしてください。</p>
-<b id="counts"></b><p id="errors"></p>
+<div id="web"></div><b id="counts"></b><p id="errors"></p>
 <table><thead><tr><th>GitHub / ★</th><th>入力 → 変換先</th><th>全体の生成</th><th>部分比較</th><th>コンパイル</th><th>実行一致</th><th>理由</th></tr></thead><tbody id="list"></tbody></table>
 <script>
 const historyRows=/*HISTORY*/,get=id=>document.getElementById(id);
 const all=historyRows.flatMap(r=>r.rows);
 get('total').textContent=historyRows.length+' 回 · '+all.length+' 件 · 全体生成 '+all.filter(x=>x[6]).length+' 件 · 部分一致 '+all.filter(x=>x[8]).length+' 件 · 実行一致 '+all.filter(x=>x[11]==='matched').length+' 件';
-historyRows.forEach((r,i)=>get('runs').add(new Option(new Date(+r.id).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST',i)));
+historyRows.forEach((r,i)=>get('runs').add(new Option(new Date(+r.id).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST '+(r.web?.repo||'')+(r.rows.some(x=>x[12]?.checked)?' ✓ 条件式検証済み':''),i)));
 function show(){
  const run=historyRows[get('runs').selectedIndex];if(!run)return;
+
+ const panel=get('web'); panel.replaceChildren();
+ if(run.web){
+  const w=run.web, title=document.createElement('h2');
+  title.textContent=[w.repo,'★'+w.stars,w.license,w.commit?.slice(0,10)].join(' · ');panel.append(title);
+  const info=document.createElement('p');
+  info.textContent='固定文言の生成と照合 · '+w.ui.map(t=>t.target+' '+t.status+' '+t.labels+'件').join(' / ')+' ｜ ソース抽出 '+run.rows.length/5+' ファイル / 候補 '+w.files+' 件。システム全体の移植・実行は未検証。';panel.append(info);
+ }
  const rows=run.rows.filter(x=>x.join(' ').toLowerCase().includes(get('query').value.toLowerCase()));
  get('list').replaceChildren();get('errors').textContent=run.errors.map(e=>e.join(' ')).join(' / ');
- get('counts').textContent=rows.length+' 件表示 · 全体生成 '+rows.filter(x=>x[6]).length+' 件 · 部分一致 '+rows.filter(x=>x[8]).length+' 件';
- for(const [repo,stars,sha,path,lang,target,ok,why,matched,line,build,exec] of rows){
+ get('counts').textContent=rows.length+' 件表示 · 条件式の部分変換 '+rows.filter(x=>x[12]).length+' 件 · 全体生成 '+rows.filter(x=>x[6]).length+' 件 · 部分一致 '+rows.filter(x=>x[8]).length+' 件';
+ for(const [repo,stars,sha,path,lang,target,ok,why,matched,line,build,exec,guards,generated] of rows){
  const tr=get('list').insertRow(),td=tr.insertCell(),a=document.createElement('a');
  a.href='https://github.com/'+repo+'/blob/'+sha+'/'+path.split('/').map(encodeURIComponent).join('/');
  a.textContent=repo+' ★'+stars;td.append(a);const s=document.createElement('small');s.textContent=sha.slice(0,8)+' · '+path;td.append(s);
- for(const text of [lang+' → '+target,ok?'生成済み':'未対応',matched==null?'対象なし':(matched?'一致':'不一致')+' L'+line,build||'未検証',exec||'未検証',why||''])tr.insertCell().textContent=text;
+ for(const text of [lang+' → '+target,ok?'生成済み':'未対応',matched==null?'対象なし':(matched?'一致':'不一致')+' L'+line,build==='???'?'未検証':build,exec==='???'?'未検証':exec,why||''])tr.insertCell().textContent=text;
+ if(generated){
+  const d=document.createElement('details'),b=document.createElement('summary'),pre=document.createElement('pre');
+  b.textContent='生成済み · コード表示';pre.textContent=generated;pre.style.whiteSpace='pre-wrap';
+  d.append(b,pre);tr.cells[2].replaceChildren(d);
+ }
+ if(guards){
+  const d=document.createElement('details'),b=document.createElement('summary'),pre=document.createElement('pre');
+  b.textContent='条件式 '+guards.rules.length+'件の変換コード';
+  pre.textContent='引数 v は記載順の整数値または真偽値（0/1）。条件式のみ、分岐後の処理は含みません。\n'+guards.rules.map(r=>r.method+'  '+r.condition+'  ← '+r.inputs.join(', ')).join('\n')+'\n'+guards.code;
+  if(guards.checked){
+   b.textContent+=' · 境界値 '+guards.checked.passed+'件合格';
+   pre.textContent='検証した条件式 '+guards.checked.condition+'\n'+pre.textContent;
+  }
+  pre.style.whiteSpace='pre-wrap';d.append(b,pre);tr.cells[3].replaceChildren(d);
+ }
  }}
 get('runs').onchange=get('query').oninput=show;show();
 </script></html>
