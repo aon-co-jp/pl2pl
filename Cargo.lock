@@ -1111,7 +1111,7 @@ source = "git+https://github.com/aon-co-jp/RFastAPI.git?rev=6cfc565b7d392ec4430a
 [[package]]
 name = "rhtml5"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RHTML#b422ebc613820ca1578af4c85a862720dbd738c8"
+source = "git+https://github.com/aon-co-jp/RHTML#c34ac015783e5447f9661e0aa99e59db77ea12f0"
 
 [[package]]
 name = "ring"
