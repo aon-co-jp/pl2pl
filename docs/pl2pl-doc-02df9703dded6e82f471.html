@@ -23,25 +23,13 @@ table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--lin
 .doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
 main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
 footer,.label{font-size:.9rem;color:var(--muted)}
-table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#other">その他 / Other</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/DIGEST.md">GitHub</a></nav><main dir="auto"><h1>DIGEST (2026-12-25) — 毎回これだけ読み、作業後は追記せず全体を書き直す</h1>
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#other">その他 / Other</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/DIGEST.md">GitHub</a></nav><main dir="auto"><h1>DIGEST (2026-12-25) — これだけ読む。追記せず全体を書き直す / Read only this; rewrite, never append</h1>
 <ul>
-<li>repo aon-co-jp/pl2pl、clone の branch <code>stars-loop-fix</code>。push: <code>HEAD:stars-loop-fix HEAD:main</code>。</li>
-<li>VPS: <code>ssh conoha 'cd /root/repository/pl2pl &amp;&amp; git fetch -q &amp;&amp; git merge --ff-only origin/main'</code>(ディスク 91%)。</li>
-<li>禁止: <code>git pull</code>、<code>rm -rf</code>、<code>F:\pl2pl</code> の変更、鍵の読み取り、<code>.tmp-*</code> の add。</li>
-<li>返答は日本語、出力は小さく。テストは WSL(<code>PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet</code>)。</li>
-<li><code>src/</code> に mod や依存を増やしたら <code>webpage/converter</code> にも反映。</li>
+<li>main <code>5d0769a</code> push 済み。cargo test 331/0、mojo-diff 7/7。</li>
+<li>禁止: <code>git pull</code>、<code>rm -rf</code>、<code>F:\pl2pl</code> 変更、鍵の読取、<code>.tmp-*</code> add、stash 削除。</li>
+<li>テスト: WSL で <code>PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet cargo test --release --locked</code></li>
+<li>VPS: <code>ssh conoha 'cd /root/repository/pl2pl &amp;&amp; git fetch -q &amp;&amp; git merge --ff-only origin/main'</code></li>
+<li><code>src/</code> の mod/依存追加は <code>webpage/converter</code> にも反映。<code>src/util.rs</code> は rustfmt 禁止。</li>
+<li>未対応: util.rs の RMojo 実行、RMojo rmem/iOS/panic=abort、auto-repair 失敗分岐、依存12リポのメジャー更新、aruaru-db/llm、VPS 実アップロード。</li>
 </ul>
-<h2>実測済み</h2>
-<ul>
-<li>wasm ビルド、test.cjs、fortran-test.cjs 14/14、cargo test 319/0。mojo-diff.sh 7/7(<code>/root/mojo-venv/bin/mojo</code>)。</li>
-<li>文書公開 CI は ff21531 で成功。CI &quot;test&quot;: queued 。</li>
-<li>files() 1万件 132.8 ms。RMojo は main にマージ済み。</li>
-</ul>
-<h2>未実施</h2>
-<ul>
-<li>RMojo auto-repair の失敗分岐(本物の Actions)、util.rs の RMojo 実行、RMojo の rmem/iOS/panic=abort。</li>
-<li>12 リポジトリのメジャー更新、aruaru-db の libsqlite3-sys、aruaru-llm。</li>
-</ul>
-<h2>English</h2>
-<p>Read only this file; rewrite it whole (do not append). Work on <code>stars-loop-fix</code>, push to both refs, fast-forward the VPS. Measured results and open items are listed above.</p>
 </main></body></html>
