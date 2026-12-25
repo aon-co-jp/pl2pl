@@ -6,14 +6,18 @@
 - 返答は日本語、出力は小さく。テストは WSL(`PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`)。
 - `src/` に mod や依存を増やしたら `webpage/converter` にも反映。
 
+## 再開 (シャットダウンで中断)
+- 次: util.rs を RMojo で実行 (未確認)。WSL で裏で実行: pl2pl をビルド → `PL2PL_MOJO_NATIVE_IO=rmojo ./target/debug/pl2pl self-port rmojo src/util.rs /tmp/util_rm.py` → `/root/rmojo-head/target/release/rmojo run /tmp/util_rm.py`。
+- util.rs に低メモリ操作は無い (非移植部分は std::fs / walkdir / regex だけ)。`src/emit_py.rs` が関数本体を完全一致で認識するため、util.rs の関数本体は変えない。
+
 ## 実測済み
 - wasm ビルド、test.cjs、fortran-test.cjs 14/14、cargo test 319/0。mojo-diff.sh 7/7(`/root/mojo-venv/bin/mojo`)。
-- 文書公開 CI は ff21531 で成功。CI "test": queued 。
+- 文書公開 CI は ff21531 で成功。CI "test": queued。
 - files() 1万件 132.8 ms。RMojo は main にマージ済み。
 
 ## 未実施
-- RMojo auto-repair の失敗分岐(本物の Actions)、util.rs の RMojo 実行、RMojo の rmem/iOS/panic=abort。
+- RMojo auto-repair の失敗分岐(本物の Actions)、RMojo の rmem/iOS/panic=abort。
 - 12 リポジトリのメジャー更新、aruaru-db の libsqlite3-sys、aruaru-llm。
 
 ## English
-Read only this file; rewrite it whole (do not append). Work on `stars-loop-fix`, push to both refs, fast-forward the VPS. Measured results and open items are listed above.
+Read only this file; rewrite it whole (do not append). Interrupted by shutdown: running util.rs on RMojo is still unverified (commands above). util.rs has no low-level memory operations. Push to both refs, fast-forward the VPS.
