@@ -24,3 +24,11 @@ Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo 
   (Same items: util.rs on RMojo, RMojo rmem/iOS/panic=abort, 12-repo major bumps, aruaru-db libsqlite3-sys, aruaru-llm.)
 
 再開: このファイルを読む。認証情報は書かない。 / Resume by reading this file. No credentials here.
+
+## 2026-12-25 文書公開 CI の修正
+
+`scripts/guide-site/build.cjs` が `<h2>ダウンロード` を完全一致で探していたため、`<h2 id="download">` で失敗していた。属性付きの見出しにも一致するようにした。ローカルで `build.cjs pl2pl <出力先>` が終了コード 0。GitHub Actions 上の結果は push 後に確認する。
+
+## 2026-12-25 Documentation publish CI fix
+
+`scripts/guide-site/build.cjs` looked for the literal `<h2>ダウンロード` and failed on `<h2 id="download">`. It now matches the heading with attributes. Locally, `build.cjs pl2pl <out>` exits 0. The GitHub Actions result is checked after the push.
