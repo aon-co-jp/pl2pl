@@ -7418,3 +7418,8 @@ rmojo run converter.py
 pl2pl test --out target/rmojo-check
 pl2pl github results
 ```
+
+## 2026-12-25 ブラウザ版変換器のビルド修正
+
+ブラウザ版変換器 (`webpage/converter`) の wasm ビルドが失敗していました (CI "Publish easy-web documentation")。原因は `lib.rs` の `mod mojo_struct;` / `mod util;` の不足と、`Cargo.toml` の `walkdir` (rstd-walk) 依存の不足です。追加して修正しました。`src/` に `mod` や依存を増やすときは `webpage/converter` にも反映してください。
+実測: wasm ビルド成功、`test.cjs` 成功、`fortran-test.cjs` 14/14、ネイティブ `cargo test --release --locked` 319 passed / 0 failed。

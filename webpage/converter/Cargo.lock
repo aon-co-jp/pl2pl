@@ -112,6 +112,7 @@ version = "0.1.0"
 dependencies = [
  "open-cpu",
  "regex",
+ "rstd-walk",
  "serde_json",
 ]
 
@@ -161,6 +162,11 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "rstd-walk"
+version = "0.1.0"
+source = "git+https://github.com/aon-co-jp/RStd#de62518f9f6b4254e0a0c064f541c74e680122ef"
 
 [[package]]
 name = "rustc_version"

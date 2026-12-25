@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 open-cpu = { git = "https://github.com/aon-co-jp/open-cpu", rev = "c5ab3ee620d06db24dd0611ef82d2a1bbb9f4e2a" }
 regex = "1"
 serde_json = "1"
+walkdir = { package = "rstd-walk", git = "https://github.com/aon-co-jp/RStd" }  # src/util.rs が使う / used by src/util.rs
 
 [profile.release]
 opt-level = "s"
