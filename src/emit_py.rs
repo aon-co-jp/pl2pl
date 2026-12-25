@@ -1422,6 +1422,46 @@ fn rust2mojo_io(src: &str, name: &str, rep: &mut Vec<String>, mode: &str) -> Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(pl2pl_rmojo)]
+    #[test]
+    fn embedded_util_io() {
+        let generated = rust2mojo_io(include_str!("util.rs"), "util.rs", &mut vec![], "rmojo");
+        let program = generated[0].1.clone() + r#"
+def main() raises:
+    var text = read("input.txt")
+    var items = List[String]()
+    items.append(String(line_of(text, 5)))
+    items.append(text)
+    write_report("out", "util", items)
+"#;
+        let source = rmojo::mojo_syntax::to_python(&program).unwrap();
+        let inputs = || std::collections::HashMap::from([
+            ("input.txt".to_owned(), "東\r\n京".as_bytes().to_vec()),
+        ]);
+        let denied = rmojo::run_source(&source).unwrap_err();
+        assert!(denied.contains("PermissionError"), "{denied}");
+        let denied = rmojo::run_source_with_files(&source, inputs()).unwrap_err();
+        assert!(denied.contains("PermissionError"), "{denied}");
+        let output = std::cell::RefCell::new(Vec::new());
+        let writer = |base: &str, rel: &str, text: &str| {
+            assert_eq!((base, rel), ("out", "PL2PL-REPORT.md"));
+            output.borrow_mut().push(text.to_owned());
+            Ok(())
+        };
+        rmojo::run_source_with_io(&source, inputs(), Some(&writer)).unwrap();
+        let fail = |_: &str, _: &str, _: &str| Err("output denied by host".to_owned());
+        let err = rmojo::run_source_with_io(&source, inputs(), Some(&fail)).unwrap_err();
+        assert!(err.contains("output denied by host"), "{err}");
+        let invalid = std::collections::HashMap::from([
+            ("input.txt".to_owned(), vec![0xc3, 0xa9, 0xff, b'\n', b'A']),
+        ]);
+        rmojo::run_source_with_io(&source, invalid, Some(&writer)).unwrap();
+        assert_eq!(output.into_inner(), [
+            "# pl2pl レポート / report (util)\n\n項目数 / items: 2\n\n- 2\n- 東\n京\n",
+            "# pl2pl レポート / report (util)\n\n項目数 / items: 2\n\n- 2\n- ???\nA\n",
+        ]);
+    }
+
     #[test]
     fn files_requires_exact_body_and_native_mode() {
         let src = include_str!("util.rs");

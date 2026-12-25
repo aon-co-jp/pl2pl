@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for entry in entries:
             main.append(f"    items{i}.append(String({quote(entry)}))")
         main.append(f'    write_report("out/{i}", {quote(cmd)}, items{i})')
-        flags.extend(["--write-file", f"out/{i}/PL2PL-REPORT.md"])
+        flags.extend(["--write-file", str(Path("out") / str(i) / "PL2PL-REPORT.md")])
     (work / "ref.rs").write_text("\n".join(rust + ["}"]), encoding="utf8")
     run("rustc", "ref.rs", "-o", "reference")
     run("./reference")
