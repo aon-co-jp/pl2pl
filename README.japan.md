@@ -15,7 +15,8 @@ Rust 製の言語変換ツール (`rust2mojo`, `c2rust`, `rust2c`, `rust2f`, `c2
 - RMojo: 書き込み (`--write-file 'out\PL2PL-REPORT.md'`) と読み込み (`--read-file`) がともに exit=0。
 
 ## 未確認
-- Mojo `files()` のベンチ、rmojo モード専用テスト、フル `cargo test`。
+- Mojo `files()` のベンチ、rmojo モード専用テスト。
+- 実測済み (2026-12-25, `cf715ac`): WSL Ubuntu-24.04 のフル `cargo test --release --locked` は 317 passed / 0 failed。.NET テストには `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet` が必要。
 ## 作業メモ
 - repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix。未追跡の `.tmp-*` と `scripts/env-health.py` は追加しません。
 - 未コミットの lint 整理 (`src/cobol.rs`, `cs2rust.rs`, `f2c.rs`, `fs2rust.rs`, `go2rust.rs`, `js2rust.rs`, `py2rust.rs`) は保護のためそのまま残します。

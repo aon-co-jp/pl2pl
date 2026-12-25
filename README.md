@@ -15,7 +15,8 @@ Full history of the previous README is kept in git; this file is a digest only.
 - RMojo: write (`--write-file 'out\PL2PL-REPORT.md'`) and read (`--read-file`) both ran with exit=0.
 
 ## Unverified
-- Mojo `files()` benchmark, an rmojo-mode specific test, full `cargo test`.
+- Mojo `files()` benchmark, an rmojo-mode specific test.
+- Measured (2026-12-25, `cf715ac`): full `cargo test --release --locked` on WSL Ubuntu-24.04: 317 passed, 0 failed. The .NET test needs `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`.
 ## Working notes
 - repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix. Do not add untracked `.tmp-*` or `scripts/env-health.py`.
 - Uncommitted lint cleanups (`src/cobol.rs`, `cs2rust.rs`, `f2c.rs`, `fs2rust.rs`, `go2rust.rs`, `js2rust.rs`, `py2rust.rs`) are left untouched for protection.
