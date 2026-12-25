@@ -6717,3 +6717,13 @@ pl2pl github results
 ## 2026-12-25 Merge of `stars-loop-fix` into `main`
 
 `main` (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and `stars-loop-fix` were merged. In `src/py2rust.rs` conflicts, the `main` side was taken and `Regex::new` became the cached `rxc`. Documents keep both sides: this digest first, then the full README.
+
+## 2026-12-25 ブラウザ版変換器のビルド修正
+
+ブラウザ版変換器 (`webpage/converter`) の wasm ビルドが失敗していました (CI "Publish easy-web documentation")。原因は `lib.rs` の `mod mojo_struct;` / `mod util;` の不足と、`Cargo.toml` の `walkdir` (rstd-walk) 依存の不足です。追加して修正しました。`src/` に `mod` や依存を増やすときは `webpage/converter` にも反映してください。
+実測: wasm ビルド成功、`test.cjs` 成功、`fortran-test.cjs` 14/14、ネイティブ `cargo test --release --locked` 319 passed / 0 failed。
+
+## 2026-12-25 Browser converter build fix
+
+The wasm build of the browser converter (`webpage/converter`) was failing (CI "Publish easy-web documentation"). `lib.rs` lacked `mod mojo_struct;` / `mod util;` and `Cargo.toml` lacked the `walkdir` (rstd-walk) dependency; both were added. When adding a `mod` or dependency under `src/`, mirror it in `webpage/converter`.
+Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo test --release --locked` 319 passed / 0 failed.
