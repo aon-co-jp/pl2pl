@@ -27,6 +27,8 @@ mod gotype;
 mod i18n;
 #[path = "../../src/js2rust.rs"]
 mod js2rust;
+#[path = "../../src/mojo_struct.rs"]
+mod mojo_struct;
 #[path = "../../src/portable.rs"]
 mod portable;
 #[path = "../../src/mini.rs"]
@@ -35,6 +37,8 @@ mod mini;
 mod preflight;
 #[path = "../../src/py2rust.rs"]
 mod py2rust;
+#[path = "../../src/util.rs"]
+mod util;
 #[path = "../../src/vba.rs"]
 mod vba;
 #[path = "../../src/vcpp.rs"]

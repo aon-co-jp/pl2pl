@@ -1,25 +1,26 @@
 # DIGEST / 再開メッセージ (2026-12-25, Claude Code)
 
-## 2026-12-25 `stars-loop-fix` を `main` へ統合
-
-`main` (studio、インストーラー、Android ラッパー、同梱 RMojo、回帰チェック、変換器の改善) と `stars-loop-fix` を統合しました。`src/py2rust.rs` の競合は `main` 側を採用し、`Regex::new` はキャッシュ版の `rxc` にしました。文書は両方を残し、先頭にこのダイジェスト、続けて README 全文を置いています。
-
-## 2026-12-25 Merge of `stars-loop-fix` into `main`
-
-`main` (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and `stars-loop-fix` were merged. In `src/py2rust.rs` conflicts, the `main` side was taken and `Regex::new` became the cached `rxc`. Documents keep both sides: this digest first, then the full README.
-
 ## 状態 / State
-- repo: aon-co-jp の pl2pl clone, branch `stars-loop-fix` (tip は `git log -1`)。`git pull` はしない。F:\pl2pl は触らない。`.tmp-*` は add しない。
+- repo: aon-co-jp/pl2pl の clone、branch `stars-loop-fix` (tip は `git log -1`)。push は `HEAD:stars-loop-fix HEAD:main`。`git pull` はしない。F:\pl2pl は触らない。`.tmp-*` は add しない。`rm -rf` 禁止。
+- VPS: `ssh conoha 'cd /root/repository/pl2pl && git fetch -q && git merge --ff-only origin/main'` (鍵は読まない、ディスク使用率 91%)。
+- Work on branch `stars-loop-fix`, push to both refs, then fast-forward the VPS. Reply in Japanese; keep output small.
 
-## 検証済み / Verified (2026-12-25)
-- `scripts/mojo-diff.sh` 7/7 一致 (Mojo 1.2.0, WSL `/root/mojo-venv/bin/mojo`; `/usr/bin/mojo` は別物)。
-- files() ベンチ (`scripts/bench-files.py`): sort 化で平坦1万件 433.3→132.8 ms。なお Rust の 3.9〜7.8 倍。
-- RMojo は main にマージ済み (9fcbd05)。rmojo モード read 11 / write 7 / report 5 一致。
-- フル `cargo test --release --locked` 終了コード 0 (WSL; .NET は `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`)。
+## 直近 / Latest (2026-12-25)
+ブラウザ版変換器 (`webpage/converter`) の wasm ビルドが失敗していました (CI "Publish easy-web documentation")。原因は `lib.rs` の `mod mojo_struct;` / `mod util;` の不足と、`Cargo.toml` の `walkdir` (rstd-walk) 依存の不足です。追加して修正しました。`src/` に `mod` や依存を増やすときは `webpage/converter` にも反映してください。
+実測: wasm ビルド成功、`test.cjs` 成功、`fortran-test.cjs` 14/14、ネイティブ `cargo test --release --locked` 319 passed / 0 failed。
+
+The wasm build of the browser converter (`webpage/converter`) was failing (CI "Publish easy-web documentation"). `lib.rs` lacked `mod mojo_struct;` / `mod util;` and `Cargo.toml` lacked the `walkdir` (rstd-walk) dependency; both were added. When adding a `mod` or dependency under `src/`, mirror it in `webpage/converter`.
+Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo test --release --locked` 319 passed / 0 failed.
+
+## 検証済み / Verified
+- `scripts/mojo-diff.sh` 7/7 (Mojo 1.2.0, WSL `/root/mojo-venv/bin/mojo`; `/usr/bin/mojo` は別物 / is a different program)。
+- files() ベンチ / bench: 平坦1万件 433.3→132.8 ms (Rust の 3.9〜7.8 倍 / 3.9–7.8x Rust)。
+- RMojo は main にマージ済み / merged (9fcbd05)。rmojo モード / mode: read 11, write 7, report 5 一致 / match。
+- テスト環境 / test env: WSL、`PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`。
 
 ## 未実施 / Not done
-- VPS アップロード: `scripts/vps-upload.ps1` は用意済み。ホスト・ユーザー・鍵のパスが必要 (鍵は読まない)。実行は持ち主の PC で。
-- RMojo auto-repair の失敗側の分岐は本物の Actions で未確認 (偽の gh のテストのみ)。
+- RMojo auto-repair の失敗側分岐は本物の Actions で未確認 / failure branch unverified on real Actions。
 - util.rs の RMojo 実行、RMojo の rmem/iOS/panic=abort、12リポジトリのメジャー更新、aruaru-db の libsqlite3-sys、aruaru-llm。
+  (Same items: util.rs on RMojo, RMojo rmem/iOS/panic=abort, 12-repo major bumps, aruaru-db libsqlite3-sys, aruaru-llm.)
 
-再開: このファイルを読む。認証情報は書かない。
+再開: このファイルを読む。認証情報は書かない。 / Resume by reading this file. No credentials here.
