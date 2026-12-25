@@ -34,6 +34,58 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <li>2026-12-20 · <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">Українська / README</a>
 &lt;!-- memory-guides:end --&gt;</li>
 </ul>
+<p>&lt;!-- pl2pl-platforms:start --&gt;</p>
+<h2>対応環境と検証結果 · 2026-12-21</h2>
+<p><a href="https://github.com/aon-co-jp/pl2pl/releases/tag/v0.2.4">v0.2.4</a> は GitHub の Windows x64・ARM64、Linux amd64・ARM64、macOS Intel・Apple Silicon でインストール試験に合格しました。デスクトップ CLI と Windows のダウンロード画面はこの版に含まれます。以下の追加機能は別途ビルドと検証を行っています。</p>
+<h3>実行環境の選び方</h3>
+<table>
+<thead>
+<tr>
+<th>環境</th>
+<th>入口</th>
+<th>確認結果と制限</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ブラウザ</td>
+<td><code>pl2pl-studio.html</code></td>
+<td>Rust を WebAssembly にコンパイル。読込、変換、保存、検査結果の出力に対応。Chromium の幅 390、1024、1366 で各35件合格。</td>
+</tr>
+<tr>
+<td>Android</td>
+<td><code>pl2pl-studio.apk</code></td>
+<td>WebView 内で動く署名済み APK。エミュレーターの 1080×2250 と 1920×1200 で各35件合格。</td>
+</tr>
+<tr>
+<td>iPhone / iPad</td>
+<td>Safari 用 Web アプリ</td>
+<td>ネイティブ IPA はありません。iOS・iPadOS 実機では未検証です。</td>
+</tr>
+<tr>
+<td>Linux / HPC / IBM Z</td>
+<td><code>pl2pl-node</code></td>
+<td>Linux x86-64 は直接、Arm64、ARMv7、POWER リトルエンディアン、RISC-V 64、s390x は QEMU 上で実行。z/OS 用バイナリはありません。</td>
+</tr>
+<tr>
+<td>HP-UX / Solaris</td>
+<td><code>pl2pl-hpux.sh</code>, <code>pl2pl-solaris.sh</code></td>
+<td>シェルと AWK の軽量計算器。Linux 上で各48件の出力が Rust 版と一致。実機への導入は未検証です。</td>
+</tr>
+</tbody>
+</table>
+<h3>ローカルと遠隔での使い方</h3>
+<p>Linux のアーカイブを空のディレクトリに展開し、その中でインストーラーを実行します。一括処理は入力と出力のディレクトリを分けます。SSH の例では、ホスト鍵を確認済みの接続先、遠隔側の <code>~/.local/bin</code> への導入、<code>~/pl2pl</code> 配下のプロジェクトを前提にします。</p>
+<pre><code class="language-sh">sh install-linux.sh
+export PATH=&quot;$HOME/.local/bin:$PATH&quot;
+pl2pl-node test
+pl2pl-node batch cobol fastapi ./inputs ./outputs
+pl2pl-node ssh compute tools
+pl2pl-node ssh compute convert cobol spring-boot &lt; calc.cob &gt; Calculation.java
+pl2pl-node ssh compute open codex 'E-commerce（通販サイト）/OpenCalc'
+</code></pre>
+<p>起動対象は <code>codex</code>, <code>claude</code>, <code>cursor</code>, <code>grok</code>, <code>gemini</code>, <code>copilot</code>, <code>aider</code>, <code>opencode</code>, <code>goose</code>, <code>qwen</code>, <code>cline</code>, <code>kiro</code>, <code>gdb</code>, <code>lldb</code> です。各ツールのインストールと認証は別途必要です。起動対象の登録だけでは各社への接続確認にはなりません。<a href="pl2pl-doc-d07994d2e66a5acfb604.html">移植ガイド</a> と <a href="pl2pl-doc-73a0b80d3952188cdb58.html">運用方針</a> も参照してください。
+&lt;!-- pl2pl-platforms:end --&gt;</p>
 <h2>インストーラーと TEST モード</h2>
 <p><a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe">Windows x64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip">Windows ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb">Linux amd64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb">Linux ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg">Mac Apple Silicon</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg">Mac Intel</a></p>
 <p>Windows ARM64 では ZIP を解凍して installer.exe を起動してください。Linux と macOS は CLI で利用できます。macOS のパッケージは未署名です。</p>
@@ -7219,4 +7271,13 @@ journalctl -u site-check@pl2pl.service -n 12
 <p><code>pl2pl portable page-reaxt page-rfarea page.rs</code> と <code>pl2pl portable page-rfarea page-reaxt page.rs</code> は、生成された単一要素の Rust テンプレート内のテキストを保持します。日本語、絵文字、空白、記号、エスケープ表記 <code>\&quot;</code>、<code>\'</code>、<code>\\</code>、<code>\n</code>、<code>\r</code>、<code>\t</code> に対応します。HTML のエスケープは各レンダラーが行います。Reaxt は引用符を文字参照に変換し、RFaRea はテキストノード内の引用符をそのまま出力します。動的な式や追加の子要素には未対応です。これらのコマンドは Rust ソースのみを生成し、ネイティブと WebAssembly のどちらを使うかはホストが選択します。</p>
 <h2>描画・互換技術ダイジェスト（2026-12-24）</h2>
 <p>Hyper + Tokio + WASM を主構成にする場合も、HTML5 / RHTML、CSS3 / RCSS、JavaScript / RJavaScript、TypeScript / RTypeScript、Bootstrap / RBootStrap を用途に応じて併用します。ブラウザーへ配信する形式、変換・ビルド経路、検証済み範囲を区別して記録します。対応を明記する際は実行テストを根拠にし、未検証の技術は目標または未確認と記します。</p>
+<p>&lt;!-- pl2pl-native-self --&gt;</p>
+<h2>Windows 版の自己変換と RFaRea</h2>
+<p>Windows 版は pl2pl 自身の Rust の構文表から RMojo の変換規則を生成します。整数計算の本体、テストの組み合わせ、Web 条件式のコード生成を RMojo で処理し、RFaRea で履歴の見出しを描画します。CLI、入力検査、その他の変換器、aruaru-db は Rust に残ります。Web 条件式の検証はファイル全体の移植を保証しません。</p>
+<p>出力には未使用のファイル名を指定してください。単体実行には RFaRea 対応の RMojo が必要です。最後のコマンドは履歴のあるディレクトリで実行すると results.html を再生成します。</p>
+<pre><code class="language-text">pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+</code></pre>
 </main></body></html>

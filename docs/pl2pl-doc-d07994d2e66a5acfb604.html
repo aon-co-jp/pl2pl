@@ -25,6 +25,22 @@ main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55
 footer,.label{font-size:.9rem;color:var(--muted)}
 table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#porting">移植・変換 / Porting</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/PORTING.japan.md">GitHub</a></nav><main dir="auto"><h1>pl2pl 移植・相互変換ガイド</h1>
 <p>Rust のメモリ操作と相互変換 · <a href="pl2pl-doc-81343aef09a58159a7c2.html">日本語</a> · <a href="pl2pl-doc-c3cfa1d484d99bd28d9f.html">English</a> · <a href="pl2pl-doc-20ec61f60add069f6bd3.html">العربية</a> · <a href="pl2pl-doc-a117265da47bfa94e986.html">فارسی</a> · <a href="pl2pl-doc-bdde27ac89f933783a71.html">Українська</a> · <a href="pl2pl-doc-8db2a1e63f3be0c04a9a.html">Español</a> · <a href="pl2pl-doc-4f0c3c6f893e063bd184.html">Français</a> · <a href="pl2pl-doc-03d49e96f9b1e85834f2.html">Deutsch</a> · <a href="pl2pl-doc-a9f929837676b880decf.html">Português</a> · <a href="pl2pl-doc-36d6409402d01105e465.html">Italiano</a> · <a href="pl2pl-doc-b1a764f12e117e423c6c.html">简体中文</a> · <a href="pl2pl-doc-571ae85d90b64411d386.html">繁體中文</a> · <a href="pl2pl-doc-6def35978e7d66110f0c.html">한국어</a> · <a href="pl2pl-doc-fe3c30d60bf4fee51d36.html">Русский</a> · <a href="pl2pl-doc-0ad38798a700d0627965.html">हिन्दी</a> · <a href="pl2pl-doc-08df280d825abfe5cb99.html">Bahasa Indonesia</a> · <a href="pl2pl-doc-b5d5cc96a5e6442852cf.html">Tiếng Việt</a> · <a href="pl2pl-doc-6f5e52c416469dd47e1f.html">ไทย</a> · <a href="pl2pl-doc-cba57e56a90b9503e756.html">Türkçe</a> · <a href="pl2pl-doc-e988dd6a5724cab8ed01.html">Polski</a> · <a href="pl2pl-doc-7994b1a9f671b2629de5.html">Nederlands</a> · <a href="pl2pl-doc-81bb5eff1afe53abd44a.html">বাংলা</a> · <a href="pl2pl-doc-920726524016c367a4b8.html">Svenska</a></p>
+<p>&lt;!-- pl2pl-platforms:start --&gt;</p>
+<h2>自己移植と環境別の検証 · 2026-12-21</h2>
+<p>既存の変換器は <code>src/portable.rs</code> です。文法、エラー処理、<code>src/portable_checks.rs</code> を WASM 版と Linux ノード版で共通に保ちます。アプリ層の移植先は Windows が RMojo、その他が Mojo で、RFaRea、Hyper/Tokio、WASM を組み合わせます。Rust 製ライブラリが担う処理は別に記録してください。Perl にも <code>mojo</code> というコマンドがあるため、コンパイラの実体を確認します。</p>
+<h3>再現手順</h3>
+<p>リポジトリ直下で Rust、WASM ターゲット、Node.js を用意して実行します。<code>installer/build-nodes.sh</code> には Linux のクロスリンカー、Rust ターゲット、QEMU も必要です。POSIX 版はインストール試験前にネイティブ版と出力を比較します。</p>
+<pre><code class="language-sh">mkdir -p dist
+cargo test --locked --bin pl2pl
+rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=z -C panic=abort studio/wasm.rs -o dist/pl2pl.wasm
+node studio/pack.cjs
+bash installer/build-nodes.sh
+node installer/create-unix.cjs dist/nodes/x86_64/pl2pl-node
+bash tests/unix-install.sh
+</code></pre>
+<h3>合格条件</h3>
+<p>7言語（COBOL、C、C++、Fortran、Pascal、PHP、Perl）を Spring、Spring Boot、FastAPI、Axum、Poem に変換します。整数例の出力は <code>42</code> と <code>-8</code> です。±1000000000 の両方を拒否します。<code>tests/literal-check.cjs</code> は確認済みのリビジョンを固定して生成コードの出力と期待値をバイト比較します。この35件の一致は無作為抽出の統計に含めません。HP-UX から Python/Flask への移植では、変換した文法を明示し、個別に検証します。ホスト互換性とネイティブ依存には別の根拠が必要です。
+&lt;!-- pl2pl-platforms:end --&gt;</p>
 <p>この文書は <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING.md</a> の日本語向け作業ガイドです。既存の変換器の履歴と細かな仕様は英語版PORTINGを参照してください。</p>
 <h2>変換工程</h2>
 <ol>
@@ -48,4 +64,13 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <p>現在の正規メモリスニペット対応・試験状態は <a href="pl2pl-doc-663bfb2742a8df07e8b9.html">連携構成カタログ</a> に記録します。往復変換の成功と各ターゲットの実行成功は別の証拠です。</p>
 <h2>CからRustへの変換</h2>
 <p>C2Rust形式の出力は移行の第一段階です。C2Rust方針のとおり、生成結果がコンパイル可能でもメモリ安全とは限りません。元のCとRustを同じfixtureで実行し、出力を比較してから段階的に安全なRustへ改善します。</p>
+<p>&lt;!-- pl2pl-native-self --&gt;</p>
+<h2>Windows 版の自己変換と RFaRea</h2>
+<p>Windows 版は pl2pl 自身の Rust の構文表から RMojo の変換規則を生成します。整数計算の本体、テストの組み合わせ、Web 条件式のコード生成を RMojo で処理し、RFaRea で履歴の見出しを描画します。CLI、入力検査、その他の変換器、aruaru-db は Rust に残ります。Web 条件式の検証はファイル全体の移植を保証しません。</p>
+<p>出力には未使用のファイル名を指定してください。単体実行には RFaRea 対応の RMojo が必要です。最後のコマンドは履歴のあるディレクトリで実行すると results.html を再生成します。</p>
+<pre><code class="language-text">pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+</code></pre>
 </main></body></html>

@@ -25,6 +25,14 @@ main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55
 footer,.label{font-size:.9rem;color:var(--muted)}
 table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#security">セキュリティ / Security</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/POLICY.japan.md">GitHub</a></nav><main dir="auto"><h1>pl2pl 開発・互換性ポリシー</h1>
 <p>Rust のメモリ操作と相互変換 · <a href="pl2pl-doc-929f3fb3ba75e206857c.html">日本語</a> · <a href="pl2pl-doc-614f457071ecf1af2650.html">English</a> · <a href="pl2pl-doc-8fe6d8658bfc28579c2b.html">العربية</a> · <a href="pl2pl-doc-db180b8f533ef1f07b2c.html">فارسی</a> · <a href="pl2pl-doc-9ae2f6ed43051754d026.html">Українська</a> · <a href="pl2pl-doc-900a44a4d97bd6be68d4.html">Español</a> · <a href="pl2pl-doc-acc9da3ccd564f1d18bb.html">Français</a> · <a href="pl2pl-doc-4a8ec9bbc823b81072cf.html">Deutsch</a> · <a href="pl2pl-doc-2112bac89ca72d39ee77.html">Português</a> · <a href="pl2pl-doc-ea8e1aa3eab0114e2a1d.html">Italiano</a> · <a href="pl2pl-doc-b337eec164e4811612b7.html">简体中文</a> · <a href="pl2pl-doc-4eee8f1ae2ba4c9abd4b.html">繁體中文</a> · <a href="pl2pl-doc-61de2215dd76cd871ad2.html">한국어</a> · <a href="pl2pl-doc-8a1a541677114f052ac5.html">Русский</a> · <a href="pl2pl-doc-dca824100afd8e489a67.html">हिन्दी</a> · <a href="pl2pl-doc-acec42dee5a55e462ed0.html">Bahasa Indonesia</a> · <a href="pl2pl-doc-e18000c70661bc2bb836.html">Tiếng Việt</a> · <a href="pl2pl-doc-927d74f6ffe194e2b6c3.html">ไทย</a> · <a href="pl2pl-doc-fcaf4748337884649975.html">Türkçe</a> · <a href="pl2pl-doc-f6f66956fb81403a06fb.html">Polski</a> · <a href="pl2pl-doc-76bca04f9e4dee5dd895.html">Nederlands</a> · <a href="pl2pl-doc-320830a824ad77f7de68.html">বাংলা</a> · <a href="pl2pl-doc-8d901b88797be6a157e9.html">Svenska</a></p>
+<p>&lt;!-- pl2pl-platforms:start --&gt;</p>
+<h2>ソース管理・遠隔操作・配布 · 2026-12-21</h2>
+<h3>通信</h3>
+<p>バージョン番号を付けない GraphQL の登録済み操作、または ConnectRPC/gRPC を使います。ゲートウェイは Cosmo、open-cosmo、RPoem、RPoRea を利用します。静的ページと API 操作は区別し、REST コントローラーを追加しません。各サービスのサーバーフレームワークは1つとします。利用中のフィールドは維持し、非推奨化後に利用ゼロを確認します。サブグラフまたは Protobuf のデプロイ前に <code>wgc subgraph check</code> を実行します。</p>
+<h3>保存とアクセス</h3>
+<p>通常の保存先は <code>pl2pl/[project]/repository</code> です。省略可能なプロジェクト名には <code>E-commerce（通販サイト）</code> などを使えます。リポジトリ名は翻訳せず、既存のフォルダは上書きしません。ローカルの aruaru-db と AI 用案内のパスは非公開です。公開サンプルのリポジトリ情報はパスワードなしで閲覧可能にできます。空き容量に応じて取得を制限し、出典を残し、部分検査をファイル全体の成功に含めません。</p>
+<p>SSH は確認済みのホスト鍵と権限のあるアカウントを使います。認証情報の転送、AI の承認回避、デバッガーポートの公開、ソースの自動送信を行いません。モデルの推奨は参考情報として扱います。確認した成果物にチェックサムを付けて公開し、署名や動作環境の制限を明記します。
+&lt;!-- pl2pl-platforms:end --&gt;</p>
 <p>この文書は <a href="pl2pl-doc-7bccec245164b8770638.html">POLICY.md</a> の日本語版です。履歴は英語版の記録を参照してください。</p>
 <h2>APIとサービス境界</h2>
 <ul>
@@ -43,4 +51,13 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <p><code>RMojo-Memory</code> の整数ハンドルC ABIを共通経路とし、ハンドル・範囲・長さをRust内で検査します。任意のRustポインター、<code>Vec</code>内部表現、構造体レイアウトを他言語契約にしません。<code>memcpy</code> と重複許容の <code>memmove</code> を区別します。対応するソース変換と実行確認は <a href="pl2pl-doc-663bfb2742a8df07e8b9.html">連携構成カタログ</a> に記録します。</p>
 <h2>完了条件</h2>
 <p>「対応」は、変換、コンパイル、実行、挙動差分、セキュリティ審査のどこまで確認したかを明示します。成功したテストの入力・ツール版・OSを記録し、未確認機能を対応済みと記載しません。READMEは日英双方を同期します。</p>
+<p>&lt;!-- pl2pl-native-self --&gt;</p>
+<h2>Windows 版の自己変換と RFaRea</h2>
+<p>Windows 版は pl2pl 自身の Rust の構文表から RMojo の変換規則を生成します。整数計算の本体、テストの組み合わせ、Web 条件式のコード生成を RMojo で処理し、RFaRea で履歴の見出しを描画します。CLI、入力検査、その他の変換器、aruaru-db は Rust に残ります。Web 条件式の検証はファイル全体の移植を保証しません。</p>
+<p>出力には未使用のファイル名を指定してください。単体実行には RFaRea 対応の RMojo が必要です。最後のコマンドは履歴のあるディレクトリで実行すると results.html を再生成します。</p>
+<pre><code class="language-text">pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+</code></pre>
 </main></body></html>

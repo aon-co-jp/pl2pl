@@ -25,6 +25,16 @@ main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55
 footer,.label{font-size:.9rem;color:var(--muted)}
 table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#development">開発編 / Development</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/AGENTS.japan.md">GitHub</a></nav><main dir="auto"><h1>pl2pl エージェント向け作業規約</h1>
 <p>Rust のメモリ操作と相互変換 · <a href="pl2pl-doc-d81c9531277b479eca8c.html">日本語</a> · <a href="pl2pl-doc-ef2e1dca49c52b3b59e3.html">English</a> · <a href="pl2pl-doc-6cdf00d2d9b402b9cb8b.html">العربية</a> · <a href="pl2pl-doc-dc71d08508de76c2d922.html">فارسی</a> · <a href="pl2pl-doc-5058ad088e6fbd4a98ad.html">Українська</a> · <a href="pl2pl-doc-17e2459dd728f500e3f6.html">Español</a> · <a href="pl2pl-doc-8ab12ac80207453f8706.html">Français</a> · <a href="pl2pl-doc-1dca79a02bfbc208474f.html">Deutsch</a> · <a href="pl2pl-doc-eeffada21def63e043b6.html">Português</a> · <a href="pl2pl-doc-aea63b77166c976efeed.html">Italiano</a> · <a href="pl2pl-doc-1af1316f22204f3a69ac.html">简体中文</a> · <a href="pl2pl-doc-4d1b515f91d910f5c805.html">繁體中文</a> · <a href="pl2pl-doc-945903814229857552ae.html">한국어</a> · <a href="pl2pl-doc-ce5171903862f8a85ec5.html">Русский</a> · <a href="pl2pl-doc-7deeabe25e204c45f64b.html">हिन्दी</a> · <a href="pl2pl-doc-933f7c397527d45b38d9.html">Bahasa Indonesia</a> · <a href="pl2pl-doc-47caf87e14209f6b713e.html">Tiếng Việt</a> · <a href="pl2pl-doc-18c781802b33b7733d70.html">ไทย</a> · <a href="pl2pl-doc-6d6058291b7c6cc48638.html">Türkçe</a> · <a href="pl2pl-doc-03d40eadab7b6e5a6dd0.html">Polski</a> · <a href="pl2pl-doc-c4ac49fec3982e7246d2.html">Nederlands</a> · <a href="pl2pl-doc-48317ab2620cdd6b75a6.html">বাংলা</a> · <a href="pl2pl-doc-bb6411b04af3e55e0862.html">Svenska</a></p>
+<p>&lt;!-- pl2pl-platforms:start --&gt;</p>
+<h2>リリース・移植時の確認事項 · 2026-12-21</h2>
+<ol>
+<li>対応する運用方針と移植手順を読みます。README、PORTING、AGENTS、POLICY の日英両版で追加内容、例、オプション、進捗を同期し、既存履歴と自動生成ガイドのマーカーを保持します。</li>
+<li>再利用前に取得元のコミット、ライセンス、作業ツリー、プロジェクトの指示を確認します。隣接する <code>.pl2pl.md</code> と <code>.pl2pl.json</code> は案内に使い、取得したプログラムを自動実行しません。</li>
+<li>アプリ層は Windows の RMojo と他環境の Mojo を移植先とします。RFaRea との連携を確認してから HP-UX の計算器を Python/Flask に移植します。未対応構文は明示します。</li>
+<li>変換、コンパイル、実行結果、インストールを別々に試験します。模擬環境、クロスビルド、実機、外部サービスの試験を区別します。関係する変更では生成35件と30言語×12カテゴリの表示を再確認します。</li>
+<li>ステージした差分を確認し、個人パス、署名情報、取得したプロジェクト、DB は除外します。公開タグ、配布ファイル、チェックサムを照合してから公開を報告します。
+&lt;!-- pl2pl-platforms:end --&gt;</li>
+</ol>
 <p>作業前に <a href="pl2pl-doc-a54ff182c7e8acf56acf.html">AGENTS.md</a>、<a href="pl2pl-doc-7bccec245164b8770638.html">POLICY.md</a>、対象に関係する <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING.md</a> を読み、必要ならこの日本語版と <a href="pl2pl-doc-663bfb2742a8df07e8b9.html">連携構成カタログ</a> も確認してください。過去の再開メッセージは経緯として扱います。</p>
 <h2>変換・連携</h2>
 <ul>
@@ -40,4 +50,13 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <li>確認した範囲・未確認の範囲・コマンド・環境を記録します。未対応の構文は黙って削除せず、TODOまたは診断に残します。</li>
 <li>利用者の秘密、認証情報、トークンを文書や試験出力に保存しません。</li>
 </ul>
+<p>&lt;!-- pl2pl-native-self --&gt;</p>
+<h2>Windows 版の自己変換と RFaRea</h2>
+<p>Windows 版は pl2pl 自身の Rust の構文表から RMojo の変換規則を生成します。整数計算の本体、テストの組み合わせ、Web 条件式のコード生成を RMojo で処理し、RFaRea で履歴の見出しを描画します。CLI、入力検査、その他の変換器、aruaru-db は Rust に残ります。Web 条件式の検証はファイル全体の移植を保証しません。</p>
+<p>出力には未使用のファイル名を指定してください。単体実行には RFaRea 対応の RMojo が必要です。最後のコマンドは履歴のあるディレクトリで実行すると results.html を再生成します。</p>
+<pre><code class="language-text">pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+</code></pre>
 </main></body></html>
