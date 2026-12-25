@@ -1058,7 +1058,7 @@ dependencies = [
 [[package]]
 name = "rcss3"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RCSS#232d727da906dd14b4f920fb21cabe8eebaba290"
+source = "git+https://github.com/aon-co-jp/RCSS#ae42cc4eccd0929547c970a4f80596b53a9ea023"
 
 [[package]]
 name = "redox_syscall"
