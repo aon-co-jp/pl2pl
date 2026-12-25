@@ -6645,3 +6645,6 @@ For each stage, preserve the previous stage as the behavioral reference. Record 
 ## 2026-12-25 (Claude Code) full test run / フルテスト
 - EN: `cf715ac`, WSL Ubuntu-24.04, `cargo test --release --locked`: 317 passed, 0 failed. An earlier .NET test failure came from missing `PATH`/`DOTNET_ROOT`; no code change. Resume from README.md.
 - JA: `cf715ac`、WSL Ubuntu-24.04 で `cargo test --release --locked`: 317 passed / 0 failed。以前の .NET テスト失敗は `PATH`/`DOTNET_ROOT` 未設定が原因で、コード変更なし。再開は README.japan.md から。
+## 2026-12-25 (Claude Code) Mojo benchmark / Mojo ベンチ
+- EN: Mojo `files()` benchmarked (`scripts/bench-files.py`), insertion sort replaced by `sort`: flat 10k 433.3 -> 132.8 ms. rmojo mode needs RMojo `rmojo-pycompat` (verified `b5a7c61`). Full `cargo test` exit 0. Resume from docs/DIGEST.md.
+- JA: Mojo `files()` を計測 (`scripts/bench-files.py`) し、挿入ソートを `sort` に置換: 平坦1万件 433.3 → 132.8 ms。rmojo モードは RMojo `rmojo-pycompat` が必要 (`b5a7c61` で確認)。フル `cargo test` は終了コード 0。再開は docs/DIGEST.md から。

@@ -15,7 +15,10 @@ Full history of the previous README is kept in git; this file is a digest only.
 - RMojo: write (`--write-file 'out\PL2PL-REPORT.md'`) and read (`--read-file`) both ran with exit=0.
 
 ## Unverified
-- Mojo `files()` benchmark, an rmojo-mode specific test.
+- Merging RMojo branch `rmojo-pycompat` into the RMojo default branch (owner's decision). Without it, pl2pl's `rmojo` IO mode fails on the default branch (`e704acb`: `read_utf8_or_ascii` undefined).
+- Measured (2026-12-25, Mojo 1.2.0, median of 7, `scripts/bench-files.py`): `files()` now uses `sort` instead of insertion sort. Flat 10,000 files: Mojo 433.3 ms -> 132.8 ms (Rust 28.6 / 34.0 ms in the two runs); flat 1,000: 31.0 -> 29.8 ms; nested 10,000: 106.7 -> 104.6 ms. Mojo is still 3.9-7.8x slower than Rust.
+- Measured (2026-12-25) with RMojo `rmojo-pycompat` `b5a7c61`: read 11, write 7, report 5 cases matched; permission denials confirmed.
+- Measured (2026-12-25, with the sort change): full `cargo test --release --locked` exit 0, 0 failed.
 - Measured (2026-12-25, `cf715ac`): full `cargo test --release --locked` on WSL Ubuntu-24.04: 317 passed, 0 failed. The .NET test needs `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`.
 ## Working notes
 - repo: pl2pl-resume-20261221182637 / branch: stars-loop-fix. Do not add untracked `.tmp-*` or `scripts/env-health.py`.

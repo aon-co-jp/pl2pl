@@ -967,13 +967,7 @@ def _collect_files(directory: String, prefix: String, exts: List[String], mut re
         return
     try:
         var entries = os.listdir(directory)
-        for i in range(1, len(entries)):
-            var j = i
-            while j > 0 and entries[j] < entries[j - 1]:
-                var tmp = entries[j]
-                entries[j] = entries[j - 1]
-                entries[j - 1] = tmp
-                j -= 1
+        sort(entries)
         for name in entries:
             var path = String(Path(directory) / name)
             var relative = prefix + name
