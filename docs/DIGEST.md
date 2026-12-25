@@ -1,25 +1,13 @@
 # DIGEST / 再開メッセージ (2026-12-25, Claude Code)
 
-## 2026-12-25 `stars-loop-fix` を `main` へ統合
+## 状態
+- `stars-loop-fix` と `origin/main` のマージ b981c7d を `main` と `stars-loop-fix` に push 済み。VPS `/root/repository/pl2pl` も ff-only で b981c7d (ディスク 91% 使用)。
+- 検証 (b981c7d, WSL): release build 成功、`cargo test` は net_e2e 以外すべて成功 (単体 319)、mojo-diff 7/7、check-files 10件一致。net_e2e は SDK 8 では C# が失敗し、`PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet` (10.0.405) で 2/2 成功。
+- 未実施: GitHub Actions の b981c7d 結果確認、RMojo auto-repair 失敗分岐の実機確認、util.rs の RMojo 実行、RMojo rmem/iOS/panic=abort、12リポジトリのメジャー更新、aruaru-db libsqlite3-sys、aruaru-llm。
+- 注意: F:\pl2pl は触らない。`git pull` しない。`.tmp-*` は add しない。`rm -rf` 禁止。秘密情報と鍵は読まない・書かない。
 
-`main` (studio、インストーラー、Android ラッパー、同梱 RMojo、回帰チェック、変換器の改善) と `stars-loop-fix` を統合しました。`src/py2rust.rs` の競合は `main` 側を採用し、`Regex::new` はキャッシュ版の `rxc` にしました。文書は両方を残し、先頭にこのダイジェスト、続けて README 全文を置いています。
-
-## 2026-12-25 Merge of `stars-loop-fix` into `main`
-
-`main` (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and `stars-loop-fix` were merged. In `src/py2rust.rs` conflicts, the `main` side was taken and `Regex::new` became the cached `rxc`. Documents keep both sides: this digest first, then the full README.
-
-## 状態 / State
-- repo: aon-co-jp の pl2pl clone, branch `stars-loop-fix` (tip は `git log -1`)。`git pull` はしない。F:\pl2pl は触らない。`.tmp-*` は add しない。
-
-## 検証済み / Verified (2026-12-25)
-- `scripts/mojo-diff.sh` 7/7 一致 (Mojo 1.2.0, WSL `/root/mojo-venv/bin/mojo`; `/usr/bin/mojo` は別物)。
-- files() ベンチ (`scripts/bench-files.py`): sort 化で平坦1万件 433.3→132.8 ms。なお Rust の 3.9〜7.8 倍。
-- RMojo は main にマージ済み (9fcbd05)。rmojo モード read 11 / write 7 / report 5 一致。
-- フル `cargo test --release --locked` 終了コード 0 (WSL; .NET は `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`)。
-
-## 未実施 / Not done
-- VPS アップロード: `scripts/vps-upload.ps1` は用意済み。ホスト・ユーザー・鍵のパスが必要 (鍵は読まない)。実行は持ち主の PC で。
-- RMojo auto-repair の失敗側の分岐は本物の Actions で未確認 (偽の gh のテストのみ)。
-- util.rs の RMojo 実行、RMojo の rmem/iOS/panic=abort、12リポジトリのメジャー更新、aruaru-db の libsqlite3-sys、aruaru-llm。
-
-再開: このファイルを読む。認証情報は書かない。
+## State
+- Merge b981c7d is pushed to `main` and `stars-loop-fix`; the VPS clone is fast-forwarded to it (disk 91% used).
+- Verified (b981c7d, WSL): release build passed; `cargo test` passed except net_e2e (319 unit tests); mojo-diff 7/7; check-files 10 matched. net_e2e C# fails on SDK 8 and passes 2/2 with `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet` (10.0.405).
+- Not done: GitHub Actions result for b981c7d, real-Actions check of RMojo auto-repair failure branches, util.rs on RMojo, RMojo rmem/iOS/panic=abort, major bumps in 12 repos, aruaru-db libsqlite3-sys, aruaru-llm.
+- Care: do not touch F:\pl2pl; no `git pull`; do not add `.tmp-*`; no `rm -rf`; never read or write secrets or keys.
