@@ -4,14 +4,14 @@
 - repo: aon-co-jp の pl2pl clone, branch `stars-loop-fix` (tip は `git log -1`)。`git pull` はしない。F:\pl2pl は触らない。`.tmp-*` は add しない。
 
 ## 検証済み / Verified (2026-12-25)
-- files() ベンチ (Mojo 1.2.0, `scripts/bench-files.py`): sort 化で平坦1万件 433.3→132.8 ms。なお Rust の 3.9〜7.8 倍。
-- RMojo `rmojo-pycompat` b5a7c61: read 11 / write 7 / report 5 一致。
-- フル `cargo test --release --locked` 終了コード 0、失敗 0 (WSL Ubuntu-24.04; .NET は `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`)。
-- Mojo 本体は WSL `/root/mojo-venv/bin/mojo` (`/usr/bin/mojo` は別物)。
+- `scripts/mojo-diff.sh` 7/7 一致 (Mojo 1.2.0, WSL `/root/mojo-venv/bin/mojo`; `/usr/bin/mojo` は別物)。
+- files() ベンチ (`scripts/bench-files.py`): sort 化で平坦1万件 433.3→132.8 ms。なお Rust の 3.9〜7.8 倍。
+- RMojo は main にマージ済み (9fcbd05)。rmojo モード read 11 / write 7 / report 5 一致。
+- フル `cargo test --release --locked` 終了コード 0 (WSL; .NET は `PATH=$HOME/.dotnet:$PATH DOTNET_ROOT=$HOME/.dotnet`)。
 
 ## 未実施 / Not done
-- RMojo 既定ブランチ (e704acb) には host 関数がなく rmojo モードは失敗。`rmojo-pycompat` のマージは持ち主の判断。
-- util.rs の RMojo 実行、RMojo の rmem/iOS/panic=abort、12リポジトリのメジャー更新。
-- VPS: pl2pl の clone なし → アップロードなし。
+- VPS アップロード: `scripts/vps-upload.ps1` は用意済み。ホスト・ユーザー・鍵のパスが必要 (鍵は読まない)。実行は持ち主の PC で。
+- RMojo auto-repair の失敗側の分岐は本物の Actions で未確認 (偽の gh のテストのみ)。
+- util.rs の RMojo 実行、RMojo の rmem/iOS/panic=abort、12リポジトリのメジャー更新、aruaru-db の libsqlite3-sys、aruaru-llm。
 
-再開: このファイルを読む。DIGEST.md と同一に保つ。認証情報は書かない。
+再開: このファイルを読む。認証情報は書かない。
