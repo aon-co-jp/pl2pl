@@ -1,4 +1,4 @@
-﻿//! `pl2pl pyai`: Python 2 / Python 3 の判定と、Python 2 → 3 の安全な機械変換、AI ライブラリ(numpy・torch など)の
+//! `pl2pl pyai`: Python 2 / Python 3 の判定と、Python 2 → 3 の安全な機械変換、AI ライブラリ(numpy・torch など)の
 //! Rust 側の対応先の案内。Python 3 のファイルは書き換えない。変換しきれない Python 2 の書き方は報告に残す。
 use regex::Regex;
 
@@ -17,7 +17,9 @@ fn py2_score(src: &str) -> usize {
         r"\bbasestring\b",
         r"\bimport\s+(urllib2|urlparse|ConfigParser|Queue|cPickle|StringIO)\b",
     ];
-    pats.iter().filter(|p| Regex::new(p).unwrap().is_match(src)).count()
+    pats.iter()
+        .filter(|p| Regex::new(p).unwrap().is_match(src))
+        .count()
 }
 
 /// 1 行を Python 3 の書き方に直す。(直した行, 直した箇所の数)
@@ -46,7 +48,11 @@ fn fix_line(l: &str) -> (String, usize) {
     let pr = Regex::new(r"^(\s*)print\s+(.+?)\s*$").unwrap();
     if let Some(c) = pr.captures(&s.clone()) {
         let body = c[2].to_string();
-        if !body.starts_with('(') && !body.starts_with(">>") && !body.ends_with(',') && !body.starts_with('=') {
+        if !body.starts_with('(')
+            && !body.starts_with(">>")
+            && !body.ends_with(',')
+            && !body.starts_with('=')
+        {
             s = format!("{}print({})", &c[1], body);
             n += 1;
         }
@@ -62,19 +68,34 @@ fn fix_line(l: &str) -> (String, usize) {
     sub!(&mut s, r"\.iteritems\s*\(\s*\)", ".items()");
     sub!(&mut s, r"\.itervalues\s*\(\s*\)", ".values()");
     sub!(&mut s, r"\.iterkeys\s*\(\s*\)", ".keys()");
-    sub!(&mut s, r"([\w.\]\)]+)\.has_key\(\s*([^()]+?)\s*\)", "($2 in $1)");
-    sub!(&mut s, r"^(\s*)except\s+([\w.()]+)\s*,\s*(\w+)\s*:", "${1}except $2 as $3:");
+    sub!(
+        &mut s,
+        r"([\w.\]\)]+)\.has_key\(\s*([^()]+?)\s*\)",
+        "($2 in $1)"
+    );
+    sub!(
+        &mut s,
+        r"^(\s*)except\s+([\w.()]+)\s*,\s*(\w+)\s*:",
+        "${1}except $2 as $3:"
+    );
     for (old, new) in STDLIB_RENAMES {
         let re = format!(r"^(\s*)import\s+{old}\b(\s+as\s+\w+)?\s*$");
         let r = Regex::new(&re).unwrap();
         if let Some(c) = r.captures(&s.clone()) {
-            let alias = c.get(2).map(|m| m.as_str().to_string()).unwrap_or_else(|| format!(" as {old}"));
+            let alias = c
+                .get(2)
+                .map(|m| m.as_str().to_string())
+                .unwrap_or_else(|| format!(" as {old}"));
             s = format!("{}import {new}{alias}", &c[1]);
             n += 1;
         }
     }
     sub!(&mut s, r"<>", "!=");
-    sub!(&mut s, r"^(\s*)raise\s+(\w+)\s*,\s*(.+?)\s*$", "${1}raise $2($3)");
+    sub!(
+        &mut s,
+        r"^(\s*)raise\s+(\w+)\s*,\s*(.+?)\s*$",
+        "${1}raise $2($3)"
+    );
     (s, n)
 }
 
@@ -117,37 +138,93 @@ const STDLIB_RENAMES: &[(&str, &str)] = &[
 /// Python の片方の版でしか動かない第三者ライブラリ → 代わりの道。
 /// どちらの版にも代替が無い場合は、Rust(必要なら RPoem / RPoRea を組み合わせて)自作する候補として報告する。
 const VERSION_ONLY: &[(&str, &str)] = &[
-    ("MySQLdb", "Python 2 専用。mysqlclient か PyMySQL(Python 3)へ。Rust なら sqlx(RPoem の DB 層)"),
-    ("urllib2", "Python 2 専用。urllib.request / requests へ。Rust なら reqwest"),
+    (
+        "MySQLdb",
+        "Python 2 専用。mysqlclient か PyMySQL(Python 3)へ。Rust なら sqlx(RPoem の DB 層)",
+    ),
+    (
+        "urllib2",
+        "Python 2 専用。urllib.request / requests へ。Rust なら reqwest",
+    ),
     ("PIL", "Pillow(Python 3)へ。Rust なら image クレート"),
-    ("mechanize", "Python 2 専用で後継なし。Rust(reqwest + scraper)で自作、画面付きは RPoRea"),
-    ("twisted", "古い版は Python 2 専用。新しい版は Python 3。Rust なら tokio(+ RPoem)"),
+    (
+        "mechanize",
+        "Python 2 専用で後継なし。Rust(reqwest + scraper)で自作、画面付きは RPoRea",
+    ),
+    (
+        "twisted",
+        "古い版は Python 2 専用。新しい版は Python 3。Rust なら tokio(+ RPoem)",
+    ),
     ("gevent", "Python 3 版あり。Rust なら tokio"),
-    ("asyncio", "Python 3 専用(3.4+)。Python 2 側へは戻せないので Rust(tokio)側へ寄せる"),
+    (
+        "asyncio",
+        "Python 3 専用(3.4+)。Python 2 側へは戻せないので Rust(tokio)側へ寄せる",
+    ),
     ("dataclasses", "Python 3.7+ 専用。Rust の struct + serde へ"),
-    ("typing", "Python 3 専用の型ヒント。Rust の型へそのまま写せる"),
+    (
+        "typing",
+        "Python 3 専用の型ヒント。Rust の型へそのまま写せる",
+    ),
     ("pathlib", "Python 3 専用。Rust の std::path"),
     ("fastapi", "Python 3 専用。RFastAPI(自前、Rust 実装)へ"),
-    ("flask", "Python 3 でも動く。RPoem / RPoRea へ 2poem・2RPoRea で変換"),
-    ("django", "Python 3 でも動く。RPoem / RPoRea へ 2poem・2RPoRea で変換"),
+    (
+        "flask",
+        "Python 3 でも動く。RPoem / RPoRea へ 2poem・2RPoRea で変換",
+    ),
+    (
+        "django",
+        "Python 3 でも動く。RPoem / RPoRea へ 2poem・2RPoRea で変換",
+    ),
 ];
 
 /// import 名 → (Rust 側の対応先, 自前の部品や補足)。
 const AI_LIBS: &[(&str, &str, &str)] = &[
-    ("numpy", "ndarray / nalgebra", "配列・行列。open-cuda / open-cpu の BLAS も使える"),
+    (
+        "numpy",
+        "ndarray / nalgebra",
+        "配列・行列。open-cuda / open-cpu の BLAS も使える",
+    ),
     ("pandas", "polars", "表形式データ"),
-    ("scipy", "nalgebra / ndarray-linalg / statrs", "線形代数・統計"),
+    (
+        "scipy",
+        "nalgebra / ndarray-linalg / statrs",
+        "線形代数・統計",
+    ),
     ("sklearn", "linfa / smartcore", "古典的な機械学習"),
-    ("torch", "candle / burn / tch", "推論は aruaru-llm・open-cuda-llm(自前)でも動かせる"),
-    ("tensorflow", "burn / tract(ONNX)", "モデルを ONNX に書き出して tract / ort で推論"),
-    ("keras", "burn / tract(ONNX)", "モデルを ONNX に書き出して推論"),
-    ("transformers", "candle-transformers / rust-bert", "Qwen・Whisper 等は aruaru-llm・rs-whisper(自前)"),
+    (
+        "torch",
+        "candle / burn / tch",
+        "推論は aruaru-llm・open-cuda-llm(自前)でも動かせる",
+    ),
+    (
+        "tensorflow",
+        "burn / tract(ONNX)",
+        "モデルを ONNX に書き出して tract / ort で推論",
+    ),
+    (
+        "keras",
+        "burn / tract(ONNX)",
+        "モデルを ONNX に書き出して推論",
+    ),
+    (
+        "transformers",
+        "candle-transformers / rust-bert",
+        "Qwen・Whisper 等は aruaru-llm・rs-whisper(自前)",
+    ),
     ("onnxruntime", "ort / tract", "ONNX の推論"),
-    ("tokenizers", "tokenizers", "Rust 製がそのまま使える(Python 版は Rust のラッパー)"),
+    (
+        "tokenizers",
+        "tokenizers",
+        "Rust 製がそのまま使える(Python 版は Rust のラッパー)",
+    ),
     ("huggingface_hub", "hf-hub", "モデル取得"),
     ("sentencepiece", "sentencepiece", ""),
     ("openai", "async-openai", "API クライアント"),
-    ("anthropic", "anthropic の Rust クライアント(コミュニティ製)/ reqwest で直接", ""),
+    (
+        "anthropic",
+        "anthropic の Rust クライアント(コミュニティ製)/ reqwest で直接",
+        "",
+    ),
     ("langchain", "rig / llm-chain", "対応は部分的"),
     ("whisper", "whisper-rs / rs-whisper(自前)", "音声認識"),
     ("cv2", "opencv / imageproc", "画像処理"),
@@ -178,7 +255,14 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     let mut out_files = vec![];
     let libs = ai_libs(src);
     for (lib, rust, note) in &libs {
-        rep.push(format!("{name}: AI/数値ライブラリ {lib} → Rust: {rust}{}", if note.is_empty() { String::new() } else { format!("({note})") }));
+        rep.push(format!(
+            "{name}: AI/数値ライブラリ {lib} → Rust: {rust}{}",
+            if note.is_empty() {
+                String::new()
+            } else {
+                format!("({note})")
+            }
+        ));
     }
     let imp = Regex::new(r"(?m)^\s*(?:import|from)\s+([A-Za-z_]\w*)").unwrap();
     let mut seen_v: Vec<String> = vec![];
@@ -205,7 +289,9 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         fixed.push_str(&s);
         fixed.push('\n');
     }
-    rep.push(format!("{name}: Python 2 を検出(特徴 {score} 種)→ Python 3 へ {total} 箇所変換"));
+    rep.push(format!(
+        "{name}: Python 2 を検出(特徴 {score} 種)→ Python 3 へ {total} 箇所変換"
+    ));
     for m in leftovers(&fixed) {
         rep.push(format!("{name}: TODO(pyai) {m}"));
     }
@@ -222,21 +308,49 @@ mod tests {
         let src = "import numpy as np\nd = {}\nfor i in xrange(3):\n    print i, d.has_key(i)\ntry:\n    x = raw_input()\nexcept ValueError, e:\n    raise ValueError, \"bad\"\nif 1 <> 2:\n    print\n";
         let o = convert(src, "a.py", &mut r);
         let t = &o[0].1;
-        assert!(t.contains("range(3)") && t.contains("print(i, (i in d))") && t.contains("input()") && t.contains("except ValueError as e:") && t.contains("raise ValueError(\"bad\")") && t.contains("1 != 2") && t.contains("print()"), "{t}");
-        assert!(r.iter().any(|x| x.contains("numpy") && x.contains("ndarray")), "{r:?}");
+        assert!(
+            t.contains("range(3)")
+                && t.contains("print(i, (i in d))")
+                && t.contains("input()")
+                && t.contains("except ValueError as e:")
+                && t.contains("raise ValueError(\"bad\")")
+                && t.contains("1 != 2")
+                && t.contains("print()"),
+            "{t}"
+        );
+        assert!(
+            r.iter()
+                .any(|x| x.contains("numpy") && x.contains("ndarray")),
+            "{r:?}"
+        );
     }
     #[test]
     fn renames_and_version_only() {
         let mut r = vec![];
-        let o = convert("import ConfigParser\nimport urllib2\nimport Queue as q\nprint 1\n", "c.py", &mut r);
+        let o = convert(
+            "import ConfigParser\nimport urllib2\nimport Queue as q\nprint 1\n",
+            "c.py",
+            &mut r,
+        );
         let t = &o[0].1;
-        assert!(t.contains("import configparser as ConfigParser") && t.contains("import queue as q"), "{t}");
-        assert!(r.iter().any(|x| x.contains("urllib2") && x.contains("reqwest")), "{r:?}");
+        assert!(
+            t.contains("import configparser as ConfigParser") && t.contains("import queue as q"),
+            "{t}"
+        );
+        assert!(
+            r.iter()
+                .any(|x| x.contains("urllib2") && x.contains("reqwest")),
+            "{r:?}"
+        );
     }
     #[test]
     fn py3_untouched() {
         let mut r = vec![];
         let o = convert("import torch\nprint('x')\n", "b.py", &mut r);
-        assert!(o.is_empty() && r.iter().any(|x| x.contains("Python 3")) && r.iter().any(|x| x.contains("candle")));
+        assert!(
+            o.is_empty()
+                && r.iter().any(|x| x.contains("Python 3"))
+                && r.iter().any(|x| x.contains("candle"))
+        );
     }
 }

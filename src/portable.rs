@@ -1,14 +1,14 @@
 //! Strict line-oriented calculator subset. Reject unknown statements atomically.
 #[path = "java_views.rs"]
 pub(crate) mod java_views;
-#[path = "page_bridge.rs"]
-mod page_bridge;
 #[path = "math_bridge.rs"]
 mod math_bridge;
-#[path = "memport.rs"]
-mod memport;
 #[path = "memffi.rs"]
 mod memffi;
+#[path = "memport.rs"]
+mod memport;
+#[path = "page_bridge.rs"]
+mod page_bridge;
 
 pub(crate) type Syntax = [&'static str; 7];
 pub(crate) const LANGS:&[Syntax]=&[
@@ -81,8 +81,14 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
     let src = src.strip_prefix('\u{feff}').unwrap_or(src);
     let normalized;
     let src = match from[0] {
-        "cobol" => { normalized = src.to_ascii_uppercase(); &normalized }
-        "fortran" | "pascal" => { normalized = src.to_ascii_lowercase(); &normalized }
+        "cobol" => {
+            normalized = src.to_ascii_uppercase();
+            &normalized
+        }
+        "fortran" | "pascal" => {
+            normalized = src.to_ascii_lowercase();
+            &normalized
+        }
         _ => src,
     };
     let js = matches!(from[0], "javascript" | "typescript");
@@ -91,7 +97,11 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
         .enumerate()
         .map(|(i, s)| {
             // This grammar accepts only integer operations, with no strings or regex literals.
-            let code = if js { s.split_once("//").map_or(s, |(head, _)| head) } else { s };
+            let code = if js {
+                s.split_once("//").map_or(s, |(head, _)| head)
+            } else {
+                s
+            };
             (i + 1, code.trim())
         })
         .filter(|(_, s)| !s.is_empty())
@@ -99,7 +109,11 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
         .into_iter();
     // A calculation without output must not import fmt or leave x unused.
     let quiet_go = from[0] == "go" && !src.lines().any(|line| line.trim() == from[6]);
-    let header = if quiet_go { "package main\nfunc main() {" } else { from[1] };
+    let header = if quiet_go {
+        "package main\nfunc main() {"
+    } else {
+        from[1]
+    };
     for expected in header.lines() {
         if lines.next().map(|(_, s)| s) != Some(expected) {
             return Err(format!("Expected: {expected}"));
@@ -114,57 +128,60 @@ fn convert(from: &Syntax, to: &Syntax, src: &str) -> Result<String, String> {
         return Err("Expected: _ = x".into());
     }
     #[cfg(pl2pl_rmojo)]
-    return crate::self_rmojo::convert(from,to,lines);
+    return crate::self_rmojo::convert(from, to, lines);
     #[cfg(not(pl2pl_rmojo))]
     {
-    let mut printed = false;
-    let mut out = Vec::new();
-    if !to[1].is_empty() {
-        out.push(to[1].to_string());
-    }
-    let mut value = None;
-    for (i, line) in lines {
-        let terminated;
-        let line = if js && !line.ends_with(';') {
-            terminated = format!("{line};");
-            terminated.as_str()
-        } else { line };
-        let error =
-            || format!("Line {i}: unsupported statement or out of range / 未対応の文または範囲外");
-        let (op, n, next) = if let Some(x) = value {
-            if line == from[6] {
-                printed = true;
-                out.push(to[6].into());
-                continue;
-            }
-            if let Some(n) = number(from[4], line) {
-                (4, n, x + n)
-            } else if let Some(n) = number(from[5], line) {
-                (5, n, x - n)
+        let mut printed = false;
+        let mut out = Vec::new();
+        if !to[1].is_empty() {
+            out.push(to[1].to_string());
+        }
+        let mut value = None;
+        for (i, line) in lines {
+            let terminated;
+            let line = if js && !line.ends_with(';') {
+                terminated = format!("{line};");
+                terminated.as_str()
             } else {
+                line
+            };
+            let error = || {
+                format!("Line {i}: unsupported statement or out of range / 未対応の文または範囲外")
+            };
+            let (op, n, next) = if let Some(x) = value {
+                if line == from[6] {
+                    printed = true;
+                    out.push(to[6].into());
+                    continue;
+                }
+                if let Some(n) = number(from[4], line) {
+                    (4, n, x + n)
+                } else if let Some(n) = number(from[5], line) {
+                    (5, n, x - n)
+                } else {
+                    return Err(error());
+                }
+            } else {
+                let n = number(from[3], line).ok_or_else(error)?;
+                (3, n, n)
+            };
+            if !(-999_999_999..=999_999_999).contains(&next) {
                 return Err(error());
             }
-        } else {
-            let n = number(from[3], line).ok_or_else(error)?;
-            (3, n, n)
-        };
-        if !(-999_999_999..=999_999_999).contains(&next) {
-            return Err(error());
+            value = Some(next);
+            out.push(to[op].replace('#', &n.to_string()));
         }
-        value = Some(next);
-        out.push(to[op].replace('#', &n.to_string()));
-    }
-    if value.is_none() {
-        return Err("Missing initialization / 初期化が必要です".into());
-    }
-    if to[0] == "go" && !printed {
-        out[0] = "package main\nfunc main() {".into();
-        out.push("_ = x".into());
-    }
-    if !to[2].is_empty() {
-        out.push(to[2].into());
-    }
-    Ok(out.join("\n") + "\n")
+        if value.is_none() {
+            return Err("Missing initialization / 初期化が必要です".into());
+        }
+        if to[0] == "go" && !printed {
+            out[0] = "package main\nfunc main() {".into();
+            out.push("_ = x".into());
+        }
+        if !to[2].is_empty() {
+            out.push(to[2].into());
+        }
+        Ok(out.join("\n") + "\n")
     }
 }
 // A single ordinary Unicode string named title. Match entire templates, never
@@ -203,7 +220,10 @@ const TITLES: &[(&str, &str)] = &[
 ];
 
 fn title_template(name: &str) -> Option<&'static str> {
-    TITLES.iter().find(|(key, _)| *key == name).map(|(_, template)| *template)
+    TITLES
+        .iter()
+        .find(|(key, _)| *key == name)
+        .map(|(_, template)| *template)
 }
 
 // Static text only. Never discard template expressions or event attributes.
@@ -253,7 +273,9 @@ fn view(from: &str, to: &str, src: &str) -> Result<String, String> {
     if title_template(from) == Some(normalized.trim()) {
         return title_template(to)
             .map(|body| format!("{body}\n"))
-            .ok_or_else(|| format!("Cannot preserve title binding in {to} / title を保持できません"));
+            .ok_or_else(|| {
+                format!("Cannot preserve title binding in {to} / title を保持できません")
+            });
     }
     let template = |key: &str| {
         VIEWS
@@ -300,20 +322,30 @@ fn framework(from: &Syntax, target: &str, src: &str) -> Result<String, String> {
         ],
         _ => return Err("unsupported framework".into())
     };
-    let mut code = match convert(from,&out,src) {
-        Ok(body)=>body,
-        Err(error)=>{
-            let text=literal_program(from[0],src).ok_or(error)?;
-            let quoted=format!("\"{}\"", text.replace('"',"\\\"").replace('\n',"\\n"));
-            let (head,line)=match target {
-                "spring"|"spring-boot"=>(out[1].replace("Integer","String"),format!("        values.add({quoted});")),
-                "fastapi"=>(out[1].replace("list[int]","list[str]"),format!("    values.append({quoted})")),
-                _=>(out[1].replace("Vec<i32>","Vec<String>"),format!("    values.push(String::from({quoted}));"))
+    let mut code = match convert(from, &out, src) {
+        Ok(body) => body,
+        Err(error) => {
+            let text = literal_program(from[0], src).ok_or(error)?;
+            let quoted = format!("\"{}\"", text.replace('"', "\\\"").replace('\n', "\\n"));
+            let (head, line) = match target {
+                "spring" | "spring-boot" => (
+                    out[1].replace("Integer", "String"),
+                    format!("        values.add({quoted});"),
+                ),
+                "fastapi" => (
+                    out[1].replace("list[int]", "list[str]"),
+                    format!("    values.append({quoted})"),
+                ),
+                _ => (
+                    out[1].replace("Vec<i32>", "Vec<String>"),
+                    format!("    values.push(String::from({quoted}));"),
+                ),
             };
-            format!("{head}\n{line}\n{}\n",out[2])
+            format!("{head}\n{line}\n{}\n", out[2])
         }
     };
-    let literal=code.starts_with("pub fn calculate() -> Vec<String>") || code.contains("public List<String> run()");
+    let literal = code.starts_with("pub fn calculate() -> Vec<String>")
+        || code.contains("public List<String> run()");
     let adapter = match target {
         "spring" => r#"
 class Entry {
@@ -344,7 +376,15 @@ class Entry {
         "poem" => "\npub fn attach(route: poem::Route) -> impl poem::Endpoint {\n    use poem::EndpointExt;\n    route.data(calculate as fn() -> Vec<i32>)\n}\n",
         _ => ""
     };
-    if literal {code.push_str(&adapter.replace("System.out::println","System.out::print").replace("fn() -> Vec<i32>","fn() -> Vec<String>"));} else {code.push_str(adapter);}
+    if literal {
+        code.push_str(
+            &adapter
+                .replace("System.out::println", "System.out::print")
+                .replace("fn() -> Vec<i32>", "fn() -> Vec<String>"),
+        );
+    } else {
+        code.push_str(adapter);
+    }
     Ok(code)
 }
 
@@ -360,20 +400,27 @@ pub fn run(args: &[String]) -> Result<(), String> {
 
 pub(crate) fn translate(from: &str, to: &str, src: &str) -> Result<String, String> {
     #[cfg(pl2pl_rmojo)]
-    if matches!(from,"javascript"|"typescript") && matches!(to,"spring"|"spring-boot"|"fastapi"|"axum"|"poem") {
-        if let Some(result)=crate::self_rmojo::data_module(src,to){return result}
+    if matches!(from, "javascript" | "typescript")
+        && matches!(to, "spring" | "spring-boot" | "fastapi" | "axum" | "poem")
+    {
+        if let Some(result) = crate::self_rmojo::data_module(src, to) {
+            return result;
+        }
     }
-    let output = if matches!(to,"spring"|"spring-boot"|"fastapi"|"axum"|"poem") {
-        framework(language(from)?,to,src)?
+    let output = if matches!(to, "spring" | "spring-boot" | "fastapi" | "axum" | "poem") {
+        framework(language(from)?, to, src)?
     } else if from.starts_with("page-") || to.starts_with("page-") {
-        page_bridge::convert(from,to,src)?
+        page_bridge::convert(from, to, src)?
     } else if math_bridge::handles(from) || math_bridge::handles(to) {
         math_bridge::convert(from, to, src)?
     } else if memffi::handles(from) || memffi::handles(to) {
         memffi::convert(from, to, src)?
     } else if memport::handles(from) || memport::handles(to) {
         memport::convert(from, to, src)?
-    } else if title_template(from).is_some() || title_template(to).is_some() || VIEWS.iter().any(|(k, _)| *k == from || *k == to) {
+    } else if title_template(from).is_some()
+        || title_template(to).is_some()
+        || VIEWS.iter().any(|(k, _)| *k == from || *k == to)
+    {
         view(from, to, src)?
     } else {
         convert(language(from)?, language(to)?, src)?
@@ -389,25 +436,35 @@ mod tests {
         let go = language("go").unwrap();
         let input = "x = 5\nx += 1\n";
         let result = convert(py, go, input).unwrap();
-        assert_eq!(result, "package main\nfunc main() {\nx := 5\nx += 1\n_ = x\n}\n");
+        assert_eq!(
+            result,
+            "package main\nfunc main() {\nx := 5\nx += 1\n_ = x\n}\n"
+        );
         assert_eq!(convert(go, py, &result).unwrap(), input);
     }
 
     #[test]
     fn legacy_case_and_bom() {
         let sample = "x = 5\nx += 37\nprint(x)\nx -= 50\nprint(x)\n";
-        for lang in ["cobol","fortran","pascal"] {
-            let original = translate("python",lang,sample).unwrap();
-            let alt = if lang == "cobol" { original.to_ascii_lowercase() } else { original.to_ascii_uppercase() };
-            let input = format!("\u{feff}{}",alt.replace('\n',"\r\n"));
-            assert_eq!(translate(lang,"python",&input).unwrap(),sample);
-            for target in ["spring","spring-boot","fastapi","axum","poem"] {
-                assert_eq!(translate(lang,target,&input).unwrap(),translate(lang,target,&original).unwrap());
+        for lang in ["cobol", "fortran", "pascal"] {
+            let original = translate("python", lang, sample).unwrap();
+            let alt = if lang == "cobol" {
+                original.to_ascii_lowercase()
+            } else {
+                original.to_ascii_uppercase()
+            };
+            let input = format!("\u{feff}{}", alt.replace('\n', "\r\n"));
+            assert_eq!(translate(lang, "python", &input).unwrap(), sample);
+            for target in ["spring", "spring-boot", "fastapi", "axum", "poem"] {
+                assert_eq!(
+                    translate(lang, target, &input).unwrap(),
+                    translate(lang, target, &original).unwrap()
+                );
             }
         }
-        for sample in ["x = 999999999\nx += 1\n","x = 0\nx -= 999999999\nx -= 1\n"] {
-            for target in ["spring","spring-boot","fastapi","axum","poem"] {
-                assert!(translate("python",target,sample).is_err());
+        for sample in ["x = 999999999\nx += 1\n", "x = 0\nx -= 999999999\nx -= 1\n"] {
+            for target in ["spring", "spring-boot", "fastapi", "axum", "poem"] {
+                assert!(translate("python", target, sample).is_err());
             }
         }
     }
@@ -429,7 +486,10 @@ mod tests {
     fn gleam_edges() {
         let py = language("python").unwrap();
         let g = language("gleam").unwrap();
-        for input in ["x = 0\nx -= 999999999\n", "x = 999999999\nprint(x)\nx -= 1\n"] {
+        for input in [
+            "x = 0\nx -= 999999999\n",
+            "x = 999999999\nprint(x)\nx -= 1\n",
+        ] {
             let code = convert(py, g, input).unwrap();
             assert_eq!(convert(g, py, &code).unwrap(), input);
             assert!(convert(g, py, &code.replace("let _ = x", "unknown()")).is_err());
@@ -496,11 +556,19 @@ mod tests {
     }
     #[test]
     fn js_comments_keep_line_numbers() {
-        for (lang, decl) in [("javascript", "let x = 2"), ("typescript", "let x: number = 2")] {
+        for (lang, decl) in [
+            ("javascript", "let x = 2"),
+            ("typescript", "let x: number = 2"),
+        ] {
             let input = format!("// header\r\n{decl} // init\r\nx += 3;\nconsole.log(x) // result");
-            assert_eq!(translate(lang, "python", &input).unwrap(), "x = 2\nx += 3\nprint(x)\n");
+            assert_eq!(
+                translate(lang, "python", &input).unwrap(),
+                "x = 2\nx += 3\nprint(x)\n"
+            );
             let bad = format!("// header\n{decl}\nimport foo from 'foo';");
-            assert!(translate(lang, "python", &bad).unwrap_err().contains("Line 3:"));
+            assert!(translate(lang, "python", &bad)
+                .unwrap_err()
+                .contains("Line 3:"));
             assert!(translate(lang, "python", "// empty").is_err());
         }
     }

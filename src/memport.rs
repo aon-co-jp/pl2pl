@@ -1,6 +1,17 @@
 //! A strict two-buffer subset shared by RMojo, Python and Rust.
 //! Templates bind single-letter names or unsigned decimal constants only.
-const NAMES: [&str; 10] = ["rmojo", "mem-python", "mem-rust", "mem-c", "mem-cpp", "mem-csharp", "mem-fsharp", "mem-php", "mem-perl", "mem-ruby"];
+const NAMES: [&str; 10] = [
+    "rmojo",
+    "mem-python",
+    "mem-rust",
+    "mem-c",
+    "mem-cpp",
+    "mem-csharp",
+    "mem-fsharp",
+    "mem-php",
+    "mem-perl",
+    "mem-ruby",
+];
 const OPS: [[&str; 10]; 8] = [
     [
         "$d = rmem.alloc($n)",
@@ -166,8 +177,12 @@ pub(super) fn convert(from: &str, to: &str, src: &str) -> Result<String, String>
         body.pop();
     }
     if from >= 3 {
-        let start = body.iter().position(|line| line.trim().ends_with("PL2PL-MEM-BODY */") || line.trim().ends_with("PL2PL-MEM-BODY") );
-        let end = body.iter().position(|line| line.trim().ends_with("PL2PL-MEM-END */") || line.trim().ends_with("PL2PL-MEM-END") );
+        let start = body.iter().position(|line| {
+            line.trim().ends_with("PL2PL-MEM-BODY */") || line.trim().ends_with("PL2PL-MEM-BODY")
+        });
+        let end = body.iter().position(|line| {
+            line.trim().ends_with("PL2PL-MEM-END */") || line.trim().ends_with("PL2PL-MEM-END")
+        });
         let (Some(start), Some(end)) = (start, end) else {
             return Err("Expected generated C/C++ memory body markers".into());
         };
@@ -197,9 +212,16 @@ pub(super) fn convert(from: &str, to: &str, src: &str) -> Result<String, String>
                 idx + 1 + usize::from(from != 1)
             )
         };
-        let line = if from == 2 || from >= 3 { raw.trim_start() } else { raw };
+        let line = if from == 2 || from >= 3 {
+            raw.trim_start()
+        } else {
+            raw
+        };
         let normalized_line = match from {
-            7 => line.replace("$ffi->", "ffi->").replace("$a", "a").replace("$b", "b"),
+            7 => line
+                .replace("$ffi->", "ffi->")
+                .replace("$a", "a")
+                .replace("$b", "b"),
             8 => line.replace("$a", "a").replace("$b", "b"),
             _ => line.to_owned(),
         };
@@ -215,12 +237,13 @@ pub(super) fn convert(from: &str, to: &str, src: &str) -> Result<String, String>
                 parse(&pattern, &normalized_line).map(|a| (i, a))
             })
             .or_else(|| {
-                (from == 2).then(|| {
-                    RUST_PTR
-                        .iter()
-                        .find_map(|(op, pattern)| parse(pattern, line).map(|args| (*op, args)))
-                })
-                .flatten()
+                (from == 2)
+                    .then(|| {
+                        RUST_PTR
+                            .iter()
+                            .find_map(|(op, pattern)| parse(pattern, line).map(|args| (*op, args)))
+                    })
+                    .flatten()
             })
             .ok_or_else(err)?;
         let (op, args) = found;
@@ -270,7 +293,7 @@ pub(super) fn convert(from: &str, to: &str, src: &str) -> Result<String, String>
     }
     if to == 2 {
         out.push_str("}\n")
-    } else if to >= 3 && to <= 4 {
+    } else if (3..=4).contains(&to) {
         out.push_str("/* PL2PL-MEM-END */\nreturn 0;\n}\n")
     } else if to == 5 {
         out.push_str("// PL2PL-MEM-END\n} }\n")
@@ -304,7 +327,7 @@ mod tests {
 
     #[test]
     fn rust_low_level_pointer_forms_lower_to_checked_operations() {
-        let src = include_str!("../tests/buffers-raw-ptr.rs");
+        let src = include_str!("../tests/fixtures/buffers-raw-ptr.rs");
         let mojo = convert("mem-rust", "rmojo", src).unwrap();
         assert!(mojo.contains("rmem.memset(a, 0, 65, 8)"));
         assert!(mojo.contains("rmem.memcpy(b, 0, a, 0, 8)"));

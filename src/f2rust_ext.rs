@@ -552,7 +552,7 @@ fn expand_oneline_if(src: &str) -> String {
                 let rest = t[cl + 1..].trim();
                 let rl = rest.to_lowercase();
                 if !rest.is_empty() && rl != "then" && rl != "exit" && rl != "cycle" {
-                    out.push_str(&format!("{} then\n{}\nend if\n", &t[..=cl].to_string().trim_end(), rest));
+                    out.push_str(&format!("{} then\n{}\nend if\n", t[..=cl].to_string().trim_end(), rest));
                     continue;
                 }
             }

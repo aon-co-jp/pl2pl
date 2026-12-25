@@ -28,24 +28,92 @@ typedef long long ssize_t;
 
 // (正規表現, 内容, 指針)
 const MANUAL: [(&str, &str, &str); 18] = [
-    (r"\bfork\s*\(", "fork", "Windows に fork は無い。CreateProcess / posix_spawn、または pthread/スレッドへ設計を直す"),
-    (r"\bexec[lv]p?e?\s*\(", "exec 系", "CreateProcess / _spawn 系へ。引数の引用符規則が違う"),
-    (r"\bwaitpid\s*\(|\bwait\s*\(", "wait/waitpid", "WaitForSingleObject へ(fork と一体で書き換え)"),
+    (
+        r"\bfork\s*\(",
+        "fork",
+        "Windows に fork は無い。CreateProcess / posix_spawn、または pthread/スレッドへ設計を直す",
+    ),
+    (
+        r"\bexec[lv]p?e?\s*\(",
+        "exec 系",
+        "CreateProcess / _spawn 系へ。引数の引用符規則が違う",
+    ),
+    (
+        r"\bwaitpid\s*\(|\bwait\s*\(",
+        "wait/waitpid",
+        "WaitForSingleObject へ(fork と一体で書き換え)",
+    ),
     (r"\bpipe\s*\(", "pipe", "_pipe(Windows)または CreatePipe へ"),
-    (r"\bmmap\s*\(|\bmunmap\s*\(", "mmap", "CreateFileMapping / MapViewOfFile へ"),
-    (r"\bsocket\s*\(|\bbind\s*\(|\blisten\s*\(|\baccept\s*\(|\bconnect\s*\(", "BSD ソケット", "Winsock: WSAStartup/WSACleanup が必要、close→closesocket、型 SOCKET"),
-    (r"\bselect\s*\(|\bpoll\s*\(", "select/poll", "Winsock の select は socket のみ。WSAPoll や IOCP へ"),
-    (r"\bpthread_\w+", "pthread", "C11 threads、または winpthreads / pthreads-win32。MSVC は std::thread/Win32 スレッドへ"),
-    (r"\bsigaction\s*\(|\bkill\s*\(|\balarm\s*\(", "シグナル", "Windows は signal() の一部のみ。SetConsoleCtrlHandler / タイマーへ"),
-    (r"\bioctl\s*\(|\btermios\b|\btcgetattr\s*\(", "端末制御", "Windows コンソール API(SetConsoleMode)へ"),
-    (r"\bdlopen\s*\(|\bdlsym\s*\(", "dlopen/dlsym", "LoadLibrary / GetProcAddress へ"),
-    (r"\bsyslog\s*\(", "syslog", "Windows イベントログ、または独自ログへ"),
-    (r"\bgetpw\w+\s*\(|\bgetgr\w+\s*\(|\bsetuid\s*\(|\bchown\s*\(", "ユーザー/権限", "Windows の ACL モデルは別物。設計を見直す"),
-    (r"\bfcntl\s*\(", "fcntl", "用途ごとに Windows API(ロック: LockFileEx 等)へ"),
-    (r"\bopendir\s*\(|\breaddir\s*\(", "dirent", "MinGW は対応。MSVC は FindFirstFile または dirent.h 互換ライブラリ"),
-    (r"\bgettimeofday\s*\(", "gettimeofday", "MSVC に無い。GetSystemTimeAsFileTime か timespec_get へ"),
-    (r"\bclock_gettime\s*\(", "clock_gettime", "MSVC は QueryPerformanceCounter か timespec_get へ"),
-    (r"\bchmod\s*\(|\bmkfifo\s*\(", "chmod/mkfifo", "Windows の chmod は読み書き属性のみ。FIFO は名前付きパイプへ"),
+    (
+        r"\bmmap\s*\(|\bmunmap\s*\(",
+        "mmap",
+        "CreateFileMapping / MapViewOfFile へ",
+    ),
+    (
+        r"\bsocket\s*\(|\bbind\s*\(|\blisten\s*\(|\baccept\s*\(|\bconnect\s*\(",
+        "BSD ソケット",
+        "Winsock: WSAStartup/WSACleanup が必要、close→closesocket、型 SOCKET",
+    ),
+    (
+        r"\bselect\s*\(|\bpoll\s*\(",
+        "select/poll",
+        "Winsock の select は socket のみ。WSAPoll や IOCP へ",
+    ),
+    (
+        r"\bpthread_\w+",
+        "pthread",
+        "C11 threads、または winpthreads / pthreads-win32。MSVC は std::thread/Win32 スレッドへ",
+    ),
+    (
+        r"\bsigaction\s*\(|\bkill\s*\(|\balarm\s*\(",
+        "シグナル",
+        "Windows は signal() の一部のみ。SetConsoleCtrlHandler / タイマーへ",
+    ),
+    (
+        r"\bioctl\s*\(|\btermios\b|\btcgetattr\s*\(",
+        "端末制御",
+        "Windows コンソール API(SetConsoleMode)へ",
+    ),
+    (
+        r"\bdlopen\s*\(|\bdlsym\s*\(",
+        "dlopen/dlsym",
+        "LoadLibrary / GetProcAddress へ",
+    ),
+    (
+        r"\bsyslog\s*\(",
+        "syslog",
+        "Windows イベントログ、または独自ログへ",
+    ),
+    (
+        r"\bgetpw\w+\s*\(|\bgetgr\w+\s*\(|\bsetuid\s*\(|\bchown\s*\(",
+        "ユーザー/権限",
+        "Windows の ACL モデルは別物。設計を見直す",
+    ),
+    (
+        r"\bfcntl\s*\(",
+        "fcntl",
+        "用途ごとに Windows API(ロック: LockFileEx 等)へ",
+    ),
+    (
+        r"\bopendir\s*\(|\breaddir\s*\(",
+        "dirent",
+        "MinGW は対応。MSVC は FindFirstFile または dirent.h 互換ライブラリ",
+    ),
+    (
+        r"\bgettimeofday\s*\(",
+        "gettimeofday",
+        "MSVC に無い。GetSystemTimeAsFileTime か timespec_get へ",
+    ),
+    (
+        r"\bclock_gettime\s*\(",
+        "clock_gettime",
+        "MSVC は QueryPerformanceCounter か timespec_get へ",
+    ),
+    (
+        r"\bchmod\s*\(|\bmkfifo\s*\(",
+        "chmod/mkfifo",
+        "Windows の chmod は読み書き属性のみ。FIFO は名前付きパイプへ",
+    ),
 ];
 
 const HEADERS: [(&str, &str); 10] = [
@@ -72,12 +140,15 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         changed += n;
         rep.push(format!("{name}: bzero → memset を {n} 箇所置換"));
     }
-    let bc = Regex::new(r"\bbcopy\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,\s*([^()]+?)\s*\)").unwrap();
+    let bc =
+        Regex::new(r"\bbcopy\s*\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,\s*([^()]+?)\s*\)").unwrap();
     let n = bc.find_iter(&out).count();
     if n > 0 {
         out = bc.replace_all(&out, "memmove($2, $1, $3)").to_string();
         changed += n;
-        rep.push(format!("{name}: bcopy → memmove(引数の順序も入れ替え)を {n} 箇所置換"));
+        rep.push(format!(
+            "{name}: bcopy → memmove(引数の順序も入れ替え)を {n} 箇所置換"
+        ));
     }
     for (from, to) in [("rindex", "strrchr"), ("index", "strchr")] {
         let re = Regex::new(&format!(r"(^|[^\w.>]){from}\s*\(")).unwrap();
@@ -99,15 +170,24 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
     // 手作業が要るもの
     for (pat, what, hint) in MANUAL {
         if let Some(m) = Regex::new(pat).unwrap().find(src) {
-            rep.push(format!("{name}:{} {what}: {hint}", crate::util::line_of(src, m.start())));
+            rep.push(format!(
+                "{name}:{} {what}: {hint}",
+                crate::util::line_of(src, m.start())
+            ));
         }
     }
     for (h, hint) in HEADERS {
         if let Some(i) = src.find(&format!("<{h}>")) {
-            rep.push(format!("{name}:{} <{h}>: {hint}", crate::util::line_of(src, i)));
+            rep.push(format!(
+                "{name}:{} <{h}>: {hint}",
+                crate::util::line_of(src, i)
+            ));
         }
     }
-    if Regex::new(r#""[^"\n]*(/tmp/|/dev/|/etc/|/usr/|/var/)[^"\n]*""#).unwrap().is_match(src) {
+    if Regex::new(r#""[^"\n]*(/tmp/|/dev/|/etc/|/usr/|/var/)[^"\n]*""#)
+        .unwrap()
+        .is_match(src)
+    {
         rep.push(format!("{name}: UNIX のパス(/tmp /dev /etc 等)が文字列にある。Windows 向けは getenv(\"TEMP\") 等へ"));
     }
     if src.contains("'\\n'") || src.contains("\\r") {
@@ -134,7 +214,13 @@ mod tests {
     #[test]
     fn does_not_touch_member_index() {
         let mut r = vec![];
-        let o = convert("int f(S*s){ return s->index(1) + obj.index(2); }", "a.c", &mut r).remove(0).1;
+        let o = convert(
+            "int f(S*s){ return s->index(1) + obj.index(2); }",
+            "a.c",
+            &mut r,
+        )
+        .remove(0)
+        .1;
         assert!(o.contains("s->index(1)") && o.contains("obj.index(2)"));
     }
 }

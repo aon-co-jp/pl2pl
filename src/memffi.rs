@@ -24,7 +24,7 @@ const RMOJO: [&str; 8] = [
 ];
 
 pub(super) fn handles(lang: &str) -> bool {
-    matches!(lang,"mem-cobol" | "mem-fortran" | "mem-fortran-rust")
+    matches!(lang, "mem-cobol" | "mem-fortran" | "mem-fortran-rust")
 }
 
 fn parse(pattern: &str, mut line: &str) -> Option<Args> {
@@ -34,15 +34,24 @@ fn parse(pattern: &str, mut line: &str) -> Option<Args> {
     for part in parts {
         let key = part.chars().next()?;
         let (value, rest) = if matches!(key, 'd' | 's') {
-            if !line.starts_with(['a', 'b']) { return None; }
+            if !line.starts_with(['a', 'b']) {
+                return None;
+            }
             line.split_at(1)
         } else {
             let count = line.bytes().take_while(u8::is_ascii_digit).count();
             let (digits, rest) = line.split_at(count);
-            if digits.parse::<u32>().ok()?.to_string() != digits { return None; }
+            if digits.parse::<u32>().ok()?.to_string() != digits {
+                return None;
+            }
             (digits, rest)
         };
-        if args.insert(key, value.to_owned()).is_some_and(|old| old != value) { return None; }
+        if args
+            .insert(key, value.to_owned())
+            .is_some_and(|old| old != value)
+        {
+            return None;
+        }
         line = rest.strip_prefix(&part[1..])?;
     }
     line.is_empty().then_some(args)
@@ -50,19 +59,32 @@ fn parse(pattern: &str, mut line: &str) -> Option<Args> {
 
 fn from_cobol(src: &str) -> Result<String, String> {
     let lines: Vec<_> = src.lines().collect();
-    let start = lines.iter().position(|line| line.trim() == "*> PL2PL-MEM-BODY")
+    let start = lines
+        .iter()
+        .position(|line| line.trim() == "*> PL2PL-MEM-BODY")
         .ok_or("Expected generated COBOL memory body marker")?;
-    let end = lines.iter().position(|line| line.trim() == "*> PL2PL-MEM-END")
+    let end = lines
+        .iter()
+        .position(|line| line.trim() == "*> PL2PL-MEM-END")
         .ok_or("Expected generated COBOL end marker")?;
-    if end <= start { return Err("Invalid COBOL memory body markers".into()); }
+    if end <= start {
+        return Err("Invalid COBOL memory body markers".into());
+    }
     let mut out = String::from("import rmem\n");
     for (idx, raw) in lines[start + 1..end].iter().enumerate() {
         let line = raw.trim().to_ascii_lowercase();
-        if line == "display result." || line == "display result" { continue; }
-        let (op, args) = COBOL.iter().enumerate().find_map(|(op, p)| parse(p, &line).map(|a| (op, a)))
+        if line == "display result." || line == "display result" {
+            continue;
+        }
+        let (op, args) = COBOL
+            .iter()
+            .enumerate()
+            .find_map(|(op, p)| parse(p, &line).map(|a| (op, a)))
             .ok_or_else(|| format!("COBOL line {}: unsupported memory operation", idx + 1))?;
         let mut text = RMOJO[op].to_owned();
-        for (key, value) in args { text = text.replace(&format!("${key}"), &value); }
+        for (key, value) in args {
+            text = text.replace(&format!("${key}"), &value);
+        }
         out.push_str(&text);
         out.push('\n');
     }
@@ -71,33 +93,42 @@ fn from_cobol(src: &str) -> Result<String, String> {
 
 fn to_cobol(src: &str) -> Result<String, String> {
     let mut lines = src.lines();
-    if lines.next() != Some("import rmem") { return Err("Expected import rmem".into()); }
+    if lines.next() != Some("import rmem") {
+        return Err("Expected import rmem".into());
+    }
     let mut out = String::from(">>SOURCE FORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. MEMORY.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 a PIC S9(18) COMP-5.\n01 b PIC S9(18) COMP-5.\n01 result PIC S9(18) COMP-5.\nPROCEDURE DIVISION.\n*> PL2PL-MEM-BODY\n");
     for (idx, line) in lines.enumerate() {
-        let (op, args) = RMOJO.iter().enumerate().find_map(|(op, p)| parse(p, line).map(|a| (op, a)))
+        let (op, args) = RMOJO
+            .iter()
+            .enumerate()
+            .find_map(|(op, p)| parse(p, line).map(|a| (op, a)))
             .ok_or_else(|| format!("RMojo line {}: unsupported memory operation", idx + 2))?;
         let mut text = COBOL[op].to_owned();
-        for (key, value) in args { text = text.replace(&format!("${key}"), &value); }
+        for (key, value) in args {
+            text = text.replace(&format!("${key}"), &value);
+        }
         out.push_str("    ");
         out.push_str(&text);
         out.push('\n');
-        if matches!(op, 4 | 5 | 7) { out.push_str("    display result\n"); }
+        if matches!(op, 4 | 5 | 7) {
+            out.push_str("    display result\n");
+        }
     }
     out.push_str("*> PL2PL-MEM-END\nSTOP RUN.\n");
     Ok(out)
 }
 
 pub(super) fn convert(from: &str, to: &str, src: &str) -> Result<String, String> {
-    let canonical = if matches!(from,"mem-fortran"|"mem-fortran-rust"){
-        fortran::decode(src,from=="mem-fortran-rust")?
+    let canonical = if matches!(from, "mem-fortran" | "mem-fortran-rust") {
+        fortran::decode(src, from == "mem-fortran-rust")?
     } else if from == "mem-cobol" {
         from_cobol(src)?
     } else {
         super::memport::convert(from, "rmojo", src)?
     };
     let canonical = super::memport::convert("rmojo", "rmojo", &canonical)?;
-    if matches!(to,"mem-fortran"|"mem-fortran-rust"){
-        fortran::emit(&canonical,to=="mem-fortran-rust")
+    if matches!(to, "mem-fortran" | "mem-fortran-rust") {
+        fortran::emit(&canonical, to == "mem-fortran-rust")
     } else if to == "mem-cobol" {
         to_cobol(&canonical)
     } else {
@@ -111,7 +142,18 @@ mod tests {
     #[test]
     fn cobol_and_all_memory_routes_round_trip() {
         let src = include_str!("../tests/buffers.mojo");
-        for lang in ["rmojo", "mem-python", "mem-rust", "mem-c", "mem-cpp", "mem-csharp", "mem-fsharp", "mem-php", "mem-perl", "mem-ruby"] {
+        for lang in [
+            "rmojo",
+            "mem-python",
+            "mem-rust",
+            "mem-c",
+            "mem-cpp",
+            "mem-csharp",
+            "mem-fsharp",
+            "mem-php",
+            "mem-perl",
+            "mem-ruby",
+        ] {
             let source = super::super::memport::convert("rmojo", lang, src).unwrap();
             let cobol = convert(lang, "mem-cobol", &source).unwrap();
             assert_eq!(convert("mem-cobol", "rmojo", &cobol).unwrap(), src);

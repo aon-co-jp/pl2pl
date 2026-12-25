@@ -8,7 +8,10 @@ use crate::ir::{ep, Endpoint};
 use regex::Regex;
 
 /// 対象の拡張子。
-pub const EXTENSIONS: &[&str] = &["rb", "pl", "pm", "js", "mjs", "cjs", "ts", "jsx", "tsx", "vue", "go", "rs", "cs", "fs", "cpp", "cc", "cxx", "hpp", "h", "mojo", "🔥", "proto"];
+pub const EXTENSIONS: &[&str] = &[
+    "rb", "pl", "pm", "js", "mjs", "cjs", "ts", "jsx", "tsx", "vue", "go", "rs", "cs", "fs", "cpp",
+    "cc", "cxx", "hpp", "h", "mojo", "🔥", "proto",
+];
 
 pub fn from_files(files: &[(String, String)], warn: &mut Vec<String>) -> Vec<Endpoint> {
     let mut v = vec![];
@@ -74,8 +77,19 @@ fn join(base: &str, sub: &str) -> String {
 
 /// パスから関数名のもとを作る。
 fn name_of(verb: &str, path: &str) -> String {
-    let words: Vec<&str> = path.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').filter(|w| !w.is_empty()).collect();
-    format!("{}_{}", verb.to_lowercase(), if words.is_empty() { "root".to_string() } else { words.join("_") })
+    let words: Vec<&str> = path
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .filter(|w| !w.is_empty())
+        .collect();
+    format!(
+        "{}_{}",
+        verb.to_lowercase(),
+        if words.is_empty() {
+            "root".to_string()
+        } else {
+            words.join("_")
+        }
+    )
 }
 
 fn push(v: &mut Vec<Endpoint>, verb: &str, path: &str, file: &str, line: usize) {
@@ -92,7 +106,9 @@ fn ruby(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
         return;
     }
     if !rails {
-        let route = Regex::new(r#"^\s*(get|post|put|patch|delete)[ \t(]+['"](/[^'"]*)['"].*(\bdo\b|\{)"#).unwrap();
+        let route =
+            Regex::new(r#"^\s*(get|post|put|patch|delete)[ \t(]+['"](/[^'"]*)['"].*(\bdo\b|\{)"#)
+                .unwrap();
         for (i, l) in text.lines().enumerate() {
             if let Some(c) = route.captures(l) {
                 push(v, &c[1], &colon_params(&c[2]), file, i + 1);
@@ -129,17 +145,27 @@ fn ruby(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
         }
         if let Some(c) = resources.captures(l) {
             let (plural, name, rest) = (&c[1] == "resources", &c[2], &c[3]);
-            let mut actions: Vec<&str> = vec!["index", "create", "new", "show", "edit", "update", "destroy"];
+            let mut actions: Vec<&str> = vec![
+                "index", "create", "new", "show", "edit", "update", "destroy",
+            ];
             if !plural {
                 actions.retain(|a| *a != "index");
             }
             if let Some(s) = symbols.captures(rest) {
-                let listed: Vec<String> = s[2].split([',', ' ']).map(|x| x.trim().trim_start_matches(':').to_string()).filter(|x| !x.is_empty()).collect();
+                let listed: Vec<String> = s[2]
+                    .split([',', ' '])
+                    .map(|x| x.trim().trim_start_matches(':').to_string())
+                    .filter(|x| !x.is_empty())
+                    .collect();
                 let only = &s[1] == "only";
                 actions.retain(|a| listed.iter().any(|x| x == a) == only);
             }
             let list = join(&base, name);
-            let item = if plural { join(&list, "{id}") } else { list.clone() };
+            let item = if plural {
+                join(&list, "{id}")
+            } else {
+                list.clone()
+            };
             for a in actions {
                 let (verbs, path): (&[&str], String) = match a {
                     "index" => (&["get"], list.clone()),
@@ -155,7 +181,14 @@ fn ruby(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
                 }
             }
             if opens.is_match(l) {
-                let nested = if plural { join(&list, &format!("{{{}_id}}", name.strip_suffix('s').unwrap_or(name))) } else { list };
+                let nested = if plural {
+                    join(
+                        &list,
+                        &format!("{{{}_id}}", name.strip_suffix('s').unwrap_or(name)),
+                    )
+                } else {
+                    list
+                };
                 blocks.push(nested);
             }
             continue;
@@ -164,8 +197,21 @@ fn ruby(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
             push(v, &c[1], &join(&base, &colon_params(&c[2])), file, line);
         } else if root.is_match(l) {
             push(v, "get", &join(&base, ""), file, line);
-        } else if ["scope", "member", "collection", "match", "mount", "draw", "concerns"].iter().any(|k| t.split([' ', '(']).next() == Some(*k)) {
-            warn.push(format!("{file}:{line}: Rails の `{t}` は未対応(中のルートのパスは確かめてください)"));
+        } else if [
+            "scope",
+            "member",
+            "collection",
+            "match",
+            "mount",
+            "draw",
+            "concerns",
+        ]
+        .iter()
+        .any(|k| t.split([' ', '(']).next() == Some(*k))
+        {
+            warn.push(format!(
+                "{file}:{line}: Rails の `{t}` は未対応(中のルートのパスは確かめてください)"
+            ));
         }
         if opens.is_match(l) {
             blocks.push(base);
@@ -177,16 +223,26 @@ fn perl(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
     if !text.contains("Mojolicious::Lite") && !text.contains("use Dancer") {
         return;
     }
-    let route = Regex::new(r#"^\s*(get|post|put|patch|del|delete|any)[ \t(\[]+.*?['"](/[^'"]*)['"]\s*(?:=>|,)"#).unwrap();
+    let route = Regex::new(
+        r#"^\s*(get|post|put|patch|del|delete|any)[ \t(\[]+.*?['"](/[^'"]*)['"]\s*(?:=>|,)"#,
+    )
+    .unwrap();
     for (i, l) in text.lines().enumerate() {
         if let Some(c) = route.captures(l) {
             if &c[1] == "any" {
-                warn.push(format!("{file}:{}: `any` のルートはメソッドが決まらないので未対応", i + 1));
+                warn.push(format!(
+                    "{file}:{}: `any` のルートはメソッドが決まらないので未対応",
+                    i + 1
+                ));
                 continue;
             }
             push(v, &c[1], &colon_params(&c[2]), file, i + 1);
         } else if l.trim_start().starts_with("under ") || l.trim_start().starts_with("prefix ") {
-            warn.push(format!("{file}:{}: `{}` の前置きは未対応(パスを確かめてください)", i + 1, l.trim()));
+            warn.push(format!(
+                "{file}:{}: `{}` の前置きは未対応(パスを確かめてください)",
+                i + 1,
+                l.trim()
+            ));
         }
     }
 }
@@ -194,19 +250,32 @@ fn perl(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
 fn node(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
     if text.contains("@nestjs/common") {
         let controller = Regex::new(r#"@Controller\(\s*(?:['"`]([^'"`]*)['"`])?"#).unwrap();
-        let method = Regex::new(r#"@(Get|Post|Put|Patch|Delete)\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)"#).unwrap();
+        let method =
+            Regex::new(r#"@(Get|Post|Put|Patch|Delete)\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)"#)
+                .unwrap();
         let mut base = String::new();
         for (i, l) in text.lines().enumerate() {
             if let Some(c) = controller.captures(l) {
                 base = c.get(1).map_or("", |m| m.as_str()).to_string();
             }
             if let Some(c) = method.captures(l) {
-                push(v, &c[1], &colon_params(&join(&base, c.get(2).map_or("", |m| m.as_str()))), file, i + 1);
+                push(
+                    v,
+                    &c[1],
+                    &colon_params(&join(&base, c.get(2).map_or("", |m| m.as_str()))),
+                    file,
+                    i + 1,
+                );
             }
         }
         return;
     }
-    if !Regex::new(r#"(?:require\(\s*|from\s+)['"](?:express|fastify|koa-router|@koa/router|hono)['"]"#).unwrap().is_match(text) {
+    if !Regex::new(
+        r#"(?:require\(\s*|from\s+)['"](?:express|fastify|koa-router|@koa/router|hono)['"]"#,
+    )
+    .unwrap()
+    .is_match(text)
+    {
         return;
     }
     let route = Regex::new(r#"\b(?:app|router|server|api|fastify)\.(get|post|put|patch|delete)\(\s*['"`](/[^'"`$]*)['"`]"#).unwrap();
@@ -217,34 +286,62 @@ fn node(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
         if let Some(c) = route.captures(l) {
             push(v, &c[1], &colon_params(&c[2]), file, i + 1);
         } else if l.contains(".use('/") || l.contains(".use(\"/") || l.contains(".route(") {
-            warn.push(format!("{file}:{}: `{}` の前置き・連結は未対応(パスを確かめてください)", i + 1, l.trim()));
+            warn.push(format!(
+                "{file}:{}: `{}` の前置き・連結は未対応(パスを確かめてください)",
+                i + 1,
+                l.trim()
+            ));
         }
     }
 }
 
 fn go(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
-    let framework = ["github.com/gin-gonic/gin", "github.com/labstack/echo", "github.com/gofiber/fiber", "github.com/go-chi/chi"].iter().any(|f| text.contains(f));
-    let method = Regex::new(r#"\b\w+\.(GET|POST|PUT|PATCH|DELETE|Get|Post|Put|Patch|Delete)\(\s*"(/[^"]*)"\s*,"#).unwrap();
-    let handle = Regex::new(r#"\bHandle(?:Func)?\(\s*"(GET|POST|PUT|PATCH|DELETE) (/[^"]*)""#).unwrap();
+    let framework = [
+        "github.com/gin-gonic/gin",
+        "github.com/labstack/echo",
+        "github.com/gofiber/fiber",
+        "github.com/go-chi/chi",
+    ]
+    .iter()
+    .any(|f| text.contains(f));
+    let method = Regex::new(
+        r#"\b\w+\.(GET|POST|PUT|PATCH|DELETE|Get|Post|Put|Patch|Delete)\(\s*"(/[^"]*)"\s*,"#,
+    )
+    .unwrap();
+    let handle =
+        Regex::new(r#"\bHandle(?:Func)?\(\s*"(GET|POST|PUT|PATCH|DELETE) (/[^"]*)""#).unwrap();
     let any = Regex::new(r#"\bHandle(?:Func)?\(\s*"(/[^"]*)""#).unwrap();
     for (i, l) in text.lines().enumerate() {
         if l.trim_start().starts_with("//") {
             continue;
         }
         if let Some(c) = handle.captures(l) {
-            push(v, &c[1], &c[2].replace("...}", "}").replace("{$}", ""), file, i + 1);
+            push(
+                v,
+                &c[1],
+                &c[2].replace("...}", "}").replace("{$}", ""),
+                file,
+                i + 1,
+            );
         } else if let Some(c) = method.captures(l).filter(|_| framework) {
             push(v, &c[1], &colon_params(&c[2]), file, i + 1);
         } else if any.is_match(l) {
-            warn.push(format!("{file}:{}: メソッドを指定しない `Handle` は未対応", i + 1));
+            warn.push(format!(
+                "{file}:{}: メソッドを指定しない `Handle` は未対応",
+                i + 1
+            ));
         } else if framework && (l.contains(".Group(") || l.contains(".Route(")) {
-            warn.push(format!("{file}:{}: ルートのグループは未対応(前に付くパスを確かめてください)", i + 1));
+            warn.push(format!(
+                "{file}:{}: ルートのグループは未対応(前に付くパスを確かめてください)",
+                i + 1
+            ));
         }
     }
 }
 
 fn rust(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
-    let attribute = Regex::new(r##"^\s*#\[(?:\w+::)?(get|post|put|patch|delete)\(\s*"(/[^"?]*)"##).unwrap();
+    let attribute =
+        Regex::new(r##"^\s*#\[(?:\w+::)?(get|post|put|patch|delete)\(\s*"(/[^"?]*)"##).unwrap();
     let chain = Regex::new(r#"\.(?:route|at)\(\s*"(/[^"]*)"\s*,\s*(.*)$"#).unwrap();
     let method = Regex::new(r"\b(get|post|put|patch|delete)\(").unwrap();
     let actix = ["actix_web", "rocket"].iter().any(|f| text.contains(f));
@@ -254,19 +351,31 @@ fn rust(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
             continue;
         }
         if let Some(c) = attribute.captures(l).filter(|_| actix) {
-            let path = Regex::new(r"<(\w+)(?:\.\.)?>").unwrap().replace_all(&c[2], "{$1}").into_owned();
+            let path = Regex::new(r"<(\w+)(?:\.\.)?>")
+                .unwrap()
+                .replace_all(&c[2], "{$1}")
+                .into_owned();
             push(v, &c[1], &path, file, i + 1);
         } else if let Some(c) = chain.captures(l).filter(|_| builder) {
             let path = colon_params(&c[1]);
-            let found: Vec<String> = method.captures_iter(&c[2]).map(|m| m[1].to_string()).collect();
+            let found: Vec<String> = method
+                .captures_iter(&c[2])
+                .map(|m| m[1].to_string())
+                .collect();
             if found.is_empty() {
-                warn.push(format!("{file}:{}: ルート {path} のメソッドを読めません", i + 1));
+                warn.push(format!(
+                    "{file}:{}: ルート {path} のメソッドを読めません",
+                    i + 1
+                ));
             }
             for m in found {
                 push(v, &m, &path, file, i + 1);
             }
         } else if builder && l.contains(".nest(") {
-            warn.push(format!("{file}:{}: `nest` の前置きは未対応(パスを確かめてください)", i + 1));
+            warn.push(format!(
+                "{file}:{}: `nest` の前置きは未対応(パスを確かめてください)",
+                i + 1
+            ));
         }
     }
 }
@@ -274,7 +383,8 @@ fn rust(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
 fn csharp(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
     let minimal = Regex::new(r#"\.Map(Get|Post|Put|Patch|Delete)\(\s*"(/?[^"]*)""#).unwrap();
     let route = Regex::new(r#"^\s*\[Route\(\s*"([^"]*)""#).unwrap();
-    let http = Regex::new(r#"\[Http(Get|Post|Put|Patch|Delete)(?:\(\s*"([^"]*)"[^\]]*\))?"#).unwrap();
+    let http =
+        Regex::new(r#"\[Http(Get|Post|Put|Patch|Delete)(?:\(\s*"([^"]*)"[^\]]*\))?"#).unwrap();
     let class = Regex::new(r"\bclass\s+(\w+?)(?:Controller)?\b").unwrap();
     let constraint = Regex::new(r"\{(\w+)[:=?][^}]*\}").unwrap();
     let (mut pending, mut base) = (None::<String>, String::new());
@@ -282,10 +392,19 @@ fn csharp(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>)
         if let Some(c) = route.captures(l) {
             pending = Some(c[1].to_string());
         } else if let Some(c) = class.captures(l) {
-            base = pending.take().unwrap_or_default().replace("[controller]", &c[1].to_lowercase());
+            base = pending
+                .take()
+                .unwrap_or_default()
+                .replace("[controller]", &c[1].to_lowercase());
         }
         if let Some(c) = minimal.captures(l) {
-            push(v, &c[1], &constraint.replace_all(&join("", &c[2]), "{$1}"), file, i + 1);
+            push(
+                v,
+                &c[1],
+                &constraint.replace_all(&join("", &c[2]), "{$1}"),
+                file,
+                i + 1,
+            );
         } else if let Some(c) = http.captures(l) {
             let sub = c.get(2).map_or("", |m| m.as_str());
             let path = join(&base, sub);
@@ -293,9 +412,18 @@ fn csharp(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>)
                 warn.push(format!("{file}:{}: `[action]` を使うルートは未対応", i + 1));
                 continue;
             }
-            push(v, &c[1], &constraint.replace_all(&path, "{$1}"), file, i + 1);
+            push(
+                v,
+                &c[1],
+                &constraint.replace_all(&path, "{$1}"),
+                file,
+                i + 1,
+            );
         } else if l.contains(".MapGroup(") {
-            warn.push(format!("{file}:{}: `MapGroup` の前置きは未対応(パスを確かめてください)", i + 1));
+            warn.push(format!(
+                "{file}:{}: `MapGroup` の前置きは未対応(パスを確かめてください)",
+                i + 1
+            ));
         }
     }
 }
@@ -308,7 +436,10 @@ fn bracket_params(path: &str) -> String {
 
 /// ファイルの場所からパスを作る。`(group)` は含めず、末尾の `index` は除く。
 fn file_route(rest: &str) -> String {
-    let mut parts: Vec<&str> = rest.split('/').filter(|p| !p.is_empty() && !p.starts_with('(')).collect();
+    let mut parts: Vec<&str> = rest
+        .split('/')
+        .filter(|p| !p.is_empty() && !p.starts_with('('))
+        .collect();
     if parts.last() == Some(&"index") {
         parts.pop();
     }
@@ -321,7 +452,9 @@ fn nuxt_server(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<Str
         return false;
     }
     let slashed = format!("/{file}");
-    let Some((stem, _)) = slashed.rsplit_once('.') else { return false };
+    let Some((stem, _)) = slashed.rsplit_once('.') else {
+        return false;
+    };
     let rest = if let Some(i) = stem.find("/server/api/") {
         &stem[i + "/server/".len()..]
     } else if let Some(i) = stem.find("/server/routes/") {
@@ -332,7 +465,9 @@ fn nuxt_server(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<Str
     let (rest, verb) = match rest.rsplit_once('.') {
         Some((r, m)) if ["get", "post", "put", "patch", "delete"].contains(&m) => (r, m),
         _ => {
-            warn.push(format!("{file}: メソッドがファイル名に無いので、GET として出します"));
+            warn.push(format!(
+                "{file}: メソッドがファイル名に無いので、GET として出します"
+            ));
             (rest, "get")
         }
     };
@@ -363,17 +498,28 @@ fn jquery_calls(file: &str, text: &str, v: &mut Vec<Endpoint>) {
 /// Next.js のファイル規約。当てはまるファイルなら `true`。
 fn next_file(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) -> bool {
     let slashed = format!("/{file}");
-    let Some((stem, _)) = slashed.rsplit_once('.') else { return false };
+    let Some((stem, _)) = slashed.rsplit_once('.') else {
+        return false;
+    };
     if let Some(i) = stem.find("/app/") {
         let rest = &stem[i + 5..];
-        if let Some(dir) = rest.strip_suffix("page").filter(|d| d.is_empty() || d.ends_with('/')) {
+        if let Some(dir) = rest
+            .strip_suffix("page")
+            .filter(|d| d.is_empty() || d.ends_with('/'))
+        {
             if text.contains("export default") {
                 push(v, "get", &file_route(dir), file, 1);
                 return true;
             }
         }
-        if let Some(dir) = rest.strip_suffix("route").filter(|d| d.is_empty() || d.ends_with('/')) {
-            let export = Regex::new(r"^export\s+(?:async\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b").unwrap();
+        if let Some(dir) = rest
+            .strip_suffix("route")
+            .filter(|d| d.is_empty() || d.ends_with('/'))
+        {
+            let export = Regex::new(
+                r"^export\s+(?:async\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b",
+            )
+            .unwrap();
             let before = v.len();
             for (i, l) in text.lines().enumerate() {
                 if let Some(c) = export.captures(l) {
@@ -391,7 +537,9 @@ fn next_file(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<Strin
             return false;
         }
         if rest.starts_with("api/") {
-            warn.push(format!("{file}: Next.js の `pages/api` はメソッドが本体で決まるので、GET として出します"));
+            warn.push(format!(
+                "{file}: Next.js の `pages/api` はメソッドが本体で決まるので、GET として出します"
+            ));
         }
         push(v, "get", &file_route(rest), file, 1);
         return true;
@@ -403,16 +551,23 @@ fn react_router(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<St
     if !text.contains("react-router") {
         return;
     }
-    let route = Regex::new(r#"<Route\s[^>]*\bpath=\{?["']([^"']*)["']|\bpath:\s*["']([^"']*)["']"#).unwrap();
+    let route = Regex::new(r#"<Route\s[^>]*\bpath=\{?["']([^"']*)["']|\bpath:\s*["']([^"']*)["']"#)
+        .unwrap();
     for (i, l) in text.lines().enumerate() {
         for c in route.captures_iter(l) {
             let path = c.get(1).or_else(|| c.get(2)).map_or("", |m| m.as_str());
             if path.contains('*') {
-                warn.push(format!("{file}:{}: ワイルドカードのルート `{path}` は未対応", i + 1));
+                warn.push(format!(
+                    "{file}:{}: ワイルドカードのルート `{path}` は未対応",
+                    i + 1
+                ));
                 continue;
             }
             if !path.starts_with('/') {
-                warn.push(format!("{file}:{}: 入れ子の相対パス `{path}` は、前に付くパスを確かめてください", i + 1));
+                warn.push(format!(
+                    "{file}:{}: 入れ子の相対パス `{path}` は、前に付くパスを確かめてください",
+                    i + 1
+                ));
             }
             push(v, "get", &colon_params(&join("", path)), file, i + 1);
         }
@@ -434,7 +589,8 @@ fn reaxt(file: &str, text: &str, v: &mut Vec<Endpoint>) {
 fn proto(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
     let package = Regex::new(r"^\s*package\s+([\w.]+)\s*;").unwrap();
     let service = Regex::new(r"^\s*service\s+(\w+)").unwrap();
-    let rpc = Regex::new(r"^\s*rpc\s+(\w+)\s*\(\s*(stream\s)?[^)]*\)\s*returns\s*\(\s*(stream\s)?").unwrap();
+    let rpc = Regex::new(r"^\s*rpc\s+(\w+)\s*\(\s*(stream\s)?[^)]*\)\s*returns\s*\(\s*(stream\s)?")
+        .unwrap();
     let (mut pkg, mut svc) = (String::new(), String::new());
     for (i, l) in text.lines().enumerate() {
         if let Some(c) = package.captures(l) {
@@ -443,7 +599,11 @@ fn proto(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) 
             svc = c[1].to_string();
         } else if let Some(c) = rpc.captures(l) {
             if c.get(2).is_some() || c.get(3).is_some() {
-                warn.push(format!("{file}:{}: ストリーミングの rpc `{}` は未対応", i + 1, &c[1]));
+                warn.push(format!(
+                    "{file}:{}: ストリーミングの rpc `{}` は未対応",
+                    i + 1,
+                    &c[1]
+                ));
                 continue;
             }
             push(v, "post", &format!("/{pkg}{svc}/{}", &c[1]), file, i + 1);
@@ -462,16 +622,29 @@ fn django(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>)
             continue;
         }
         if l.contains("include(") || l.contains("re_path(") {
-            warn.push(format!("{file}:{}: Django の `include`・`re_path` は未対応", i + 1));
+            warn.push(format!(
+                "{file}:{}: Django の `include`・`re_path` は未対応",
+                i + 1
+            ));
         } else if let Some(c) = path.captures(l) {
-            warn.push(format!("{file}:{}: Django はメソッドが view で決まるので、GET として出します", i + 1));
-            push(v, "get", &angle.replace_all(&join("", &c[1]), "{$1}"), file, i + 1);
+            warn.push(format!(
+                "{file}:{}: Django はメソッドが view で決まるので、GET として出します",
+                i + 1
+            ));
+            push(
+                v,
+                "get",
+                &angle.replace_all(&join("", &c[1]), "{$1}"),
+                file,
+                i + 1,
+            );
         }
     }
 }
 
 fn mojo(file: &str, text: &str, v: &mut Vec<Endpoint>) {
-    let decorator = Regex::new(r#"^\s*@\w+\.(get|post|put|patch|delete)\(\s*["'](/[^"']*)["']"#).unwrap();
+    let decorator =
+        Regex::new(r#"^\s*@\w+\.(get|post|put|patch|delete)\(\s*["'](/[^"']*)["']"#).unwrap();
     for (i, l) in text.lines().enumerate() {
         if let Some(c) = decorator.captures(l) {
             push(v, &c[1], &colon_params(&c[2]), file, i + 1);
@@ -480,13 +653,18 @@ fn mojo(file: &str, text: &str, v: &mut Vec<Endpoint>) {
 }
 
 fn fsharp(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
-    if !["Giraffe", "Saturn", "Falco"].iter().any(|f| text.contains(f)) {
+    if !["Giraffe", "Saturn", "Falco"]
+        .iter()
+        .any(|f| text.contains(f))
+    {
         return;
     }
     // Saturn と Falco: `get "/x" handler`。Giraffe: `GET >=> route "/x"` と `GET [ route "/x" h ]`
     let verb = Regex::new(r#"^\s*\[?\s*(get|post|put|patch|delete)f?\s+"(/[^"]*)""#).unwrap();
-    let inline = Regex::new(r#"\b(GET|POST|PUT|PATCH|DELETE)\b.*?\broutef?(?:Ci)?\s+"(/[^"]*)""#).unwrap();
-    let block = Regex::new(r"^\s*(GET|POST|PUT|PATCH|DELETE)\s*(?:>=>)?\s*(?:choose\s*)?\[?\s*$").unwrap();
+    let inline =
+        Regex::new(r#"\b(GET|POST|PUT|PATCH|DELETE)\b.*?\broutef?(?:Ci)?\s+"(/[^"]*)""#).unwrap();
+    let block =
+        Regex::new(r"^\s*(GET|POST|PUT|PATCH|DELETE)\s*(?:>=>)?\s*(?:choose\s*)?\[?\s*$").unwrap();
     let route = Regex::new(r#"\broutef?(?:Ci)?\s+"(/[^"]*)""#).unwrap();
     let format = Regex::new(r"%[sidfbcO]").unwrap();
     let mut current: Option<String> = None;
@@ -505,7 +683,11 @@ fn fsharp(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>)
             }
             let c = route.captures(l)?;
             if current.is_none() {
-                warn.push(format!("{file}:{}: メソッドが読めないルート `{}`", i + 1, &c[1]));
+                warn.push(format!(
+                    "{file}:{}: メソッドが読めないルート `{}`",
+                    i + 1,
+                    &c[1]
+                ));
             }
             current.clone().map(|m| (m, c[1].to_string()))
         });
@@ -518,18 +700,26 @@ fn fsharp(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>)
             push(v, &m, &colon_params(&p), file, i + 1);
         }
         if l.contains("subRoute") || l.contains("forward ") {
-            warn.push(format!("{file}:{}: 前置き(subRoute / forward)は未対応", i + 1));
+            warn.push(format!(
+                "{file}:{}: 前置き(subRoute / forward)は未対応",
+                i + 1
+            ));
         }
     }
 }
 
 fn cxx(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
     let crow = Regex::new(r#"CROW_ROUTE\s*\(\s*\w+\s*,\s*"(/[^"]*)"\s*\)(.*)$"#).unwrap();
-    let methods = Regex::new(r#""(GET|POST|PUT|PATCH|DELETE)"_method|HTTPMethod::(Get|Post|Put|Patch|Delete)"#).unwrap();
+    let methods = Regex::new(
+        r#""(GET|POST|PUT|PATCH|DELETE)"_method|HTTPMethod::(Get|Post|Put|Patch|Delete)"#,
+    )
+    .unwrap();
     let drogon = Regex::new(r#"ADD_METHOD_TO\s*\(\s*[\w:]+\s*,\s*"(/[^"]*)"(.*)$"#).unwrap();
     let drogon_verb = Regex::new(r"\b(Get|Post|Put|Patch|Delete)\b").unwrap();
-    let oat = Regex::new(r#"\bENDPOINT\s*\(\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*"(/[^"]*)""#).unwrap();
-    let httplib = Regex::new(r#"\.(Get|Post|Put|Patch|Delete)\(\s*R?"\(?(/[^"]*?)\)?"\s*,"#).unwrap();
+    let oat =
+        Regex::new(r#"\bENDPOINT\s*\(\s*"(GET|POST|PUT|PATCH|DELETE)"\s*,\s*"(/[^"]*)""#).unwrap();
+    let httplib =
+        Regex::new(r#"\.(Get|Post|Put|Patch|Delete)\(\s*R?"\(?(/[^"]*?)\)?"\s*,"#).unwrap();
     let typed = Regex::new(r"<\w+>").unwrap();
     let uses_httplib = text.contains("httplib");
     for (i, l) in text.lines().enumerate() {
@@ -542,7 +732,14 @@ fn cxx(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
                 k += 1;
                 format!("{{p{k}}}")
             });
-            let found: Vec<String> = methods.captures_iter(&c[2]).filter_map(|m| m.get(1).or_else(|| m.get(2)).map(|x| x.as_str().to_string())).collect();
+            let found: Vec<String> = methods
+                .captures_iter(&c[2])
+                .filter_map(|m| {
+                    m.get(1)
+                        .or_else(|| m.get(2))
+                        .map(|x| x.as_str().to_string())
+                })
+                .collect();
             if found.is_empty() {
                 push(v, "get", &path, file, i + 1);
             }
@@ -550,9 +747,16 @@ fn cxx(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
                 push(v, &m, &path, file, i + 1);
             }
         } else if let Some(c) = drogon.captures(l) {
-            let found: Vec<String> = drogon_verb.captures_iter(&c[2]).map(|m| m[1].to_string()).collect();
+            let found: Vec<String> = drogon_verb
+                .captures_iter(&c[2])
+                .map(|m| m[1].to_string())
+                .collect();
             if found.is_empty() {
-                warn.push(format!("{file}:{}: Drogon のルート {} のメソッドを読めません", i + 1, &c[1]));
+                warn.push(format!(
+                    "{file}:{}: Drogon のルート {} のメソッドを読めません",
+                    i + 1,
+                    &c[1]
+                ));
             }
             for m in found {
                 push(v, &m, &c[1], file, i + 1);
@@ -561,12 +765,19 @@ fn cxx(file: &str, text: &str, v: &mut Vec<Endpoint>, warn: &mut Vec<String>) {
             push(v, &c[1], &c[2], file, i + 1);
         } else if let Some(c) = httplib.captures(l).filter(|_| uses_httplib) {
             if c[2].contains(['(', '\\', '+']) {
-                warn.push(format!("{file}:{}: 正規表現のルート `{}` は未対応", i + 1, &c[2]));
+                warn.push(format!(
+                    "{file}:{}: 正規表現のルート `{}` は未対応",
+                    i + 1,
+                    &c[2]
+                ));
                 continue;
             }
             push(v, &c[1], &colon_params(&c[2]), file, i + 1);
         } else if l.contains("METHOD_ADD(") || l.contains("PATH_ADD(") {
-            warn.push(format!("{file}:{}: Drogon の `METHOD_ADD`・`PATH_ADD` はクラス名の前置きがあるので未対応", i + 1));
+            warn.push(format!(
+                "{file}:{}: Drogon の `METHOD_ADD`・`PATH_ADD` はクラス名の前置きがあるので未対応",
+                i + 1
+            ));
         }
     }
 }
@@ -578,32 +789,80 @@ mod tests {
     #[test]
     fn nuxt_and_jquery_inputs() {
         let files = vec![
-            ("server/api/users/[id].get.ts".to_string(), "export default defineEventHandler(() => 1)".to_string()),
-            ("pages/about/index.vue".to_string(), "<template/>".to_string()),
-            ("web/main.js".to_string(), "$.post(\"/orders\", d); jQuery.getJSON('/items?x=1');".to_string()),
+            (
+                "server/api/users/[id].get.ts".to_string(),
+                "export default defineEventHandler(() => 1)".to_string(),
+            ),
+            (
+                "pages/about/index.vue".to_string(),
+                "<template/>".to_string(),
+            ),
+            (
+                "web/main.js".to_string(),
+                "$.post(\"/orders\", d); jQuery.getJSON('/items?x=1');".to_string(),
+            ),
         ];
-        let found: Vec<String> = from_files(&files, &mut vec![]).iter().map(|e| format!("{} {}", e.verb, e.path)).collect();
-        assert_eq!(found, ["get /api/users/{id}", "get /about", "post /orders", "get /items"]);
+        let found: Vec<String> = from_files(&files, &mut vec![])
+            .iter()
+            .map(|e| format!("{} {}", e.verb, e.path))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "get /api/users/{id}",
+                "get /about",
+                "post /orders",
+                "get /items"
+            ]
+        );
     }
 
     fn routes(name: &str, text: &str) -> Vec<String> {
         let mut w = vec![];
-        from_files(&[(name.to_string(), text.to_string())], &mut w).iter().map(|e| format!("{} {}", e.verb, e.path)).collect()
+        from_files(&[(name.to_string(), text.to_string())], &mut w)
+            .iter()
+            .map(|e| format!("{} {}", e.verb, e.path))
+            .collect()
     }
 
     #[test]
     fn rails_and_sinatra() {
         let r = routes("config/routes.rb", "Rails.application.routes.draw do\n  root 'home#index'\n  get 'about', to: 'home#about'\n  namespace :api do\n    resources :posts, only: [:index, :show] do\n      resources :comments, only: %i[create]\n    end\n  end\n  resource :profile, except: [:new, :edit, :destroy]\nend\n");
-        assert_eq!(r, ["get /", "get /about", "get /api/posts", "get /api/posts/{id}", "post /api/posts/{post_id}/comments", "post /profile", "get /profile", "patch /profile", "put /profile"]);
-        let s = routes("app.rb", "require 'sinatra'\nget '/hello/:name' do\n  'hi'\nend\npost('/x') { 'y' }\n");
+        assert_eq!(
+            r,
+            [
+                "get /",
+                "get /about",
+                "get /api/posts",
+                "get /api/posts/{id}",
+                "post /api/posts/{post_id}/comments",
+                "post /profile",
+                "get /profile",
+                "patch /profile",
+                "put /profile"
+            ]
+        );
+        let s = routes(
+            "app.rb",
+            "require 'sinatra'\nget '/hello/:name' do\n  'hi'\nend\npost('/x') { 'y' }\n",
+        );
         assert_eq!(s, ["get /hello/{name}", "post /x"]);
         assert!(routes("lib.rb", "get '/x' do\nend\n").is_empty());
     }
 
     #[test]
     fn perl_node_go() {
-        assert_eq!(routes("app.pl", "use Mojolicious::Lite;\nget '/u/:id' => sub {};\ndel '/u/:id' => sub {};\n"), ["get /u/{id}", "delete /u/{id}"]);
-        assert_eq!(routes("a.pm", "use Dancer2;\npost '/login' => sub { };\n"), ["post /login"]);
+        assert_eq!(
+            routes(
+                "app.pl",
+                "use Mojolicious::Lite;\nget '/u/:id' => sub {};\ndel '/u/:id' => sub {};\n"
+            ),
+            ["get /u/{id}", "delete /u/{id}"]
+        );
+        assert_eq!(
+            routes("a.pm", "use Dancer2;\npost '/login' => sub { };\n"),
+            ["post /login"]
+        );
         assert_eq!(routes("s.js", "const express = require('express');\napp.get('/a/:id', f);\n// app.get('/no', f)\nrouter.delete(\"/b\", f);\n"), ["get /a/{id}", "delete /b"]);
         assert_eq!(routes("c.ts", "import { Controller, Get } from '@nestjs/common';\n@Controller('cats')\nclass C {\n  @Get()\n  all() {}\n  @Get(':id')\n  one() {}\n}\n"), ["get /cats", "get /cats/{id}"]);
         assert_eq!(routes("m.go", "import \"github.com/gin-gonic/gin\"\nr.GET(\"/ping/:id\", h)\nhttp.HandleFunc(\"POST /items/{id}\", h)\n"), ["get /ping/{id}", "post /items/{id}"]);
@@ -613,29 +872,83 @@ mod tests {
     #[test]
     fn fsharp_cxx_mojo() {
         assert_eq!(routes("A.fs", "open Giraffe\nlet app =\n  choose [\n    GET >=> route \"/ping\" >=> text \"pong\"\n    POST >=> routef \"/u/%i\" h\n  ]\n"), ["get /ping", "post /u/{p1}"]);
-        assert_eq!(routes("B.fs", "open Saturn\nlet r = router {\n  get \"/a\" h\n  delete \"/a\" h\n}\n"), ["get /a", "delete /a"]);
-        assert_eq!(routes("C.fs", "open Giraffe\nlet e = [\n  GET [\n    route \"/x\" h\n  ]\n]\n"), ["get /x"]);
+        assert_eq!(
+            routes(
+                "B.fs",
+                "open Saturn\nlet r = router {\n  get \"/a\" h\n  delete \"/a\" h\n}\n"
+            ),
+            ["get /a", "delete /a"]
+        );
+        assert_eq!(
+            routes(
+                "C.fs",
+                "open Giraffe\nlet e = [\n  GET [\n    route \"/x\" h\n  ]\n]\n"
+            ),
+            ["get /x"]
+        );
         assert_eq!(routes("m.cpp", "CROW_ROUTE(app, \"/add/<int>/<int>\")\nCROW_ROUTE(app, \"/s\").methods(\"POST\"_method)\nADD_METHOD_TO(api::User::get, \"/users/{id}\", Get);\nENDPOINT(\"GET\", \"/hello\", hello) {\n"), ["get /add/{p1}/{p2}", "post /s", "get /users/{id}", "get /hello"]);
-        assert_eq!(routes("h.cc", "#include \"httplib.h\"\nsvr.Put(\"/items/:id\", h);\n"), ["put /items/{id}"]);
-        assert_eq!(routes("s.mojo", "@app.get(\"/hi/{name}\")\nfn hi():\n    pass\n"), ["get /hi/{name}"]);
+        assert_eq!(
+            routes(
+                "h.cc",
+                "#include \"httplib.h\"\nsvr.Put(\"/items/:id\", h);\n"
+            ),
+            ["put /items/{id}"]
+        );
+        assert_eq!(
+            routes("s.mojo", "@app.get(\"/hi/{name}\")\nfn hi():\n    pass\n"),
+            ["get /hi/{name}"]
+        );
     }
 
     #[test]
     fn react_reaxt_proto_django() {
-        assert_eq!(routes("src/app/blog/[slug]/page.tsx", "export default function P() {}\n"), ["get /blog/{slug}"]);
-        assert_eq!(routes("app/api/u/route.ts", "export async function POST() {}\n"), ["post /api/u"]);
-        assert_eq!(routes("pages/index.js", "export default function H() {}\n"), ["get /"]);
+        assert_eq!(
+            routes(
+                "src/app/blog/[slug]/page.tsx",
+                "export default function P() {}\n"
+            ),
+            ["get /blog/{slug}"]
+        );
+        assert_eq!(
+            routes("app/api/u/route.ts", "export async function POST() {}\n"),
+            ["post /api/u"]
+        );
+        assert_eq!(
+            routes("pages/index.js", "export default function H() {}\n"),
+            ["get /"]
+        );
         assert_eq!(routes("src/R.jsx", "import { Route } from 'react-router-dom';\n<Route path=\"/u/:id\" element={<U />} />\n"), ["get /u/{id}"]);
-        assert_eq!(routes("main.rs", "use reaxt::App;\n  .page(\"docs/[...rest].rs\", m, f)\n"), ["get /docs/{rest}"]);
+        assert_eq!(
+            routes(
+                "main.rs",
+                "use reaxt::App;\n  .page(\"docs/[...rest].rs\", m, f)\n"
+            ),
+            ["get /docs/{rest}"]
+        );
         assert_eq!(routes("a.proto", "package app.v;\nservice Api {\n  rpc Run (Q) returns (R);\n  rpc Watch (Q) returns (stream R);\n}\n"), ["post /app.v.Api/Run"]);
-        assert_eq!(routes("urls.py", "from django.urls import path\nurlpatterns = [path('u/<int:id>/', views.u)]\n"), ["get /u/{id}"]);
+        assert_eq!(
+            routes(
+                "urls.py",
+                "from django.urls import path\nurlpatterns = [path('u/<int:id>/', views.u)]\n"
+            ),
+            ["get /u/{id}"]
+        );
     }
 
     #[test]
     fn rust_and_csharp() {
         assert_eq!(routes("m.rs", "use axum::Router;\nlet a = Router::new().route(\"/u/{id}\", get(show).delete(remove));\n"), ["get /u/{id}", "delete /u/{id}"]);
-        assert_eq!(routes("r.rs", "use rocket::get;\n#[get(\"/hello/<name>\")]\nfn h() {}\n"), ["get /hello/{name}"]);
-        assert_eq!(routes("P.cs", "app.MapGet(\"/todos/{id:int}\", h);\n"), ["get /todos/{id}"]);
+        assert_eq!(
+            routes(
+                "r.rs",
+                "use rocket::get;\n#[get(\"/hello/<name>\")]\nfn h() {}\n"
+            ),
+            ["get /hello/{name}"]
+        );
+        assert_eq!(
+            routes("P.cs", "app.MapGet(\"/todos/{id:int}\", h);\n"),
+            ["get /todos/{id}"]
+        );
         assert_eq!(routes("C.cs", "[ApiController]\n[Route(\"api/[controller]\")]\npublic class ItemsController : ControllerBase\n{\n    [HttpGet(\"{id}\")]\n    public int Get() => 1;\n    [HttpPost]\n    public int Add() => 1;\n}\n"), ["get /api/items/{id}", "post /api/items"]);
     }
 }

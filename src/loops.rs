@@ -37,7 +37,12 @@ pub fn find_loops(src: &str) -> Vec<Loop> {
     let mut v = vec![];
     for m in re.captures_iter(src) {
         let var = m[1].to_string();
-        let inc = m.get(6).or(m.get(7)).or(m.get(8)).map(|x| x.as_str().to_string()).unwrap_or_default();
+        let inc = m
+            .get(6)
+            .or(m.get(7))
+            .or(m.get(8))
+            .map(|x| x.as_str().to_string())
+            .unwrap_or_default();
         if m[3] != var || inc != var {
             continue;
         }
@@ -47,11 +52,18 @@ pub fn find_loops(src: &str) -> Vec<Loop> {
         let ws = rest.len() - rest.trim_start().len();
         let bstart = after + ws;
         let (body, end) = if src[bstart..].starts_with('{') {
-            let Some(close) = matching(src, bstart, '{', '}') else { continue };
+            let Some(close) = matching(src, bstart, '{', '}') else {
+                continue;
+            };
             (src[bstart + 1..close].to_string(), close + 1)
         } else {
-            let Some(semi) = src[bstart..].find(';') else { continue };
-            (src[bstart..bstart + semi + 1].to_string(), bstart + semi + 1)
+            let Some(semi) = src[bstart..].find(';') else {
+                continue;
+            };
+            (
+                src[bstart..bstart + semi + 1].to_string(),
+                bstart + semi + 1,
+            )
         };
         let ls = src[..whole.start()].rfind('\n').map(|i| i + 1).unwrap_or(0);
         // 行頭以外(式の途中)にある for は対象にしない
@@ -59,7 +71,17 @@ pub fn find_loops(src: &str) -> Vec<Loop> {
             continue;
         }
         let indent: String = src[ls..whole.start()].to_string();
-        v.push(Loop { start: whole.start(), end, var, init: m[2].trim().to_string(), cmp: m[4].to_string(), bound: m[5].trim().to_string(), body, line: crate::util::line_of(src, whole.start()), indent });
+        v.push(Loop {
+            start: whole.start(),
+            end,
+            var,
+            init: m[2].trim().to_string(),
+            cmp: m[4].to_string(),
+            bound: m[5].trim().to_string(),
+            body,
+            line: crate::util::line_of(src, whole.start()),
+            indent,
+        });
     }
     v
 }
@@ -71,7 +93,9 @@ fn strip_balanced(s: &str, kw: &str) -> String {
     let mut rest = s.to_string();
     while let Some(m) = re.find(&rest) {
         let open = m.end() - 1;
-        let Some(close) = matching(&rest, open, '(', ')') else { break };
+        let Some(close) = matching(&rest, open, '(', ')') else {
+            break;
+        };
         out.push_str(&rest[..m.start()]);
         out.push(' ');
         rest = rest[close + 1..].to_string();
@@ -80,29 +104,66 @@ fn strip_balanced(s: &str, kw: &str) -> String {
     out
 }
 
-const SAFE_FUNCS: [&str; 22] = ["sin", "cos", "tan", "sqrt", "exp", "log", "log10", "pow", "fabs", "abs", "fmax", "fmin", "floor", "ceil", "fmod", "atan", "atan2", "sinh", "cosh", "tanh", "sizeof", "static_cast"];
-const FORBID: [&str; 22] = ["break", "return", "goto", "printf", "puts", "scanf", "malloc", "free", "rand", "strtok", "exit", "realloc", "calloc", "fopen", "fwrite", "fread", "#pragma", "->", "cout", "cin", "while", "do "];
+const SAFE_FUNCS: [&str; 22] = [
+    "sin",
+    "cos",
+    "tan",
+    "sqrt",
+    "exp",
+    "log",
+    "log10",
+    "pow",
+    "fabs",
+    "abs",
+    "fmax",
+    "fmin",
+    "floor",
+    "ceil",
+    "fmod",
+    "atan",
+    "atan2",
+    "sinh",
+    "cosh",
+    "tanh",
+    "sizeof",
+    "static_cast",
+];
+const FORBID: [&str; 22] = [
+    "break", "return", "goto", "printf", "puts", "scanf", "malloc", "free", "rand", "strtok",
+    "exit", "realloc", "calloc", "fopen", "fwrite", "fread", "#pragma", "->", "cout", "cin",
+    "while", "do ",
+];
 
 pub fn analyze(l: &Loop) -> Result<Plan, String> {
     let body = &l.body;
     for f in FORBID {
         if body.contains(f) {
-            return Err(format!("本体に `{}` があるため(副作用・制御の飛び出しの恐れ)", f.trim()));
+            return Err(format!(
+                "本体に `{}` があるため(副作用・制御の飛び出しの恐れ)",
+                f.trim()
+            ));
         }
     }
     let ty = r"(?:const\s+)?(?:int|long|double|float|size_t|unsigned|char|bool|auto|short)";
     let decl = Regex::new(&format!(r"\b{ty}\s+(?:\*\s*)?([A-Za-z_]\w*)")).unwrap();
     let locals: Vec<String> = decl.captures_iter(body).map(|c| c[1].to_string()).collect();
     // 入れ子の for の変数が外で宣言されていると競合する
-    let inner = Regex::new(r"for\s*\(\s*((?:int|long|size_t|unsigned)\s+)?([A-Za-z_]\w*)\s*=").unwrap();
+    let inner =
+        Regex::new(r"for\s*\(\s*((?:int|long|size_t|unsigned)\s+)?([A-Za-z_]\w*)\s*=").unwrap();
     for c in inner.captures_iter(body) {
         if c.get(1).is_none() && !locals.contains(&c[2].to_string()) {
-            return Err(format!("入れ子のループ変数 `{}` が外で宣言されている(競合の恐れ)", &c[2]));
+            return Err(format!(
+                "入れ子のループ変数 `{}` が外で宣言されている(競合の恐れ)",
+                &c[2]
+            ));
         }
     }
     let mut clean = strip_balanced(body, "for");
     clean = strip_balanced(&clean, "if");
-    clean = Regex::new(r"\belse\b").unwrap().replace_all(&clean, " ").to_string();
+    clean = Regex::new(r"\belse\b")
+        .unwrap()
+        .replace_all(&clean, " ")
+        .to_string();
     // 関数呼び出しは安全な数学関数だけ許す
     let call = Regex::new(r"\b([A-Za-z_]\w*)\s*\(").unwrap();
     for c in call.captures_iter(&clean) {
@@ -110,7 +171,10 @@ pub fn analyze(l: &Loop) -> Result<Plan, String> {
             return Err(format!("未知の関数 `{}` の呼び出し(副作用の恐れ)", &c[1]));
         }
     }
-    let assign = Regex::new(&format!(r"^(?:{ty}\s+)?\*?\s*([A-Za-z_]\w*)((?:\s*\[[^\]]*\])*)\s*(\+=|-=|\*=|/=|=)\s*(.+)$")).unwrap();
+    let assign = Regex::new(&format!(
+        r"^(?:{ty}\s+)?\*?\s*([A-Za-z_]\w*)((?:\s*\[[^\]]*\])*)\s*(\+=|-=|\*=|/=|=)\s*(.+)$"
+    ))
+    .unwrap();
     let incdec = Regex::new(r"^(?:\+\+|--)?\s*([A-Za-z_]\w*)\s*(?:\+\+|--)?$").unwrap();
     let decl_only = Regex::new(&format!(r"^{ty}\s+[A-Za-z_]\w*(?:\s*\[[^\]]*\])*$")).unwrap();
     let mut written: Vec<String> = vec![];
@@ -121,7 +185,12 @@ pub fn analyze(l: &Loop) -> Result<Plan, String> {
             continue;
         }
         if let Some(c) = assign.captures(st) {
-            let (name, idx, op, rhs) = (c[1].to_string(), c[2].to_string(), c[3].to_string(), c[4].to_string());
+            let (name, idx, op, rhs) = (
+                c[1].to_string(),
+                c[2].to_string(),
+                c[3].to_string(),
+                c[4].to_string(),
+            );
             if rhs.starts_with('=') {
                 return Err("比較式の文".into());
             }
@@ -132,9 +201,16 @@ pub fn analyze(l: &Loop) -> Result<Plan, String> {
                 continue;
             }
             if !idx.is_empty() {
-                let first = Regex::new(r"^\s*\[([^\]]*)\]").unwrap().captures(&idx).map(|x| x[1].trim().to_string()).unwrap_or_default();
+                let first = Regex::new(r"^\s*\[([^\]]*)\]")
+                    .unwrap()
+                    .captures(&idx)
+                    .map(|x| x[1].trim().to_string())
+                    .unwrap_or_default();
                 if first != l.var {
-                    return Err(format!("配列 `{name}` の添字が `{}` ではない(要素間の依存の恐れ)", l.var));
+                    return Err(format!(
+                        "配列 `{name}` の添字が `{}` ではない(要素間の依存の恐れ)",
+                        l.var
+                    ));
                 }
                 written.push(name);
             } else if name == l.var {
@@ -150,19 +226,29 @@ pub fn analyze(l: &Loop) -> Result<Plan, String> {
             }
         } else if decl_only.is_match(st) {
         } else {
-            return Err(format!("解析できない文: `{}`", st.chars().take(40).collect::<String>()));
+            return Err(format!(
+                "解析できない文: `{}`",
+                st.chars().take(40).collect::<String>()
+            ));
         }
     }
     let rd = Regex::new(r"\b([A-Za-z_]\w*)\s*\[([^\]]*)\]").unwrap();
     for c in rd.captures_iter(&clean) {
         if written.contains(&c[1].to_string()) && c[2].trim() != l.var {
-            return Err(format!("書き込む配列 `{}` を別の添字 `{}` で読んでいる(依存の恐れ)", &c[1], c[2].trim()));
+            return Err(format!(
+                "書き込む配列 `{}` を別の添字 `{}` で読んでいる(依存の恐れ)",
+                &c[1],
+                c[2].trim()
+            ));
         }
     }
     reds.sort();
     reds.dedup();
     for (_, v) in &reds {
-        let n = Regex::new(&format!(r"\b{}\b", regex::escape(v))).unwrap().find_iter(&clean).count();
+        let n = Regex::new(&format!(r"\b{}\b", regex::escape(v)))
+            .unwrap()
+            .find_iter(&clean)
+            .count();
         if n != 1 {
             return Err(format!("縮約変数 `{v}` が他の式でも使われている"));
         }
@@ -200,6 +286,9 @@ mod tests {
     }
     #[test]
     fn nested_inner_outside_rejected() {
-        assert!(first("for (int i = 0; i < n; i++) { for (j = 0; j < m; j++) { c[i] += 1.0; } }").is_err());
+        assert!(
+            first("for (int i = 0; i < n; i++) { for (j = 0; j < m; j++) { c[i] += 1.0; } }")
+                .is_err()
+        );
     }
 }

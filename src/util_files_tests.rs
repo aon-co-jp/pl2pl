@@ -29,7 +29,10 @@ fn deep_tree_unicode_and_exclusions() {
         fs::write(d.join(ex).join("no.rs"), "x").unwrap();
     }
     let v = files(&d, &["rs"]);
-    let rels: Vec<String> = v.iter().map(|x| x.1.to_string_lossy().replace('\\', "/")).collect();
+    let rels: Vec<String> = v
+        .iter()
+        .map(|x| x.1.to_string_lossy().replace('\\', "/"))
+        .collect();
     assert_eq!(rels.len(), 3, "{rels:?}");
     assert!(rels.windows(2).all(|w| w[0] <= w[1]), "sorted: {rels:?}");
     assert!(rels.iter().any(|r| r.ends_with("深い.RS")));

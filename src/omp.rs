@@ -13,12 +13,25 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         match analyze(&l) {
             Ok(p) => {
                 out.push_str(&src[pos..l.start]);
-                let red: String = p.reductions.iter().map(|(o, v)| format!(" reduction({o}:{v})")).collect();
+                let red: String = p
+                    .reductions
+                    .iter()
+                    .map(|(o, v)| format!(" reduction({o}:{v})"))
+                    .collect();
                 out.push_str(&format!("#pragma omp parallel for{red}\n{}", l.indent));
                 pos = l.start;
                 covered = l.end;
                 n += 1;
-                rep.push(format!("{name}:{} OpenMP を付与(ループ変数 {}{})", l.line, l.var, if red.is_empty() { String::new() } else { format!("、縮約{red}") }));
+                rep.push(format!(
+                    "{name}:{} OpenMP を付与(ループ変数 {}{})",
+                    l.line,
+                    l.var,
+                    if red.is_empty() {
+                        String::new()
+                    } else {
+                        format!("、縮約{red}")
+                    }
+                ));
             }
             Err(why) => rep.push(format!("{name}:{} 見送り: {why}", l.line)),
         }

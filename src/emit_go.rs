@@ -20,17 +20,24 @@ pub(crate) fn go_ty(t: Ty) -> &'static str {
 pub(crate) fn go_expr(e: &str) -> String {
     // C の整数の接尾辞(`9000000000LL` など)は Go に無い。文字列の中は変えない
     let suffix = Regex::new(r#""(?:[^"\\]|\\.)*"|\b(\d+)(?:[lL]{1,2})\b"#).unwrap();
-    let e = &suffix.replace_all(e, |c: &regex::Captures| c.get(1).map_or(&c[0], |n| n.as_str()).to_string());
+    let e = &suffix.replace_all(e, |c: &regex::Captures| {
+        c.get(1).map_or(&c[0], |n| n.as_str()).to_string()
+    });
     // 文字列定数の中の `(int)x` は型変換ではないので、そのまま残す
     let cast = Regex::new(r#""(?:[^"\\]|\\.)*"|\(\s*(double|long long|long|int)\s*\)\s*(\([^()]*\)|\w+(?:\([^()]*\))?)"#).unwrap();
     let e = cast.replace_all(e, |c: &regex::Captures| {
-        let Some(ty) = c.get(1) else { return c[0].to_string() };
+        let Some(ty) = c.get(1) else {
+            return c[0].to_string();
+        };
         let t = match ty.as_str() {
             "double" => "float64",
             "int" => "int32",
             _ => "int64",
         };
-        let x = c[2].strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(&c[2]);
+        let x = c[2]
+            .strip_prefix('(')
+            .and_then(|x| x.strip_suffix(')'))
+            .unwrap_or(&c[2]);
         format!("{t}({x})")
     });
     // Go は定数どうしの計算を任意精度で行う(0.1 + 0.2 が 0.3 になる)ので、
@@ -52,7 +59,11 @@ struct Uses {
 
 /// `fmt.Scan` の引数。単語は C と同じく ASCII の空白だけで区切る型を通す。
 fn scan_arg(v: &(String, Ty)) -> String {
-    if v.1 == Ty::Str { format!("(*pl_word)(&{})", v.0) } else { format!("&{}", v.0) }
+    if v.1 == Ty::Str {
+        format!("(*pl_word)(&{})", v.0)
+    } else {
+        format!("&{}", v.0)
+    }
 }
 
 fn print_stmt(parts: &[Part], nl: bool, types: &Types, u: &mut Uses) -> Result<String, ()> {
@@ -60,7 +71,13 @@ fn print_stmt(parts: &[Part], nl: bool, types: &Types, u: &mut Uses) -> Result<S
     for p in parts {
         match p {
             Part::Lit(t) => f.push_str(&t.replace('%', "%%")),
-            Part::Val { expr, ty, width, prec, g } => {
+            Part::Val {
+                expr,
+                ty,
+                width,
+                prec,
+                g,
+            } => {
                 let w = width.map(|x| x.to_string()).unwrap_or_default();
                 let e = types.value(expr, *ty);
                 match ty {
@@ -85,7 +102,11 @@ fn print_stmt(parts: &[Part], nl: bool, types: &Types, u: &mut Uses) -> Result<S
         f.push('\n');
     }
     u.fmt = true;
-    let q = f.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\t', "\\t");
+    let q = f
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\t', "\\t");
     Ok(if a.is_empty() {
         format!("fmt.Print(\"{}\")", q.replace("%%", "%"))
     } else {
@@ -93,7 +114,15 @@ fn print_stmt(parts: &[Part], nl: bool, types: &Types, u: &mut Uses) -> Result<S
     })
 }
 
-fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut Uses, rep: &mut Vec<String>) -> String {
+fn body(
+    sts: &[St],
+    name: &str,
+    tag: &str,
+    in_main: bool,
+    ty_of: &Types,
+    u: &mut Uses,
+    rep: &mut Vec<String>,
+) -> String {
     let sts: &[St] = &mini::guard_bounds(sts, tag, rep);
     let mut o = String::new();
     let mut d = 1usize;
@@ -109,30 +138,68 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                 }
                 o.push_str(&format!("{ind}_ = {name}\n"));
             }
-            St::Array { name, ty, len, init } => {
+            St::Array {
+                name,
+                ty,
+                len,
+                init,
+            } => {
                 // スライスにすると、関数に渡しても C と同じく呼び出し先の変更が見える
                 let t = go_ty(*ty);
-                o.push_str(&format!("{ind}var {name} []{t} = make([]{t}, {len})
+                o.push_str(&format!(
+                    "{ind}var {name} []{t} = make([]{t}, {len})
 {ind}_ = {name}
-"));
+"
+                ));
                 if !init.is_empty() {
-                    let v = init.iter().map(|x| ty_of.expr(x, Some(*ty))).collect::<Vec<_>>().join(", ");
-                    o.push_str(&format!("{ind}copy({name}, []{t}{{{v}}})
-"));
+                    let v = init
+                        .iter()
+                        .map(|x| ty_of.expr(x, Some(*ty)))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    o.push_str(&format!(
+                        "{ind}copy({name}, []{t}{{{v}}})
+"
+                    ));
                 }
             }
-            St::Grid { name, ty, dims, rows } => {
+            St::Grid {
+                name,
+                ty,
+                dims,
+                rows,
+            } => {
                 let want = Some(*ty);
                 let t = go_ty(*ty);
-                o.push_str(&format!("{ind}var {name} [][]{t} = make([][]{t}, {})\n", dims.0));
-                o.push_str(&format!("{ind}for r := range {name} {{\n{ind}{name}[r] = make([]{t}, {})\n{ind}}}\n", dims.1));
+                o.push_str(&format!(
+                    "{ind}var {name} [][]{t} = make([][]{t}, {})\n",
+                    dims.0
+                ));
+                o.push_str(&format!(
+                    "{ind}for r := range {name} {{\n{ind}{name}[r] = make([]{t}, {})\n{ind}}}\n",
+                    dims.1
+                ));
                 for (r, row) in rows.iter().enumerate() {
-                    let v = row.iter().map(|x| ty_of.expr(x, want)).collect::<Vec<_>>().join(", ");
+                    let v = row
+                        .iter()
+                        .map(|x| ty_of.expr(x, want))
+                        .collect::<Vec<_>>()
+                        .join(", ");
                     o.push_str(&format!("{ind}copy({name}[{r}], []{t}{{{v}}})\n"));
                 }
             }
-            St::Assign { lhs, op, rhs } => o.push_str(&format!("{ind}{}\n", ty_of.assign(lhs, op, rhs))),
-            St::For { var, from, to, incl, down, step, outer } => {
+            St::Assign { lhs, op, rhs } => {
+                o.push_str(&format!("{ind}{}\n", ty_of.assign(lhs, op, rhs)))
+            }
+            St::For {
+                var,
+                from,
+                to,
+                incl,
+                down,
+                step,
+                outer,
+            } => {
                 let counter = if *outer { ty_of.counter(var) } else { Ty::Int };
                 let cmp = match (down, incl) {
                     (false, false) => "<",
@@ -147,8 +214,15 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                     (true, s) => format!("{var} -= {}", ty_of.expr(s, Some(counter))),
                 };
                 // 外で宣言した変数はそのまま使う(`:=` だと別の変数になり、終了後の値が残らない)
-                let start = if *outer { format!("{var} = {}", ty_of.expr(from, Some(counter))) } else { format!("{var} := int32({})", go_expr(from)) };
-                o.push_str(&format!("{ind}for {start}; {var} {cmp} {}; {inc} {{\n", ty_of.expr(to, Some(counter))));
+                let start = if *outer {
+                    format!("{var} = {}", ty_of.expr(from, Some(counter)))
+                } else {
+                    format!("{var} := int32({})", go_expr(from))
+                };
+                o.push_str(&format!(
+                    "{ind}for {start}; {var} {cmp} {}; {inc} {{\n",
+                    ty_of.expr(to, Some(counter))
+                ));
                 d += 1;
             }
             St::While(c) => {
@@ -166,7 +240,11 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
                 o.push_str(&format!("{ind}if {} {{\n", ty_of.expr(c, Some(Ty::Bool))));
                 d += 1;
             }
-            St::ElseIf(c) => o.push_str(&format!("{}}} else if {} {{\n", "\t".repeat(d - 1), ty_of.expr(c, Some(Ty::Bool)))),
+            St::ElseIf(c) => o.push_str(&format!(
+                "{}}} else if {} {{\n",
+                "\t".repeat(d - 1),
+                ty_of.expr(c, Some(Ty::Bool))
+            )),
             St::Else => o.push_str(&format!("{}}} else {{\n", "\t".repeat(d - 1))),
             St::End => {
                 d = d.saturating_sub(1).max(1);
@@ -175,11 +253,15 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
             St::Print { parts, nl } => match print_stmt(parts, *nl, ty_of, u) {
                 Ok(l) => o.push_str(&format!("{ind}{l}\n")),
                 Err(()) => {
-                    rep.push(format!("{name}: 比較式を整数として表示する printf は未対応({tag})"));
+                    rep.push(format!(
+                        "{name}: 比較式を整数として表示する printf は未対応({tag})"
+                    ));
                     o.push_str(&format!("{ind}// TODO({tag}): printf of a comparison\n"));
                 }
             },
-            St::Return(e) if !in_main => o.push_str(&format!("{ind}return {}\n", ty_of.expr(e, ty_of.ret))),
+            St::Return(e) if !in_main => {
+                o.push_str(&format!("{ind}return {}\n", ty_of.expr(e, ty_of.ret)))
+            }
             St::Return(e) => {
                 let e = e.trim();
                 if !(e.is_empty() || e == "0") {
@@ -192,8 +274,11 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
             St::Read { vars } => {
                 u.fmt = true;
                 let v: Vec<String> = vars.iter().map(scan_arg).collect();
-                o.push_str(&format!("{ind}fmt.Scan({})
-", v.join(", ")));
+                o.push_str(&format!(
+                    "{ind}fmt.Scan({})
+",
+                    v.join(", ")
+                ));
             }
             St::Call(c) => o.push_str(&format!("{ind}{}\n", ty_of.expr(c, None))),
             St::Break => o.push_str(&format!("{ind}break\n")),
@@ -208,10 +293,18 @@ fn body(sts: &[St], name: &str, tag: &str, in_main: bool, ty_of: &Types, u: &mut
 fn gofmt(src: &str) -> Option<String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
-    let mut c = Command::new("gofmt").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let mut c = Command::new("gofmt")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
     c.stdin.take()?.write_all(src.as_bytes()).ok()?;
     let o = c.wait_with_output().ok()?;
-    o.status.success().then(|| String::from_utf8(o.stdout).ok()).flatten()
+    o.status
+        .success()
+        .then(|| String::from_utf8(o.stdout).ok())
+        .flatten()
 }
 
 const PL_ARGC: &str = "\nfunc pl_argc() int32 {\n\treturn int32(len(os.Args))\n}\n";
@@ -219,16 +312,26 @@ const PL_ARG: &str = "\nfunc pl_arg(i int32) string {\n\treturn os.Args[i]\n}\n"
 const PL_ATOI: &str = "\n// C の atoi と同じく、先頭の数字だけを読む(読めなければ 0)\nfunc pl_atoi(i int32) int32 {\n\ts := strings.TrimLeft(os.Args[i], \" \\t\\n\")\n\tn := 0\n\tfor n < len(s) && (s[n] >= '0' && s[n] <= '9' || n == 0 && (s[n] == '+' || s[n] == '-')) {\n\t\tn++\n\t}\n\tv, _ := strconv.ParseInt(s[:n], 10, 32)\n\treturn int32(v)\n}\n";
 const PL_ATOF: &str = "\n// C の atof と同じく、数として読める先頭部分を使う(読めなければ 0)\nfunc pl_atof(i int32) float64 {\n\ts := strings.TrimLeft(os.Args[i], \" \\t\\n\")\n\tfor n := len(s); n > 0; n-- {\n\t\tif v, err := strconv.ParseFloat(s[:n], 64); err == nil {\n\t\t\treturn v\n\t\t}\n\t}\n\treturn 0\n}\n";
 
-fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+fn emit(
+    units: Vec<mini::Unit>,
+    consts: &[(String, i64)],
+    name: &str,
+    tag: &str,
+    rep: &mut Vec<String>,
+) -> Vec<(String, String)> {
     let mut u = Uses::default();
     let mut funcs = String::new();
     let sigs = Types::signatures(&units);
     for (n, params, ret, sts) in units {
         mini::summary(rep, name, &sts, tag);
-        let ps = params.iter().map(|(p, t)| match p.strip_suffix("[]") {
-            Some(base) => format!("{base} []{}", go_ty(*t)),
-            None => format!("{p} {}", go_ty(*t)),
-        }).collect::<Vec<_>>().join(", ");
+        let ps = params
+            .iter()
+            .map(|(p, t)| match p.strip_suffix("[]") {
+                Some(base) => format!("{base} []{}", go_ty(*t)),
+                None => format!("{p} {}", go_ty(*t)),
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
         let main = n == "main";
         let r = match ret {
             Some(t) if !main => format!(" {}", go_ty(t)),
@@ -239,11 +342,40 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
         let b = body(&sts, name, tag, main, &ty_of, &mut u, rep);
         funcs.push_str(&format!("\nfunc {n}({ps}){r} {{\n{b}}}\n"));
     }
-    let mut o = format!("// {}\npackage main\n", crate::i18n::cm("hdr", &[("tool", tag)]));
-    let helpers: Vec<&str> = [("pl_argc(", PL_ARGC), ("pl_atoi(", PL_ATOI), ("pl_atof(", PL_ATOF), ("pl_arg(", PL_ARG)].iter().filter(|h| funcs.contains(h.0)).map(|h| h.1).collect();
-    u.fmt |= ["pl_itoa(", "pl_fmtd(", "pl_fmtl(", "pl_fmtf(", "pl_fmtx(", "pl_fmtlx("].iter().any(|h| funcs.contains(h));
+    let mut o = format!(
+        "// {}\npackage main\n",
+        crate::i18n::cm("hdr", &[("tool", tag)])
+    );
+    let helpers: Vec<&str> = [
+        ("pl_argc(", PL_ARGC),
+        ("pl_atoi(", PL_ATOI),
+        ("pl_atof(", PL_ATOF),
+        ("pl_arg(", PL_ARG),
+    ]
+    .iter()
+    .filter(|h| funcs.contains(h.0))
+    .map(|h| h.1)
+    .collect();
+    u.fmt |= [
+        "pl_itoa(",
+        "pl_fmtd(",
+        "pl_fmtl(",
+        "pl_fmtf(",
+        "pl_fmtx(",
+        "pl_fmtlx(",
+    ]
+    .iter()
+    .any(|h| funcs.contains(h));
     let pads = funcs.contains("pl_pad(");
-    let reads = ["pl_getchar(", "pl_fgets(", "pl_more(", "pl_skip(", "pl_word("].iter().any(|h| funcs.contains(h));
+    let reads = [
+        "pl_getchar(",
+        "pl_fgets(",
+        "pl_more(",
+        "pl_skip(",
+        "pl_word(",
+    ]
+    .iter()
+    .any(|h| funcs.contains(h));
     u.os |= reads;
     let chomps = funcs.contains("pl_chomp(");
     let stoi = funcs.contains("pl_stoi(");
@@ -252,7 +384,17 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
     let num = funcs.contains("pl_atoi(") || funcs.contains("pl_atof(");
     u.os |= !helpers.is_empty();
     u.strconv |= num;
-    let imports: Vec<&str> = [(reads, "bufio"), (u.fmt, "fmt"), (u.os, "os"), (u.strconv, "strconv"), (num || pads || chomps || stoi || words, "strings")].iter().filter(|x| x.0).map(|x| x.1).collect();
+    let imports: Vec<&str> = [
+        (reads, "bufio"),
+        (u.fmt, "fmt"),
+        (u.os, "os"),
+        (u.strconv, "strconv"),
+        (num || pads || chomps || stoi || words, "strings"),
+    ]
+    .iter()
+    .filter(|x| x.0)
+    .map(|x| x.1)
+    .collect();
     if !imports.is_empty() {
         o.push_str("\nimport (\n");
         for i in imports {
@@ -276,17 +418,28 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
         o.push_str("\n// C の strlen と同じくバイト数を返す\nfunc pl_len(s string) int32 {\n\treturn int32(len(s))\n}\n");
     }
     if funcs.contains("pl_cat(") {
-        o.push_str("\n// C の strcat と同じ連結\nfunc pl_cat(a, b string) string {\n\treturn a + b\n}\n");
+        o.push_str(
+            "\n// C の strcat と同じ連結\nfunc pl_cat(a, b string) string {\n\treturn a + b\n}\n",
+        );
     }
     if funcs.contains("pl_itoa(") {
-        o.push_str("\n// C の %d と同じ表記\nfunc pl_itoa(n int32) string {\n\treturn fmt.Sprint(n)\n}\n");
+        o.push_str(
+            "\n// C の %d と同じ表記\nfunc pl_itoa(n int32) string {\n\treturn fmt.Sprint(n)\n}\n",
+        );
     }
-    for (name, ty) in [("pl_fmtd", "int32"), ("pl_fmtl", "int64"), ("pl_fmtf", "float64")] {
+    for (name, ty) in [
+        ("pl_fmtd", "int32"),
+        ("pl_fmtl", "int64"),
+        ("pl_fmtf", "float64"),
+    ] {
         if funcs.contains(&format!("{name}(")) {
             o.push_str(&format!("\n// C の sprintf と同じ書式\nfunc {name}(f string, v {ty}) string {{\n\treturn fmt.Sprintf(f, v)\n}}\n"));
         }
     }
-    for (name, ty, to) in [("pl_fmtx", "int32", "uint32"), ("pl_fmtlx", "int64", "uint64")] {
+    for (name, ty, to) in [
+        ("pl_fmtx", "int32", "uint32"),
+        ("pl_fmtlx", "int64", "uint64"),
+    ] {
         if funcs.contains(&format!("{name}(")) {
             o.push_str(&format!("\n// C の %x と同じく、負の値は 2 の補数で表す\nfunc {name}(f string, v {ty}) string {{\n\treturn fmt.Sprintf(f, {to}(v))\n}}\n"));
         }
@@ -341,11 +494,23 @@ fn emit(units: Vec<mini::Unit>, consts: &[(String, i64)], name: &str, tag: &str,
 }
 
 pub fn c2go(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::c_program(&mini::lower_args(src), name, rep), &mini::enum_constants(src), name, "c2go", rep)
+    emit(
+        mini::c_program(&mini::lower_args(src), name, rep),
+        &mini::enum_constants(src),
+        name,
+        "c2go",
+        rep,
+    )
 }
 
 pub fn rust2go(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
-    emit(mini::rust_program(src, name, rep), &[], name, "rust2go", rep)
+    emit(
+        mini::rust_program(src, name, rep),
+        &[],
+        name,
+        "rust2go",
+        rep,
+    )
 }
 
 #[cfg(test)]
@@ -356,7 +521,13 @@ mod tests {
         let src = "#include <stdio.h>\ndouble half(int x) {\n    return (double)x / 2.0;\n}\nint main(void) {\n    double h = half(5);\n    printf(\"h=%.2f 100%%\\n\", h);\n    return 0;\n}\n";
         let mut r = vec![];
         let t = &c2go(src, "a.c", &mut r)[0].1;
-        for w in ["func half(x int32) float64 {", "return float64(x) / 2.0", "var h float64 = half(5)", "fmt.Printf(\"h=%.2f 100%%\\n\", h)", "func main() {"] {
+        for w in [
+            "func half(x int32) float64 {",
+            "return float64(x) / 2.0",
+            "var h float64 = half(5)",
+            "fmt.Printf(\"h=%.2f 100%%\\n\", h)",
+            "func main() {",
+        ] {
             assert!(t.contains(w), "missing {w}\n{t}");
         }
         assert!(!t.contains("\treturn\n"), "{t}");
@@ -366,15 +537,25 @@ mod tests {
         let src = "double scaled(double k, int n) {\n    return n * k;\n}\nint main(void) {\n    int x = 3;\n    double total = 0.0;\n    total += x * 1.5;\n    total += scaled(x, 2);\n    x += 0.9;\n    int y = total / 2;\n    return 0;\n}\n";
         let mut r = vec![];
         let t = &c2go(src, "a.c", &mut r)[0].1;
-        for w in ["return float64(n) * k", "total += float64(x) * 1.5", "scaled(float64(x), 2)", "x = int32(float64(x) + 0.9)", "var y int32 = int32(total / 2)"] {
+        for w in [
+            "return float64(n) * k",
+            "total += float64(x) * 1.5",
+            "scaled(float64(x), 2)",
+            "x = int32(float64(x) + 0.9)",
+            "var y int32 = int32(total / 2)",
+        ] {
             assert!(t.contains(w), "missing {w}\n{t}");
         }
     }
     #[test]
     fn c2go_comparison_print_and_exit_code() {
         let mut r = vec![];
-        let src = "int main(void) {\n    int a = 1;\n    printf(\"%d\\n\", a == 1);\n    return 3;\n}\n";
+        let src =
+            "int main(void) {\n    int a = 1;\n    printf(\"%d\\n\", a == 1);\n    return 3;\n}\n";
         let t = &c2go(src, "a.c", &mut r)[0].1;
-        assert!(t.contains("b2i(a == 1)") && t.contains("os.Exit(int(3))") && t.contains("func b2i("), "{t}\n{r:?}");
+        assert!(
+            t.contains("b2i(a == 1)") && t.contains("os.Exit(int(3))") && t.contains("func b2i("),
+            "{t}\n{r:?}"
+        );
     }
 }

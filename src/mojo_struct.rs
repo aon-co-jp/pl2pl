@@ -115,7 +115,10 @@ fn expr(s: &str, st: &Structs) -> Option<String> {
         let (f, e) = part.split_once(':').unwrap_or((part, part));
         given.push((f.trim(), expr(e, st)?));
     }
-    let same_order = given.iter().map(|g| g.0).eq(fields.iter().map(|f| f.as_str()));
+    let same_order = given
+        .iter()
+        .map(|g| g.0)
+        .eq(fields.iter().map(|f| f.as_str()));
     // Reordering calls could change side effects.
     if given.len() != fields.len() || (!same_order && given.iter().any(|g| g.1.contains('('))) {
         return None;
@@ -139,7 +142,10 @@ fn expr(s: &str, st: &Structs) -> Option<String> {
 }
 
 fn statement(s: &str, st: &Structs) -> Option<String> {
-    if let Some(inner) = s.strip_prefix("println!(").and_then(|r| r.strip_suffix(')')) {
+    if let Some(inner) = s
+        .strip_prefix("println!(")
+        .and_then(|r| r.strip_suffix(')'))
+    {
         let parts = split_top(inner, ',');
         let fmt = parts.first()?;
         let holes = fmt.matches("{}").count();
