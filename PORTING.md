@@ -6530,6 +6530,160 @@ The Python rendering test pins `python-liquid==2.2.1` in `tests/render/requireme
 
 Pythonの描画テストでは `tests/render/requirements.txt` で `python-liquid==2.2.1` を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。
 
+## 2026-12-21 · Self-port to RMojo: first measured step / RMojo 自己移植の最初の実測
+
+**English.** Goal: stage 1 port pl2pl to official Mojo (Linux, Mojo 1.3.0 installs with `pip install mojo`) plus RFastAPI; stage 2 let pl2pl port itself to RMojo + RFaRea (RFastAPI + Reaxt). Measured today: `rust2py` no longer panics on an unregistered class and no longer recompiles regexes per line (1200 lines 55 s to 1.9 s); one-line blocks (`if c { return n; }`, `if c { a; } else { b; }`) are split before parsing; a Rust sample converted with `rust2py` and run by `rmojo run` printed exactly what rustc printed. 297 unit tests pass. Not done: RMojo has no `re`, `json`, file, process or import support, so pl2pl itself cannot run on it yet (needs static native modules in the style of `rfarea`); there is no Rust-to-Mojo converter yet; compiler checks of converted GitHub repositories are not run; VPS upload was not performed (no host or credentials are available to this session).
+
+**日本語.** 目標: 段階1は pl2pl を公式 Mojo（Linux、`pip install mojo` で Mojo 1.3.0）と RFastAPI へ移植、段階2は pl2pl 自身で RMojo + RFaRea（RFastAPI + Reaxt）へ移植。今日の実測: `rust2py` は未登録クラスでパニックせず、正規表現を毎行コンパイルしなくなりました（1200行が55秒から1.9秒）。1行ブロック（`if c { return n; }`、`if c { a; } else { b; }`）は解析前に分割します。`rust2py` で変換した Rust 見本を `rmojo run` で実行した出力は rustc の出力と一致しました。単体テストは297件合格。未了: RMojo には `re`・`json`・ファイル・プロセス・import がなく、pl2pl 本体はまだ動きません（`rfarea` 方式の静的ネイティブモジュールが必要）。Rust から Mojo への変換器は未作成。変換した GitHub リポジトリのコンパイル検査は未実施。VPS への転送は未実施（このセッションにホストと認証情報がありません）。
+
+**Resume message / 再開メッセージ (portable / 引っ越し可能)**
+- EN: Continue from branch `stars-loop-fix` of `aon-co-jp/pl2pl` and branch `rmojo-pycompat` of `aon-co-jp/rmojo`. First run `cargo test --release --locked --bin pl2pl` (expect 297 passed) and `python3 tests/run.py ./target/release/rmojo` in rmojo (expect differences=0). Next: (1) design static native modules (`re`, `json`, `os`, `subprocess`) for RMojo in the `rfarea` style; (2) start a Rust-to-Mojo converter beginning with `src/util.rs`; (3) run `scripts/stars-loop.py` for c, go, c#; (4) decide the VPS upload method with the owner. Keep proposals separate from measured results.
+- JA: `aon-co-jp/pl2pl` のブランチ `stars-loop-fix` と `aon-co-jp/rmojo` のブランチ `rmojo-pycompat` から再開します。最初に pl2pl で `cargo test --release --locked --bin pl2pl`（297件合格のはず）、rmojo で `python3 tests/run.py ./target/release/rmojo`（differences=0 のはず）を実行。次: (1) RMojo に `rfarea` 方式の静的ネイティブモジュール（`re`・`json`・`os`・`subprocess`）を設計、(2) `src/util.rs` から Rust→Mojo 変換器に着手、(3) `scripts/stars-loop.py` を c・go・c# で実行、(4) VPS 転送方法を所有者と決める。設計案と実測結果は分けて書きます。
+
+## 2026-12-21 (2) · Regex cache in every converter, go2rust prefilter / 全変換器の正規表現キャッシュ
+
+**English.** `crate::util::rxc` (memoized `Regex::new`) now serves go2rust, js2rust, cs2rust, c2rust, mini, f2rust, fs2rust, f2c and cobol; go2rust skips name-specific patterns when the expression does not contain the name. Measured: `go2rust` on `jesseduffield/lazygit` (2478 files) timed out at 170 s before and finishes in 105 s with exit code 0; 297 unit tests pass. Still slow in absolute terms; converted output was not compiled. Official Mojo 1.3.0 rejects `rust2py` output as is (untyped arguments, no `var`, top-level `if`, `%` formatting): the next step is a Mojo flavour of `emit_py.rs` using the IR types.
+
+**日本語.** `crate::util::rxc`（`Regex::new` のキャッシュ版）を go2rust・js2rust・cs2rust・c2rust・mini・f2rust・fs2rust・f2c・cobol に適用し、go2rust は式に名前が含まれないときその名前用の正規表現を飛ばします。実測: `jesseduffield/lazygit`（2478ファイル）の `go2rust` は以前170秒でタイムアウト、今回は終了コード0で105秒。単体テスト297件合格。絶対時間はまだ遅く、変換結果のコンパイルは未実施。公式 Mojo 1.3.0 は `rust2py` の出力をそのままでは受け付けません（型なし引数、`var` なし、トップレベル `if`、`%` 書式）。次は IR の型を使った `emit_py.rs` の Mojo 版です。
+
+**Resume message / 再開メッセージ**
+- EN: Branch `stars-loop-fix` of `aon-co-jp/pl2pl`. Run `cargo test --release --locked --bin pl2pl` (297 pass). Next: add a Mojo flavour to `src/emit_py.rs` (typed `def`, `var`, no `%`, no top-level `if`), check with `mojo run`; then `scripts/stars-loop.py` for c, c#, javascript; then compile-check converted output. VPS upload is blocked until the owner provides the method.
+- JA: `aon-co-jp/pl2pl` のブランチ `stars-loop-fix`。`cargo test --release --locked --bin pl2pl`（297件合格）を実行。次: `src/emit_py.rs` に Mojo 版（型つき `def`、`var`、`%` なし、トップレベル `if` なし）を足して `mojo run` で確認、続けて c・c#・javascript で `scripts/stars-loop.py`、変換結果のコンパイル検査。VPS への転送は、所有者が方法を示すまで保留です。
+
+
+## rust2mojo 第一歩 / rust2mojo first step (2026-12-21 16:45)
+
+**日本語**: `pl2pl rust2mojo` を追加(Mojo 1.3 向け: 型付き def、var、`{}` の format、`raises`、`_fmtp`/`_f64` 補助)。rustc と `mojo run` の出力比較(`scripts/mojo-diff.sh`、試料 `tests/mojo/`)で **7 件中 6 件一致**(配列を含む)。未了: 構造体(`d1_struct`)、丸めは偶数丸め(ちょうど中間で Rust と差)、`{:.2f}` は Mojo 側が未対応のため補助関数経由。RMojo 側(`rmojo-pycompat` d0765d0)は同じ5件で rustc と一致。**VPS へのアップロードは未実施**(接続情報がこの環境に無い)。
+**English**: Added `pl2pl rust2mojo` (Mojo 1.3: typed def, var, `{}` format, `raises`, `_fmtp`/`_f64` helpers). Differential check rustc vs `mojo run` (`scripts/mojo-diff.sh`, samples in `tests/mojo/`): **6 of 7 match** (arrays included). Not done: structs (`d1_struct`); round-half-even differs from Rust on exact ties; `{:.2f}` unsupported by Mojo so a helper is used. RMojo (`rmojo-pycompat` d0765d0) matches rustc on the same 5. **VPS upload NOT done** (no connection details available here).
+
+**再開メッセージ / Resume message**
+> pl2pl の続き。ブランチ `stars-loop-fix`。次: (1) `d1_struct`(`@fieldwise_init struct`)、(2) `bash scripts/mojo-diff.sh target/release/pl2pl tests/mojo` を全件一致に、(3) `src/util.rs` を rust2mojo で変換し RMojo で実行、(4) VPS 接続方法をユーザーに確認。ビルドは短い `cargo build --release`、重い作業はバックグラウンドで。
+> Continue pl2pl on branch `stars-loop-fix`. Next: struct support, make mojo-diff all-match, convert `src/util.rs` and run it on RMojo, ask the user how to reach the VPS. Keep builds short; run heavy work in the background.
+
+## 2026-12-21 16:58 再開メッセージ / Resume message
+
+**日本語**: 引っ越し用の再開メッセージは [docs/DIGEST.md](docs/DIGEST.md)。作業のたびに書き直す。rust2mojo は7件中6件一致、VPS は接続先不明で未実施。
+**English**: The portable resume message is in [docs/DIGEST.md](docs/DIGEST.md), rewritten after each work step. rust2mojo matches 6 of 7; VPS upload is pending connection details.
+
+**毎回読むのは [docs/DIGEST.md](docs/DIGEST.md) だけ。作業のたびに再要約して上書きする。** / Read only docs/DIGEST.md each session; re-summarize and overwrite it after each step.
+
+- 2026-12-21: rust2mojo supports integer structs; 7/7 samples match rustc. / rust2mojo が整数 struct に対応、試料 7/7 が rustc と一致。
+
+## Single-element port
+
+`port/build.rs` runs `port/page.mojo` with embedded RMojo by default or Mojo via `PL2PL_ENGINE=mojo`. Native builds run parse.mojo and page.mojo in embedded RMojo with Rust validation. WASM uses the generated templates. FastAPI hosts the trusted GraphQL test. The native CLI uses RFaRea’s open-cosmo gateway, Tauri-compatible command registry and Hyper/Tokio preview. WASM exports only the converter. With both engines on PATH, Python 3.12 in a virtual environment and the WASM target installed, run the following. Each engine checks 342 cases against Rust.
+
+```bash
+rustup target add wasm32-unknown-unknown
+python3 -m pip install -r port/requirements.txt
+bash port/check.sh
+```
+
+<!-- public-guide -->
+## Converting a project
+
+Start with a copy of one small file and choose an empty output folder. For example, run `pl2pl rust2mojo sample.rs --out converted` with your own sample.rs. Review generated files and TODOs. Call the converted functions with the same inputs and compare their results with the original. For the RMojo preview, try a file containing just `<p>Tokyo</p>`. Expect `<template><p>Tokyo</p></template>` for Vue. For Vue, select page-vue and wrap the element in template tags. On WSL, `bash port/check-cli.sh` compared all 24 combinations of four inputs and six targets.
+<!-- /public-guide -->
+
+## Latest documents on GitHub
+
+Use the branch shown beside each project when comparing migration examples. pl2pl links follow `stars-loop-fix` and sister projects follow `main`.
+
+[https://easy-web.tokyo/#pl2pl-public-guides](https://easy-web.tokyo/#pl2pl-public-guides) · [https://easy-web.tokyo/pl2pl/#pl2pl-public-guides](https://easy-web.tokyo/pl2pl/#pl2pl-public-guides)
+
+On Windows x64, the installed Rust and RMojo paths produced identical output for a Japanese text element across all 18 combinations of three inputs and six targets.
+
+On Windows x64 with Node.js and Inno Setup 6, run from the repository root. The printed temporary directory retains logs and results.
+
+```powershell
+$env:CARGO_TARGET_DIR = "$PWD\target"
+cargo build --locked --bin pl2pl
+cargo build --locked --manifest-path port/Cargo.toml
+powershell.exe -NoProfile -File installer/check-installed.ps1
+```
+
+## rust2mojo / util::read
+
+Put Rust and Mojo 1.2.0 on PATH in WSL. Compare output against Rust on 11 cases including an empty file, a missing file and invalid UTF-8.
+
+```bash
+cargo build --locked --bin pl2pl
+PL2PL_MOJO_NATIVE_IO=1 target/debug/pl2pl rust2mojo src/util.rs --out converted
+bash scripts/check-read.sh target/debug/pl2pl
+```
+
+## rust2mojo / RMojo 52f9dfe
+
+On WSL put Rust, Mojo 1.2.0 and RMojo (`52f9dfe` on `rmojo-pycompat`) on PATH. Call the generated function and compare both runtimes with Rust.
+
+```bash
+cargo build --locked --bin pl2pl
+PL2PL_MOJO_NATIVE_IO=rmojo target/debug/pl2pl rust2mojo src/util.rs --out converted
+cp converted/util.mojo converted/example.mojo
+printf '\ndef main() raises:\n    print(read("Cargo.toml"))\n' >> converted/example.mojo
+rmojo run --read-file Cargo.toml converted/example.mojo
+bash scripts/check-read.sh target/debug/pl2pl rmojo
+```
+
+## rust2mojo / util::write
+
+On WSL put Rust, Mojo 1.2.0 and RMojo `b5a7c61` on PATH. Compare the generated writers with Rust in temporary directories and check rejection of unlisted RMojo outputs.
+
+```bash
+cargo build --locked --bin pl2pl
+python3 scripts/check-write.py target/debug/pl2pl "$(command -v rmojo)"
+bash scripts/check-read.sh target/debug/pl2pl rmojo
+```
+
+## rust2mojo / util::write_report
+
+Put Rust, Mojo 1.2.0 and RMojo `b5a7c61` on PATH in WSL. Compare both runtimes with Rust byte for byte using five reports covering an empty list, Japanese with emoji, multiline items, Markdown and a 12-item list.
+
+```bash
+cargo build --locked --bin pl2pl
+python3 scripts/check-report.py target/debug/pl2pl "$(command -v rmojo)"
+```
+
+## Staged self-porting roadmap
+
+Port pl2pl in this order. Do not skip ahead or describe a later stage as complete until its generated application builds and its acceptance checks pass.
+
+1. Rust to Python with pl2pl, then integrate FastAPI.
+2. Python to Mojo with pl2pl, then integrate RFastAPI.
+3. Mojo to RMojo with pl2pl, then integrate RFastAPI.
+4. RMojo with RFastAPI to RMojo with RFastAPI and Reaxt, using pl2pl.
+5. RMojo with RFastAPI and Reaxt to RMojo with RFaRea, using pl2pl, as the final primary application.
+
+For each stage, preserve the previous stage as the behavioral reference. Record generated files and every reported omission. Implement reported omissions or explicitly defer them with a reason. Run unit and integration tests, compare representative command outputs and exit codes, and verify the stage can build and start without the previous-stage runtime. Advance only when these checks pass. Keep REST out of the architecture. Use GraphQL Federation, ConnectRPC or gRPC for service contracts.
+
+## Self-port acceptance gates
+
+- The conversion report is reviewed and contains no unexplained omissions.
+- Core CLI behavior, diagnostics, conversion outputs, errors and exit codes are covered by tests.
+- The stage builds and starts from a clean checkout using documented commands.
+- Output comparisons against the preceding stage pass on the shared fixture set.
+- Stage-specific dependencies and limitations are documented in English and Japanese.
+
+## 2026-12-23 (Claude Code) files() tests and verification / files() テストと検証
+- EN: Added src/util_files_tests.rs (5 tests; util.rs untouched). Verified: Windows host 4 passed, emit_py::tests 10 passed, Mojo four-check matched 10 cases, WSL non-root 5 passed. Not done: Mojo-side benchmark, full cargo test, Android (no adb), VPS upload (pl2pl has no VPS clone).
+- JA: src/util_files_tests.rs を追加(5テスト、util.rs は無変更)。検証: Windows本体 4 passed、emit_py::tests 10 passed、Mojo4チェック 10ケース一致、WSL非root 5 passed。未実施: Mojo側ベンチ、全体cargo test、Android(adbなし)、VPSアップロード(VPS cloneなし)。
+## 2026-12-25 (Claude Code) full test run / フルテスト
+- EN: `cf715ac`, WSL Ubuntu-24.04, `cargo test --release --locked`: 317 passed, 0 failed. An earlier .NET test failure came from missing `PATH`/`DOTNET_ROOT`; no code change. Resume from README.md.
+- JA: `cf715ac`、WSL Ubuntu-24.04 で `cargo test --release --locked`: 317 passed / 0 failed。以前の .NET テスト失敗は `PATH`/`DOTNET_ROOT` 未設定が原因で、コード変更なし。再開は README.japan.md から。
+## 2026-12-25 (Claude Code) Mojo benchmark / Mojo ベンチ
+- EN: Mojo `files()` benchmarked (`scripts/bench-files.py`), insertion sort replaced by `sort`: flat 10k 433.3 -> 132.8 ms. rmojo mode needs RMojo `rmojo-pycompat` (verified `b5a7c61`). Full `cargo test` exit 0. Resume from docs/DIGEST.md.
+- JA: Mojo `files()` を計測 (`scripts/bench-files.py`) し、挿入ソートを `sort` に置換: 平坦1万件 433.3 → 132.8 ms。rmojo モードは RMojo `rmojo-pycompat` が必要 (`b5a7c61` で確認)。フル `cargo test` は終了コード 0。再開は docs/DIGEST.md から。
+
+## 2026-12-25 (Claude Code) Re-verification
+- `scripts/mojo-diff.sh` with real Mojo 1.2.0: 7/7 samples match (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct).
+- RMojo `rmojo-pycompat` is merged into RMojo main (9fcbd05); `PL2PL_MOJO_NATIVE_IO=rmojo` works there (read 11 / write 7 / report 5 matched). This replaces older notes saying the default branch lacks the functions.
+- New `scripts/vps-upload.ps1` (`-HostName -User -KeyPath [-Destination] [-DryRun]`). No real VPS upload has been run.
+
+## 2026-12-25 (Claude Code) 再確認
+- 本物の Mojo 1.2.0 で `scripts/mojo-diff.sh`: 試料 7/7 が一致 (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct)。
+- RMojo `rmojo-pycompat` は RMojo main にマージ済み (9fcbd05)。main で `PL2PL_MOJO_NATIVE_IO=rmojo` が動作 (read 11 / write 7 / report 5 一致)。「既定ブランチに関数がない」という以前の記述はこれで置き換えます。
+- `scripts/vps-upload.ps1` を追加 (`-HostName -User -KeyPath [-Destination] [-DryRun]`)。実際の VPS へのアップロードは未実行です。
+
 ## 描画互換の記録
 
 Hyper + Tokio + WASM を主構成としても RHTML / HTML5、RCSS / CSS3、RJavaScript / JavaScript、RTypeScript / TypeScript、RBootStrap / Bootstrap を適用できます。対応範囲は実行可能なテストで確認し、未検証のものは未対応または目標として記録します。REST API は追加しません。
@@ -6555,3 +6709,11 @@ pl2pl github results
 
 - JA: print のリテラル、辞書の `in`/`get`、enumerate/items/zip、`%`、round、int/float/str、join、f-string 書式指定、set/tuple/lambda/any/all/filter(整数リテラル中心の単純な式のみ)、呼び出し側と既定値からの文字列引数推論に対応。Python 確認用 12 件の出力一致は 4 → 12。テストは 312 → 315 件すべて成功。`cargo fmt --check` と `clippy -D warnings` はリポジトリ全体では未通過。
 - EN: Added support for print literals, dict `in`/`get`, enumerate/items/zip, `%`, round, int/float/str, join, f-string format specs, set/tuple/lambda/any/all/filter (simple, mostly integer-literal expressions only), and str parameter inference from call sites and defaults. Output-matching Python probes went from 4 to 12 of 12. Tests went from 312 to 315, all passing. `cargo fmt --check` and `clippy -D warnings` do not pass repo-wide.
+
+## 2026-12-25 `stars-loop-fix` を `main` へ統合
+
+`main` (studio、インストーラー、Android ラッパー、同梱 RMojo、回帰チェック、変換器の改善) と `stars-loop-fix` を統合しました。`src/py2rust.rs` の競合は `main` 側を採用し、`Regex::new` はキャッシュ版の `rxc` にしました。文書は両方を残し、先頭にこのダイジェスト、続けて README 全文を置いています。
+
+## 2026-12-25 Merge of `stars-loop-fix` into `main`
+
+`main` (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and `stars-loop-fix` were merged. In `src/py2rust.rs` conflicts, the `main` side was taken and `Regex::new` became the cached `rxc`. Documents keep both sides: this digest first, then the full README.
