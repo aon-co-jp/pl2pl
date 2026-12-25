@@ -1,0 +1,56 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pl2pl · GitHub サンプル / Samples</title>
+<style>
+body{margin:0;background:#f4f6fa;color:#172942;font:15px/1.6 system-ui}main{max-width:1000px;margin:auto;padding:24px}h1{font-size:clamp(24px,5vw,42px);letter-spacing:-.04em;margin:22px 0 4px}a{color:#1256a1}header{background:#112a46;color:white;padding:20px;border-radius:14px;margin:20px 0}input,select,button{font:inherit;border:1px solid #bbc9dc;border-radius:7px;padding:8px;margin:4px;max-width:95%}button{background:#1260b2;color:white;cursor:pointer}article{display:grid;grid-template-columns:90px 1fr auto;gap:12px;align-items:center;background:white;border-bottom:1px solid #dde4ee;padding:14px;overflow-wrap:anywhere}small{display:block;color:#526780}strong{color:#915207}#count{margin:14px 0} @media(max-width:620px){main{padding:12px}article{grid-template-columns:1fr;gap:4px}}
+</style>
+<main><a href="/pl2pl">← pl2pl</a><h1>GitHub サンプル / Samples</h1>
+星の多い順 / Most stars first · aruaru-db · <time>BUILD_DATE</time>
+<header>
+<input id="q" type="search" placeholder="検索 / Search" aria-label="検索 / Search">
+<select id="cat" aria-label="分類 / Category"><option value="">全分類 / All categories</option></select>
+<select id="mode" aria-label="状態 / Status"><option value="">すべて / All</option><option value="dl">DL済み / Downloaded</option><option value="ready">即変換 / Instant</option></select>
+<br>変換先 / Target <select id="target"><option>React · JavaScript</option><option>Vue · TypeScript</option><option>Flutter · Dart</option></select>
+<p>公開テストで取得したサンプルを表示。即変換は固定文言の抜粋から表示部品を生成します。画面構成や処理は含みません。<br>Public test downloads. Instant conversion builds a component from sample labels only. Layout and behavior are excluded.</p>
+<label>手元の全抽出文言を変換 / Convert local report.json <input type="file" id="file" accept=".json"></label>
+</header>
+<div id="count" aria-live="polite"></div><div id="list"></div></main>
+<script>
+const rows=CATALOG_DATA, el=id=>document.getElementById(id);
+const cats=[...new Set(rows.map(x=>x.category))];
+for(const c of cats)el('cat').add(new Option(c,c));
+function generate(labels,credit=''){
+ const data=JSON.stringify(labels).replaceAll('<','\\u003c');
+ const i=el('target').selectedIndex;
+ const body=[
+ 'import React from "react";\nconst labels = '+data+';\nexport default function Screen(){return <main>{labels.map((t,i)=><p key={i}>{t}</p>)}</main>}',
+ '<script setup lang="ts">\nconst labels: string[] = '+data+';\n<\/script>\n<template><main><p v-for="(t,i) in labels" :key="i">{{ t }}</p></main></template>',
+ "import 'package:flutter/material.dart';\nconst labels = <String>"+data.replaceAll('$',()=> '\\$')+";\nWidget screen()=>ListView(children:[for(final t in labels) Text(t)]);"
+ ][i];
+ const a=document.createElement('a');
+ const note=credit?(i===1?'<!-- '+credit.replaceAll('--','- -')+' -->\n':'/* '+credit.replaceAll('*/','* /').replaceAll('/*','/ *')+' */\n'):'';
+ a.href=URL.createObjectURL(new Blob([note,body],{type:'text/plain'}));a.download=['Screen.jsx','Screen.vue','screen.dart'][i];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+el('file').onchange=async e=>{try{const labels=JSON.parse(await e.target.files[0].text()).items.map(x=>x.text);if(!labels.length||labels.some(x=>typeof x!=='string'))throw Error();generate(labels)}catch{alert('report.json を確認してください / Invalid report')}};
+function draw(){
+ const mode=el('mode').value,cat=el('cat').value,q=el('q').value.trim().toLowerCase();
+ const seen=new Set();el('list').replaceChildren();
+ for(const r of rows){
+ const d=r.download;
+ if((cat&&r.category!==cat)||(mode==='dl'&&!d)||(mode==='ready'&&!d?.labels?.length)||seen.has(r.repo)||!(r.repo+' '+r.language+' '+r.term).toLowerCase().includes(q))continue;
+ seen.add(r.repo);
+ const card=document.createElement('article');
+ const add=(tag,text,parent=card)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n};
+ add('strong','★ '+r.stars.toLocaleString());const info=add('div','');
+ const a=add('a',r.repo,info);a.href='https://github.com/'+r.repo+(d?'/tree/'+d.commit:'');
+ add('small',[r.category,r.language,r.license||'License unknown'].join(' · '),info);
+ if(d)add('small','DL済み / Downloaded · '+d.commit.slice(0,8)+' · '+d.count+' labels',info);
+ if(d?.labels?.length)add('button','即変換 / Convert').onclick=()=>generate(d.labels,'Modified UI excerpt · '+a.href+'\n'+d.notice);
+ else if(d&&!d.count)add('small','対象なし / No labels');
+ else {const link=add('a','ソース取得 / ZIP');link.href='https://github.com/'+r.repo+'/archive/'+(d?d.commit:'HEAD')+'.zip'}
+ el('list').append(card)
+ }
+ el('count').textContent=seen.size+' 件 / repositories';
+}
+for(const k of ['mode','cat','q'])el(k).oninput=draw;
+if(location.hash==='#downloaded')el('mode').value='dl';draw();
+</script></html>

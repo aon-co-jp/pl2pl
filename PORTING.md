@@ -1,6 +1,31 @@
 
 Rust memory interoperability · [日本語](docs/memory/ja/PORTING.md) · [English](docs/memory/en/PORTING.md) · [العربية](docs/memory/ar/PORTING.md) · [فارسی](docs/memory/fa/PORTING.md) · [Українська](docs/memory/uk/PORTING.md) · [Español](docs/memory/es/PORTING.md) · [Français](docs/memory/fr/PORTING.md) · [Deutsch](docs/memory/de/PORTING.md) · [Português](docs/memory/pt/PORTING.md) · [Italiano](docs/memory/it/PORTING.md) · [简体中文](docs/memory/zh-CN/PORTING.md) · [繁體中文](docs/memory/zh-TW/PORTING.md) · [한국어](docs/memory/ko/PORTING.md) · [Русский](docs/memory/ru/PORTING.md) · [हिन्दी](docs/memory/hi/PORTING.md) · [Bahasa Indonesia](docs/memory/id/PORTING.md) · [Tiếng Việt](docs/memory/vi/PORTING.md) · [ไทย](docs/memory/th/PORTING.md) · [Türkçe](docs/memory/tr/PORTING.md) · [Polski](docs/memory/pl/PORTING.md) · [Nederlands](docs/memory/nl/PORTING.md) · [বাংলা](docs/memory/bn/PORTING.md) · [Svenska](docs/memory/sv/PORTING.md)
 
+<!-- pl2pl-platforms:start -->
+## Self-port and platform matrix · 2026-12-21
+
+The existing converter uses `src/portable.rs`. Keep its grammar, error handling and `src/portable_checks.rs` in sync with the WASM and Linux node adapters. The application-layer target is RMojo on Windows and Mojo elsewhere with RFaRea, Hyper/Tokio and WASM. Record the parts supplied by Rust libraries separately. Check the actual compiler identity because a Perl executable can also be called `mojo`.
+
+### Reproduction
+
+Run the first block from the repository root with Rust, the WASM target and Node.js. `installer/build-nodes.sh` also needs Linux cross-linkers, Rust targets and QEMU. Compare the POSIX adapters against the native binary before testing installation.
+
+```sh
+mkdir -p dist
+cargo test --locked --bin pl2pl
+rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=z -C panic=abort studio/wasm.rs -o dist/pl2pl.wasm
+node studio/pack.cjs
+bash installer/build-nodes.sh
+node installer/create-unix.cjs dist/nodes/x86_64/pl2pl-node
+bash tests/unix-install.sh
+```
+
+### Acceptance criteria
+
+Compare the seven sources (COBOL, C, C++, Fortran, Pascal, PHP, Perl) with Spring, Spring Boot, FastAPI, Axum and Poem. The integer fixture prints `42` and `-8`. Reject both ±1000000000 boundaries. `tests/literal-check.cjs` pins a reviewed revision and compares generated output bytes with expected values. Keep these 35 matches separate from random repository statistics. For the HP-UX to Python/Flask port, record exactly which grammar is translated and test it independently. Host compatibility and native dependencies need their own evidence.
+<!-- pl2pl-platforms:end -->
+
+
 
 ## Embedded Go/Rust and framework stack porting / Go・Rust埋め込みとフレームワーク構成の移植
 
@@ -6658,3 +6683,37 @@ For each stage, preserve the previous stage as the behavioral reference. Record 
 - 本物の Mojo 1.2.0 で `scripts/mojo-diff.sh`: 試料 7/7 が一致 (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct)。
 - RMojo `rmojo-pycompat` は RMojo main にマージ済み (9fcbd05)。main で `PL2PL_MOJO_NATIVE_IO=rmojo` が動作 (read 11 / write 7 / report 5 一致)。「既定ブランチに関数がない」という以前の記述はこれで置き換えます。
 - `scripts/vps-upload.ps1` を追加 (`-HostName -User -KeyPath [-Destination] [-DryRun]`)。実際の VPS へのアップロードは未実行です。
+
+## 描画互換の記録
+
+Hyper + Tokio + WASM を主構成としても RHTML / HTML5、RCSS / CSS3、RJavaScript / JavaScript、RTypeScript / TypeScript、RBootStrap / Bootstrap を適用できます。対応範囲は実行可能なテストで確認し、未検証のものは未対応または目標として記録します。REST API は追加しません。
+### Rendering compatibility records
+
+Hyper + Tokio + WASM may form the main stack while RHTML / HTML5, RCSS / CSS3, RJavaScript / JavaScript, RTypeScript / TypeScript and RBootStrap / Bootstrap are used as appropriate. Verify support with executable tests. Mark unverified technologies as goals or unverified. Do not add REST APIs.
+
+<!-- pl2pl-native-self -->
+## Windows self-port and RFaRea
+
+On Windows, pl2pl generates RMojo conversion rules from its own Rust syntax table. RMojo handles integer calculation bodies, test combinations and Web predicate code generation. RFaRea renders the history heading. The CLI, input validation, other converters and aruaru-db remain in Rust. Predicate checks cover only the tested conditions within each file.
+
+Choose an unused output filename. Standalone execution requires an RMojo build with RFaRea support. Run the last command in the history directory to regenerate results.html.
+
+```text
+pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+```
+
+## 2026-12-25 py2rust: 変換失敗の修正 / py2rust: conversion failure fixes
+
+- JA: print のリテラル、辞書の `in`/`get`、enumerate/items/zip、`%`、round、int/float/str、join、f-string 書式指定、set/tuple/lambda/any/all/filter(整数リテラル中心の単純な式のみ)、呼び出し側と既定値からの文字列引数推論に対応。Python 確認用 12 件の出力一致は 4 → 12。テストは 312 → 315 件すべて成功。`cargo fmt --check` と `clippy -D warnings` はリポジトリ全体では未通過。
+- EN: Added support for print literals, dict `in`/`get`, enumerate/items/zip, `%`, round, int/float/str, join, f-string format specs, set/tuple/lambda/any/all/filter (simple, mostly integer-literal expressions only), and str parameter inference from call sites and defaults. Output-matching Python probes went from 4 to 12 of 12. Tests went from 312 to 315, all passing. `cargo fmt --check` and `clippy -D warnings` do not pass repo-wide.
+
+## 2026-12-25 `stars-loop-fix` を `main` へ統合
+
+`main` (studio、インストーラー、Android ラッパー、同梱 RMojo、回帰チェック、変換器の改善) と `stars-loop-fix` を統合しました。`src/py2rust.rs` の競合は `main` 側を採用し、`Regex::new` はキャッシュ版の `rxc` にしました。文書は両方を残し、先頭にこのダイジェスト、続けて README 全文を置いています。
+
+## 2026-12-25 Merge of `stars-loop-fix` into `main`
+
+`main` (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and `stars-loop-fix` were merged. In `src/py2rust.rs` conflicts, the `main` side was taken and `Regex::new` became the cached `rxc`. Documents keep both sides: this digest first, then the full README.

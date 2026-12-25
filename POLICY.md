@@ -2,6 +2,21 @@
 
 Rust memory interoperability · [日本語](docs/memory/ja/POLICY.md) · [English](docs/memory/en/POLICY.md) · [العربية](docs/memory/ar/POLICY.md) · [فارسی](docs/memory/fa/POLICY.md) · [Українська](docs/memory/uk/POLICY.md) · [Español](docs/memory/es/POLICY.md) · [Français](docs/memory/fr/POLICY.md) · [Deutsch](docs/memory/de/POLICY.md) · [Português](docs/memory/pt/POLICY.md) · [Italiano](docs/memory/it/POLICY.md) · [简体中文](docs/memory/zh-CN/POLICY.md) · [繁體中文](docs/memory/zh-TW/POLICY.md) · [한국어](docs/memory/ko/POLICY.md) · [Русский](docs/memory/ru/POLICY.md) · [हिन्दी](docs/memory/hi/POLICY.md) · [Bahasa Indonesia](docs/memory/id/POLICY.md) · [Tiếng Việt](docs/memory/vi/POLICY.md) · [ไทย](docs/memory/th/POLICY.md) · [Türkçe](docs/memory/tr/POLICY.md) · [Polski](docs/memory/pl/POLICY.md) · [Nederlands](docs/memory/nl/POLICY.md) · [বাংলা](docs/memory/bn/POLICY.md) · [Svenska](docs/memory/sv/POLICY.md)
 
+<!-- pl2pl-platforms:start -->
+## Source handling, remote access and distribution · 2026-12-21
+
+### Communication
+
+Use versionless GraphQL with trusted operations or ConnectRPC/gRPC. Use Cosmo, open-cosmo, RPoem or RPoRea for gateway functions. Keep static pages separate from API operations. Do not introduce REST controllers. Keep a single server framework per service. Protect active fields, deprecate first, confirm zero use and run `wgc subgraph check` before subgraph or Protobuf deployment.
+
+### Storage and access
+
+Keep ordinary downloads under `pl2pl/[project]/repository`. The optional project may use `E-commerce（通販サイト）`. Never translate repository names or overwrite existing directories. Keep local aruaru-db data and AI guide paths private. The public sample catalog may list public repository metadata without a password. Limit sampling by available storage, retain provenance and keep isolated probes out of whole-file success counts.
+
+SSH requires verified host keys and authorized accounts. Do not forward credentials, bypass agent approvals, expose a debugger port or upload source automatically. Treat model recommendations as advisory. Publish only reviewed builds with checksums and disclose signing and platform limitations.
+<!-- pl2pl-platforms:end -->
+
+
 
 ## Cross-language stacks and native dependencies / 多言語構成とネイティブ依存
 
@@ -7038,3 +7053,32 @@ For each stage, preserve the previous stage as the behavioral reference. Record 
 - 本物の Mojo 1.2.0 で `scripts/mojo-diff.sh`: 試料 7/7 が一致 (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct)。
 - RMojo `rmojo-pycompat` は RMojo main にマージ済み (9fcbd05)。main で `PL2PL_MOJO_NATIVE_IO=rmojo` が動作 (read 11 / write 7 / report 5 一致)。「既定ブランチに関数がない」という以前の記述はこれで置き換えます。
 - `scripts/vps-upload.ps1` を追加 (`-HostName -User -KeyPath [-Destination] [-DryRun]`)。実際の VPS へのアップロードは未実行です。
+
+## 描画互換の記録
+
+Hyper + Tokio + WASM を主構成としても RHTML / HTML5、RCSS / CSS3、RJavaScript / JavaScript、RTypeScript / TypeScript、RBootStrap / Bootstrap を適用できます。対応範囲は実行可能なテストで確認し、未検証のものは未対応または目標として記録します。REST API は追加しません。
+### Rendering compatibility records
+
+Hyper + Tokio + WASM may form the main stack while RHTML / HTML5, RCSS / CSS3, RJavaScript / JavaScript, RTypeScript / TypeScript and RBootStrap / Bootstrap are used as appropriate. Verify support with executable tests. Mark unverified technologies as goals or unverified. Do not add REST APIs.
+
+<!-- pl2pl-native-self -->
+## Windows self-port and RFaRea
+
+On Windows, pl2pl generates RMojo conversion rules from its own Rust syntax table. RMojo handles integer calculation bodies, test combinations and Web predicate code generation. RFaRea renders the history heading. The CLI, input validation, other converters and aruaru-db remain in Rust. Predicate checks cover only the tested conditions within each file.
+
+Choose an unused output filename. Standalone execution requires an RMojo build with RFaRea support. Run the last command in the history directory to regenerate results.html.
+
+```text
+pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+```
+
+## 2026-12-25 `stars-loop-fix` を `main` へ統合
+
+`main` (studio、インストーラー、Android ラッパー、同梱 RMojo、回帰チェック、変換器の改善) と `stars-loop-fix` を統合しました。`src/py2rust.rs` の競合は `main` 側を採用し、`Regex::new` はキャッシュ版の `rxc` にしました。文書は両方を残し、先頭にこのダイジェスト、続けて README 全文を置いています。
+
+## 2026-12-25 Merge of `stars-loop-fix` into `main`
+
+`main` (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and `stars-loop-fix` were merged. In `src/py2rust.rs` conflicts, the `main` side was taken and `Regex::new` became the cached `rxc`. Documents keep both sides: this digest first, then the full README.

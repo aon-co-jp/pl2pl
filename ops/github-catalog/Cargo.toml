@@ -1,0 +1,12 @@
+[package]
+name="pl2pl-catalog"
+version="0.1.0"
+edition="2021"
+
+[[bin]]
+name="pl2pl-catalog"
+path="main.rs"
+
+[dependencies]
+aruaru-core = { git = "https://github.com/aon-co-jp/aruaru-db", rev = "c66dfc2cb648fbe55c43a6daf2e7fb73ca7eb7d3" }
+serde_json="1"
