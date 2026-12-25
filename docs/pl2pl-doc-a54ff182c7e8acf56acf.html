@@ -75,6 +75,89 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <h2>Liquid</h2>
 <p>The Python rendering test pins <code>python-liquid==2.2.1</code> in <code>tests/render/requirements.txt</code>. Refresh the isolated test environment before checking escaped titles.</p>
 <p>Pythonの描画テストでは <code>tests/render/requirements.txt</code> で <code>python-liquid==2.2.1</code> を指定します。タイトルのエスケープを検証する前に、テスト用仮想環境の依存関係を更新してください。</p>
+<h2>2026-12-21 · Stars loop / 高星リポジトリ試験</h2>
+<p><code>python3 -I scripts/stars-loop.py PL2PL_BIN WORKDIR --lang python --n 1</code> picks a random high-star GitHub repo, converts it, runs <code>cargo check</code> separately and appends a row for aruaru-db. A step over 60 s is flagged <code>HANDOFF_LOCAL</code>: continue development, TEST and DEBUG on the local PC (F:) instead of the cloud. Local edits to F:\pl2pl may be uncommitted; fetch a branch, never overwrite. / 60秒を超える工程は <code>HANDOFF_LOCAL</code> と表示し、クラウドではなくローカルPCで開発・TEST・DEBUGを続けます。F:\pl2pl の未コミット編集は上書きせず、ブランチで受け取ります。</p>
+<p>First real-repo findings: py2rust panicked on an unregistered class (fixed, TODO emitted) and recompiled regexes per line (quadratic; 1200 lines 55 s to 1.9 s, cached). A 180-file repo still takes about 94 s: measured, not yet fixed. 295 unit tests pass; compiler check of the converted output is not yet run.</p>
+<h2>2026-12-21 · Self-port to RMojo: first measured step / RMojo 自己移植の最初の実測</h2>
+<p><strong>English.</strong> Goal: stage 1 port pl2pl to official Mojo (Linux, Mojo 1.3.0 installs with <code>pip install mojo</code>) plus RFastAPI; stage 2 let pl2pl port itself to RMojo + RFaRea (RFastAPI + Reaxt). Measured today: <code>rust2py</code> no longer panics on an unregistered class and no longer recompiles regexes per line (1200 lines 55 s to 1.9 s); one-line blocks (<code>if c { return n; }</code>, <code>if c { a; } else { b; }</code>) are split before parsing; a Rust sample converted with <code>rust2py</code> and run by <code>rmojo run</code> printed exactly what rustc printed. 297 unit tests pass. Not done: RMojo has no <code>re</code>, <code>json</code>, file, process or import support, so pl2pl itself cannot run on it yet (needs static native modules in the style of <code>rfarea</code>); there is no Rust-to-Mojo converter yet; compiler checks of converted GitHub repositories are not run; VPS upload was not performed (no host or credentials are available to this session).</p>
+<p><strong>日本語.</strong> 目標: 段階1は pl2pl を公式 Mojo（Linux、<code>pip install mojo</code> で Mojo 1.3.0）と RFastAPI へ移植、段階2は pl2pl 自身で RMojo + RFaRea（RFastAPI + Reaxt）へ移植。今日の実測: <code>rust2py</code> は未登録クラスでパニックせず、正規表現を毎行コンパイルしなくなりました（1200行が55秒から1.9秒）。1行ブロック（<code>if c { return n; }</code>、<code>if c { a; } else { b; }</code>）は解析前に分割します。<code>rust2py</code> で変換した Rust 見本を <code>rmojo run</code> で実行した出力は rustc の出力と一致しました。単体テストは297件合格。未了: RMojo には <code>re</code>・<code>json</code>・ファイル・プロセス・import がなく、pl2pl 本体はまだ動きません（<code>rfarea</code> 方式の静的ネイティブモジュールが必要）。Rust から Mojo への変換器は未作成。変換した GitHub リポジトリのコンパイル検査は未実施。VPS への転送は未実施（このセッションにホストと認証情報がありません）。</p>
+<p><strong>Resume message / 再開メッセージ (portable / 引っ越し可能)</strong></p>
+<ul>
+<li>EN: Continue from branch <code>stars-loop-fix</code> of <code>aon-co-jp/pl2pl</code> and branch <code>rmojo-pycompat</code> of <code>aon-co-jp/rmojo</code>. First run <code>cargo test --release --locked --bin pl2pl</code> (expect 297 passed) and <code>python3 tests/run.py ./target/release/rmojo</code> in rmojo (expect differences=0). Next: (1) design static native modules (<code>re</code>, <code>json</code>, <code>os</code>, <code>subprocess</code>) for RMojo in the <code>rfarea</code> style; (2) start a Rust-to-Mojo converter beginning with <code>src/util.rs</code>; (3) run <code>scripts/stars-loop.py</code> for c, go, c#; (4) decide the VPS upload method with the owner. Keep proposals separate from measured results.</li>
+<li>JA: <code>aon-co-jp/pl2pl</code> のブランチ <code>stars-loop-fix</code> と <code>aon-co-jp/rmojo</code> のブランチ <code>rmojo-pycompat</code> から再開します。最初に pl2pl で <code>cargo test --release --locked --bin pl2pl</code>（297件合格のはず）、rmojo で <code>python3 tests/run.py ./target/release/rmojo</code>（differences=0 のはず）を実行。次: (1) RMojo に <code>rfarea</code> 方式の静的ネイティブモジュール（<code>re</code>・<code>json</code>・<code>os</code>・<code>subprocess</code>）を設計、(2) <code>src/util.rs</code> から Rust→Mojo 変換器に着手、(3) <code>scripts/stars-loop.py</code> を c・go・c# で実行、(4) VPS 転送方法を所有者と決める。設計案と実測結果は分けて書きます。</li>
+</ul>
+<h2>2026-12-21 (2) · Regex cache in every converter, go2rust prefilter / 全変換器の正規表現キャッシュ</h2>
+<p><strong>English.</strong> <code>crate::util::rxc</code> (memoized <code>Regex::new</code>) now serves go2rust, js2rust, cs2rust, c2rust, mini, f2rust, fs2rust, f2c and cobol; go2rust skips name-specific patterns when the expression does not contain the name. Measured: <code>go2rust</code> on <code>jesseduffield/lazygit</code> (2478 files) timed out at 170 s before and finishes in 105 s with exit code 0; 297 unit tests pass. Still slow in absolute terms; converted output was not compiled. Official Mojo 1.3.0 rejects <code>rust2py</code> output as is (untyped arguments, no <code>var</code>, top-level <code>if</code>, <code>%</code> formatting): the next step is a Mojo flavour of <code>emit_py.rs</code> using the IR types.</p>
+<p><strong>日本語.</strong> <code>crate::util::rxc</code>（<code>Regex::new</code> のキャッシュ版）を go2rust・js2rust・cs2rust・c2rust・mini・f2rust・fs2rust・f2c・cobol に適用し、go2rust は式に名前が含まれないときその名前用の正規表現を飛ばします。実測: <code>jesseduffield/lazygit</code>（2478ファイル）の <code>go2rust</code> は以前170秒でタイムアウト、今回は終了コード0で105秒。単体テスト297件合格。絶対時間はまだ遅く、変換結果のコンパイルは未実施。公式 Mojo 1.3.0 は <code>rust2py</code> の出力をそのままでは受け付けません（型なし引数、<code>var</code> なし、トップレベル <code>if</code>、<code>%</code> 書式）。次は IR の型を使った <code>emit_py.rs</code> の Mojo 版です。</p>
+<p><strong>Resume message / 再開メッセージ</strong></p>
+<ul>
+<li>EN: Branch <code>stars-loop-fix</code> of <code>aon-co-jp/pl2pl</code>. Run <code>cargo test --release --locked --bin pl2pl</code> (297 pass). Next: add a Mojo flavour to <code>src/emit_py.rs</code> (typed <code>def</code>, <code>var</code>, no <code>%</code>, no top-level <code>if</code>), check with <code>mojo run</code>; then <code>scripts/stars-loop.py</code> for c, c#, javascript; then compile-check converted output. VPS upload is blocked until the owner provides the method.</li>
+<li>JA: <code>aon-co-jp/pl2pl</code> のブランチ <code>stars-loop-fix</code>。<code>cargo test --release --locked --bin pl2pl</code>（297件合格）を実行。次: <code>src/emit_py.rs</code> に Mojo 版（型つき <code>def</code>、<code>var</code>、<code>%</code> なし、トップレベル <code>if</code> なし）を足して <code>mojo run</code> で確認、続けて c・c#・javascript で <code>scripts/stars-loop.py</code>、変換結果のコンパイル検査。VPS への転送は、所有者が方法を示すまで保留です。</li>
+</ul>
+<h2>rust2mojo 第一歩 / rust2mojo first step (2026-12-21 16:45)</h2>
+<p><strong>日本語</strong>: <code>pl2pl rust2mojo</code> を追加(Mojo 1.3 向け: 型付き def、var、<code>{}</code> の format、<code>raises</code>、<code>_fmtp</code>/<code>_f64</code> 補助)。rustc と <code>mojo run</code> の出力比較(<code>scripts/mojo-diff.sh</code>、試料 <code>tests/mojo/</code>)で <strong>7 件中 6 件一致</strong>(配列を含む)。未了: 構造体(<code>d1_struct</code>)、丸めは偶数丸め(ちょうど中間で Rust と差)、<code>{:.2f}</code> は Mojo 側が未対応のため補助関数経由。RMojo 側(<code>rmojo-pycompat</code> d0765d0)は同じ5件で rustc と一致。<strong>VPS へのアップロードは未実施</strong>(接続情報がこの環境に無い)。
+<strong>English</strong>: Added <code>pl2pl rust2mojo</code> (Mojo 1.3: typed def, var, <code>{}</code> format, <code>raises</code>, <code>_fmtp</code>/<code>_f64</code> helpers). Differential check rustc vs <code>mojo run</code> (<code>scripts/mojo-diff.sh</code>, samples in <code>tests/mojo/</code>): <strong>6 of 7 match</strong> (arrays included). Not done: structs (<code>d1_struct</code>); round-half-even differs from Rust on exact ties; <code>{:.2f}</code> unsupported by Mojo so a helper is used. RMojo (<code>rmojo-pycompat</code> d0765d0) matches rustc on the same 5. <strong>VPS upload NOT done</strong> (no connection details available here).</p>
+<p><strong>再開メッセージ / Resume message</strong></p>
+<blockquote>
+<p>pl2pl の続き。ブランチ <code>stars-loop-fix</code>。次: (1) <code>d1_struct</code>(<code>@fieldwise_init struct</code>)、(2) <code>bash scripts/mojo-diff.sh target/release/pl2pl tests/mojo</code> を全件一致に、(3) <code>src/util.rs</code> を rust2mojo で変換し RMojo で実行、(4) VPS 接続方法をユーザーに確認。ビルドは短い <code>cargo build --release</code>、重い作業はバックグラウンドで。
+Continue pl2pl on branch <code>stars-loop-fix</code>. Next: struct support, make mojo-diff all-match, convert <code>src/util.rs</code> and run it on RMojo, ask the user how to reach the VPS. Keep builds short; run heavy work in the background.</p>
+</blockquote>
+<h2>2026-12-21 16:58 再開メッセージ / Resume message</h2>
+<p>再開時に <a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/DIGEST">docs/DIGEST</a> を読みます。 / Start each session with <a href="https://github.com/aon-co-jp/pl2pl/blob/main/docs/DIGEST">docs/DIGEST</a>.</p>
+<ul>
+<li>2026-12-21: rust2mojo supports integer structs; 7/7 samples match rustc. / rust2mojo が整数 struct に対応、試料 7/7 が rustc と一致。</li>
+</ul>
+<h2>Single-element port</h2>
+<p>Before ending or pausing each session, overwrite <code>docs/DIGEST</code> with a resume message usable from another account without prior chat history. Update README, PORTING, AGENTS and POLICY in both languages. Keep <code>docs/DIGEST</code> and <code>docs/DIGEST.md</code> identical, with a fresh-clone command, results, limits and next steps. Publish only the bilingual public guide to the home and pl2pl pages via the authorized VPS connection. Verify both URLs. Report missing access instead of claiming deployment.</p>
+<p>Review the marked sections in all eight files each time. Inspect the output of <code>node scripts/public-guides.cjs</code> and replace only <code>#pl2pl-public-guides</code> on both pages. Keep handoff notes and environment details outside these sections.</p>
+<p>&lt;!-- public-guide --&gt;</p>
+<h2>Working with an AI assistant</h2>
+<p>Specify the source language, target language or framework, files the assistant may change and expected output. Ask it to list unsupported constructs and report which tests actually ran. Review the diff before accepting changes. Ask for a comparison with and without <code>--rmojo</code>, including rejected inputs. Also verify the standalone portable build. After changing single-element conversion, run <code>bash port/check-cli.sh</code> to check rejection of unsupported inputs too. Check React round trips with LF and CRLF and reject trailing statements.
+&lt;!-- /public-guide --&gt;</p>
+<h2>Latest documents on GitHub</h2>
+<p>Keep the direct branch links in <code>scripts/public-guides.cjs</code>. Verify file availability before adding a language link. Use a shared link where no separate translation exists.</p>
+<p><a href="https://easy-web.tokyo/#pl2pl-public-guides">https://easy-web.tokyo/#pl2pl-public-guides</a> · <a href="https://easy-web.tokyo/pl2pl/#pl2pl-public-guides">https://easy-web.tokyo/pl2pl/#pl2pl-public-guides</a></p>
+<p>After changing the Windows bundle, rebuild both executables and run <code>installer/check-installed.ps1</code> to check five file hashes, conversion and uninstallation.</p>
+<h2>rust2mojo / util::read</h2>
+<p>With one argument, <code>scripts/check-read.sh</code> checks Mojo only. Run <code>scripts/check-line-of.sh</code> in default mode with both Mojo and RMojo to check compatibility.</p>
+<h2>rust2mojo / RMojo 52f9dfe</h2>
+<p>Run <code>bash scripts/check-read.sh target/debug/pl2pl rmojo</code> to verify 11 outputs and rejection of unlisted input.</p>
+<h2>rust2mojo / util::write</h2>
+<p>Run both <code>scripts/check-write.py</code> and <code>scripts/check-read.sh</code> to check that output permissions and startup snapshots are independent.</p>
+<h2>rust2mojo / util::write_report</h2>
+<p>After changing <code>write</code> or <code>write_report</code>, check formatting and destinations with <code>scripts/check-report.py</code>. Report unrecognized implementations as omitted.</p>
+<h2>Session shutdown and resume triggers</h2>
+<p>When the user says “再開して” or asks to resume, read <code>docs/DIGEST.md</code>, verify branch, HEAD and worktree, then continue its next task. When the user says “シャットダウンします” or asks to end or switch sessions, record actual state, tests, uncommitted changes, blockers and next action in both DIGEST files, verify they match, then commit and push only handoff files. Preserve unrelated changes and exclude <code>.tmp-*</code>. These triggers run when the user sends the message, not while Codex is closed.</p>
+<h2>Staged self-porting roadmap</h2>
+<p>Port pl2pl in this order. Do not skip ahead or describe a later stage as complete until its generated application builds and its acceptance checks pass.</p>
+<ol>
+<li>Rust to Python with pl2pl, then integrate FastAPI.</li>
+<li>Python to Mojo with pl2pl, then integrate RFastAPI.</li>
+<li>Mojo to RMojo with pl2pl, then integrate RFastAPI.</li>
+<li>RMojo with RFastAPI to RMojo with RFastAPI and Reaxt, using pl2pl.</li>
+<li>RMojo with RFastAPI and Reaxt to RMojo with RFaRea, using pl2pl, as the final primary application.</li>
+</ol>
+<p>For each stage, preserve the previous stage as the behavioral reference. Record generated files and every reported omission. Implement reported omissions or explicitly defer them with a reason. Run unit and integration tests, compare representative command outputs and exit codes, and verify the stage can build and start without the previous-stage runtime. Advance only when these checks pass. Keep REST out of the architecture. Use GraphQL Federation, ConnectRPC or gRPC for service contracts.</p>
+<h2>Self-port acceptance gates</h2>
+<ul>
+<li>The conversion report is reviewed and contains no unexplained omissions.</li>
+<li>Core CLI behavior, diagnostics, conversion outputs, errors and exit codes are covered by tests.</li>
+<li>The stage builds and starts from a clean checkout using documented commands.</li>
+<li>Output comparisons against the preceding stage pass on the shared fixture set.</li>
+<li>Stage-specific dependencies and limitations are documented in English and Japanese.</li>
+</ul>
+<h2>2026-12-25 (Claude Code) Re-verification</h2>
+<ul>
+<li><code>scripts/mojo-diff.sh</code> with real Mojo 1.2.0: 7/7 samples match (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct).</li>
+<li>RMojo <code>rmojo-pycompat</code> is merged into RMojo main (9fcbd05); <code>PL2PL_MOJO_NATIVE_IO=rmojo</code> works there (read 11 / write 7 / report 5 matched). This replaces older notes saying the default branch lacks the functions.</li>
+<li>New <code>scripts/vps-upload.ps1</code> (<code>-HostName -User -KeyPath [-Destination] [-DryRun]</code>). No real VPS upload has been run.</li>
+</ul>
+<h2>2026-12-25 (Claude Code) 再確認</h2>
+<ul>
+<li>本物の Mojo 1.2.0 で <code>scripts/mojo-diff.sh</code>: 試料 7/7 が一致 (a1_float, a2_array, a3_nested, b1_arith, b2_loops, b3_funcs, d1_struct)。</li>
+<li>RMojo <code>rmojo-pycompat</code> は RMojo main にマージ済み (9fcbd05)。main で <code>PL2PL_MOJO_NATIVE_IO=rmojo</code> が動作 (read 11 / write 7 / report 5 一致)。「既定ブランチに関数がない」という以前の記述はこれで置き換えます。</li>
+<li><code>scripts/vps-upload.ps1</code> を追加 (<code>-HostName -User -KeyPath [-Destination] [-DryRun]</code>)。実際の VPS へのアップロードは未実行です。</li>
+</ul>
 <h2>作業ダイジェスト（2026-12-24）</h2>
 <p>検証結果は README.japan.md と README.md を同時に更新して記録します。VPS の配置先が確定していない場合はアップロードを保留し、リポジトリのコミットと push は個別に検証します。</p>
 <h2>描画互換の記録</h2>
@@ -90,4 +173,8 @@ rmojo run converter.py
 pl2pl test --out target/rmojo-check
 pl2pl github results
 </code></pre>
+<h2>2026-12-25 <code>stars-loop-fix</code> を <code>main</code> へ統合</h2>
+<p><code>main</code> (studio、インストーラー、Android ラッパー、同梱 RMojo、回帰チェック、変換器の改善) と <code>stars-loop-fix</code> を統合しました。<code>src/py2rust.rs</code> の競合は <code>main</code> 側を採用し、<code>Regex::new</code> はキャッシュ版の <code>rxc</code> にしました。文書は両方を残し、先頭にこのダイジェスト、続けて README 全文を置いています。</p>
+<h2>2026-12-25 Merge of <code>stars-loop-fix</code> into <code>main</code></h2>
+<p><code>main</code> (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and <code>stars-loop-fix</code> were merged. In <code>src/py2rust.rs</code> conflicts, the <code>main</code> side was taken and <code>Regex::new</code> became the cached <code>rxc</code>. Documents keep both sides: this digest first, then the full README.</p>
 </main></body></html>
