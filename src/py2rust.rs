@@ -147,6 +147,13 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
     s = Regex::new(r"\bor\b").unwrap().replace_all(&s, "||").into_owned();
     s = Regex::new(r"\bnot\s+").unwrap().replace_all(&s, "!").into_owned();
     if want == T::F {
+        // len(リスト) は変数の as f64 より先に退避する (退避しないと len((xs as f64)) になる)
+        let mut lens: Vec<String> = vec![];
+        s = Regex::new(r"\blen\(([A-Za-z_]\w*)\)").unwrap().replace_all(&s, |c: &regex::Captures| {
+            if !LISTS.with(|l| l.borrow().iter().any(|n| n == &c[1])) { return c[0].to_string(); }
+            lens.push(format!("({}.len() as f64)", &c[1]));
+            format!("__len{}__", lens.len() - 1)
+        }).into_owned();
         // 整数リテラルは小数に、整数変数は as f64 で包む
         s = Regex::new(r"\b(\d+)\b(\.\d)?").unwrap().replace_all(&s, |c: &regex::Captures| {
             if c.get(2).is_some() { c[0].to_string() } else { format!("{}.0", &c[1]) }
@@ -154,6 +161,7 @@ fn conv_expr(e: &str, want: T, vars: &HashMap<String, T>) -> String {
         s = Regex::new(r"\b[A-Za-z_]\w*\b").unwrap().replace_all(&s, |c: &regex::Captures| {
             if vars.get(&c[0]) == Some(&T::I) { format!("({} as f64)", &c[0]) } else { c[0].to_string() }
         }).into_owned();
+        for (i, l) in lens.iter().enumerate() { s = s.replace(&format!("__len{i}__"), l); }
     }
     s = Regex::new(r"(\d+\.\d+|\w+|\([^()]*\))\s*\*\*\s*(\d+\.\d+|\w+)").unwrap().replace_all(&s, |c: &regex::Captures| {
         if want == T::F { format!("f64::powf({}, {} as f64)", &c[1], &c[2]) } else { format!("i64::pow({}, {} as u32)", &c[1], &c[2]) }
@@ -368,6 +376,19 @@ fn indent_of(l: &str) -> usize {
 
 thread_local! { static FFIELDS: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new()); }
 
+thread_local! { static RTUPLE: std::cell::RefCell<HashMap<String, Vec<T>>> = std::cell::RefCell::new(HashMap::new()); }
+
+/// `return a, b` / `return (a, b)` の要素。タプルでなければ None。
+fn tuple_parts(r: &str) -> Option<Vec<String>> {
+    let r = r.trim();
+    let mut parts = split_args(r);
+    if parts.len() == 1 && r.starts_with('(') && r.ends_with(')') {
+        parts = split_args(&r[1..r.len() - 1]);
+    }
+    let parts: Vec<String> = parts.iter().map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect();
+    (parts.len() > 1).then_some(parts)
+}
+
 thread_local! { static BPARAMS: std::cell::RefCell<HashMap<String, Vec<bool>>> = std::cell::RefCell::new(HashMap::new()); }
 
 fn is_bparam(f: &str, k: usize) -> bool { BPARAMS.with(|m| m.borrow().get(f).and_then(|v| v.get(k).copied()).unwrap_or(false)) }
@@ -450,6 +471,7 @@ fn strip_hints(src: &str) -> String {
     // `float` 注釈の引数の位置を先に覚える(self は数えない)
     FPARAMS.with(|m| m.borrow_mut().clear());
     BPARAMS.with(|m| m.borrow_mut().clear());
+    RTUPLE.with(|m| m.borrow_mut().clear());
     SPARAMS.with(|m| m.borrow_mut().clear());
     for c in Regex::new(r"(?m)^[ \t]*def[ \t]+(\w+)[ \t]*\(([^()\n]*)\)").unwrap().captures_iter(src) {
         let fl: Vec<bool> = c[2].split(',').map(str::trim).filter(|p| !p.is_empty() && *p != "self")
@@ -814,10 +836,20 @@ pub fn convert(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
             let base = indent_of(l);
             let mut t = T::I;
             let mut has_ret = false;
+            let mut lvars = vars.clone(); // タプル戻り値の型推論用（ローカル変数を含む）
             for l2 in &lines[i + 1..] {
                 if !l2.trim().is_empty() && indent_of(l2) <= base { break; }
+                if let Some(a) = Regex::new(r"^(\w+)\s*=\s*([^=].*)$").unwrap().captures(l2.trim()) {
+                    let ty = if is_strexpr(&a[2], &lvars) { T::S } else if is_float(&a[2], &lvars, &fns) { T::F } else { T::I };
+                    lvars.insert(a[1].to_string(), ty);
+                }
                 if let Some(r) = l2.trim().strip_prefix("return ") {
                     has_ret = true;
+                    if let Some(parts) = tuple_parts(r) {
+                        let tys = parts.iter().map(|p| if is_strexpr(p, &lvars) { T::S } else if is_float(p, &lvars, &fns) { T::F } else { T::I }).collect();
+                        RTUPLE.with(|m| m.borrow_mut().insert(c[1].to_string(), tys));
+                        break;
+                    }
                     if is_float(r, &vars, &fns) { t = T::F; }
                     // 三項式は条件ではなく値の側で型を決める
                     let rt = r.trim();
@@ -986,7 +1018,7 @@ impl {} {{
             ret_t = fns[&c[1]];
             let mut plist = vec!["&mut self".to_string()];
             plist.extend(ps.iter().enumerate().map(|(k, p)| format!("mut {p}: {}", if is_fparam(&c[1], k) { "f64" } else if is_sparam(&c[1], k) { "String" } else { "i64" })));
-            let rt = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else { format!(" -> {}", tname(ret_t)) };
+            let rt = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else if let Some(tys) = RTUPLE.with(|m| m.borrow().get(&c[1]).cloned()) { format!(" -> ({})", tys.iter().map(|t| tname(*t)).collect::<Vec<_>>().join(", ")) } else { format!(" -> {}", tname(ret_t)) };
             fn_out.push_str(&format!("fn {}({}){} {{
 ", &c[1], plist.join(", "), rt));
             stack.push((ind, true));
@@ -998,7 +1030,7 @@ impl {} {{
             let lp = LISTPARAMS.with(|m| m.borrow().get(&c[1].to_string()).cloned().unwrap_or_default());
             let params: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).enumerate().map(|(k, p)| { let nm = p.split('=').next().unwrap().trim(); let fp = is_fparam(&c[1], k); let sp = is_sparam(&c[1], k); vars.insert(nm.to_string(), if fp { T::F } else if sp { T::S } else { T::I }); if lp.contains(&k) { LISTS.with(|l| l.borrow_mut().push(nm.to_string())); LPARAMS.with(|l| l.borrow_mut().push(nm.to_string())); format!("{nm}: &mut Vec<i64>") } else { format!("mut {nm}: {}", if fp { "f64" } else if sp { "String" } else { "i64" }) } }).collect();
             ret_t = fns[&c[1]];
-            let rts = if RETLIST.with(|v| v.borrow().contains(&c[1].to_string())) { "Vec<i64>".to_string() } else { tname(ret_t).to_string() };
+            let rts = if RETLIST.with(|v| v.borrow().contains(&c[1].to_string())) { "Vec<i64>".to_string() } else if let Some(tys) = RTUPLE.with(|m| m.borrow().get(&c[1].to_string()).cloned()) { format!("({})", tys.iter().map(|t| tname(*t)).collect::<Vec<_>>().join(", ")) } else { tname(ret_t).to_string() };
             let rts = if NORET.with(|n| n.borrow().contains(&c[1].to_string())) { String::new() } else { format!(" -> {rts}") };
             fn_out.push_str(&format!("fn {}({}){} {{\n", &c[1], params.join(", "), rts));
             stack.push((ind, true));
@@ -1271,9 +1303,10 @@ impl {} {{
                     f.push("{}".into());
                     a.push(format!("(if {} {{ \"True\" }} else {{ \"False\" }})", conv_expr(&x, T::I, &vars)));
                 } else
-                if let Some(c) = Regex::new(r#"^(\w+)\.split\(("[^"\\]*")\)$"#).unwrap().captures(&x) {
+                if let Some(c) = Regex::new(r#"^(\w+|"[^"\\]*")\.split\(("[^"\\]*")?\)$"#).unwrap().captures(&x) {
                     f.push("[{}]".into());
-                    a.push(format!("{}.split({}).map(|p| format!(\"'{{p}}'\")).collect::<Vec<_>>().join(\", \")", &c[1], &c[2]));
+                    let sp = c.get(2).map_or("split_whitespace()".to_string(), |d| format!("split({})", d.as_str()));
+                    a.push(format!("{}.{sp}.map(|p| format!(\"'{{p}}'\")).collect::<Vec<_>>().join(\", \")", &c[1]));
                 } else
                 if let Some(b) = dict_in(&x) {
                     f.push("{}".into());
@@ -1322,6 +1355,9 @@ impl {} {{
             }
             let fmt = format!("{}{}", f.join(&sep.replace('{', "{{").replace('}', "}}")), endc.replace('{', "{{").replace('}', "}}").replace('\n', "\n"));
             sink.push_str(&format!("{pad}print!(\"{}\"{}{});\n", fmt, if a.is_empty() { "" } else { ", " }, a.join(", ")));
+        } else if let Some(parts) = t.strip_prefix("return ").and_then(tuple_parts) {
+            let vals: Vec<String> = parts.iter().map(|p| if is_strexpr(p, &vars) { str_args(&conv_str(p, &vars)) } else { let ty = if is_float(p, &vars, &fns) { T::F } else { T::I }; fix_calls(&conv_expr(p, ty, &vars), &fns) }).collect();
+            sink.push_str(&format!("{pad}return ({});\n", vals.join(", ")));
         } else if let Some(r) = t.strip_prefix("return ") {
             let rep = r.split_once('*').map(|(a, b)| (a.trim(), b.trim())).filter(|(a, b)| vars.get(*a) == Some(&T::S) && vars.get(*b) == Some(&T::I));
             let v = if let Some((a, b)) = rep { format!("{a}.repeat({b} as usize)") } else if ret_t == T::S { str_args(&conv_str(r, &vars)) } else { fix_calls(&conv_expr(r, ret_t, &vars), &fns) };
@@ -1329,6 +1365,14 @@ impl {} {{
 "));
         } else if let Some(line) = coll_stmt(t) {
             sink.push_str(&format!("{pad}{line}\n"));
+        } else if let Some((c, tys)) = Regex::new(r"^(\w+(?:\s*,\s*\w+)+)\s*=\s*((?:\w+\.)?(\w+)\(.*\))$").unwrap().captures(t).and_then(|c| RTUPLE.with(|m| m.borrow().get(&c[3]).cloned()).map(|tys| (c, tys))) {
+            let names: Vec<&str> = c[1].split(',').map(str::trim).collect();
+            let tmps: Vec<String> = (0..names.len()).map(|k| format!("__t{k}")).collect();
+            sink.push_str(&format!("{pad}let ({}) = {};\n", tmps.join(", "), fix_calls(&conv_expr(&c[2], T::I, &vars), &fns)));
+            for (k, n) in names.iter().enumerate() {
+                let ty = tys.get(k).copied().unwrap_or(T::I);
+                if vars.contains_key(*n) { sink.push_str(&format!("{pad}{n} = __t{k};\n")); } else { vars.insert(n.to_string(), ty); sink.push_str(&format!("{pad}let mut {n}: {} = __t{k};\n", tname(ty))); }
+            }
         } else if let Some(c) = Regex::new(r"^(\w+)\s*,\s*(\w+)\s*=\s*(.+?)\s*,\s*(.+)$").unwrap().captures(t) {
             let (n1, n2) = (c[1].to_string(), c[2].to_string());
             let f = is_float(&c[3], &vars, &fns) || is_float(&c[4], &vars, &fns);
@@ -1436,7 +1480,7 @@ fn fix_calls(s: &str, fns: &HashMap<String, T>) -> String {
             let a = Regex::new(r"\b(\d+)\.0\b").unwrap().replace_all(&a, "$1").into_owned();
             let lp = LISTPARAMS.with(|m| m.borrow().get(n).cloned().unwrap_or_default());
             let a = if lp.is_empty() { a } else {
-                split_args(&a).iter().enumerate().map(|(k, x)| if lp.contains(&k) && !x.starts_with('&') && LISTS.with(|l| l.borrow().contains(x)) { if LPARAMS.with(|l| l.borrow().contains(x)) { format!("&mut *{x}") } else { format!("&mut {x}") } } else { x.clone() }).collect::<Vec<_>>().join(", ")
+                split_args(&a).iter().enumerate().map(|(k, x)| if lp.contains(&k) && x.starts_with('[') && x.ends_with(']') { format!("&mut vec!{x}") } else if lp.contains(&k) && !x.starts_with('&') && LISTS.with(|l| l.borrow().contains(x)) { if LPARAMS.with(|l| l.borrow().contains(x)) { format!("&mut *{x}") } else { format!("&mut {x}") } } else { x.clone() }).collect::<Vec<_>>().join(", ")
             };
             // float の引数は整数へ戻さず、整数リテラルは小数にする
             let a = if FPARAMS.with(|m| m.borrow().get(n).is_some_and(|v| v.contains(&true))) {
@@ -1943,6 +1987,25 @@ fn escape_kw(src: &str) -> String {
 #[cfg(test)]
 mod super_tests {
     use super::*;
+
+    #[test]
+    fn tuple_return_locals_len_and_list_literal() {
+        let src = "def stats(xs):\n    total = 0\n    for x in xs:\n        total += x\n    avg = total / len(xs)\n    name = \"n\"\n    return total, avg, name\n\nt, a, n = stats([1, 2, 3, 4])\nprint(t, a, n)\n\nclass P:\n    def __init__(self):\n        self.x = 5\n        self.y = 7\n    def pair(self):\n        return self.x, self.y\n\np = P()\nu, v = p.pair()\nprint(u + v)\n";
+        let o = convert_project(&[("a.py".to_string(), src.to_string())]);
+        assert!(o[0].1.contains("stats(&mut vec![1, 2, 3, 4])"), "{}", o[0].1);
+        assert!(o[0].1.contains("(xs.len() as f64)"));
+        assert!(o[0].1.contains("= p.pair();"));
+    }
+
+    #[test]
+    fn tuple_return_and_split_print() {
+        let mut rep = Vec::new();
+        let o = convert("def two():\n    return 1, 2\n\na, b = two()\nprint(a + b)\nprint(\"a b\".split(\" \"))\n", "t.py", &mut rep);
+        assert!(o[0].1.contains("-> (i64, i64)"), "{}", o[0].1);
+        assert!(o[0].1.contains("return (1, 2);"));
+        assert!(o[0].1.contains("let (__t0, __t1) = two();"));
+        assert!(o[0].1.contains("\"a b\".split(\" \").map"));
+    }
 
     #[test]
     fn str_param_times_int_param_repeats() {
