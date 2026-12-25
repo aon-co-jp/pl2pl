@@ -25,6 +25,16 @@ main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55
 footer,.label{font-size:.9rem;color:var(--muted)}
 table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#development">開発編 / Development</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/AGENTS.md">GitHub</a></nav><main dir="auto"><h1>pl2pl — Codex / ChatGPT</h1>
 <p>Rust memory interoperability · <a href="pl2pl-doc-d81c9531277b479eca8c.html">日本語</a> · <a href="pl2pl-doc-ef2e1dca49c52b3b59e3.html">English</a> · <a href="pl2pl-doc-6cdf00d2d9b402b9cb8b.html">العربية</a> · <a href="pl2pl-doc-dc71d08508de76c2d922.html">فارسی</a> · <a href="pl2pl-doc-5058ad088e6fbd4a98ad.html">Українська</a> · <a href="pl2pl-doc-17e2459dd728f500e3f6.html">Español</a> · <a href="pl2pl-doc-8ab12ac80207453f8706.html">Français</a> · <a href="pl2pl-doc-1dca79a02bfbc208474f.html">Deutsch</a> · <a href="pl2pl-doc-eeffada21def63e043b6.html">Português</a> · <a href="pl2pl-doc-aea63b77166c976efeed.html">Italiano</a> · <a href="pl2pl-doc-1af1316f22204f3a69ac.html">简体中文</a> · <a href="pl2pl-doc-4d1b515f91d910f5c805.html">繁體中文</a> · <a href="pl2pl-doc-945903814229857552ae.html">한국어</a> · <a href="pl2pl-doc-ce5171903862f8a85ec5.html">Русский</a> · <a href="pl2pl-doc-7deeabe25e204c45f64b.html">हिन्दी</a> · <a href="pl2pl-doc-933f7c397527d45b38d9.html">Bahasa Indonesia</a> · <a href="pl2pl-doc-47caf87e14209f6b713e.html">Tiếng Việt</a> · <a href="pl2pl-doc-18c781802b33b7733d70.html">ไทย</a> · <a href="pl2pl-doc-6d6058291b7c6cc48638.html">Türkçe</a> · <a href="pl2pl-doc-03d40eadab7b6e5a6dd0.html">Polski</a> · <a href="pl2pl-doc-c4ac49fec3982e7246d2.html">Nederlands</a> · <a href="pl2pl-doc-48317ab2620cdd6b75a6.html">বাংলা</a> · <a href="pl2pl-doc-bb6411b04af3e55e0862.html">Svenska</a></p>
+<p>&lt;!-- pl2pl-platforms:start --&gt;</p>
+<h2>Release and migration checklist · 2026-12-21</h2>
+<ol>
+<li>Read the matching policy and porting sections. Keep new instructions, examples, flags and status synchronized across the English and Japanese README, PORTING, AGENTS and POLICY pairs. Preserve existing history and generated guide markers.</li>
+<li>Before reuse, check the source revision, license, working tree and project instructions. Use the adjacent <code>.pl2pl.md</code> and <code>.pl2pl.json</code> as navigation aids. Never execute downloaded code automatically.</li>
+<li>Keep RMojo on Windows and Mojo on other systems as the application-layer targets. Validate RFaRea integration before translating the HP-UX calculator to Python/Flask. Record unsupported syntax explicitly.</li>
+<li>Test source conversion, compilation, runtime output and installation separately. Distinguish simulator, cross-build, native and provider tests. Recheck the 35 generation cases and 30 languages × 12 category previews when relevant.</li>
+<li>Review the staged diff. Exclude private paths, signing material, downloaded projects and databases. Verify the public tag, assets and checksums before announcing a release.
+&lt;!-- pl2pl-platforms:end --&gt;</li>
+</ol>
 <h2>Working in pl2pl</h2>
 <p>Read <a href="pl2pl-doc-7bccec245164b8770638.html">POLICY.md</a> and the relevant section of <a href="pl2pl-doc-29ee6724c19056a786a7.html">PORTING.md</a>. Treat historical handoff messages as context.</p>
 <p>The portable calculator accepts a single integer variable. Compare printed values after conversion and test overflow rejection at ±1000000000.</p>
@@ -71,4 +81,13 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <p>Hyper + Tokio + WASM を主構成としても RHTML / HTML5、RCSS / CSS3、RJavaScript / JavaScript、RTypeScript / TypeScript、RBootStrap / Bootstrap を適用できます。対応範囲は実行可能なテストで確認し、未検証のものは未対応または目標として記録します。REST API は追加しません。</p>
 <h3>Rendering compatibility records</h3>
 <p>Hyper + Tokio + WASM may form the main stack while RHTML / HTML5, RCSS / CSS3, RJavaScript / JavaScript, RTypeScript / TypeScript and RBootStrap / Bootstrap are used as appropriate. Verify support with executable tests. Mark unverified technologies as goals or unverified. Do not add REST APIs.</p>
+<p>&lt;!-- pl2pl-native-self --&gt;</p>
+<h2>Windows self-port and RFaRea</h2>
+<p>On Windows, pl2pl generates RMojo conversion rules from its own Rust syntax table. RMojo handles integer calculation bodies, test combinations and Web predicate code generation. RFaRea renders the history heading. The CLI, input validation, other converters and aruaru-db remain in Rust. Predicate checks cover only the tested conditions within each file.</p>
+<p>Choose an unused output filename. Standalone execution requires an RMojo build with RFaRea support. Run the last command in the history directory to regenerate results.html.</p>
+<pre><code class="language-text">pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+</code></pre>
 </main></body></html>

@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>pl2pl · RESUME.md</title><style>
+:root{color-scheme:light dark;--ink:#172d43;--muted:#4b6176;--bg:#f6f9fc;--paper:#fff;--line:#d5e1eb;--link:#095ba7}
+@media(prefers-color-scheme:dark){:root{--ink:#eef5fc;--muted:#b4c7d8;--bg:#101822;--paper:#182535;--line:#344a61;--link:#8acaff}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:24px 16px 64px;color:var(--ink);background:var(--bg);font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,.langs,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+a{color:var(--link);text-underline-offset:3px}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+details{padding:10px 0}
+nav a,.langs a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;background:var(--paper);text-decoration:none}
+nav a:hover,.langs a:hover{border-color:var(--link)}
+a[aria-current]{background:#125ca3;color:white}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.35;margin:24px 0}
+section{margin-top:2rem;border-top:2px solid var(--link);padding-top:1rem}h2{font-size:1.4rem;margin:0 0 12px}article h3{margin:0}
+article{scroll-margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:18px 0;padding:clamp(14px,3vw,28px)}
+article:target{border-color:var(--link)}
+table{display:block;overflow:auto}td,th{padding:.35em;border:1px solid var(--line)}pre{direction:ltr;overflow:auto;padding:16px;border-radius:8px;background:#102339;color:#e6f4ff;font:14px/1.6 monospace;text-align:left}
+.walk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:16px 0}
+.walk div,.doclist a{display:block;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px}
+.walk svg{display:block;height:75px;width:100%;margin-bottom:8px}
+.doclist{padding:0;list-style:none}.doclist li{margin:8px 0}.doclist a:hover{border-color:var(--link)}
+.doclist small{display:block;color:var(--muted)}main p,article p{max-width:74ch}
+main li,article li{margin-block:.45em}main h2,article h2{margin-block:1.65em .55em}th{background:var(--bg)}
+footer,.label{font-size:.9rem;color:var(--muted)}
+table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--line)}body{overflow-wrap:anywhere}</style><body><nav><a href="pl2pl-catalog.html#history">更新履歴 / History</a><a href="https://github.com/aon-co-jp/pl2pl/blob/main/RESUME.md">GitHub</a></nav><main dir="auto"><h1>pl2pl 再開メモ / Resume — 2026-12-20</h1>
+<p>作業場所 / Checkout — C:/Users/noruk/Development/pl2pl (main, fc98914, uncommitted). F:/pl2pl-samples/pl2pl.exe is a debug build. Use F: for samples and tests. Do not overwrite existing downloads.</p>
+<h2>最優先 / First priority</h2>
+<p>7 languages × 5 targets = 35. COBOL, C, C++, Fortran, Pascal, PHP, Perl → Spring, Spring Boot, FastAPI, Axum, Poem. src/portable.rs handles a single integer x with template matching. 289 CLI tests passed. No REST. No full application migration. Check ±1000000000 rejection. Test on native platforms separately.</p>
+<p>F:/pl2pl-matrix にテスト環境あり。元コードは seed.py から生成。期待値 42, -8。results-rust.log は14件、results.log は元7件と変換21件を確認。Poem はルートへの登録と関数の直接実行、Axum は State、FastAPI は app.state。HTTP 疎通は対象外。失敗時は最初の失敗から修正する。再開時は最新 tests/legacy-matrix.* を F:/pl2pl-matrix にコピーして実行。</p>
+<pre><code class="language-powershell">Set-Location F:/pl2pl-matrix
+node legacy-matrix.cjs F:/pl2pl-samples/pl2pl.exe
+cargo run --offline
+wsl.exe -d Ubuntu-24.04 --exec bash -lc 'cd /mnt/f/pl2pl-matrix; bash legacy-matrix.sh'
+</code></pre>
+<h2>GitHub / aruaru-db</h2>
+<p>F:/pl2pl-samples — 628 files verified after copy from C:, 4 initial samples + two batches of 16. runs.ndjson records batches. Re-run github list, then github convert on flexdinesh__dev-landing-page/source to a fresh directory to check div support. scripts/github-samples.cjs stops below 20 GiB free. No downloaded code executed.</p>
+<p>公開は未完了。conoha の /root/plcatalog.rPtGZokC に専用DB db、readback.json、github.html、before.html。240行、229リポジトリ、初回DL済み20件の時点。ops/github-catalog/prepare.cjs で F: の追加分を反映し、DB再読込後 render.py で再生成。サーバーは旧版 aruaru-core と互換 rust-json を専用ディレクトリで使用。公開先 /root/easy-web.tokyo/pl2pl/webpage/index.html は独自変更あり。上書きせずリンクだけマージし github.html を配置、https://easy-web.tokyo/pl2pl で動作検証。公開DL一覧は認証不要、個人パスや認証情報を含めない。Git未コミット、未push。</p>
+<h2>2026-12-21 06:57 JST</h2>
+<p>前回の results*.log は元7件と変換先35件すべてOK。大小文字・BOM・CRLF対応後、night-tests.log は290件合格。F:/pl2pl-samples/night にPHP3件。F:/pl2pl-matrix/minute.ndjson は13時まで毎分の生成コード比較（固定した minute-pl2pl.exe、再起動不要、実行比較とは別）。次はGitHub取得分の未対応構文と回帰テストを優先。毎時の予約は07:08から再有効化。F:の空き20GiB以上を維持。
+2026-12-21 07:08 JST 実ソース抽選に交代。F:/pl2pl-real/github-minute.cjs PID 8760、13時終了。real.ndjson、results.html、.pl2pl-db/github_matrix（テーブル）。未対応と最小例一致を分離。元コードは実行しない。</p>
+</main></body></html>

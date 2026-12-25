@@ -2,6 +2,17 @@
 
 Rust memory interoperability · [日本語](docs/memory/ja/AGENTS.md) · [English](docs/memory/en/AGENTS.md) · [العربية](docs/memory/ar/AGENTS.md) · [فارسی](docs/memory/fa/AGENTS.md) · [Українська](docs/memory/uk/AGENTS.md) · [Español](docs/memory/es/AGENTS.md) · [Français](docs/memory/fr/AGENTS.md) · [Deutsch](docs/memory/de/AGENTS.md) · [Português](docs/memory/pt/AGENTS.md) · [Italiano](docs/memory/it/AGENTS.md) · [简体中文](docs/memory/zh-CN/AGENTS.md) · [繁體中文](docs/memory/zh-TW/AGENTS.md) · [한국어](docs/memory/ko/AGENTS.md) · [Русский](docs/memory/ru/AGENTS.md) · [हिन्दी](docs/memory/hi/AGENTS.md) · [Bahasa Indonesia](docs/memory/id/AGENTS.md) · [Tiếng Việt](docs/memory/vi/AGENTS.md) · [ไทย](docs/memory/th/AGENTS.md) · [Türkçe](docs/memory/tr/AGENTS.md) · [Polski](docs/memory/pl/AGENTS.md) · [Nederlands](docs/memory/nl/AGENTS.md) · [বাংলা](docs/memory/bn/AGENTS.md) · [Svenska](docs/memory/sv/AGENTS.md)
 
+<!-- pl2pl-platforms:start -->
+## Release and migration checklist · 2026-12-21
+
+1. Read the matching policy and porting sections. Keep new instructions, examples, flags and status synchronized across the English and Japanese README, PORTING, AGENTS and POLICY pairs. Preserve existing history and generated guide markers.
+2. Before reuse, check the source revision, license, working tree and project instructions. Use the adjacent `.pl2pl.md` and `.pl2pl.json` as navigation aids. Never execute downloaded code automatically.
+3. Keep RMojo on Windows and Mojo on other systems as the application-layer targets. Validate RFaRea integration before translating the HP-UX calculator to Python/Flask. Record unsupported syntax explicitly.
+4. Test source conversion, compilation, runtime output and installation separately. Distinguish simulator, cross-build, native and provider tests. Recheck the 35 generation cases and 30 languages × 12 category previews when relevant.
+5. Review the staged diff. Exclude private paths, signing material, downloaded projects and databases. Verify the public tag, assets and checksums before announcing a release.
+<!-- pl2pl-platforms:end -->
+
+
 
 ## Working in pl2pl
 
@@ -95,3 +106,17 @@ Hyper + Tokio + WASM を主構成としても RHTML / HTML5、RCSS / CSS3、RJav
 ### Rendering compatibility records
 
 Hyper + Tokio + WASM may form the main stack while RHTML / HTML5, RCSS / CSS3, RJavaScript / JavaScript, RTypeScript / TypeScript and RBootStrap / Bootstrap are used as appropriate. Verify support with executable tests. Mark unverified technologies as goals or unverified. Do not add REST APIs.
+
+<!-- pl2pl-native-self -->
+## Windows self-port and RFaRea
+
+On Windows, pl2pl generates RMojo conversion rules from its own Rust syntax table. RMojo handles integer calculation bodies, test combinations and Web predicate code generation. RFaRea renders the history heading. The CLI, input validation, other converters and aruaru-db remain in Rust. Predicate checks cover only the tested conditions within each file.
+
+Choose an unused output filename. Standalone execution requires an RMojo build with RFaRea support. Run the last command in the history directory to regenerate results.html.
+
+```text
+pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+```

@@ -34,6 +34,58 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <li>2026-12-20 · <a href="pl2pl-doc-8e3c0a6a6f25f43e4576.html">Українська / README</a>
 &lt;!-- memory-guides:end --&gt;</li>
 </ul>
+<p>&lt;!-- pl2pl-platforms:start --&gt;</p>
+<h2>Platforms and verification · 2026-12-21</h2>
+<p><a href="https://github.com/aon-co-jp/pl2pl/releases/tag/v0.2.4">v0.2.4</a> passed installation tests on GitHub runners for Windows x64 and ARM64, Linux amd64 and ARM64, and macOS Intel and Apple Silicon. The desktop CLI and the Windows download dialog are in this release. The following additions have separate build and verification records.</p>
+<h3>Choose a runtime</h3>
+<table>
+<thead>
+<tr>
+<th>Environment</th>
+<th>Entry point</th>
+<th>Evidence and limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Browser</td>
+<td><code>pl2pl-studio.html</code></td>
+<td>Rust compiled to WebAssembly. Import, convert, save, export a test report. Chromium passed 35 checks at widths 390, 1024 and 1366.</td>
+</tr>
+<tr>
+<td>Android</td>
+<td><code>pl2pl-studio.apk</code></td>
+<td>Signed APK with a local WebView. The emulator passed 35 checks at 1080×2250 and 1920×1200.</td>
+</tr>
+<tr>
+<td>iPhone / iPad</td>
+<td>Safari web app</td>
+<td>No native IPA. Physical iOS and iPadOS devices have not been tested.</td>
+</tr>
+<tr>
+<td>Linux / HPC / IBM Z</td>
+<td><code>pl2pl-node</code></td>
+<td>Linux x86-64 ran directly. Arm64, ARMv7, POWER little-endian, RISC-V 64 and s390x ran under QEMU. No z/OS binary.</td>
+</tr>
+<tr>
+<td>HP-UX / Solaris</td>
+<td><code>pl2pl-hpux.sh</code>, <code>pl2pl-solaris.sh</code></td>
+<td>Portable shell and AWK calculator. Each matched 48 Rust outputs on Linux. Native installation remains unverified.</td>
+</tr>
+</tbody>
+</table>
+<h3>Local and remote use</h3>
+<p>Extract the Linux bundle into an empty directory and run the installer there. Use a separate output directory for batch jobs. The SSH example assumes a verified host alias, a remote installation under <code>~/.local/bin</code> and a project under <code>~/pl2pl</code>.</p>
+<pre><code class="language-sh">sh install-linux.sh
+export PATH=&quot;$HOME/.local/bin:$PATH&quot;
+pl2pl-node test
+pl2pl-node batch cobol fastapi ./inputs ./outputs
+pl2pl-node ssh compute tools
+pl2pl-node ssh compute convert cobol spring-boot &lt; calc.cob &gt; Calculation.java
+pl2pl-node ssh compute open codex 'E-commerce（通販サイト）/OpenCalc'
+</code></pre>
+<p>Supported launcher names include <code>codex</code>, <code>claude</code>, <code>cursor</code>, <code>grok</code>, <code>gemini</code>, <code>copilot</code>, <code>aider</code>, <code>opencode</code>, <code>goose</code>, <code>qwen</code>, <code>cline</code>, <code>kiro</code>, <code>gdb</code> and <code>lldb</code>. Install and authenticate the desired tool separately. A launcher entry does not certify a provider session. See <a href="pl2pl-doc-29ee6724c19056a786a7.html">porting</a> and <a href="pl2pl-doc-7bccec245164b8770638.html">policy</a>.
+&lt;!-- pl2pl-platforms:end --&gt;</p>
 <h2>Installers and TEST mode</h2>
 <p><a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/installer.exe">Windows x64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/windows-arm64.zip">Windows ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_amd64.deb">Linux amd64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl_0.2.4_arm64.deb">Linux ARM64</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-arm64.pkg">Mac Apple Silicon</a> · <a href="https://github.com/aon-co-jp/pl2pl/releases/download/v0.2.4/pl2pl-0.2.4-macos-x64.pkg">Mac Intel</a></p>
 <p>Extract installer.exe from the ZIP on Windows ARM64. Linux and macOS use the CLI. The macOS packages are unsigned.</p>
@@ -7219,4 +7271,13 @@ journalctl -u site-check@pl2pl.service -n 12
 <p><code>pl2pl portable page-reaxt page-rfarea page.rs</code> and <code>pl2pl portable page-rfarea page-reaxt page.rs</code> preserve the text in the generated single-element Rust templates. Supported input includes Japanese, emoji, spaces, punctuation and the escapes <code>\&quot;</code>, <code>\'</code>, <code>\\</code>, <code>\n</code>, <code>\r</code>, <code>\t</code>. Each renderer escapes HTML independently. Reaxt encodes quotation marks as entities while RFaRea leaves them literal in text nodes. Dynamic expressions and additional child nodes remain unsupported. These commands generate Rust source only. The host selects the native or WebAssembly runtime.</p>
 <h2>Rendering and compatibility digest (2026-12-24)</h2>
 <p>Hyper + Tokio + WASM may form the main stack while HTML5 / RHTML, CSS3 / RCSS, JavaScript / RJavaScript, TypeScript / RTypeScript and Bootstrap / RBootStrap are used as appropriate. Record browser-delivered formats, conversion and build paths, and verified scope separately. Claims of support must cite runtime tests. Mark unverified technologies as goals or unverified.</p>
+<p>&lt;!-- pl2pl-native-self --&gt;</p>
+<h2>Windows self-port and RFaRea</h2>
+<p>On Windows, pl2pl generates RMojo conversion rules from its own Rust syntax table. RMojo handles integer calculation bodies, test combinations and Web predicate code generation. RFaRea renders the history heading. The CLI, input validation, other converters and aruaru-db remain in Rust. Predicate checks cover only the tested conditions within each file.</p>
+<p>Choose an unused output filename. Standalone execution requires an RMojo build with RFaRea support. Run the last command in the history directory to regenerate results.html.</p>
+<pre><code class="language-text">pl2pl self-port rmojo src/portable.rs converter.py
+rmojo run converter.py
+pl2pl test --out target/rmojo-check
+pl2pl github results
+</code></pre>
 </main></body></html>
