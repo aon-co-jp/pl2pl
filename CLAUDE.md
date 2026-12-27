@@ -178,3 +178,8 @@ Hyper + Tokio + WASM may form the main stack while RHTML / HTML5, RCSS / CSS3, R
 ## 2026-12-25 Merge of `stars-loop-fix` into `main`
 
 `main` (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and `stars-loop-fix` were merged. In `src/py2rust.rs` conflicts, the `main` side was taken and `Regex::new` became the cached `rxc`. Documents keep both sides: this digest first, then the full README.
+
+## 2026-12-27 rules (short)
+- Read `docs/DIGEST.md` only; rewrite it whole after work (never append). Work logs and resume messages go at the end of `PORTING.md`.
+- Run tests on the local PC (`F:\sandbox`), not in the cloud. VPS upload is done from the PC with its own ssh settings; never read keys.
+- Measured results and proposals stay separate. "TODO count 0" is not a quality metric; use the per-file `rustc` pass count.

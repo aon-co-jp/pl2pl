@@ -240,3 +240,9 @@ pl2pl github results
 ## 2026-12-25 Merge of `stars-loop-fix` into `main`
 
 `main` (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and `stars-loop-fix` were merged. In `src/py2rust.rs` conflicts, the `main` side was taken and `Regex::new` became the cached `rxc`. Documents keep both sides: this digest first, then the full README.
+
+## 2026-12-27 for Codex / agents
+- Read `docs/DIGEST.md` first; rewrite it whole after each work session. Work branch: `fix-py2rust-panics-2026-12-27`.
+- Scripts: `scripts/run-stars.ps1` (6 languages), `scripts/run-stack.ps1` + `scripts/stack-loop.py` (COBOL/Perl/Laravel/Django/FastAPI -> 5 stacks with aruaru-db), `scripts/sister-check.ps1` (not run yet).
+- Known gaps: external `cobol_to` and `2poem`; PHP only `--target fastapi`; no `mojo` backend, no `reaxt` frontend; whole-repo conversion times out at 170 s on large repos.
+- Do not touch uncommitted edits in `F:\sandbox\RMojo` or `F:\pl2pl`.

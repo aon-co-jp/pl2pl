@@ -6739,3 +6739,7 @@ Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo 
 ## 2026-12-27 再開メッセージ / Resume
 - JA: `docs/DIGEST.md` だけ読む。作業ブランチ `fix-py2rust-panics-2026-12-27`。次は py2rust の再プロファイルと個別 rustc 通過率の改善、c#/go/fortran/python の再測定。
 - EN: Read only `docs/DIGEST.md`. Branch `fix-py2rust-panics-2026-12-27`. Next: re-profile py2rust, raise the per-file rustc pass rate, re-measure c#/go/fortran/python.
+
+## 2026-12-27 20:15 Resume / 再開メッセージ
+- EN: Branch `fix-py2rust-panics-2026-12-27`. Done: 3 py2rust panic fixes, regex memoization (3-5x on keras files), per-file rustc pass rates for 6 languages (0-50%, ~30% timeouts at 170 s), x3mem multiplier up to 8 with backing check, stack-test scripts. Running: `stack-out` (5 sources x 5 stacks). Next: read `stack-out/*/gaps.md` or the jsonl, fix gaps (cobol_to, 2poem, PHP, mojo, reaxt), re-profile large single files, re-run. VPS upload pending (PC-side ssh).
+- JA: 同上。次は `stack-out` の結果から未対応を直し、巨大ファイルの変換時間を下げ、再実行する。VPS UPLOAD は PC 側で。

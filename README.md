@@ -7427,3 +7427,10 @@ Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo 
 ## 2026-12-25 Documentation publish CI fix
 
 `scripts/guide-site/build.cjs` looked for the literal `<h2>ダウンロード` and failed on `<h2 id="download">`. It now matches the heading with attributes. Locally, `build.cjs pl2pl <out>` exits 0. The GitHub Actions result is checked after the push.
+
+---
+## 2026-12-27 の状況(日本語・要約) / Status digest
+
+- ローカル PC で、GitHub の星の多いリポジトリを無作為に取って変換し、個別に `rustc` で確かめる自動テストを回している(`scripts\run-stars.ps1`)。通過率は 0〜50%、全体の約3割は170秒で時間切れ。結果は `docs/DIGEST.md`。
+- `scripts\run-stack.ps1`: COBOL・Perl・PHP+Laravel・Python+Django・Python+FastAPI を、5つの変換先(いずれも aruaru-db)へ変換して未対応を記録する。結果待ち。
+- 修正済み: py2rust のパニック3件、正規表現のキャッシュ化による高速化。Mojo/Reaxt の変換先は未実装。

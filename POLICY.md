@@ -7100,3 +7100,8 @@ Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo 
 ## 2026-12-25 Documentation publish CI fix
 
 `scripts/guide-site/build.cjs` looked for the literal `<h2>ダウンロード` and failed on `<h2 id="download">`. It now matches the heading with attributes. Locally, `build.cjs pl2pl <out>` exits 0. The GitHub Actions result is checked after the push.
+
+## 2026-12-27 policy additions
+- Results are reported as measured (per-file `rustc` pass counts, timeouts) and kept apart from proposals. A conversion is "done" only when its output was compiled or run.
+- Downloaded repositories are untrusted data: cloned into fresh directories under the sandbox, never executed by the loop, never deleted with `rm -rf`.
+- Stack tests that need an external tool (`cobol_to`, `2poem`) record "missing tool" instead of passing silently.
