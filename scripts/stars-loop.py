@@ -20,14 +20,15 @@ SLOW_SEC = 60  # a step slower than this is flagged so the run moves to the loca
 
 def run(cmd, cwd=None, timeout=170):
     try:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
-        return r.returncode, (r.stdout + r.stderr)[-1500:]
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout,
+                           encoding="utf-8", errors="replace")
+        return r.returncode, ((r.stdout or "") + (r.stderr or ""))[-1500:]
     except subprocess.TimeoutExpired:
         return 124, "timeout"
 
 
 def pick(lang, top, rng):
-    q = f"language:{lang}+stars:%3E1000"
+    q = f"language:{lang.replace('#', '%23')}+stars:%3E1000"
     rc, out = run(["gh", "api", f"search/repositories?q={q}&sort=stars&per_page={min(top,100)}",
                    "--jq", ".items[]|[.full_name,.stargazers_count,.size]|@tsv"])
     if rc:
@@ -46,8 +47,13 @@ def main(argv):
     conv = CONV[lang.lower()]
     rng = random.Random(int(opt["--seed"])) if "--seed" in opt else random.Random()
     os.makedirs(work, exist_ok=True)
+    seen = set()
     for _ in range(int(opt.get("--n", 1))):
-        name, stars, kb = pick(lang, int(opt.get("--top", 100)), rng)
+        for _try in range(20):
+            name, stars, kb = pick(lang, int(opt.get("--top", 100)), rng)
+            if name not in seen:
+                break
+        seen.add(name)
         stamp = time.strftime("%Y%m%d-%H%M%S")
         base = os.path.join(work, f"{stamp}-{name.replace('/', '_')}")
         os.makedirs(base)
@@ -71,9 +77,19 @@ def main(argv):
                 rec["measured"].update(cargo_check_rc=rc, cargo_log_tail=log[-600:])
             else:
                 rec["measured"]["cargo_check_rc"] = "no Cargo.toml"
+            # Per-file compile check: converters emit loose .rs files, so count how many
+            # compile on their own (rustc, metadata only). 0 .rs files = nothing converted.
+            rs = sorted(os.path.join(d, f) for d, _, fs in os.walk(out) for f in fs if f.endswith(".rs"))
+            rec["measured"]["rs_files"] = len(rs)
+            ok = bad = 0
+            for f in rs[:40]:
+                r, _ = run(["rustc", "--edition", "2021", "--crate-type", "lib", "--emit=metadata",
+                            "--out-dir", os.path.join(base, "chk"), f], timeout=60)
+                ok, bad = (ok + 1, bad) if r == 0 else (ok, bad + 1)
+            rec["measured"].update(rustc_checked=ok + bad, rustc_ok=ok)
         if rec.get("slow"):
             print("HANDOFF_LOCAL: slow on cloud; rerun this repo and commit on the local PC:", name)
-        with open(os.path.join(work, "stars-loop.jsonl"), "a") as f:
+        with open(os.path.join(work, "stars-loop.jsonl"), "a", encoding="utf-8") as f:
             f.write(json.dumps({"table": "stars_loop", "key": f"{name}@{rec.get('commit','?')}",
                                 "value": rec}, ensure_ascii=False) + "\n")
         print(json.dumps({k: rec[k] for k in ("repo", "stars", "converter")}),

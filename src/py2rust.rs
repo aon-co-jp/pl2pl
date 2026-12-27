@@ -321,15 +321,23 @@ fn is_str_bool(e: &str, vars: &HashMap<String, T>) -> bool {
 }
 
 /// 添字・スライス・文字列を返すメソッドの式かどうか。
+/// Drops the first and last char (the quotes). Safe on multi-byte text, unlike `&s[1..s.len() - 1]`.
+fn trim_ends(s: &str) -> &str {
+    let mut c = s.chars();
+    c.next();
+    c.next_back();
+    c.as_str()
+}
+
 fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
     if rxc(r#"^("[^"]*"|'[^']*')\.join\(\[?[^\[\]]* for \w+ in \w+[^\[\]]*\]?\)$"#).unwrap().is_match(e.trim()) { return true; }
     if rxc(r"^(\w+)\[[^\[\]]*\]\s*\*\s*\d+$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
     if rxc(r#"^("[^"]*"|'[^']*')\.join\((\w+|sorted\(\w+\)|\w+\[[^\[\]]*\])\)$"#).unwrap().is_match(e.trim()) { return true; }
     if rxc(r"^(\w+)\.join\((?:\w+|sorted\(\w+\)|\w+\[[^\[\]]*\])\)$").unwrap().captures(e.trim()).is_some_and(|c| vars.get(&c[1]) == Some(&T::S)) { return true; }
-    rxc(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title|swapcase)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^\w+\s*\*\s*\d+$")
+    rxc(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title|swapcase)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^(\w+)\s*\*\s*\d+$")
         .unwrap()
         .captures(e.trim())
-        .is_some_and(|c| vars.get(&c[1]) == Some(&T::S))
+        .is_some_and(|c| c.get(1).or(c.get(4)).is_some_and(|m| vars.get(m.as_str()) == Some(&T::S)))
 }
 
 fn split_args(s: &str) -> Vec<String> {
@@ -394,7 +402,7 @@ fn tuple_parts(r: &str) -> Option<Vec<String>> {
     let r = r.trim();
     let mut parts = split_args(r);
     if parts.len() == 1 && r.starts_with('(') && r.ends_with(')') {
-        parts = split_args(&r[1..r.len() - 1]);
+        parts = split_args(trim_ends(&r));
     }
     let parts: Vec<String> = parts.iter().map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect();
     (parts.len() > 1).then_some(parts)
@@ -452,7 +460,7 @@ fn str_arg(n: &str, k: usize, x: &str) -> String {
     let lit_len = Regex::new(r#"\blen\(("[^"\\]*"|'[^'\\]*')\)"#).unwrap();
     let x = lit_len.replace_all(&x, |c: &regex::Captures| format!("{}_i64", c[1].chars().count() - 2)).into_owned();
     if !is_sparam(n, k) { x }
-    else if x.len() >= 2 && ((x.starts_with('"') && x.ends_with('"')) || (x.starts_with('\'') && x.ends_with('\''))) { format!("\"{}\".to_string()", &x[1..x.len() - 1]) }
+    else if x.len() >= 2 && ((x.starts_with('"') && x.ends_with('"')) || (x.starts_with('\'') && x.ends_with('\''))) { format!("\"{}\".to_string()", trim_ends(&x)) }
     else if !x.is_empty() && x.chars().all(|ch| ch.is_alphanumeric() || ch == '_') { format!("{x}.clone()") }
     else { x }
 }
@@ -1016,11 +1024,11 @@ impl {} {{
             let ps: Vec<String> = c[2].split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && *x != "self").map(|x| x.split('=').next().unwrap().trim().to_string()).collect();
             if &c[1] == "__init__" {
                 // 直前の class の new を作る
-                let (cn, (_, fields)) = classes.iter().find(|(_, (p, _))| *p == ps).map(|(k, v)| (k.clone(), v.clone())).unwrap();
+                let Some((cn, (_, fields))) = classes.iter().find(|(_, (p, _))| *p == ps).map(|(k, v)| (k.clone(), v.clone())) else { fn_out.push_str("// TODO(py2rust): __init__ of an unknown class\n"); continue; };
                 let _ = cn;
                 let key = format!("{cn}::new");
                 let plist: Vec<String> = ps.iter().enumerate().map(|(k, p)| format!("{p}: {}", if is_sparam(&key, k) { "String" } else if is_fparam(&key, k) { "f64" } else if is_bparam(&key, k) { "bool" } else { "i64" })).collect();
-                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", &e[1..e.len() - 1]) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else if e == "True" || e == "False" { format!("{f}: {}", e.to_lowercase()) } else if e.starts_with('[') && e.ends_with(']') { let isf = FLISTS.with(|l| l.borrow().contains(&format!("self.{f}"))); let its: Vec<String> = split_args(&e[1..e.len() - 1]).iter().map(|x| conv_expr(x, if isf { T::F } else { T::I }, &HashMap::new())).collect(); format!("{f}: vec![{}]", its.join(", ")) } else { format!("{f}: {e}") }).collect();
+                let init: Vec<String> = fields.iter().map(|(f, e)| if e.starts_with('"') || e.starts_with('\'') { format!("{f}: \"{}\".to_string()", trim_ends(&e)) } else if ps.iter().position(|p| p == e).is_some_and(|k| is_sparam(&key, k)) { format!("{f}: {e}.clone()") } else if e == "True" || e == "False" { format!("{f}: {}", e.to_lowercase()) } else if e.starts_with('[') && e.ends_with(']') { let isf = FLISTS.with(|l| l.borrow().contains(&format!("self.{f}"))); let its: Vec<String> = split_args(trim_ends(&e)).iter().map(|x| conv_expr(x, if isf { T::F } else { T::I }, &HashMap::new())).collect(); format!("{f}: vec![{}]", its.join(", ")) } else { format!("{f}: {e}") }).collect();
                 fn_out.push_str(&format!("fn new({}) -> Self {{ Self {{ {} }} }}
 ", plist.join(", "), init.join(", ")));
                 skip_ind = Some(ind);
@@ -1072,7 +1080,7 @@ impl {} {{
             let op = c.get(2).map(|m| m.as_str()).unwrap_or("");
             let o = if op == "//" { "/" } else { op };
             let rhs = c[3].trim();
-            let e = if rhs.starts_with('"') { format!("\"{}\".to_string()", &rhs[1..rhs.len() - 1]) } else { fix_calls(&conv_expr(rhs, T::I, &vars), &fns) };
+            let e = if rhs.starts_with('"') { format!("\"{}\".to_string()", trim_ends(&rhs)) } else { fix_calls(&conv_expr(rhs, T::I, &vars), &fns) };
             sink.push_str(&format!("{pad}{} {o}= {e};
 ", &c[1]));
         } else if let Some(_) = rxc(r"^(\w+)\.\w+\(.*\)$").unwrap().captures(t).filter(|c| &c[1] == "self" || OBJS.with(|o| o.borrow().contains(&c[1].to_string()))) {
@@ -1167,7 +1175,7 @@ impl {} {{
             let full = format!("{}\"{}", "", t.split_once('[').unwrap().1.trim_end_matches(']'));
             let _ = full;
             let inner = t.split_once('[').unwrap().1.trim_end_matches(']');
-            let items: Vec<String> = split_args(inner).iter().map(|x| format!("\"{}\".to_string()", &x[1..x.len() - 1])).collect();
+            let items: Vec<String> = split_args(inner).iter().map(|x| format!("\"{}\".to_string()", trim_ends(&x))).collect();
             sink.push_str(&format!("{pad}let mut {}: Vec<String> = vec![{}];\n", &c[1], items.join(", ")));
         } else if let Some(c) = rxc(r"^([\w\.]+)\.(insert|remove|reverse|sort|extend|clear)\((.*)\)$").unwrap().captures(t).filter(|c| LISTS.with(|l| l.borrow().contains(&c[1].to_string()))) {
             let ft = FLISTS.with(|l| l.borrow().contains(&c[1].to_string()));
@@ -1437,7 +1445,7 @@ impl {} {{
                 let lit = rhs.starts_with('"') || rhs.starts_with('\'');
                 let call_s = rhs.split_once('(').is_some_and(|(f, _)| fns.get(f.trim()) == Some(&T::S));
                 let ty = if lit || call_s { T::S } else { ftype(rhs, &vars) };
-                let e = if lit { format!("\"{}\".to_string()", &rhs[1..rhs.len() - 1]) } else { fix_calls(&conv_expr(rhs, ty, &vars), &fns) };
+                let e = if lit { format!("\"{}\".to_string()", trim_ends(&rhs)) } else { fix_calls(&conv_expr(rhs, ty, &vars), &fns) };
                 vars.insert(n.clone(), ty);
                 let sink: &mut String = if infn { &mut fn_out } else { &mut main_out };
                 sink.push_str(&format!("{pad}let mut {n}: {} = {e};\n", tname(ty)));
@@ -1569,7 +1577,7 @@ fn str_ternary(e: &str, vars: &HashMap<String, T>) -> Option<String> {
     let c = rxc(r#"^("[^"{}\\]*"|'[^'"{}\\]*'|\w+)\s+if\s+(.+?)\s+else\s+("[^"{}\\]*"|'[^'"{}\\]*'|\w+)$"#).unwrap().captures(e.trim())?;
     let lit = |b: &str| b.starts_with(['"', '\'']);
     if ![&c[1], &c[3]].iter().all(|b| lit(b) || vars.get(*b) == Some(&T::S)) { return None; }
-    let br = |b: &str| if lit(b) { format!("\"{}\"", &b[1..b.len() - 1]) } else { format!("&{b}[..]") };
+    let br = |b: &str| if lit(b) { format!("\"{}\"", trim_ends(&b)) } else { format!("&{b}[..]") };
     let cond = rxc(r#"'([^'"\\]{2,})'"#).unwrap().replace_all(&c[2], "\"$1\"").into_owned();
     Some(format!("(if {} {{ {} }} else {{ {} }})", conv_expr(&cond, T::I, vars), br(&c[1]), br(&c[3])))
 }
@@ -1807,7 +1815,7 @@ fn conv_str(e: &str, vars: &HashMap<String, T>) -> String {
     if is_str_op(e, vars) || str_extreme(e.trim()) { return conv_expr(e, T::S, vars); }
     let parts = split_plus(e);
     let one = |p: &str, first: bool| -> String {
-        let lit = |s: &str| format!("\"{}\"", &s[1..s.len() - 1]);
+        let lit = |s: &str| { let mut cs = s.chars(); cs.next(); cs.next_back(); format!("\"{}\"", cs.as_str()) };
         if p.starts_with('"') || p.starts_with('\'') { if first { format!("{}.to_string()", lit(p)) } else { lit(p) } }
         else if let Some(i) = p.strip_prefix("str(").and_then(|x| x.strip_suffix(')')) { let inner = conv_expr(i, T::I, vars); if first { format!("({inner}).to_string()") } else { format!("&({inner}).to_string()") } }
         else if first { format!("{p}.clone()") } else { format!("&{p}") }
@@ -2001,6 +2009,22 @@ fn escape_kw(src: &str) -> String {
 #[cfg(test)]
 mod super_tests {
     use super::*;
+
+    #[test]
+    fn real_repo_panics_do_not_come_back() {
+        // multi-byte text inside quotes, a string times a number, and __init__ outside a known class
+        let srcs = [
+            "msg = \"日本語の入力\"\nprint(\"入力: \" + msg)\n",
+            "s = \"ab\"\nt = s * 2\nprint(t)\n",
+            "class A:\n    def __init__(self, x):\n        self.x = x\n",
+            "def __init__(self, x):\n    self.x = x\n",
+        ];
+        for src in srcs {
+            let mut rep = Vec::new();
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| convert(src, "a.py", &mut rep)));
+            assert!(r.is_ok(), "panicked on: {src}");
+        }
+    }
 
     #[test]
     fn tuple_return_locals_len_and_list_literal() {
