@@ -6735,3 +6735,7 @@ Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo 
 ## 2026-12-25 Documentation publish CI fix
 
 `scripts/guide-site/build.cjs` looked for the literal `<h2>ダウンロード` and failed on `<h2 id="download">`. It now matches the heading with attributes. Locally, `build.cjs pl2pl <out>` exits 0. The GitHub Actions result is checked after the push.
+
+## 2026-12-27 再開メッセージ / Resume
+- JA: `docs/DIGEST.md` だけ読む。作業ブランチ `fix-py2rust-panics-2026-12-27`。次は py2rust の再プロファイルと個別 rustc 通過率の改善、c#/go/fortran/python の再測定。
+- EN: Read only `docs/DIGEST.md`. Branch `fix-py2rust-panics-2026-12-27`. Next: re-profile py2rust, raise the per-file rustc pass rate, re-measure c#/go/fortran/python.
