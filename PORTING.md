@@ -6892,3 +6892,7 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 ## 2026-12-30 (7) Laravel の共通関数と翻訳
 - 日本語: `trans`・`url`・`setting`・`userCan` などを生成アプリの `laravel_helpers.py` で用意し、`lang/en` の翻訳を `lang_en.py` に出力。`['k' => v]` と文字列連結も変換。BookStack の画面の TODO は 2045→313、壊れたテンプレートは 0。認可とログインは「安全側=無し」を返す。
 - English: Laravel helpers (`trans`, `url`, `setting`, `userCan`, ...) are provided by the generated `laravel_helpers.py`; `lang/en` is emitted as `lang_en.py`; `['k' => v]` arrays and string concatenation are converted. BookStack template TODOs 2045 → 313, broken templates 0. Authorisation and login helpers deny by default.
+
+## 2026-12-30 (7) Blade の共通関数
+- 日本語: 生成アプリに `laravel_helpers.py`(trans・trans_choice・url・userCan・setting・old など)と `lang_en.py` を追加。認可とログインは「無し」を返す安全側の代用で、本物の認証ではない。
+- English: Generated apps now include `laravel_helpers.py` (trans, trans_choice, url, userCan, setting, old …) and `lang_en.py`. Authorisation and login return "none" (safe stand-ins, not real auth).
