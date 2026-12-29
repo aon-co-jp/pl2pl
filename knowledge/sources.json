@@ -1,0 +1,146 @@
+{
+ "queries": [
+  {
+   "pair": "rust-python",
+   "lang": "en",
+   "q": "Rust vs Python integer division rounding semantics"
+  },
+  {
+   "pair": "rust-python",
+   "lang": "ja",
+   "q": "Rust Python 違い 整数 割り算 丸め"
+  },
+  {
+   "pair": "php-fastapi",
+   "lang": "en",
+   "q": "Laravel to FastAPI migration Blade Jinja"
+  },
+  {
+   "pair": "php-fastapi",
+   "lang": "ja",
+   "q": "Laravel FastAPI 移行 ブログ"
+  }
+ ],
+ "sources": [
+  {
+   "pair": "rust-python",
+   "kind": "official",
+   "lang": "en",
+   "url": "https://doc.rust-lang.org/reference/expressions/operator-expr.html"
+  },
+  {
+   "pair": "rust-python",
+   "kind": "official",
+   "lang": "en",
+   "url": "https://docs.python.org/3/reference/expressions.html"
+  },
+  {
+   "pair": "rust-python",
+   "kind": "official",
+   "lang": "ja",
+   "url": "https://doc.rust-jp.rs/book-ja/"
+  },
+  {
+   "pair": "rust-python",
+   "kind": "official",
+   "lang": "ja",
+   "url": "https://docs.python.org/ja/3/library/functions.html"
+  },
+  {
+   "pair": "rust-python",
+   "kind": "github",
+   "lang": "en",
+   "url": "https://github.com/rust-lang/rust"
+  },
+  {
+   "pair": "rust-python",
+   "kind": "github",
+   "lang": "en",
+   "url": "https://github.com/python/cpython"
+  },
+  {
+   "pair": "rust-python",
+   "kind": "blog",
+   "lang": "en",
+   "url": "https://blog.masteringbackend.com/python-devs-beware-the-operator-lies-in-rust"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "official",
+   "lang": "en",
+   "url": "https://laravel.com/docs/routing"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "official",
+   "lang": "en",
+   "url": "https://laravel.com/docs/blade"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "official",
+   "lang": "en",
+   "url": "https://laravel.com/docs/localization"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "official",
+   "lang": "ja",
+   "url": "https://readouble.com/laravel/11.x/ja/routing.html"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "official",
+   "lang": "en",
+   "url": "https://fastapi.tiangolo.com/tutorial/"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "official",
+   "lang": "ja",
+   "url": "https://fastapi.tiangolo.com/ja/"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "official",
+   "lang": "en",
+   "url": "https://jinja.palletsprojects.com/en/stable/templates/"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "github",
+   "lang": "en",
+   "url": "https://github.com/laravel/framework"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "github",
+   "lang": "en",
+   "url": "https://github.com/fastapi/fastapi"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "github",
+   "lang": "en",
+   "url": "https://github.com/zhanymkanov/fastapi-best-practices"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "blog",
+   "lang": "en",
+   "url": "https://offline-pixel.github.io/migration-guides/php-to-python-backend-migration"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "blog",
+   "lang": "ja",
+   "url": "https://qiita.com/cozy_666_tech/items/c82969e6efddd50e54ef"
+  },
+  {
+   "pair": "php-fastapi",
+   "kind": "blog",
+   "lang": "ja",
+   "url": "https://zenn.dev/nunu_nai/articles/bd3453b827d8c6"
+  }
+ ]
+}

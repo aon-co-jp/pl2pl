@@ -1,0 +1,45 @@
+name: knowledge
+# 変換の知識庫(knowledge/)を毎週更新する。保存は URL と題名だけ。取得した内容は実行しない。
+on:
+  schedule:
+    - cron: "17 18 * * 0" # 月曜 3:17 JST
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: knowledge
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: python3 tools/test_knowledge.py
+        working-directory: .
+      - name: Watch official docs, GitHub and blogs
+        run: python3 tools/knowledge.py watch
+      - name: Build aruaru-search
+        id: build
+        continue-on-error: true
+        run: |
+          git clone --depth 1 https://github.com/aon-co-jp/aruaru-search "$RUNNER_TEMP/as"
+          cd "$RUNNER_TEMP/as"
+          bash scripts/fetch-deps.sh
+          cargo build
+      - name: Search candidates with aruaru-search
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          (cd "$RUNNER_TEMP" && exec "$RUNNER_TEMP/as/target/debug/aruaru-search" >search.log 2>&1) &
+          server=$!
+          sleep 8
+          python3 tools/knowledge.py search
+          kill "$server"
+      - name: Commit if changed
+        run: |
+          git add knowledge/watch.jsonl knowledge/candidates.jsonl
+          git diff --cached --quiet && exit 0
+          git -c user.name="MASAHIRO ISHIZUKA" -c user.email="norukia.jp@gmail.com" commit -m "knowledge: weekly update"
+          git push

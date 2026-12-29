@@ -67,3 +67,4 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 - 2026-12-30: 比較例 a〜j が rustc と一致。rust2py TODO 939。
 - 2026-12-30: 大型Laravel(BookStack)対応: 変換35秒、壊れたテンプレート0、出力を安定化。/ Large Laravel app: 35 s, no broken templates, stable output.
 - 2026-12-30: Blade の共通関数(trans・url・setting 等)と lang/en 翻訳に対応。BookStack のテンプレート TODO 2045→313。/ Laravel view helpers and lang/en support; template TODOs 2045 → 313.
+- 2026-12-30: 知識庫(knowledge/、週1自動更新、レポートに自動添付)と rust2py の修正。/ Knowledge base and rust2py fixes.

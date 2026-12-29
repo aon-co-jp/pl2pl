@@ -6896,3 +6896,7 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 ## 2026-12-30 (7) Blade の共通関数
 - 日本語: 生成アプリに `laravel_helpers.py`(trans・trans_choice・url・userCan・setting・old など)と `lang_en.py` を追加。認可とログインは「無し」を返す安全側の代用で、本物の認証ではない。
 - English: Generated apps now include `laravel_helpers.py` (trans, trans_choice, url, userCan, setting, old …) and `lang_en.py`. Authorisation and login return "none" (safe stand-ins, not real auth).
+
+## 2026-12-30 (7) 知識庫と Rust→Python の修正
+- 日本語: `knowledge/` と週1回の Actions を追加。1行に詰めた Rust が黙って空になる不具合、round・trunc・floor/ceil の符号・signum・find・符号つき書式・`i64::from`・`char as i64` を修正。サンプル a–m は rustc の出力と一致。再開: `notes.jsonl` に要点を足し、サンプルを増やす。
+- English: Added `knowledge/` and a weekly workflow. Fixed silent empty output for one-line Rust, round/trunc/floor/ceil sign, signum, find, signed format specs, `i64::from`, `char as i64`. Samples a–m match rustc. Next: add notes and samples.

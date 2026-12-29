@@ -522,6 +522,8 @@ impl Fx<'_> {
                 match (from, to) {
                     (T::Int | T::Bool, T::Float) => (format!("float({s})"), T::Float),
                     (T::Bool, T::Int) => (format!("int({s})"), T::Int),
+                    // `'a' as i64` は文字コード(String は as できないので char だけが来る)
+                    (T::Str, T::Int) => (format!("ord({s})"), T::Int),
                     // 整数どうしは変換先の幅で折り返す(負の値を u64 にする場合も同じ式)
                     (T::Int, T::Int) if int_bits(&name).is_some() => {
                         let (bits, signed) = int_bits(&name).unwrap_or((64, true));
@@ -926,6 +928,11 @@ impl Fx<'_> {
                 self.help("RsError");
                 let f = self.help("_read_bytes");
                 (format!("{f}({first})"), res(list(T::Int)))
+            }
+            ("i64::from" | "i32::from" | "u64::from" | "u32::from" | "usize::from", 1)
+                if matches!(a[0].1, T::Int | T::Bool) =>
+            {
+                (format!("int({first})"), T::Int)
             }
             ("PathBuf::from" | "Path::new", 1) => {
                 self.help("pathlib");
@@ -1526,10 +1533,25 @@ impl Fx<'_> {
             }
             // 整数の桁あふれは Rust でも panic(debug)なので、収まる範囲では同じ値
             ("pow", T::Int, 1) => (format!("({x} ** {a0})"), T::Int),
+            // Rust の round は 0.5 を 0 から遠い側へ(Python の round は偶数寄せ)
+            ("round", T::Float, 0) => (
+                format!("(lambda v: __import__(\"math\").copysign(__import__(\"math\").floor(abs(v) + 0.5), v))({x})"),
+                t,
+            ),
+            ("trunc", T::Float, 0) => (
+                format!("(lambda v: __import__(\"math\").copysign(__import__(\"math\").floor(abs(v)), v))({x})"),
+                t,
+            ),
+            ("signum", T::Int, 0) => (format!("(lambda v: (v > 0) - (v < 0))({x})"), t),
+            // Rust の find はバイト位置を返す
+            ("find", T::Str, 1) if a[0].1 == T::Str => (
+                format!("(lambda s, p: None if s.find(p) < 0 else len(s[:s.find(p)].encode()))({x}, {a0})"),
+                opt(T::Int),
+            ),
             ("floor" | "ceil", T::Float, 0) => {
                 self.help("math");
                 (
-                    format!("(lambda _f: float(math.{name}(_f)) if math.isfinite(_f) else _f)({x})"),
+                    format!("(lambda _f: math.copysign(math.{name}(_f), _f) if math.isfinite(_f) else _f)({x})"),
                     T::Float,
                 )
             }
@@ -1824,19 +1846,20 @@ impl Fx<'_> {
                 }
                 continue;
             }
-            let ok = crate::util::rxc(r"^([<>^]?)(0?\d*)(\.\d+)?$")
+            let ok = crate::util::rxc(r"^([<>^]?)(\+?)(0?\d*)(\.\d+)?$")
                 .ok()
                 .and_then(|r| r.captures(fs))
                 .ok_or("この書式指定は未対応")?;
-            let (align, width, prec) = (
+            let (align, sign, width, prec) = (
                 ok[1].to_string(),
                 ok[2].to_string(),
-                ok.get(3).map_or("", |m| m.as_str()).to_string(),
+                ok[3].to_string(),
+                ok.get(4).map_or("", |m| m.as_str()).to_string(),
             );
             let py_spec = match (&t, prec.is_empty()) {
-                (T::Float, false) => format!("{align}{width}{prec}f"),
-                (T::Int, true) => format!("{align}{width}d"),
-                (T::Str, true) if !width.starts_with('0') => {
+                (T::Float, false) => format!("{align}{sign}{width}{prec}f"),
+                (T::Int, true) => format!("{align}{sign}{width}d"),
+                (T::Str, true) if !width.starts_with('0') && sign.is_empty() => {
                     let a = if align.is_empty() { "<" } else { &align };
                     format!("{a}{width}")
                 }

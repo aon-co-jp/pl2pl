@@ -1,0 +1,1 @@
+fn main(){ for a in [-7i64,7] { for b in [-3i64,3] { println!("{} {} {} {}", a/b, a%b, a.rem_euclid(b), a.div_euclid(b)); } } let x=-7i32; println!("{} {}", x>>1, (x as f64/2.0).round()); println!("{}", 2.5f64.round()); }

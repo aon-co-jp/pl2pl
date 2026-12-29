@@ -48,6 +48,7 @@ mod msx_tok;
 mod n88_tok;
 mod netrun;
 mod omp;
+mod knowledge;
 mod php;
 mod phplang;
 mod portable;
