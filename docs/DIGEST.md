@@ -12,3 +12,4 @@
 - RMojo 修正 `83fdbde`(ブランチ notice-lab)は GitHub 未送信。
 - 未対応: util.rs の RMojo 実行、RMojo rmem/iOS/panic=abort、auto-repair 失敗分岐、依存12リポのメジャー更新、aruaru-db/llm、VPS 実アップロード。
 - 再開: 「作業フォルダ f:\sandbox 再開して」→ `F:\sandbox\RESUME29.md`。Resume: read that file first.
+- Web 課題の合否判定: `experiments/web-tasks/`(設計 DESIGN.md)。aruaru-llm との接続、ブラウザー確認、py2rust 修正は未了。
