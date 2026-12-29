@@ -65,3 +65,4 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 - 2026-12-30: rust2py TODO 979。Laravel 3例の生成アプリは 500 が 0 件、FastAPI と RFastAPI の応答一致(Laravel 本体との比較は未)。
 - 2026-12-30: rustc 比較で無言の誤変換3種を修正。rust2py TODO 946。
 - 2026-12-30: 比較例 a〜j が rustc と一致。rust2py TODO 939。
+- 2026-12-30: 大型Laravel(BookStack)対応: 変換35秒、壊れたテンプレート0、出力を安定化。/ Large Laravel app: 35 s, no broken templates, stable output.

@@ -1,6 +1,5 @@
 //! Blade(Laravel のテンプレート)→ Jinja2。FastAPI の `Jinja2Templates` で表示できる形にする。
 //! 分からない式・ディレクティブは黙って落とさず `{# TODO(pl2pl): ... #}` として残し、レポートに出す。
-use regex::Regex;
 
 /// `users.index` → `users/index.html`
 pub fn template_name(view: &str) -> String {
@@ -89,6 +88,11 @@ pub fn jexpr(e: &str) -> Result<String, String> {
     if let Some(i) = find_top(e, "?") {
         // 三項演算子 a ? b : c(入れ子は非対応)
         if let Some(j) = find_top(&e[i + 1..], ":") {
+            // `a ?: b` は「a が真なら a」
+            if e[i + 1..i + 1 + j].trim().is_empty() {
+                let (c, f) = (jexpr(&e[..i])?, jexpr(&e[i + 2 + j..])?);
+                return Ok(format!("({c} or {f})"));
+            }
             let (c, t, f) = (
                 jexpr(&e[..i])?,
                 jexpr(&e[i + 1..i + 1 + j])?,
@@ -119,19 +123,19 @@ pub fn jexpr(e: &str) -> Result<String, String> {
             ] {
                 t = t.replace(a, b);
             }
-            let t = Regex::new(r"!([^=])")
+            let t = crate::util::rxc(r"!([^=])")
                 .unwrap()
                 .replace_all(&t, "not $1")
                 .to_string();
-            let t = Regex::new(r"\$(\w+)")
+            let t = crate::util::rxc(r"\$(\w+)")
                 .unwrap()
                 .replace_all(&t, "$1")
                 .to_string();
-            Regex::new(r"\btrue\b")
+            crate::util::rxc(r"\btrue\b")
                 .unwrap()
                 .replace_all(
-                    &Regex::new(r"\bfalse\b").unwrap().replace_all(
-                        &Regex::new(r"\bnull\b").unwrap().replace_all(&t, "none"),
+                    &crate::util::rxc(r"\bfalse\b").unwrap().replace_all(
+                        &crate::util::rxc(r"\bnull\b").unwrap().replace_all(&t, "none"),
                         "False",
                     ),
                     "True",
@@ -143,8 +147,8 @@ pub fn jexpr(e: &str) -> Result<String, String> {
         (r#"\brequest\.route\(('[^']*'|"[^"]*")\)"#, "request.path_params.get($1)"),
         (r"\b([A-Za-z_][\w.]*)\.count\(\)", "($1|length)"),
         (r"\bcount\(([^()]+)\)", "($1|length)"),
-        (r"\bisset\(([^()]*)\)", "($1 is defined and $1 is not none)"),
-        (r"\bempty\(([^()]*)\)", "(not $1)"),
+        (r"(^|[^.\w])isset\(([^()]+)\)", "$1($2 is defined and $2 is not none)"),
+        (r"(^|[^.\w])empty\(([^()]+)\)", "$1(not $2)"),
         (r"\bstrtoupper\(([^()]*)\)", "($1|upper)"),
         (r"\bstrtolower\(([^()]*)\)", "($1|lower)"),
         (r"\bucfirst\(([^()]*)\)", "($1|capitalize)"),
@@ -154,10 +158,10 @@ pub fn jexpr(e: &str) -> Result<String, String> {
     ];
     for _ in 0..4 {
         for (re, rep) in fns {
-            s = Regex::new(re).unwrap().replace_all(&s, rep).to_string();
+            s = crate::util::rxc(re).unwrap().replace_all(&s, rep).to_string();
         }
     }
-    for m in Regex::new(r"(?:^|[^.\w])(\w+)\(")
+    for m in crate::util::rxc(r"(?:^|[^.\w])(\w+)\(")
         .unwrap()
         .captures_iter(&s)
     {
@@ -165,10 +169,22 @@ pub fn jexpr(e: &str) -> Result<String, String> {
             return Err(format!("関数 `{}()` は未対応", &m[1]));
         }
     }
+    // Jinja に無い書き方が残ったら、壊れたテンプレートにせず TODO にする
+    let bare: String = split_quoted(&s).into_iter().filter(|(q, _)| !q).map(|(_, t)| t).collect();
+    if bare.contains('?') || bare.contains('\\') || bare.contains("instanceof") || bare.contains("new ")
+        || crate::util::rxc(r"\((?:object|int|string|bool|array|float)\)\s*[\w$]").unwrap().is_match(&bare)
+    {
+        return Err("`?`・名前空間・`instanceof`・`new` を含む式は未対応".into());
+    }
+    // 代入(`=`)と連想配列の `=>` も Jinja の式には書けない
+    let ops = bare.replace("==", "").replace("!=", "").replace("<=", "").replace(">=", "");
+    if ops.contains('=') {
+        return Err("代入や `=>` を含む式は未対応".into());
+    }
     if s.contains("::") || s.contains('$') {
         return Err("`::` や未対応の `$` を含む式は未対応".into());
     }
-    Ok(Regex::new(r" {2,}")
+    Ok(crate::util::rxc(r" {2,}")
         .unwrap()
         .replace_all(s.trim(), " ")
         .to_string())
@@ -253,10 +269,10 @@ fn with_pairs(arr: &str) -> Result<String, String> {
 
 /// 無名の Blade コンポーネント `<x-alert type="error">本文</x-alert>` → `{% with %}{% set slot %}..{% endset %}{% include %}{% endwith %}`
 fn convert_components(src: &str, name: &str, warn: &mut Vec<String>) -> String {
-    let attr = Regex::new(r#"(:?)([\w-]+)\s*=\s*"([^"]*)""#).unwrap();
-    let tag = Regex::new(r"(?s)<x-([\w.-]+)((?:\s+[^<>]*?)?)\s*(/>|>)").unwrap();
+    let attr = crate::util::rxc(r#"(:?)([\w-]+)\s*=\s*"([^"]*)""#).unwrap();
+    let tag = crate::util::rxc(r"(?s)<x-([\w.-]+)((?:\s+[^<>]*?)?)\s*(/>|>)").unwrap();
     let slot =
-        Regex::new(r#"(?s)<x-slot(?::(\w+)|\s+name="(\w+)")\s*>(.*?)</x-slot(?::\w+)?>"#).unwrap();
+        crate::util::rxc(r#"(?s)<x-slot(?::(\w+)|\s+name="(\w+)")\s*>(.*?)</x-slot(?::\w+)?>"#).unwrap();
     let mut s = src.to_string();
     for _ in 0..50 {
         let Some(m) = tag.captures(&s) else { break };
@@ -341,9 +357,9 @@ fn convert_components(src: &str, name: &str, warn: &mut Vec<String>) -> String {
 /// `$a = 1; $b = $a + 1; $i++; $s .= 'x';` → `{% set a = 1 %}{% set b = a + 1 %}{% set i = i + 1 %}{% set s = s ~ 'x' %}`。
 /// 代入と `++` `--` `+=` `-=` `*=` `/=` `.=` 以外の文が1つでもあれば None(全体を TODO にする)。
 fn php_sets(code: &str) -> Option<String> {
-    let assign = Regex::new(r"(?s)^\$(\w+)\s*=\s*(.+)$").unwrap();
-    let step = Regex::new(r"^\$(\w+)\s*(\+\+|--)$").unwrap();
-    let compound = Regex::new(r"(?s)^\$(\w+)\s*([-+*/.])=\s*(.+)$").unwrap();
+    let assign = crate::util::rxc(r"(?s)^\$(\w+)\s*=\s*(.+)$").unwrap();
+    let step = crate::util::rxc(r"^\$(\w+)\s*(\+\+|--)$").unwrap();
+    let compound = crate::util::rxc(r"(?s)^\$(\w+)\s*([-+*/.])=\s*(.+)$").unwrap();
     let mut out = String::new();
     for st in code.split(';').map(|x| x.trim()).filter(|x| !x.is_empty()) {
         if let Some(c) = step.captures(st) {
@@ -393,10 +409,10 @@ pub fn collect_class_components(
     files: &[(String, String)],
     warn: &mut Vec<String>,
 ) -> Vec<ClassComp> {
-    let cls = Regex::new(r"class\s+(\w+)\s+extends\s+Component\b").unwrap();
-    let ctor = Regex::new(r"function\s+__construct\s*\(([^)]*)\)").unwrap();
+    let cls = crate::util::rxc(r"class\s+(\w+)\s+extends\s+Component\b").unwrap();
+    let ctor = crate::util::rxc(r"function\s+__construct\s*\(([^)]*)\)").unwrap();
     let render_view =
-        Regex::new(r#"function\s+render\s*\([^)]*\)[^{]*\{[^}]*?view\(\s*['"]([\w.\-]+)['"]"#)
+        crate::util::rxc(r#"function\s+render\s*\([^)]*\)[^{]*\{[^}]*?view\(\s*['"]([\w.\-]+)['"]"#)
             .unwrap();
     let mut out = vec![];
     for (path, src) in files {
@@ -421,14 +437,14 @@ pub fn collect_class_components(
                     Some((a, b)) => (a.to_string(), Some(b.trim().to_string())),
                     None => (prm.clone(), None),
                 };
-                let Some(v) = Regex::new(r"\$(\w+)").unwrap().captures(&decl) else {
+                let Some(v) = crate::util::rxc(r"\$(\w+)").unwrap().captures(&decl) else {
                     continue;
                 };
                 let dj = def.and_then(|d| jexpr(&d).ok());
                 props.push((v[1].to_string(), dj));
             }
         }
-        let methods = Regex::new(r"public\s+function\s+(\w+)\s*\(")
+        let methods = crate::util::rxc(r"public\s+function\s+(\w+)\s*\(")
             .unwrap()
             .captures_iter(src)
             .map(|m| m[1].to_string())
@@ -468,12 +484,12 @@ pub fn apply_class_component(text: &str, cc: &ClassComp) -> String {
 /// 対応: `{{ $attributes }}`、`->merge([...])`(class は呼び出し側の値と空白でつなぐ。ほかは呼び出し側に無いときだけ既定値。値は文字列か、変換できる式)、
 /// `->class([...])`(class だけ。文字列の並び)、`->only([...])`、`->except([...])`。それ以外の形は触らず、あとの処理が TODO として残す。
 fn convert_attributes(src: &str) -> String {
-    let plain = Regex::new(r"\{\{\s*\$attributes\s*\}\}").unwrap();
+    let plain = crate::util::rxc(r"\{\{\s*\$attributes\s*\}\}").unwrap();
     let call =
-        Regex::new(r"(?s)\{\{\s*\$attributes->(merge|class|only|except)\(\s*\[(.*?)\]\s*\)\s*\}\}")
+        crate::util::rxc(r"(?s)\{\{\s*\$attributes->(merge|class|only|except)\(\s*\[(.*?)\]\s*\)\s*\}\}")
             .unwrap();
-    let pair = Regex::new(r#"(?s)^\s*['"]([\w-]+)['"]\s*=>\s*(.+?)\s*$"#).unwrap();
-    let quoted = Regex::new(r#"^['"]([^'"{}]*)['"]$"#).unwrap();
+    let pair = crate::util::rxc(r#"(?s)^\s*['"]([\w-]+)['"]\s*=>\s*(.+?)\s*$"#).unwrap();
+    let quoted = crate::util::rxc(r#"^['"]([^'"{}]*)['"]$"#).unwrap();
     let key_list = |raw: &str| -> Option<Vec<String>> {
         let ks: Vec<String> = split_top_commas(raw)
             .iter()
@@ -482,7 +498,7 @@ fn convert_attributes(src: &str) -> String {
             .collect();
         if ks
             .iter()
-            .all(|k| Regex::new(r"^[\w-]+$").unwrap().is_match(k))
+            .all(|k| crate::util::rxc(r"^[\w-]+$").unwrap().is_match(k))
         {
             Some(ks)
         } else {
@@ -561,11 +577,11 @@ fn convert_attributes(src: &str) -> String {
 pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
     let src = &convert_attributes(src);
     // 1) コメント・出力
-    let s = Regex::new(r"(?s)\{\{--(.*?)--\}\}")
+    let s = crate::util::rxc(r"(?s)\{\{--(.*?)--\}\}")
         .unwrap()
         .replace_all(src, "{#$1#}")
         .to_string();
-    let echo_raw = Regex::new(r"(?s)\{!!(.*?)!!\}").unwrap();
+    let echo_raw = crate::util::rxc(r"(?s)\{!!(.*?)!!\}").unwrap();
     let mut errs: Vec<(usize, String)> = vec![];
     let s2 = echo_raw
         .replace_all(&s, |c: &regex::Captures| match jexpr(&c[1]) {
@@ -576,7 +592,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             }
         })
         .to_string();
-    let echo = Regex::new(r"(?s)\{\{([^#].*?)\}\}").unwrap();
+    let echo = crate::util::rxc(r"(?s)\{\{([^#].*?)\}\}").unwrap();
     let s3 = echo
         .replace_all(&s2, |c: &regex::Captures| {
             let inner = &c[1];
@@ -597,7 +613,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
     }
     // 2) ディレクティブ
     let s3 = convert_components(&s3, name, warn);
-    let known = Regex::new(r"@(\w+)").unwrap();
+    let known = crate::util::rxc(r"@(\w+)").unwrap();
     let todo_names = [
         "php",
         "endphp",
@@ -720,10 +736,14 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                     out.push_str(&format!("{{% if {j} is defined and {j} is not none %}}"));
                     stack.push("other");
                 }
-                Err(why) => fail!(&why),
+                Err(why) => {
+                    fail!(&why);
+                    out.push_str("{% if false %}");
+                    stack.push("other");
+                }
             },
             "foreach" | "forelse" => {
-                let re = Regex::new(r"^\s*(.+?)\s+as\s+\$(\w+)(?:\s*=>\s*\$(\w+))?\s*$").unwrap();
+                let re = crate::util::rxc(r"^\s*(.+?)\s+as\s+\$(\w+)(?:\s*=>\s*\$(\w+))?\s*$").unwrap();
                 match re.captures(&arg).map(|c| {
                     (
                         jexpr(&c[1]),
@@ -739,13 +759,17 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                     }
                     Some((Err(why), _, _)) => {
                         fail!(&why);
-                        continue_with(&mut stack, "other");
+                        // @endforeach / @empty と対になる形は保つ(中身は出さない)
+                        out.push_str("{% for _ in [] %}");
+                        continue_with(&mut stack, if dname == "forelse" { "forelse" } else { "other" });
                         i = end;
                         continue;
                     }
                     None => {
                         fail!("`$配列 as $要素` の形でない");
-                        continue_with(&mut stack, "other");
+                        // @endforeach / @empty と対になる形は保つ(中身は出さない)
+                        out.push_str("{% for _ in [] %}");
+                        continue_with(&mut stack, if dname == "forelse" { "forelse" } else { "other" });
                         i = end;
                         continue;
                     }
@@ -762,14 +786,18 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                     out.push_str(&format!("{{% if not {j} %}}"));
                     stack.push("other");
                 }
-                Err(why) => fail!(&why),
+                Err(why) => {
+                    fail!(&why);
+                    out.push_str("{% if false %}");
+                    stack.push("other");
+                }
             },
             "endforeach" | "endforelse" | "endfor" => {
                 stack.pop();
                 out.push_str("{% endfor %}");
             }
             "for" => {
-                let re = Regex::new(r"^\s*\$(\w+)\s*=\s*(\d+)\s*;\s*\$(\w+)\s*(<|<=)\s*([^;]+?)\s*;\s*\$(\w+)\+\+\s*$").unwrap();
+                let re = crate::util::rxc(r"^\s*\$(\w+)\s*=\s*(\d+)\s*;\s*\$(\w+)\s*(<|<=)\s*([^;]+?)\s*;\s*\$(\w+)\+\+\s*$").unwrap();
                 match re.captures(&arg) {
                     Some(c) if c[1] == c[3] && c[1] == c[6] => match jexpr(&c[5]) {
                         Ok(hi) => {
@@ -784,9 +812,17 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                             ));
                             stack.push("other");
                         }
-                        Err(why) => fail!(&why),
+                        Err(why) => {
+                            fail!(&why);
+                            out.push_str("{% for _ in [] %}");
+                            stack.push("other");
+                        }
                     },
-                    _ => fail!("単純な `for ($i = 0; $i < n; $i++)` 以外は未対応"),
+                    _ => {
+                        fail!("単純な `for ($i = 0; $i < n; $i++)` 以外は未対応");
+                        out.push_str("{% for _ in [] %}");
+                        stack.push("other");
+                    }
                 }
             }
             "extends" => out.push_str(&format!(
@@ -868,8 +904,19 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 block_name(&arg)
             )),
             "push" | "prepend" => {
-                let n = block_name(&arg);
-                if pushed.insert(n.clone()) {
+                let parts = split_top_commas(&arg);
+                let n = block_name(parts.first().map(|x| x.as_str()).unwrap_or(""));
+                // `@push('name', 値)` は1行で閉じる
+                if parts.len() == 2 && pushed.insert(n.clone()) {
+                    let v = match jexpr(&parts[1]) {
+                        Ok(v) => format!("{{{{ {v} }}}}"),
+                        Err(why) => {
+                            fail!(&why);
+                            String::new()
+                        }
+                    };
+                    out.push_str(&format!("{{% block stack_{n} %}}{{{{ super() }}}}{v}{{% endblock %}}"));
+                } else if pushed.insert(n.clone()) {
                     out.push_str(&format!("{{% block stack_{n} %}}{{{{ super() }}}}"));
                 } else {
                     fail!(
@@ -891,7 +938,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             }
             "can" | "cannot" | "canany" => {
                 // 権限判定は本物の認可(Gate/Policy)の代わりに request.state.abilities(文字列の一覧)を見る。無ければ全て拒否。
-                let names: Vec<String> = regex::Regex::new(r#"['"]([^'"]+)['"]"#)
+                let names: Vec<String> = crate::util::rxc(r#"['"]([^'"]+)['"]"#)
                     .unwrap()
                     .captures_iter(&arg)
                     .map(|c| c[1].to_string())
@@ -928,11 +975,18 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                     out.push_str(&format!("{{% set _sw = {j} %}}{{% if false %}}"));
                     stack.push("other");
                 }
-                Err(why) => fail!(&why),
+                Err(why) => {
+                    fail!(&why);
+                    out.push_str("{% if false %}");
+                    stack.push("other");
+                }
             },
             "case" => match jexpr(&arg) {
                 Ok(j) => out.push_str(&format!("{{% elif _sw == {j} %}}")),
-                Err(why) => fail!(&why),
+                Err(why) => {
+                    fail!(&why);
+                    out.push_str("{% elif false %}");
+                }
             },
             "default" => out.push_str("{% else %}"),
             "break" => {}
@@ -1130,5 +1184,19 @@ mod tests {
         assert!(o.contains("{% block stack_inline_scripts %}{% endblock %}"), "{o}");
         let o = convert("@if (Route::has('login')) a @else b @endif", "t", &mut w);
         assert!(o.contains("{% if false %} a {% else %}") && o.contains("{% endif %}"), "{o}");
+    }
+}
+
+#[cfg(test)]
+mod balance_tests {
+    #[test]
+    fn failed_or_inline_directives_stay_balanced() {
+        let mut w = vec![];
+        let src = "@push('body-class', 'x ')\n@foreach(Foo::all() as $a)\n@endforeach\n@isset(Foo::x())\ny\n@endisset\n@if($a instanceof \\A\\B)\n@endif\n@if($a?->b())\n@endif";
+        let o = super::convert(src, "t", &mut w);
+        for (a, b) in [("{% block", "{% endblock"), ("{% for", "{% endfor"), ("{% if", "{% endif")] {
+            assert_eq!(o.matches(a).count(), o.matches(b).count(), "{a}: {o}");
+        }
+        assert!(!o.contains("instanceof \\A\\B %}") && !o.contains("?."), "{o}");
     }
 }

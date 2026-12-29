@@ -1,5 +1,4 @@
 //! PHP(Laravel / Symfony)→ FastAPI の骨組み。ルートと引数の型を写し、本体は TODO(黙って落とさない)。
-use regex::Regex;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -112,7 +111,7 @@ pub(crate) fn php_value(s: &str) -> Option<String> {
     if s.parse::<f64>().is_ok() {
         return Some(s.to_string());
     }
-    if Regex::new(r"^\$\w+$").unwrap().is_match(s) {
+    if crate::util::rxc(r"^\$\w+$").unwrap().is_match(s) {
         return Some(s[1..].to_string()); // 引数(パス変数)をそのまま返す
     }
     match s {
@@ -152,7 +151,7 @@ fn simple_return(body: &str) -> Option<String> {
         .trim()
         .trim_end_matches(';')
         .trim();
-    let b = Regex::new(r"^(?:response\(\)->json|Response::json|json_encode)\((.*)\)$")
+    let b = crate::util::rxc(r"^(?:response\(\)->json|Response::json|json_encode)\((.*)\)$")
         .unwrap()
         .captures(b)
         .map(|c| c[1].to_string())
@@ -169,13 +168,13 @@ fn eloquent_return(body: &str) -> Option<(String, String)> {
         .trim()
         .trim_end_matches(';')
         .trim();
-    let c = Regex::new(r"^(\w+)::(all|find|findOrFail|create|destroy)\((.*)\)$")
+    let c = crate::util::rxc(r"^(\w+)::(all|find|findOrFail|create|destroy)\((.*)\)$")
         .unwrap()
         .captures(b)?;
     let (model, op, arg) = (c[1].to_string(), c[2].to_string(), c[3].trim().to_string());
-    let a = if Regex::new(r"^\$\w+$").unwrap().is_match(&arg) {
+    let a = if crate::util::rxc(r"^\$\w+$").unwrap().is_match(&arg) {
         arg[1..].to_string()
-    } else if Regex::new(r"^\$\w+->all\(\)$").unwrap().is_match(&arg) {
+    } else if crate::util::rxc(r"^\$\w+->all\(\)$").unwrap().is_match(&arg) {
         "payload or {}".to_string()
     } else if arg.is_empty() {
         String::new()
@@ -236,7 +235,7 @@ fn arg_expr(a: &str) -> Option<String> {
     if a == "$request->all()" {
         return Some("(payload or {})".into());
     }
-    if let Some(c) = Regex::new(r#"^\$request->query\(\s*['"](\w+)['"]\s*(?:,\s*([^,]+?))?\s*\)$"#)
+    if let Some(c) = crate::util::rxc(r#"^\$request->query\(\s*['"](\w+)['"]\s*(?:,\s*([^,]+?))?\s*\)$"#)
         .unwrap()
         .captures(a)
     {
@@ -245,13 +244,13 @@ fn arg_expr(a: &str) -> Option<String> {
             None => format!("request.query_params.get({:?})", &c[1]),
         });
     }
-    if let Some(c) = Regex::new(r#"^\$request->(?:input|get|post)\(\s*['"](\w+)['"]\s*\)$"#)
+    if let Some(c) = crate::util::rxc(r#"^\$request->(?:input|get|post)\(\s*['"](\w+)['"]\s*\)$"#)
         .unwrap()
         .captures(a)
     {
         return Some(format!("(payload or {{}}).get({:?})", &c[1]));
     }
-    if let Some(c) = Regex::new(r"^\$(\w+)->(\w+)$").unwrap().captures(a) {
+    if let Some(c) = crate::util::rxc(r"^\$(\w+)->(\w+)$").unwrap().captures(a) {
         return Some(format!("{}[{:?}]", &c[1], &c[2]));
     }
     php_value(a)
@@ -284,7 +283,7 @@ fn translate_body(
             }
         }
         let st = st;
-        let assign_rel = Regex::new(r"^\$(\w+)\s*=\s*(.+)$")
+        let assign_rel = crate::util::rxc(r"^\$(\w+)\s*=\s*(.+)$")
             .unwrap()
             .captures(&st)
             .and_then(|c| rel_call(c[2].trim(), &vars, rels).map(|x| (c[1].to_string(), x)));
@@ -307,7 +306,7 @@ fn translate_body(
                 continue;
             }
         }
-        if let Some(c) = Regex::new(r"^\$(\w+)\s*=\s*(.+)$").unwrap().captures(&st) {
+        if let Some(c) = crate::util::rxc(r"^\$(\w+)\s*=\s*(.+)$").unwrap().captures(&st) {
             if let Some((model, py, one)) = query_expr(&c[2]) {
                 add_model(&model, models);
                 if one {
@@ -325,7 +324,7 @@ fn translate_body(
                 continue;
             }
         }
-        if let Some(c) = Regex::new(r"^\$(\w+)\s*=\s*(\w+)::(find|findOrFail|create)\((.*)\)$")
+        if let Some(c) = crate::util::rxc(r"^\$(\w+)\s*=\s*(\w+)::(find|findOrFail|create)\((.*)\)$")
             .unwrap()
             .captures(&st)
         {
@@ -338,7 +337,7 @@ fn translate_body(
             add_model(&c[2], models);
             vars.insert(c[1].to_string(), c[2].to_string());
             lines.push(format!("{} = {}.{}({})", &c[1], &c[2], op, a));
-        } else if let Some(c) = Regex::new(r"^\$(\w+)->update\((.*)\)$")
+        } else if let Some(c) = crate::util::rxc(r"^\$(\w+)->update\((.*)\)$")
             .unwrap()
             .captures(&st)
         {
@@ -348,22 +347,22 @@ fn translate_body(
                 "{} = {}.update({}[\"id\"], {})",
                 &c[1], model, &c[1], a
             ));
-        } else if let Some(c) = Regex::new(r"^\$(\w+)->delete\(\)$").unwrap().captures(&st) {
+        } else if let Some(c) = crate::util::rxc(r"^\$(\w+)->delete\(\)$").unwrap().captures(&st) {
             let model = vars.get(&c[1])?.clone();
             lines.push(format!("{}.destroy({}[\"id\"])", model, &c[1]));
-        } else if let Some(c) = Regex::new(r"^\$(\w+)->save\(\)$").unwrap().captures(&st) {
+        } else if let Some(c) = crate::util::rxc(r"^\$(\w+)->save\(\)$").unwrap().captures(&st) {
             let model = vars.get(&c[1])?.clone();
             lines.push(format!(
                 "{} = {}.update({}[\"id\"], {})",
                 &c[1], model, &c[1], &c[1]
             ));
-        } else if let Some(c) = Regex::new(r"^\$(\w+)->(\w+)\s*=\s*(.+)$")
+        } else if let Some(c) = crate::util::rxc(r"^\$(\w+)->(\w+)\s*=\s*(.+)$")
             .unwrap()
             .captures(&st)
         {
             vars.get(&c[1])?;
             lines.push(format!("{}[{:?}] = {}", &c[1], &c[2], arg_expr(&c[3])?));
-        } else if let Some(c) = Regex::new(r"^\$(\w+)\s*=\s*(.+)$").unwrap().captures(&st) {
+        } else if let Some(c) = crate::util::rxc(r"^\$(\w+)\s*=\s*(.+)$").unwrap().captures(&st) {
             lines.push(format!("{} = {}", &c[1], arg_expr(&c[2])?));
         } else {
             let r = st.strip_prefix("return")?;
@@ -372,13 +371,13 @@ fn translate_body(
             if let Some(e) = view_expr(r) {
                 *need_tpl = true;
                 lines.push(format!("return {e}"));
-            } else if Regex::new(r"^response\(\)->noContent\(\)$")
+            } else if crate::util::rxc(r"^response\(\)->noContent\(\)$")
                 .unwrap()
                 .is_match(r)
             {
                 *need_response = true;
                 lines.push("return Response(status_code=204)".into());
-            } else if let Some(c) = Regex::new(r"^(?:response\(\)->json|Response::json)\((.*)\)$")
+            } else if let Some(c) = crate::util::rxc(r"^(?:response\(\)->json|Response::json)\((.*)\)$")
                 .unwrap()
                 .captures(r)
             {
@@ -448,10 +447,10 @@ fn split_chain(s: &str) -> Vec<String> {
 /// 戻り値は (モデル名, Python 式, 1行(辞書)を返すか)。
 fn query_expr(expr: &str) -> Option<(String, String, bool)> {
     let e = expr.trim().trim_end_matches(';').trim();
-    let head = Regex::new(r"^(\w+)::(.*)$").unwrap().captures(e)?;
+    let head = crate::util::rxc(r"^(\w+)::(.*)$").unwrap().captures(e)?;
     let model = head[1].to_string();
     let chain = split_chain(&head[2]);
-    let call = Regex::new(r"^(\w+)\((.*)\)$").unwrap();
+    let call = crate::util::rxc(r"^(\w+)\((.*)\)$").unwrap();
     let mut py = format!("{model}.query()");
     let mut terminal = false;
     let mut one = false;
@@ -561,13 +560,13 @@ fn query_expr(expr: &str) -> Option<(String, String, bool)> {
 /// `view('a.b', [...])` / `view('a.b', compact('x'))` / `->with(...)` → `templates.TemplateResponse(request, "a/b.html", {...})`。
 fn view_expr(r: &str) -> Option<String> {
     let segs = split_chain(r.trim().trim_end_matches(';'));
-    let first = Regex::new(r"^view\((.*)\)$").unwrap().captures(&segs[0])?;
+    let first = crate::util::rxc(r"^view\((.*)\)$").unwrap().captures(&segs[0])?;
     let args = split_args(&first[1]);
     let name = crate::blade::template_name(&unq(args.first()?));
     let mut pairs: Vec<String> = vec![];
     let add_array = |arr: &str, pairs: &mut Vec<String>| -> Option<()> {
         let a = arr.trim();
-        if let Some(c) = Regex::new(r"^compact\((.*)\)$").unwrap().captures(a) {
+        if let Some(c) = crate::util::rxc(r"^compact\((.*)\)$").unwrap().captures(a) {
             for n in split_args(&c[1]) {
                 let n = unq(&n);
                 pairs.push(format!("{n:?}: {n}"));
@@ -585,7 +584,7 @@ fn view_expr(r: &str) -> Option<String> {
         add_array(a, &mut pairs)?;
     }
     for seg in &segs[1..] {
-        let c = Regex::new(r"^with\((.*)\)$").unwrap().captures(seg)?;
+        let c = crate::util::rxc(r"^with\((.*)\)$").unwrap().captures(seg)?;
         let wa = split_args(&c[1]);
         if wa.len() == 2 {
             pairs.push(format!("{:?}: {}", unq(&wa[0]), arg_expr(&wa[1])?));
@@ -603,19 +602,24 @@ fn view_expr(r: &str) -> Option<String> {
 }
 
 pub use crate::ir::Relation as Rel;
-type Rels = HashMap<String, Vec<Rel>>;
+type Rels = std::collections::BTreeMap<String, Vec<Rel>>;
 
 fn collect_relations(files: &[(String, String)]) -> Rels {
     let mut out = Rels::new();
     let cls =
-        Regex::new(r"class\s+(\w+)\s+extends\s+(?:Model|Authenticatable|\w*Model)\b").unwrap();
-    let f = Regex::new(r"function\s+(\w+)\s*\(\s*\)\s*(?::\s*[\w\\?|]+\s*)?\{\s*return\s+\$this->(hasMany|hasOne|belongsTo|belongsToMany|morphToMany|morphMany|morphOne|morphTo)\(([^;]*)\)\s*;\s*\}").unwrap();
-    let cr = Regex::new(r"([\w\\]+)::class").unwrap();
+        crate::util::rxc(r"class\s+(\w+)\s+extends\s+(?:Model|Authenticatable|\w*Model)\b").unwrap();
+    let f = crate::util::rxc(r"function\s+(\w+)\s*\(\s*\)\s*(?::\s*[\w\\?|]+\s*)?\{\s*return\s+\$this->(hasMany|hasOne|belongsTo|belongsToMany|morphToMany|morphMany|morphOne|morphTo)\(([^;]*)\)\s*;\s*\}").unwrap();
+    let cr = crate::util::rxc(r"([\w\\]+)::class").unwrap();
     for (_, src) in files {
         let Some(c) = cls.captures(src) else { continue };
         let owner = c[1].to_string();
         for m in f.captures_iter(src) {
-            let args = split_args(&m[3]);
+            // 後ろに続く `->select(…)` などを引数に含めないよう、対応する `)` で切る
+            let open = m.get(3).unwrap().start() - 1;
+            let Some(close) = matching(src, open, '(', ')') else {
+                continue;
+            };
+            let args = split_args(&src[open + 1..close]);
             let related = match args
                 .first()
                 .and_then(|a| cr.captures(a))
@@ -625,9 +629,15 @@ fn collect_relations(files: &[(String, String)]) -> Rels {
                 None if &m[2] == "morphTo" => String::new(),
                 None => continue,
             };
-            let arg = |i: usize| args.get(i).map(|a| unq(a)).filter(|a| !a.is_empty());
+            // 表名・列名は Python の名前になるので、定数や式は既定名にする
+            let arg = |i: usize| {
+                args.get(i).map(|a| unq(a)).filter(|a| {
+                    !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                })
+            };
             let kind = m[2].to_string();
-            let name = m[1].to_string();
+            // `from()` などの予約語は Python の関数名にできないので直す
+            let name = crate::ir::unique_name(&m[1], &mut Vec::new());
             let (fk, other_fk, pivot) = match kind.as_str() {
                 "belongsTo" => (
                     arg(1).unwrap_or_else(|| format!("{}_id", lower_snake(&name))),
@@ -730,12 +740,12 @@ fn has_conds(c: &str) -> Option<String> {
     let st = body.trim().trim_end_matches(';').trim();
     let st = st.strip_prefix("return").map(|x| x.trim()).unwrap_or(st);
     let segs = split_chain(st);
-    if !Regex::new(r"^\$\w+$").unwrap().is_match(&segs[0]) {
+    if !crate::util::rxc(r"^\$\w+$").unwrap().is_match(&segs[0]) {
         return None;
     }
     let mut out = vec![];
     for seg in &segs[1..] {
-        let c = Regex::new(r"^where\((.*)\)$").unwrap().captures(seg)?;
+        let c = crate::util::rxc(r"^where\((.*)\)$").unwrap().captures(seg)?;
         let a: Option<Vec<String>> = split_args(&c[1]).iter().map(|x| arg_expr(x)).collect();
         let a = a?;
         match a.len() {
@@ -753,7 +763,7 @@ fn rel_call(
     vars: &HashMap<String, String>,
     rels: &Rels,
 ) -> Option<(String, Option<String>)> {
-    let c = Regex::new(r"^\$(\w+)->(\w+)\(\)->(create|attach|detach|sync)\((.*)\)$")
+    let c = crate::util::rxc(r"^\$(\w+)->(\w+)\(\)->(create|attach|detach|sync)\((.*)\)$")
         .unwrap()
         .captures(st)?;
     let model = vars.get(&c[1])?;
@@ -783,7 +793,7 @@ fn rel_call(
 
 /// `$var->rel`(括弧なし)→ `@py(Model.rel(var))`
 fn subst_rel(st: &str, var: &str, model: &str, rel: &str) -> String {
-    let re = Regex::new(&format!(
+    let re = crate::util::rxc(&format!(
         r"\${}->{}\b",
         regex::escape(var),
         regex::escape(rel)
@@ -803,7 +813,7 @@ fn subst_rel(st: &str, var: &str, model: &str, rel: &str) -> String {
     out
 }
 
-type Schema = HashMap<String, (String, Vec<(String, &'static str)>)>; // モデル → (テーブル, 列)
+type Schema = std::collections::BTreeMap<String, (String, Vec<(String, &'static str)>)>; // モデル → (テーブル, 列)
 
 fn lower_snake(n: &str) -> String {
     let mut o = String::new();
@@ -851,8 +861,8 @@ fn col_type(laravel: &str) -> Option<&'static str> {
 fn collect_schema(files: &[(String, String)]) -> Schema {
     let mut tables: HashMap<String, Vec<(String, &'static str)>> = HashMap::new();
     let create =
-        Regex::new(r#"Schema::create\(\s*['"](\w+)['"]\s*,\s*function\s*\([^)]*\)\s*\{"#).unwrap();
-    let colre = Regex::new(r#"\$table->(\w+)\(\s*['"](\w+)['"]"#).unwrap();
+        crate::util::rxc(r#"Schema::create\(\s*['"](\w+)['"]\s*,\s*function\s*\([^)]*\)\s*\{"#).unwrap();
+    let colre = crate::util::rxc(r#"\$table->(\w+)\(\s*['"](\w+)['"]"#).unwrap();
     for (_, src) in files {
         for c in create.captures_iter(src) {
             let open = c.get(0).unwrap().end() - 1;
@@ -868,9 +878,9 @@ fn collect_schema(files: &[(String, String)]) -> Schema {
     }
     let mut out = Schema::new();
     let cls =
-        Regex::new(r"class\s+(\w+)\s+extends\s+(?:Model|Authenticatable|\w*Model)\b").unwrap();
-    let fill = Regex::new(r#"\$fillable\s*=\s*\[([^\]]*)\]"#).unwrap();
-    let tbl = Regex::new(r#"\$table\s*=\s*['"](\w+)['"]"#).unwrap();
+        crate::util::rxc(r"class\s+(\w+)\s+extends\s+(?:Model|Authenticatable|\w*Model)\b").unwrap();
+    let fill = crate::util::rxc(r#"\$fillable\s*=\s*\[([^\]]*)\]"#).unwrap();
+    let tbl = crate::util::rxc(r#"\$table\s*=\s*['"](\w+)['"]"#).unwrap();
     for (_, src) in files {
         let Some(c) = cls.captures(src) else { continue };
         let model = c[1].to_string();
@@ -883,7 +893,7 @@ fn collect_schema(files: &[(String, String)]) -> Schema {
             _ => fill
                 .captures(src)
                 .map(|f| {
-                    Regex::new(r#"['"](\w+)['"]"#)
+                    crate::util::rxc(r#"['"](\w+)['"]"#)
                         .unwrap()
                         .captures_iter(&f[1])
                         .map(|m| (m[1].to_string(), "String(255)"))
@@ -900,8 +910,8 @@ type Sigs = HashMap<(String, String), Vec<(String, String)>>; // (class, method)
 
 fn collect_controllers(files: &[(String, String)]) -> Sigs {
     let mut m = Sigs::new();
-    let cls = Regex::new(r"class\s+(\w+)").unwrap();
-    let func = Regex::new(r"public\s+function\s+(\w+)\s*\(([^)]*)\)").unwrap();
+    let cls = crate::util::rxc(r"class\s+(\w+)").unwrap();
+    let func = crate::util::rxc(r"public\s+function\s+(\w+)\s*\(([^)]*)\)").unwrap();
     for (_, src) in files {
         let Some(c) = cls.captures(src) else { continue };
         for f in func.captures_iter(src) {
@@ -929,9 +939,9 @@ fn collect_controllers(files: &[(String, String)]) -> Sigs {
 /// コントローラのメソッド本体(波括弧の中)を (class, method) で集める。
 fn collect_bodies(files: &[(String, String)]) -> HashMap<(String, String), String> {
     let mut m = HashMap::new();
-    let cls = Regex::new(r"class\s+(\w+)").unwrap();
+    let cls = crate::util::rxc(r"class\s+(\w+)").unwrap();
     let func =
-        Regex::new(r"public\s+function\s+(\w+)\s*\([^)]*\)\s*(?::\s*[\w\?|]+\s*)?\{").unwrap();
+        crate::util::rxc(r"public\s+function\s+(\w+)\s*\([^)]*\)\s*(?::\s*[\w\?|]+\s*)?\{").unwrap();
     for (_, src) in files {
         let Some(c) = cls.captures(src) else { continue };
         for f in func.captures_iter(src) {
@@ -949,7 +959,7 @@ fn collect_bodies(files: &[(String, String)]) -> HashMap<(String, String), Strin
 
 fn join_path(prefix: &str, p: &str) -> String {
     let s = format!("/{}/{}", prefix.trim_matches('/'), p.trim_matches('/'));
-    let s = Regex::new(r"/+").unwrap().replace_all(&s, "/").to_string();
+    let s = crate::util::rxc(r"/+").unwrap().replace_all(&s, "/").to_string();
     if s.len() > 1 {
         s.trim_end_matches('/').to_string()
     } else {
@@ -991,16 +1001,16 @@ fn parse_laravel(
     // グループ(prefix)を先に処理し、その範囲を空白で潰してから残りを読む
     // `prefix(..)->middleware(..)->group(fn)`、`group(['prefix' => .., 'middleware' => ..], fn)`、
     // `controller(X::class)->group(fn)` に対応。無名関数の戻り値型(`: void`)と `use (..)` も許す。
-    let grp = Regex::new(
+    let grp = crate::util::rxc(
         r#"Route::(?:((?:\w+\([^()]*(?:\([^()]*\)[^()]*)*\)->)+)group\(\s*|group\(\s*(\[(?:[^\[\]]|\[[^\[\]]*\])*\])\s*,\s*)(?:static\s+)?function\s*\([^)]*\)\s*(?:use\s*\([^)]*\)\s*)?(?::\s*\??[\w\\]+\s*)?\{"#,
     )
     .unwrap();
     let grp_prefix =
-        Regex::new(r#"(?:prefix\(\s*|['"]prefix['"]\s*=>\s*)['"]([^'"]*)['"]"#).unwrap();
-    let grp_mw = Regex::new(r"middleware\(([^)]*)\)").unwrap();
+        crate::util::rxc(r#"(?:prefix\(\s*|['"]prefix['"]\s*=>\s*)['"]([^'"]*)['"]"#).unwrap();
+    let grp_mw = crate::util::rxc(r"middleware\(([^)]*)\)").unwrap();
     let grp_mw_arr =
-        Regex::new(r#"['"]middleware['"]\s*=>\s*(\[[^\]]*\]|['"][^'"]*['"])"#).unwrap();
-    let grp_ctl = Regex::new(r"controller\(\s*([\w\\]+)::class").unwrap();
+        crate::util::rxc(r#"['"]middleware['"]\s*=>\s*(\[[^\]]*\]|['"][^'"]*['"])"#).unwrap();
+    let grp_ctl = crate::util::rxc(r"controller\(\s*([\w\\]+)::class").unwrap();
     let mut masked = src.to_string();
     let mut done_to = 0; // 入れ子のグループは再帰側で処理する
     for m in grp.captures_iter(src) {
@@ -1055,7 +1065,7 @@ fn parse_laravel(
             masked.replace_range(start..close + 1, &blank);
         }
     }
-    let re = Regex::new(
+    let re = crate::util::rxc(
         r"Route::(get|post|put|patch|delete|options|any|match|resource|apiResource|view)\(",
     )
     .unwrap();
@@ -1105,7 +1115,7 @@ fn parse_laravel(
             continue;
         }
         if verb == "resource" || verb == "apiResource" {
-            let class = Regex::new(r"(\w+)::class")
+            let class = crate::util::rxc(r"(\w+)::class")
                 .unwrap()
                 .captures(&handler)
                 .map(|c| c[1].to_string())
@@ -1143,7 +1153,7 @@ fn parse_laravel(
                 &masked[close + 1..chain_end]
             );
             for (kind, keep) in [("only", true), ("except", false)] {
-                let re = Regex::new(&format!(
+                let re = crate::util::rxc(&format!(
                     r#"(?:->{kind}\(|['"]{kind}['"]\s*=>)\s*(\[[^\]]*\]|(?:['"]\w+['"]\s*,?\s*)+)"#
                 ))
                 .unwrap();
@@ -1187,7 +1197,7 @@ fn parse_laravel(
         };
         let mut raw_closure: Option<String> = None;
         let (class, method, body, label) = if let Some(c) =
-            Regex::new(r"^\[\s*([\w\\]+)::class\s*,\s*['\x22](\w+)['\x22]\s*\]$")
+            crate::util::rxc(r"^\[\s*([\w\\]+)::class\s*,\s*['\x22](\w+)['\x22]\s*\]$")
                 .unwrap()
                 .captures(&handler)
         {
@@ -1216,7 +1226,7 @@ fn parse_laravel(
             let sv = simple_return(&body);
             raw_closure = Some(body.clone());
             (String::new(), "closure".into(), sv, "closure".to_string())
-        } else if let Some(c) = Regex::new(r"^\\?([\w\\]+)::class$")
+        } else if let Some(c) = crate::util::rxc(r"^\\?([\w\\]+)::class$")
             .unwrap()
             .captures(&handler)
         {
@@ -1258,9 +1268,9 @@ fn parse_laravel(
 }
 
 fn parse_symfony(src: &str, name: &str, out: &mut Vec<Route>, warn: &mut Vec<String>) {
-    let attr = Regex::new(r#"(?:#\[Route\(|@Route\()\s*['"]([^'"]*)['"]([^\)\]]*)[\)\]]"#).unwrap();
-    let cls = Regex::new(r"class\s+(\w+)").unwrap();
-    let func = Regex::new(r"function\s+(\w+)\s*\(").unwrap();
+    let attr = crate::util::rxc(r#"(?:#\[Route\(|@Route\()\s*['"]([^'"]*)['"]([^\)\]]*)[\)\]]"#).unwrap();
+    let cls = crate::util::rxc(r"class\s+(\w+)").unwrap();
+    let func = crate::util::rxc(r"function\s+(\w+)\s*\(").unwrap();
     let Some(cm) = cls.captures(src) else { return };
     let cpos = cm.get(0).unwrap().start();
     let prefix = attr
@@ -1276,7 +1286,7 @@ fn parse_symfony(src: &str, name: &str, out: &mut Vec<Route>, warn: &mut Vec<Str
         let Some(f) = func.captures(rest) else {
             continue;
         };
-        let methods = Regex::new(r"methods\s*[:=]\s*[\[{]([^\]}]*)[\]}]")
+        let methods = crate::util::rxc(r"methods\s*[:=]\s*[\[{]([^\]}]*)[\]}]")
             .unwrap()
             .captures(&a[2])
             .map(|m| m[1].to_string())
@@ -1361,7 +1371,7 @@ pub fn generate(
     let mut need_response = false;
     let mut need_tpl = false;
     let mut m = String::from("\"\"\"pl2pl php が生成した FastAPI の骨組み。ルートと型を写し、本体は TODO。\"\"\"\nfrom fastapi import FastAPI\n\napp = FastAPI()\n");
-    let path_var = Regex::new(r"\{(\w+)\??\}").unwrap();
+    let path_var = crate::util::rxc(r"\{(\w+)\??\}").unwrap();
     for r in &routes {
         let mut fname = if r.class.is_empty() {
             format!("{}_{}", r.verb, snake(&r.path))
@@ -1509,7 +1519,7 @@ pub fn generate(
         m = m.replacen("from fastapi import FastAPI\n", "from fastapi import FastAPI\nfrom fastapi import Request\nfrom fastapi.templating import Jinja2Templates\n", 1);
         m = m.replacen(
             "app = FastAPI()\n",
-            "app = FastAPI()\n# 起動する場所(作業フォルダー)に依存しないよう、このファイルの隣を見る\ntemplates = Jinja2Templates(directory=__import__(\"pathlib\").Path(__file__).resolve().parent / \"templates\")\n",
+            "app = FastAPI()\n# 起動する場所(作業フォルダー)に依存しないよう、このファイルの隣を見る\ntemplates = Jinja2Templates(directory=__import__(\"pathlib\").Path(__file__).resolve().parent / \"templates\")\nclass _Errors:\n    \"\"\"Laravel の `$errors` の代わり(検証エラーが無い状態)。\"\"\"\n\n    def has(self, *_):\n        return False\n\n    def any(self):\n        return False\n\n    def first(self, *_):\n        return \"\"\n\n    def all(self):\n        return []\n\n    def get(self, *_):\n        return []\n\n\ntemplates.env.globals[\"errors\"] = _Errors()\n",
             1,
         );
     }
@@ -1700,7 +1710,7 @@ mod tests {
             &mut m,
             &mut r,
             &mut t,
-            &HashMap::new(),
+            &Default::default(),
         )
         .unwrap();
         assert_eq!(
@@ -1717,7 +1727,7 @@ mod tests {
             &mut m,
             &mut r,
             &mut t,
-            &HashMap::new()
+            &Default::default()
         )
         .is_none());
     }
@@ -1742,5 +1752,16 @@ mod tests {
             .contains(".where_has(\"posts\", [], True)"));
         let (_, py, _) = query_expr("User::with('posts')->whereHas('posts', function ($q) { $q->where('published', true); })->get()").unwrap();
         assert_eq!(py, "User.query().with_(\"posts\").where_has(\"posts\", [(\"published\", \"=\", True)]).get()");
+    }
+}
+
+#[cfg(test)]
+mod rel_tests {
+    #[test]
+    fn chained_relation_args_stay_identifiers() {
+        let src = "<?php class Role extends Model { public function permissions(): BelongsToMany { return $this->belongsToMany(Permission::class, 'permission_role', 'role_id', 'permission_id')\n ->select(['id', 'name']); } }";
+        let r = super::collect_relations(&[("Role.php".into(), src.into())]);
+        let x = &r["Role"][0];
+        assert_eq!((x.pivot.as_str(), x.fk.as_str(), x.other_fk.as_str()), ("permission_role", "role_id", "permission_id"));
     }
 }
