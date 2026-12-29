@@ -107,12 +107,24 @@ pub fn jexpr(e: &str) -> Result<String, String> {
             return Ok(format!("({t} if {c} else {f})"));
         }
     }
-    let mut s: String = split_quoted(e)
+    let parts = split_quoted(e);
+    let quoted_at: Vec<bool> = parts.iter().map(|p| p.0).collect();
+    let mut s: String = parts
         .into_iter()
-        .map(|(quoted, t)| {
+        .enumerate()
+        .map(|(n, (quoted, t))| {
             if quoted {
                 return t;
             }
+            // 引用符に接する `.` と `.$x` は空白が無くても連結
+            if n > 0 && quoted_at[n - 1] && t.starts_with('.') {
+                t = format!(" ~ {}", &t[1..]);
+            }
+            if quoted_at.get(n + 1) == Some(&true) && t.ends_with('.') {
+                t.pop();
+                t.push_str(" ~ ");
+            }
+            let t = t.replace(".$", " ~ $");
             // PHP の文字列連結(空白が隣り合う `.`)。`->` を `.` にする前に置き換える
             let mut t = crate::util::rxc(r"\s+\.\s*([^\d.=\s]|$)|\.\s+([^\d.=\s]|$)")
                 .unwrap()
@@ -123,6 +135,13 @@ pub fn jexpr(e: &str) -> Result<String, String> {
                 ("!==", "!="),
                 ("&&", " and "),
                 ("||", " or "),
+                // 外側のループは `parent_loop`(内側の for の直前で set する)
+                ("$loop->parent->iteration", "parent_loop.index"),
+                ("$loop->parent->index", "parent_loop.index0"),
+                ("$loop->parent->count", "parent_loop.length"),
+                ("$loop->parent->remaining", "parent_loop.revindex0"),
+                ("$loop->parent->first", "parent_loop.first"),
+                ("$loop->parent->last", "parent_loop.last"),
                 ("$loop->iteration", "loop.index"),
                 ("$loop->index", "loop.index0"),
                 ("$loop->count", "loop.length"),
@@ -159,17 +178,17 @@ pub fn jexpr(e: &str) -> Result<String, String> {
         .collect();
     let fns: [(&str, &str); 14] = [
         (r#"\brequest\.route\(('[^']*'|"[^"]*")\)"#, "request.path_params.get($1)"),
-        (r"\b([A-Za-z_][\w.]*)\.count\(\)", "($1|length)"),
-        (r"\bcount\(([^()]+)\)", "($1|length)"),
+        (r"\b([A-Za-z_][\w.]*)\.count\(\)", "(($1)|length)"),
+        (r"\bcount\(([^()]+)\)", "(($1)|length)"),
         (r"(^|[^.\w])isset\(([^()]+)\)", "$1($2 is defined and $2 is not none)"),
         (r"(^|[^.\w])empty\(([^()]+)\)", "$1(not $2)"),
         (r#"\brequest\(\)\.(?:input|query|get)\(('[^']*'|"[^"]*")\)"#, "request.query_params.get($1)"),
         (r"\bStr::limit\(([^(),]+),\s*(\d+)\)", "($1|truncate($2, True, '...', 0))"),
-        (r"\burlencode\(([^()]*)\)", "($1|urlencode)"),
-        (r"\bstrtoupper\(([^()]*)\)", "($1|upper)"),
-        (r"\bstrtolower\(([^()]*)\)", "($1|lower)"),
-        (r"\bucfirst\(([^()]*)\)", "($1|capitalize)"),
-        (r"\bstrlen\(([^()]*)\)", "($1|length)"),
+        (r"\burlencode\(([^()]*)\)", "(($1)|urlencode)"),
+        (r"\bstrtoupper\(([^()]*)\)", "(($1)|upper)"),
+        (r"\bstrtolower\(([^()]*)\)", "(($1)|lower)"),
+        (r"\bucfirst\(([^()]*)\)", "(($1)|capitalize)"),
+        (r"\bstrlen\(([^()]*)\)", "(($1)|length)"),
         (r"\be\(([^()]*)\)", "($1)"),
         (r"\basset\(\s*'([^']*)'\s*\)", "'/static/$1'"),
     ];
@@ -674,6 +693,18 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             format!("\u{1}raw{}\u{1}", raw.len() - 1)
         })
         .to_string();
+    // `@{{ … }}` は画面(JavaScript)側の波括弧、`@@name` は文字の `@name`。どちらも変換しない
+    let src = crate::util::rxc(r"(?s)@(\{\{.*?\}\}|\{!!.*?!!\})")
+        .unwrap()
+        .replace_all(&src, |c: &regex::Captures| {
+            raw.push(c[1].to_string());
+            format!("\u{1}raw{}\u{1}", raw.len() - 1)
+        })
+        .to_string();
+    let src = crate::util::rxc(r"@@(\w+)")
+        .unwrap()
+        .replace_all(&src, "\u{2}$1")
+        .to_string();
     let src = &convert_attributes(&src);
     // 1) コメント・出力
     let s = crate::util::rxc(r"(?s)\{\{--(.*?)--\}\}")
@@ -764,7 +795,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 | "include" | "section" | "yield" | "push" | "prepend" | "stack" | "extends"
                 | "switch" | "case" | "can" | "lang" | "class" | "selected" | "checked" | "style"
                 | "required" | "readonly" | "disabled" | "error" | "each" | "env" | "choice"
-                | "includeWhen" | "includeUnless" | "includeIf" | "pushIf" | "pushOnce" | "session"
+                | "includeWhen" | "includeUnless" | "includeIf" | "includeFirst" | "pushIf" | "pushOnce" | "session"
                 | "hasSection" | "sectionMissing" | "continue" | "break"
         );
         let gap = if takes_arg {
@@ -815,7 +846,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 }
             },
             "else" => out.push_str("{% else %}"),
-            "endif" | "endunless" | "endisset" => {
+            "endif" | "endunless" | "endisset" | "endempty" => {
                 stack.pop();
                 out.push_str("{% endif %}");
             }
@@ -831,6 +862,9 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 }
             },
             "foreach" | "forelse" => {
+                if stack.iter().any(|k| *k == "for" || *k == "forelse") {
+                    out.push_str("{% set parent_loop = loop %}");
+                }
                 let re = crate::util::rxc(r"^\s*(.+?)\s+as\s+\$(\w+)(?:\s*=>\s*\$(\w+))?\s*$").unwrap();
                 match re.captures(&arg).map(|c| {
                     (
@@ -1158,6 +1192,23 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                     _ => fail!("`@each(画面, 一覧, 名前)` の形でない"),
                 }
             }
+            "includeFirst" => {
+                // Jinja の include は一覧を渡すと最初に見つかったものを使う
+                let p = split_top_commas(&arg);
+                let names: Vec<String> = crate::util::rxc(r#"['"]([^'"]+)['"]"#)
+                    .unwrap()
+                    .captures_iter(p.first().map(|x| x.as_str()).unwrap_or(""))
+                    .map(|c| format!("\"{}\"", template_name(&c[1])))
+                    .collect();
+                match p.get(1).map(|a| with_pairs(a)) {
+                    None if !names.is_empty() => out.push_str(&format!("{{% include [{}] %}}", names.join(", "))),
+                    Some(Ok(d)) if !names.is_empty() => out.push_str(&format!(
+                        "{{% with {d} %}}{{% include [{}] %}}{{% endwith %}}",
+                        names.join(", ")
+                    )),
+                    _ => fail!("`@includeFirst([画面…], 値)` の形でない"),
+                }
+            }
             "includeWhen" | "includeUnless" => {
                 let p = split_top_commas(&arg);
                 let cond = p.first().map(|x| jexpr(x));
@@ -1232,7 +1283,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
     for (n, r) in raw.iter().enumerate() {
         out = out.replace(&format!("\u{1}raw{n}\u{1}"), &format!("{{% raw %}}{r}{{% endraw %}}"));
     }
-    out
+    out.replace('\u{2}', "@")
 }
 
 fn continue_with(stack: &mut Vec<&'static str>, kind: &'static str) {
@@ -1425,5 +1476,20 @@ mod php_block_tests {
         let o = super::convert("@php\n  secret_call($k);\n@endphp\n@foreach($a as $b) {{ $loop->count }} {{ $loop->even }} @endforeach", "t", &mut w);
         assert!(!o.contains("secret_call($k);\n") && !o.contains("@endphp"), "{o}");
         assert!(o.contains("{{ loop.length }}") && o.contains("(loop.index is even)"), "{o}");
+    }
+}
+
+#[cfg(test)]
+mod docs_tests {
+    #[test]
+    fn blade_docs_escapes_loops_and_include_first() {
+        let mut w = vec![];
+        let src = "@@if(x) @{{ name }}\n@foreach($a as $x)@foreach($x as $y){{ $loop->parent->index }}@endforeach@endforeach\n@includeFirst(['a.b', 'c'])\n@empty($q) e @endempty";
+        let o = super::convert(src, "t", &mut w);
+        assert!(o.contains("@if(x) {% raw %}{{ name }}{% endraw %}"), "{o}");
+        assert!(o.contains("{% set parent_loop = loop %}{% for y in x %}{{ parent_loop.index0 }}"), "{o}");
+        assert!(o.contains("{% include [\"a/b.html\", \"c.html\"] %}"), "{o} {w:?}");
+        assert!(o.ends_with("{% if not q %} e {% endif %}"), "{o}");
+        assert_eq!(super::jexpr("'a:'.$u->slug.'}'").unwrap(), "'a:' ~ u.slug ~ '}'");
     }
 }
