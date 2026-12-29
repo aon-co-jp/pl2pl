@@ -957,6 +957,28 @@ fn join_path(prefix: &str, p: &str) -> String {
     }
 }
 
+/// Laravel の `Str::singular` の、よく出る形だけ(パス引数名用)。
+fn singular(w: &str) -> String {
+    match w {
+        "media" => "medium".into(),
+        "people" => "person".into(),
+        "news" | "series" | "status" => w.into(),
+        "statuses" => "status".into(),
+        _ => {
+            if let Some(x) = w.strip_suffix("ies") {
+                format!("{x}y")
+            } else if ["sses", "xes", "ches", "shes"]
+                .iter()
+                .any(|e| w.ends_with(e))
+            {
+                w[..w.len() - 2].into()
+            } else {
+                w.strip_suffix('s').unwrap_or(w).replace('-', "_")
+            }
+        }
+    }
+}
+
 fn parse_laravel(
     src: &str,
     prefix: &str,
@@ -964,25 +986,49 @@ fn parse_laravel(
     out: &mut Vec<Route>,
     warn: &mut Vec<String>,
     name: &str,
+    group_class: Option<&str>,
 ) {
     // グループ(prefix)を先に処理し、その範囲を空白で潰してから残りを読む
-    let grp =
-        Regex::new(r#"Route::((?:\w+\([^)]*\)->)+)group\(\s*function\s*\([^)]*\)\s*\{"#).unwrap();
-    let grp_prefix = Regex::new(r#"prefix\(\s*['"]([^'"]*)['"]\s*\)"#).unwrap();
+    // `prefix(..)->middleware(..)->group(fn)`、`group(['prefix' => .., 'middleware' => ..], fn)`、
+    // `controller(X::class)->group(fn)` に対応。無名関数の戻り値型(`: void`)と `use (..)` も許す。
+    let grp = Regex::new(
+        r#"Route::(?:((?:\w+\([^()]*(?:\([^()]*\)[^()]*)*\)->)+)group\(\s*|group\(\s*(\[(?:[^\[\]]|\[[^\[\]]*\])*\])\s*,\s*)(?:static\s+)?function\s*\([^)]*\)\s*(?:use\s*\([^)]*\)\s*)?(?::\s*\??[\w\\]+\s*)?\{"#,
+    )
+    .unwrap();
+    let grp_prefix =
+        Regex::new(r#"(?:prefix\(\s*|['"]prefix['"]\s*=>\s*)['"]([^'"]*)['"]"#).unwrap();
     let grp_mw = Regex::new(r"middleware\(([^)]*)\)").unwrap();
+    let grp_mw_arr =
+        Regex::new(r#"['"]middleware['"]\s*=>\s*(\[[^\]]*\]|['"][^'"]*['"])"#).unwrap();
+    let grp_ctl = Regex::new(r"controller\(\s*([\w\\]+)::class").unwrap();
     let mut masked = src.to_string();
+    let mut done_to = 0; // 入れ子のグループは再帰側で処理する
     for m in grp.captures_iter(src) {
+        let start = m.get(0).unwrap().start();
+        if start < done_to {
+            continue;
+        }
         let open = m.get(0).unwrap().end() - 1;
         if let Some(close) = matching(src, open, '{', '}') {
+            done_to = close + 1;
             let inner = &src[open + 1..close];
+            let head = m
+                .get(1)
+                .or_else(|| m.get(2))
+                .map(|x| x.as_str())
+                .unwrap_or("");
             let gp = grp_prefix
-                .captures(&m[1])
+                .captures(head)
                 .map(|c| c[1].to_string())
                 .unwrap_or_default();
             let gmw: Vec<String> = grp_mw
-                .captures_iter(&m[1])
+                .captures_iter(head)
+                .chain(grp_mw_arr.captures_iter(head))
                 .flat_map(|c| crate::middleware::parse_names(&c[1]))
                 .collect();
+            let gctl = grp_ctl
+                .captures(head)
+                .map(|c| c[1].rsplit('\\').next().unwrap().to_string());
             let before = out.len();
             parse_laravel(
                 inner,
@@ -991,27 +1037,50 @@ fn parse_laravel(
                 out,
                 warn,
                 name,
+                gctl.as_deref().or(group_class),
             );
             for r in &mut out[before..] {
                 r.mw.splice(0..0, gmw.iter().cloned());
             }
-            let blank: String = src[m.get(0).unwrap().start()..close + 1]
+            let blank: String = src[start..close + 1]
                 .chars()
-                .map(|c| if c == '\n' { '\n' } else { ' ' })
+                .map(|c| {
+                    if c == '\n' {
+                        "\n".to_string()
+                    } else {
+                        " ".repeat(c.len_utf8())
+                    }
+                })
                 .collect();
-            masked.replace_range(m.get(0).unwrap().start()..close + 1, &blank);
+            masked.replace_range(start..close + 1, &blank);
         }
     }
-    let re =
-        Regex::new(r"Route::(get|post|put|patch|delete|any|resource|apiResource|view)\(").unwrap();
+    let re = Regex::new(
+        r"Route::(get|post|put|patch|delete|options|any|match|resource|apiResource|view)\(",
+    )
+    .unwrap();
     for m in re.captures_iter(&masked) {
         let open = m.get(0).unwrap().end() - 1;
         let Some(close) = matching(&masked, open, '(', ')') else {
             continue;
         };
-        let args = split_args(&masked[open + 1..close]);
+        let mut args = split_args(&masked[open + 1..close]);
         let line = line0 + crate::util::line_of(&masked, open) - 1;
         let verb = m[1].to_string();
+        // Route::match(['put', 'patch'], path, handler)
+        let mut match_verbs: Vec<String> = vec![];
+        if verb == "match" {
+            if args.len() < 3 {
+                continue;
+            }
+            match_verbs = args
+                .remove(0)
+                .trim_matches(|c| c == '[' || c == ']')
+                .split(',')
+                .map(|v| unq(v).to_lowercase())
+                .filter(|v| ["get", "post", "put", "patch", "delete"].contains(&v.as_str()))
+                .collect();
+        }
         let mw = crate::middleware::route_mw(&masked[close + 1..]);
         if args.is_empty() {
             continue;
@@ -1041,21 +1110,54 @@ fn parse_laravel(
                 .captures(&handler)
                 .map(|c| c[1].to_string())
                 .unwrap_or_else(|| unq(&handler).split('@').next().unwrap_or("").to_string());
-            let single = path
-                .rsplit('/')
-                .next()
-                .unwrap_or("item")
-                .trim_end_matches('s')
-                .to_string();
+            // `posts.comments` は `/posts/{post}/comments/{comment}`
+            let mut parts = path.rsplitn(2, '/');
+            let last = parts.next().unwrap_or("item");
+            let parent = parts.next().unwrap_or("");
+            let dotted: Vec<&str> = last.split('.').collect();
+            let mut path = parent.to_string();
+            for (i, seg) in dotted.iter().enumerate() {
+                path.push('/');
+                path.push_str(seg);
+                if i + 1 < dotted.len() {
+                    path.push_str(&format!("/{{{}}}", singular(seg)));
+                }
+            }
+            let single = singular(dotted.last().copied().unwrap_or("item"));
             let item = format!("{path}/{{{single}}}");
             let mut rs = vec![
                 ("get", path.clone(), "index"),
                 ("post", path.clone(), "store"),
                 ("get", item.clone(), "show"),
                 ("put", item.clone(), "update"),
+                ("patch", item.clone(), "update"),
                 ("delete", item, "destroy"),
             ];
-            if verb == "resource" {
+            // `->only()` / `->except()` と、第3引数の 'only' / 'except' 配列(無いルートを公開しない)
+            let chain_end = masked[close + 1..]
+                .find(';')
+                .map_or(masked.len(), |i| close + 1 + i);
+            let opts = format!(
+                "{} {}",
+                args.get(2).map(String::as_str).unwrap_or(""),
+                &masked[close + 1..chain_end]
+            );
+            for (kind, keep) in [("only", true), ("except", false)] {
+                let re = Regex::new(&format!(
+                    r#"(?:->{kind}\(|['"]{kind}['"]\s*=>)\s*(\[[^\]]*\]|(?:['"]\w+['"]\s*,?\s*)+)"#
+                ))
+                .unwrap();
+                if let Some(c) = re.captures(&opts) {
+                    let names: Vec<String> = c[1]
+                        .trim_matches(|c| c == '[' || c == ']')
+                        .split(',')
+                        .map(unq)
+                        .filter(|x| !x.is_empty())
+                        .collect();
+                    rs.retain(|r| names.iter().any(|n| n == r.2) == keep);
+                }
+            }
+            if verb == "resource" && !opts.contains("only") && !opts.contains("'create'") {
                 warn.push(format!(
                     "{name}:{line} Route::resource の create/edit(HTML フォーム)は変換していません"
                 ));
@@ -1078,6 +1180,8 @@ fn parse_laravel(
         }
         let verbs: Vec<&str> = if verb == "any" {
             vec!["get", "post", "put", "patch", "delete"]
+        } else if verb == "match" {
+            match_verbs.iter().map(String::as_str).collect()
         } else {
             vec![verb.as_str()]
         };
@@ -1112,6 +1216,23 @@ fn parse_laravel(
             let sv = simple_return(&body);
             raw_closure = Some(body.clone());
             (String::new(), "closure".into(), sv, "closure".to_string())
+        } else if let Some(c) = Regex::new(r"^\\?([\w\\]+)::class$")
+            .unwrap()
+            .captures(&handler)
+        {
+            // 呼び出し可能コントローラ(__invoke)
+            let cls = c[1].rsplit('\\').next().unwrap().to_string();
+            (
+                cls.clone(),
+                "__invoke".to_string(),
+                None,
+                format!("{cls}@__invoke"),
+            )
+        } else if let Some(cls) =
+            group_class.filter(|_| handler.starts_with('\'') || handler.starts_with('"'))
+        {
+            let mth = unq(&handler);
+            (cls.to_string(), mth.clone(), None, format!("{cls}@{mth}"))
         } else {
             warn.push(format!(
                 "{name}:{line} ハンドラの形を解釈できません: {}",
@@ -1195,7 +1316,7 @@ pub fn extract(files: &[(String, String)], warn: &mut Vec<String>) -> Vec<Route>
     let mut out = vec![];
     for (name, src) in files {
         if src.contains("Route::") {
-            parse_laravel(src, "", 1, &mut out, warn, name);
+            parse_laravel(src, "", 1, &mut out, warn, name, None);
         }
         if src.contains("#[Route(") || src.contains("@Route(") {
             parse_symfony(src, name, &mut out, warn);
@@ -1510,7 +1631,35 @@ mod tests {
         assert!(v
             .iter()
             .any(|x| x.path == "/api/items/{item}" && x.verb == "delete"));
-        assert_eq!(v.len(), 6);
+        assert_eq!(v.len(), 7);
+    }
+    #[test]
+    fn laravel_modern_route_forms() {
+        let v = r("Route::prefix('v1')->name('api')->group(function (): void {\n  Route::middleware(['auth'])->group(function (): void {\n    Route::apiResource('posts.comments', C::class)->only('store');\n  });\n  Route::get('dash', ShowDashboard::class);\n});\nRoute::group(['prefix' => 'admin', 'middleware' => ['auth']], function () {\n  Route::match(['put', 'patch'], 'user', 'UserController@update');\n  Route::resource('categories', 'CategoryController', ['except' => ['create', 'edit', 'destroy']]);\n});\nRoute::controller(OrderController::class)->group(function () {\n  Route::get('orders', 'index');\n});\n");
+        let has = |verb: &str, path: &str, h: &str| {
+            v.iter()
+                .any(|x| x.verb == verb && x.path == path && x.handler == h)
+        };
+        assert!(has("post", "/v1/posts/{post}/comments", "C@store"));
+        assert!(!v.iter().any(|x| x.class == "C" && x.verb != "post"));
+        assert!(has("get", "/v1/dash", "ShowDashboard@__invoke"));
+        assert!(has("put", "/admin/user", "UserController@update"));
+        assert!(has("patch", "/admin/user", "UserController@update"));
+        assert!(has(
+            "get",
+            "/admin/categories/{category}",
+            "CategoryController@show"
+        ));
+        assert!(!has(
+            "delete",
+            "/admin/categories/{category}",
+            "CategoryController@destroy"
+        ));
+        assert!(has("get", "/orders", "OrderController@index"));
+        assert!(v
+            .iter()
+            .filter(|x| x.class == "C")
+            .all(|x| x.mw == ["auth"]));
     }
     #[test]
     fn symfony_attr() {
