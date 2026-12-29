@@ -7544,4 +7544,16 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 - 日本語: `knowledge/` は JSON の文書を git に置く簡易な NoSQL です。公式・GitHub・日英ブログの URL と題名、手でまとめた要点(`notes.jsonl`)だけを保存し、本文は保存しません。GitHub Actions(`knowledge`)が毎週更新し、`php` と `rust2py` のレポートに要点を自動で添えます。参照: `python3 tools/knowledge.py show php-fastapi`。要点の文章は自動では作りません。
 - English: `knowledge/` is a small git-backed JSON document store. It keeps only URLs, titles and hand-written notes (`notes.jsonl`), never page text. The `knowledge` GitHub Actions workflow refreshes it weekly, and `php` / `rust2py` reports include the notes automatically. Read with `python3 tools/knowledge.py show php-fastapi`. Notes are not written automatically.
 
+## 変換器が自分で覚える規則と要点の自動作成 / Self-learned rules and auto notes
+
+**日本語**
+- `python3 tools/learn.py`: 未対応メソッドの変換候補を本物の Rust(rustc)と突き合わせ、出力が一致したものだけを `knowledge/rules.json` に採用します。次のビルドから変換に使われます(現在12件)。候補は `knowledge/rule_candidates.json`。AI の案も `--llm http://127.0.0.1:4600` で試せます(同じ検証を通す。実モデルは未導入なら自動でダウンロードされます)。
+- `python3 tools/knowledge.py digest`: 更新のあったページを手元の実モデルで要点にします。「未確認」の印つきで、変換器は使いません。原文の長い写しは捨てます。
+- 限界: 覚えられるのは Int・Float の単純なメソッドだけで、戻りが Option などは未対応。実モデルでの要点作成は実行して確かめていません。
+
+**English**
+- `python3 tools/learn.py` checks candidate translations of unsupported methods against real Rust (rustc) and adopts only exact matches into `knowledge/rules.json` (12 now), used from the next build. `--llm` also tries model suggestions under the same check (downloads a model if none is installed).
+- `python3 tools/knowledge.py digest` summarizes changed pages with a local model, marked unverified and never used by the converter; long copies are dropped.
+- Limits: only simple Int/Float methods; Option-returning ones are not supported. Summaries with a real model have not been run.
+
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
