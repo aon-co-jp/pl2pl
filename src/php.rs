@@ -256,6 +256,50 @@ fn arg_expr(a: &str) -> Option<String> {
     php_value(a)
 }
 
+/// `$v = $request->validate([...])` を同じ確認をする Python へ。
+/// 分からない規則が1つでもあれば None(確認を黙って弱めない)。
+fn validate_call(st: &str) -> Option<String> {
+    let re = crate::util::rxc(r"(?s)^(?:\$(\w+)\s*=\s*)?\$(?:request->validate\(|this->validate\(\s*\$request\s*,)\s*\[(.*)\]\s*\)$").unwrap();
+    let c = re.captures(st.trim())?;
+    let literal = |s: &str| -> Option<String> {
+        let s = s.trim();
+        let q = s.chars().next().filter(|q| *q == '\'' || *q == '"')?;
+        let inner = s.strip_prefix(q)?.strip_suffix(q)?;
+        (!inner.contains([q, '\\', '$'])).then(|| inner.to_string())
+    };
+    let mut fields = vec![];
+    for item in split_args(&c[2]) {
+        if item.trim().is_empty() {
+            continue;
+        }
+        let (k, v) = item.split_once("=>")?;
+        let key = literal(k)?;
+        if key.contains(['.', '*']) {
+            return None;
+        }
+        let v = v.trim();
+        let rules: Vec<String> = match v.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
+            Some(list) => split_args(list)
+                .iter()
+                .filter(|x| !x.trim().is_empty())
+                .map(|x| literal(x))
+                .collect::<Option<_>>()?,
+            None => literal(v)?.split('|').map(String::from).collect(),
+        };
+        const KNOWN: [&str; 16] = [
+            "required", "nullable", "sometimes", "bail", "string", "integer", "numeric", "boolean",
+            "array", "email", "url", "date", "min", "max", "in", "confirmed",
+        ];
+        if !rules.iter().all(|r| KNOWN.contains(&r.split(':').next().unwrap_or(""))) {
+            return None;
+        }
+        let list: Vec<String> = rules.iter().map(|r| crate::phplang::py_str(r)).collect();
+        fields.push(format!("{}: [{}]", crate::phplang::py_str(&key), list.join(", ")));
+    }
+    let var = c.get(1).map(|v| format!("{} = ", v.as_str())).unwrap_or_default();
+    Some(format!("{var}validate(payload or {{}}, {{{}}})", fields.join(", ")))
+}
+
 /// 複数文の本体(Eloquent の取得→更新→保存→返却)を Python の行へ。1文でも分からなければ None(全体を TODO にする)。
 fn translate_body(
     body: &str,
@@ -283,6 +327,10 @@ fn translate_body(
             }
         }
         let st = st;
+        if let Some(py) = validate_call(&st) {
+            lines.push(py);
+            continue;
+        }
         let assign_rel = crate::util::rxc(r"^\$(\w+)\s*=\s*(.+)$")
             .unwrap()
             .captures(&st)
@@ -1467,6 +1515,20 @@ pub fn generate(
                 crate::ir::Body::Todo(r.handler.clone())
             }
         };
+        // GET/DELETE には本文の引数が無いので、クエリ文字列を見る
+        let body = match body {
+            crate::ir::Body::Python(l) if !matches!(r.verb.as_str(), "post" | "put" | "patch") => {
+                crate::ir::Body::Python(
+                    l.iter()
+                        .map(|x| {
+                            x.replace("(payload or {})", "dict(request.query_params)")
+                                .replace("validate(payload or {}, ", "validate(dict(request.query_params), ")
+                        })
+                        .collect(),
+                )
+            }
+            b => b,
+        };
         let body_txt = match &body {
             crate::ir::Body::Python(l) => l.join(
                 "
@@ -1513,6 +1575,11 @@ pub fn generate(
             }
         }
         k += 1;
+    }
+    let has_validate = m.contains("validate(payload or {}, ") || m.contains("validate(dict(request.query_params), ");
+    if has_validate {
+        m = m.replacen("from fastapi import FastAPI\n", "from fastapi import FastAPI\nfrom laravel_validation import ValidationFailed, validate\n", 1);
+        m = m.replacen("app = FastAPI()\n", "app = FastAPI()\napp.add_exception_handler(ValidationFailed, lambda request, exc: exc.response())\n", 1);
     }
     let has_tpl = need_tpl || !blade_files.is_empty();
     if has_tpl {
@@ -1570,6 +1637,12 @@ pub fn generate(
             "fastapi\nuvicorn\nopentelemetry-api!=1.46.0\n".to_string(),
         ),
     ];
+    if has_validate {
+        outf.push((
+            "laravel_validation.py".to_string(),
+            include_str!("templates/laravel_validation.py").to_string(),
+        ));
+    }
     if has_tpl {
         outf.push((
             "laravel_helpers.py".to_string(),
@@ -1776,5 +1849,16 @@ mod rel_tests {
         let r = super::collect_relations(&[("Role.php".into(), src.into())]);
         let x = &r["Role"][0];
         assert_eq!((x.pivot.as_str(), x.fk.as_str(), x.other_fk.as_str()), ("permission_role", "role_id", "permission_id"));
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    #[test]
+    fn known_rules_convert_and_unknown_rules_do_not() {
+        let got = super::validate_call("$d = $request->validate(['name' => 'required|max:3', 'n' => ['nullable', 'integer']])");
+        assert_eq!(got.as_deref(), Some("d = validate(payload or {}, {\"name\": [\"required\", \"max:3\"], \"n\": [\"nullable\", \"integer\"]})"));
+        assert!(super::validate_call("$this->validate($request, ['e' => 'required|unique:users'])").is_none());
+        assert!(super::validate_call("$request->validate(['e' => ['required', Rule::in($x)]])").is_none());
     }
 }

@@ -112,7 +112,7 @@ pub fn jexpr(e: &str) -> Result<String, String> {
     let mut s: String = parts
         .into_iter()
         .enumerate()
-        .map(|(n, (quoted, t))| {
+        .map(|(n, (quoted, mut t))| {
             if quoted {
                 return t;
             }
@@ -197,6 +197,8 @@ pub fn jexpr(e: &str) -> Result<String, String> {
             s = crate::util::rxc(re).unwrap().replace_all(&s, rep).to_string();
         }
     }
+    // 単純な名前を包んだ余分な括弧は外す
+    s = crate::util::rxc(r"\(\(([\w.]+)\)\|length\)").unwrap().replace_all(&s, "($1|length)").to_string();
     for m in crate::util::rxc(r"(?:^|[^.\w])(\w+)\(")
         .unwrap()
         .captures_iter(&s)
