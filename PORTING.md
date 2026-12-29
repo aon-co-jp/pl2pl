@@ -6875,3 +6875,8 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 
 **日本語**: 集合の insert/remove を条件にすると何も実行されない、`let s: String = ...collect()` が文字の一覧になる、BTreeMap の走査順が挿入順になる、の3点を修正。VecDeque、fold、map_or、partition、skip_while/take_while、to_digit、`let n: i64 = s.parse()`、`impl Into<String>` に対応。a〜j が rustc と一致。aruaru-llm/src の TODO は 939。
 **English**: Fixed three silent errors: branches on set insert/remove never running, `let s: String = ...collect()` yielding a list of characters, and BTreeMap iterating in insertion order. Added VecDeque, fold, map_or, partition, skip_while/take_while, to_digit, typed-let parse and `impl Into<String>`. Samples a–j match rustc. TODOs on aruaru-llm/src: 939.
+
+### 2026-12-30 (5) rust2py: 比較例 k / comparison sample k
+
+**日本語**: 辞書の collect、flatten、複合キーの並べ替え(then)、二次元配列の `vec![vec![0; 3]; 2]` に対応。a〜k が rustc と一致。TODO 939。open-sec の autodebug.py の再現確認の不具合も修正(open-sec 側の DIGEST)。
+**English**: Added collecting a map, flatten, multi-key sort (then) and nested `vec![vec![0; 3]; 2]`. Samples a–k match rustc. TODOs: 939. Also fixed the reproduction check in open-sec's autodebug.py (see its DIGEST).

@@ -138,24 +138,56 @@ fn debug_code(v: &str, t: &T, depth: usize) -> Option<String> {
     })
 }
 
-/// `|a, b| a.x.cmp(&b.x)` の形を (引数名, 欄の列, 降順か) にする。
-fn sort_key(e: &Expr) -> Option<(String, Vec<String>, bool)> {
+/// `|a, b| a.x.cmp(&b.x).then(..)` の形を (引数名, [(欄の列, 降順か)]) にする。
+fn sort_key(e: &Expr) -> Option<(String, Vec<(Vec<String>, bool)>)> {
     fn chain(mut e: &Expr) -> Option<(String, Vec<String>)> {
         let mut fields = vec![];
         loop {
             match e {
                 Expr::Reference(r) => e = &r.expr,
                 Expr::Field(f) => {
-                    let syn::Member::Named(n) = &f.member else {
-                        return None;
-                    };
-                    fields.insert(0, n.to_string());
+                    fields.insert(
+                        0,
+                        match &f.member {
+                            syn::Member::Named(n) => n.to_string(),
+                            syn::Member::Unnamed(i) => i.index.to_string(),
+                        },
+                    );
                     e = &f.base;
                 }
                 Expr::Path(p) => return Some((p.path.get_ident()?.to_string(), fields)),
                 _ => return None,
             }
         }
+    }
+    fn parts(e: &Expr, a: &str, b: &str, out: &mut Vec<(Vec<String>, bool)>) -> Option<()> {
+        let Expr::MethodCall(m) = e else { return None };
+        if m.method == "unwrap" {
+            return parts(&m.receiver, a, b, out);
+        }
+        if m.args.len() != 1 {
+            return None;
+        }
+        if m.method == "then" {
+            parts(&m.receiver, a, b, out)?;
+            return parts(&m.args[0], a, b, out);
+        }
+        if !(m.method == "cmp" || m.method == "partial_cmp") {
+            return None;
+        }
+        let (l, lf) = chain(&m.receiver)?;
+        let (r, rf) = chain(&m.args[0])?;
+        if lf != rf {
+            return None;
+        }
+        if l == a && r == b {
+            out.push((lf, false));
+        } else if l == b && r == a {
+            out.push((lf, true));
+        } else {
+            return None;
+        }
+        Some(())
     }
     let Expr::Closure(c) = e else { return None };
     let names: Vec<String> = c
@@ -167,30 +199,9 @@ fn sort_key(e: &Expr) -> Option<(String, Vec<String>, bool)> {
         })
         .collect();
     let [a, b] = names.as_slice() else { return None };
-    let mut body = &*c.body;
-    if let Expr::MethodCall(u) = body {
-        if u.method == "unwrap" {
-            body = &u.receiver;
-        }
-    }
-    let Expr::MethodCall(m) = body else {
-        return None;
-    };
-    if !(m.method == "cmp" || m.method == "partial_cmp") || m.args.len() != 1 {
-        return None;
-    }
-    let (l, lf) = chain(&m.receiver)?;
-    let (r, rf) = chain(&m.args[0])?;
-    if lf != rf {
-        return None;
-    }
-    if l == *a && r == *b {
-        Some((a.clone(), lf, false))
-    } else if l == *b && r == *a {
-        Some((a.clone(), lf, true))
-    } else {
-        None
-    }
+    let mut out = vec![];
+    parts(&c.body, a, b, &mut out)?;
+    Some((a.clone(), out))
 }
 
 /// その場で作ったイテレーターか(変数に持ったものは `next` で状態が進むので扱わない)。
@@ -605,10 +616,15 @@ impl Fx<'_> {
             Expr::Repeat(r) => {
                 let (v, t) = self.expr(&r.expr)?;
                 let (n, _) = self.expr(&r.len)?;
-                if !matches!(t, T::Int | T::Float | T::Bool | T::Str) {
+                if matches!(t, T::Int | T::Float | T::Bool | T::Str) {
+                    (format!("[{v}] * {n}"), list(t))
+                } else if matches!(t, T::List(_) | T::Set(_) | T::Dict(..)) {
+                    // Rust は要素を複製する。`[v] * n` だと同じ物を指してしまう
+                    self.help("copy");
+                    (format!("[copy.deepcopy({v}) for _ in range({n})]"), list(t))
+                } else {
                     return no("配列の繰り返しは単純な値だけ");
                 }
-                (format!("[{v}] * {n}"), list(t))
             }
             Expr::Struct(s) => self.struct_lit(s)?,
             Expr::Call(c) => self.call(c)?,
@@ -1128,22 +1144,47 @@ impl Fx<'_> {
         if let (T::List(el), "sort_by" | "sort_unstable_by", 1) =
             (&t, name.as_str(), m.args.len())
         {
-            let Some((var, fields, reverse)) = sort_key(&m.args[0]) else {
+            let Some((var, parts)) = sort_key(&m.args[0]) else {
                 return no("sort_by の比較の形は未対応");
             };
-            let mut vt = (**el).clone();
-            let mut key = py(&var);
-            for f in &fields {
-                let Some((n, ft)) = self.field(&vt, f) else {
-                    return no("sort_by の比較の欄の型が分からない");
-                };
-                key = format!("{key}.{n}");
-                vt = ft;
+            // 向きが全部同じなら reverse、混ざるなら整数の欄だけ符号を反転する
+            let all_reverse = parts.iter().all(|p| p.1);
+            let mut keys = vec![];
+            for (fields, reverse) in &parts {
+                let mut vt = (**el).clone();
+                let mut key = py(&var);
+                for f in fields {
+                    if let Ok(i) = f.parse::<usize>() {
+                        let T::Tuple(ts) = &vt else {
+                            return no("sort_by の比較の欄の型が分からない");
+                        };
+                        vt = ts.get(i).cloned().ok_or("sort_by の欄の番号")?;
+                        key = format!("{key}[{i}]");
+                    } else {
+                        let Some((n, ft)) = self.field(&vt, f) else {
+                            return no("sort_by の比較の欄の型が分からない");
+                        };
+                        key = format!("{key}.{n}");
+                        vt = ft;
+                    }
+                }
+                if !matches!(vt, T::Int | T::Str | T::Float | T::Bool | T::Tuple(_)) {
+                    return no("sort_by の比較の型が分からない");
+                }
+                if *reverse && !all_reverse {
+                    if vt != T::Int {
+                        return no("sort_by の向きの混在は整数の欄だけ対応");
+                    }
+                    key = format!("-{key}");
+                }
+                keys.push(key);
             }
-            if !matches!(vt, T::Int | T::Str | T::Float | T::Bool | T::Tuple(_)) {
-                return no("sort_by の比較の型が分からない");
-            }
-            let rev = if reverse { ", reverse=True" } else { "" };
+            let key = if keys.len() == 1 {
+                keys.remove(0)
+            } else {
+                format!("({})", keys.join(", "))
+            };
+            let rev = if all_reverse { ", reverse=True" } else { "" };
             return Ok((
                 format!("{x}.sort(key=lambda {}: {key}{rev})", py(&var)),
                 T::Unit,
@@ -1237,6 +1278,10 @@ impl Fx<'_> {
         let u = T::Unknown;
         let opt = |t: T| T::Opt(Box::new(t));
         Ok(match (name.as_str(), &t, n) {
+            ("iter" | "into_iter", T::Dict(k, v), 0) => (
+                format!("list({x}.items())"),
+                list(T::Tuple(vec![(**k).clone(), (**v).clone()])),
+            ),
             ("iter" | "into_iter" | "iter_mut" | "as_str" | "as_ref" | "as_slice" | "borrow"
             | "as_deref" | "lock" | "collect", _, 0) => {
                 if name == "collect" && !matches!(t, T::List(_) | T::Set(_)) {
@@ -1258,6 +1303,10 @@ impl Fx<'_> {
                 }
                 (x, t)
             }
+            ("flatten", T::List(e), 0) if matches!(**e, T::List(_)) => (
+                format!("[_b for _a in {x} for _b in _a]"),
+                (**e).clone(),
+            ),
             ("cloned" | "copied", T::List(_), 0) => (x, t),
             ("clone" | "to_vec" | "to_owned", T::Int | T::Float | T::Bool | T::Str, 0) => (x, t),
             ("clone" | "to_vec" | "to_owned", _, 0) => {
