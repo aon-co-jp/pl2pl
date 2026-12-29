@@ -97,6 +97,61 @@ fn quote(s: &str) -> String {
     o
 }
 
+/// `|a, b| a.x.cmp(&b.x)` の形を (引数名, 欄の列, 降順か) にする。
+fn sort_key(e: &Expr) -> Option<(String, Vec<String>, bool)> {
+    fn chain(mut e: &Expr) -> Option<(String, Vec<String>)> {
+        let mut fields = vec![];
+        loop {
+            match e {
+                Expr::Reference(r) => e = &r.expr,
+                Expr::Field(f) => {
+                    let syn::Member::Named(n) = &f.member else {
+                        return None;
+                    };
+                    fields.insert(0, n.to_string());
+                    e = &f.base;
+                }
+                Expr::Path(p) => return Some((p.path.get_ident()?.to_string(), fields)),
+                _ => return None,
+            }
+        }
+    }
+    let Expr::Closure(c) = e else { return None };
+    let names: Vec<String> = c
+        .inputs
+        .iter()
+        .filter_map(|p| match p {
+            Pat::Ident(i) => Some(i.ident.to_string()),
+            _ => None,
+        })
+        .collect();
+    let [a, b] = names.as_slice() else { return None };
+    let mut body = &*c.body;
+    if let Expr::MethodCall(u) = body {
+        if u.method == "unwrap" {
+            body = &u.receiver;
+        }
+    }
+    let Expr::MethodCall(m) = body else {
+        return None;
+    };
+    if !(m.method == "cmp" || m.method == "partial_cmp") || m.args.len() != 1 {
+        return None;
+    }
+    let (l, lf) = chain(&m.receiver)?;
+    let (r, rf) = chain(&m.args[0])?;
+    if lf != rf {
+        return None;
+    }
+    if l == *a && r == *b {
+        Some((a.clone(), lf, false))
+    } else if l == *b && r == *a {
+        Some((a.clone(), lf, true))
+    } else {
+        None
+    }
+}
+
 /// その場で作ったイテレーターか(変数に持ったものは `next` で状態が進むので扱わない)。
 fn fresh_iter(e: &Expr) -> bool {
     matches!(e, Expr::MethodCall(m) if matches!(
@@ -296,6 +351,7 @@ const HELPERS: &[(&str, &str)] = &[
     ("_is_space", "def _is_space(c):\n    return c.isspace() and not \"\\x1c\" <= c <= \"\\x1f\"\n"),
     ("_write", "def _write(path, data):\n    try:\n        with open(path, \"wb\") as f:\n            f.write(data.encode() if isinstance(data, str) else bytes(data))\n    except OSError as e:\n        raise RsError(str(e))\n"),
     ("_mkdirs", "def _mkdirs(path):\n    try:\n        os.makedirs(path, exist_ok=True)\n    except OSError as e:\n        raise RsError(str(e))\n"),
+    ("_parse_int", "def _parse_int(s, lo, hi):\n    if not s:\n        raise RsError(\"cannot parse integer from empty string\")\n    d = s[1:] if s[0] == \"+\" or (s[0] == \"-\" and lo < 0) else s\n    if not d or any(c not in \"0123456789\" for c in d):\n        raise RsError(\"invalid digit found in string\")\n    n = int(s)\n    if n > hi:\n        raise RsError(\"number too large to fit in target type\")\n    if n < lo:\n        raise RsError(\"number too small to fit in target type\")\n    return n\n"),
     ("_get", "def _get(v, i):\n    return v[i] if 0 <= i < len(v) else None\n"),
 ];
 
@@ -881,8 +937,62 @@ impl Fx<'_> {
         })
     }
 
+    /// `map.entry(k).or_insert(v)` / `or_insert_with(f)` / `or_default()` を (辞書, キー, 初期値, 値の型) にする。
+    fn entry(&mut self, m: &syn::ExprMethodCall) -> R<Option<(String, String, String, T)>> {
+        let name = m.method.to_string();
+        if !matches!(name.as_str(), "or_insert" | "or_insert_with" | "or_default") {
+            return Ok(None);
+        }
+        let Expr::MethodCall(e) = &*m.receiver else {
+            return Ok(None);
+        };
+        if e.method != "entry" || e.args.len() != 1 {
+            return Ok(None);
+        }
+        let (d, t) = self.expr(&e.receiver)?;
+        let t = match t {
+            T::Guard(v) => *v,
+            t => t,
+        };
+        let T::Dict(_, vt) = t else {
+            return Ok(None);
+        };
+        let k = self.expr(&e.args[0])?.0;
+        let empty = |t: &T| match t {
+            T::Int => Some("0"),
+            T::Float => Some("0.0"),
+            T::Bool => Some("False"),
+            T::Str => Some("\"\""),
+            T::List(_) => Some("[]"),
+            T::Set(_) => Some("set()"),
+            T::Dict(..) => Some("{}"),
+            _ => None,
+        };
+        let (v, vt) = match (name.as_str(), m.args.first()) {
+            ("or_insert", Some(a)) => {
+                let (v, at) = self.expr(a)?;
+                (v, if *vt == T::Unknown { at } else { *vt })
+            }
+            ("or_insert_with", Some(Expr::Closure(c))) if c.inputs.is_empty() => {
+                // 無いときだけ呼ばれる式。呼ぶと状態が変わる式は扱わない
+                if !matches!(&*c.body, Expr::Lit(_) | Expr::Path(_)) {
+                    return no("or_insert_with の式は未対応");
+                }
+                (self.expr(&c.body)?.0, *vt)
+            }
+            _ => match empty(&vt) {
+                Some(v) => (v.to_string(), *vt),
+                None => return no("or_default の値の型が分からない"),
+            },
+        };
+        Ok(Some((d, k, v, vt)))
+    }
+
     fn method(&mut self, m: &syn::ExprMethodCall) -> R<(String, T)> {
         let name = m.method.to_string();
+        if let Some((d, k, v, vt)) = self.entry(m)? {
+            return Ok((format!("{d}.setdefault({k}, {v})"), vt));
+        }
         let (x, mut t) = self.expr(&m.receiver)?;
         match &t {
             T::Lock(v) if m.args.is_empty() && matches!(name.as_str(), "read" | "write" | "lock") => {
@@ -906,6 +1016,30 @@ impl Fx<'_> {
                     return Ok((format!("{x}.{}({})", py(&name), a.join(", ")), s.ret));
                 }
             }
+        }
+        if let (T::List(el), "sort_by" | "sort_unstable_by", 1) =
+            (&t, name.as_str(), m.args.len())
+        {
+            let Some((var, fields, reverse)) = sort_key(&m.args[0]) else {
+                return no("sort_by の比較の形は未対応");
+            };
+            let mut vt = (**el).clone();
+            let mut key = py(&var);
+            for f in &fields {
+                let Some((n, ft)) = self.field(&vt, f) else {
+                    return no("sort_by の比較の欄の型が分からない");
+                };
+                key = format!("{key}.{n}");
+                vt = ft;
+            }
+            if !matches!(vt, T::Int | T::Str | T::Float | T::Bool | T::Tuple(_)) {
+                return no("sort_by の比較の型が分からない");
+            }
+            let rev = if reverse { ", reverse=True" } else { "" };
+            return Ok((
+                format!("{x}.sort(key=lambda {}: {key}{rev})", py(&var)),
+                T::Unit,
+            ));
         }
         let n = m.args.len();
         let inner = match &t {
@@ -1155,6 +1289,27 @@ impl Fx<'_> {
             ("next", T::List(e), 0) if fresh_iter(&m.receiver) => {
                 let f = self.help("_get");
                 (format!("{f}({x}, 0)"), opt((**e).clone()))
+            }
+            ("parse", T::Str, 0) => {
+                let want = m.turbofish.as_ref().and_then(|f| match f.args.first() {
+                    Some(syn::GenericArgument::Type(syn::Type::Path(p))) => {
+                        p.path.get_ident().map(|i| i.to_string())
+                    }
+                    _ => None,
+                });
+                let (lo, hi) = match want.as_deref() {
+                    Some("i32") => ("-2**31", "2**31 - 1"),
+                    Some("i64" | "isize") => ("-2**63", "2**63 - 1"),
+                    Some("u32") => ("0", "2**32 - 1"),
+                    Some("u64" | "usize") => ("0", "2**64 - 1"),
+                    _ => return no("parse の型が分からないか未対応"),
+                };
+                self.help("RsError");
+                let f = self.help("_parse_int");
+                (
+                    format!("{f}({x}, {lo}, {hi})"),
+                    T::Res(Box::new(T::Int), Box::new(T::Str)),
+                )
             }
             ("join", T::Named(p), 1) if p == "Path" => {
                 (format!("({x} / {a0})"), t.clone())
@@ -2378,6 +2533,14 @@ impl Fx<'_> {
         Ok(match e {
             Expr::Path(_) => self.expr(e)?.0,
             Expr::Unary(u) if matches!(u.op, UnOp::Deref(_)) => {
+                if let Expr::MethodCall(m) = &*u.expr {
+                    if let Some((d, k, v, _)) = self.entry(m)? {
+                        let tmp = self.temp("k");
+                        self.pre.push(format!("{tmp} = {k}"));
+                        self.pre.push(format!("{d}.setdefault({tmp}, {v})"));
+                        return Ok(format!("{d}[{tmp}]"));
+                    }
+                }
                 let (s, t) = self.expr(&u.expr)?;
                 if matches!(t, T::Int | T::Float | T::Bool | T::Str | T::Unknown) {
                     return no("参照先の単純な値の書き換えは Python で表せない");
@@ -2452,6 +2615,7 @@ impl Gen {
             loops: vec![],
         };
         let mut params = vec![];
+        let mut copies: Vec<String> = vec![];
         let mut bad: Vec<String> = vec![];
         for a in &s.inputs {
             match a {
@@ -2465,8 +2629,18 @@ impl Gen {
                             bad.push("&mut の単純な値の引数は Python で表せない".into());
                         }
                     }
+                    // `mut p: 値型` を書き換えても呼び出し元は変わらない
+                    let own_copy = matches!(&*p.pat, Pat::Ident(i) if i.mutability.is_some())
+                        && (matches!(&t, T::Named(n) if self.m.copy.contains(n))
+                            || matches!(&*p.ty, syn::Type::Array(_)));
                     match fx.pattern_names(&p.pat, &t) {
-                        Ok(n) => params.push(n),
+                        Ok(n) => {
+                            if own_copy {
+                                fx.helpers.insert("copy");
+                                copies.push(format!("{n} = copy.deepcopy({n})"));
+                            }
+                            params.push(n)
+                        }
                         Err(e) => bad.push(e),
                     }
                 }
@@ -2493,6 +2667,7 @@ impl Gen {
         self.out.todos.extend(todos);
         let kw = if info.asynch { "async def" } else { "def" };
         let mut v = vec![format!("{kw} {}({}):", py(&name), params.join(", "))];
+        indent(&mut v, copies);
         indent(&mut v, lines);
         v
     }
