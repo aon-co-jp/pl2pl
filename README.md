@@ -7538,4 +7538,6 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 
 **追記 2026-12-29**: open-easy-web に Cloudflare の動的DNS(自分のドメインの A/AAAA 更新、ローカルモード)を実装済み。Tunnel は未実装。 / Cloudflare dynamic DNS for your own domain is implemented in open-easy-web local mode; Tunnel is not.
 
+- 2026-12-30: rust2py は構文木版を併用(試料3本が rustc と一致、詳細は PORTING.md)。直せない文は TODO のまま残す。 / rust2py now also uses an AST-based converter (3 samples match rustc, see PORTING.md); unconvertible statements stay TODO.
+
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
