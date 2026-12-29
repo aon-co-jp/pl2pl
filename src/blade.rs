@@ -78,6 +78,12 @@ fn find_top(s: &str, pat: &str) -> Option<usize> {
     None
 }
 
+/// 生成アプリの `laravel_helpers.py` が Jinja に用意する関数
+const LARAVEL_HELPERS: [&str; 17] = [
+    "trans", "__", "trans_choice", "url", "userCan", "user", "auth", "session", "csrf_field",
+    "method_field", "old", "setting", "config", "is_null", "in_array", "intval", "str_replace",
+];
+
 /// PHP の式を Jinja2 の式へ。できなければ Err(理由)。
 pub fn jexpr(e: &str) -> Result<String, String> {
     let e = e.trim();
@@ -107,7 +113,11 @@ pub fn jexpr(e: &str) -> Result<String, String> {
             if quoted {
                 return t;
             }
-            let mut t = t;
+            // PHP の文字列連結(空白が隣り合う `.`)。`->` を `.` にする前に置き換える
+            let mut t = crate::util::rxc(r"\s+\.\s*([^\d.=\s]|$)|\.\s+([^\d.=\s]|$)")
+                .unwrap()
+                .replace_all(&t, " ~ $1$2")
+                .to_string();
             for (a, b) in [
                 ("===", "=="),
                 ("!==", "!="),
@@ -119,7 +129,6 @@ pub fn jexpr(e: &str) -> Result<String, String> {
                 ("$loop->last", "loop.last"),
                 ("->", "."),
                 (".total()", ".total"),
-                (" . ", " ~ "),
             ] {
                 t = t.replace(a, b);
             }
@@ -165,10 +174,13 @@ pub fn jexpr(e: &str) -> Result<String, String> {
         .unwrap()
         .captures_iter(&s)
     {
-        if !["default", "range", "super"].contains(&&m[1]) {
+        if !["default", "range", "super"].contains(&&m[1])
+            && !LARAVEL_HELPERS.contains(&&m[1])
+        {
             return Err(format!("関数 `{}()` は未対応", &m[1]));
         }
     }
+    s = php_dicts(&s);
     // Jinja に無い書き方が残ったら、壊れたテンプレートにせず TODO にする
     let bare: String = split_quoted(&s).into_iter().filter(|(q, _)| !q).map(|(_, t)| t).collect();
     if bare.contains('?') || bare.contains('\\') || bare.contains("instanceof") || bare.contains("new ")
@@ -188,6 +200,76 @@ pub fn jexpr(e: &str) -> Result<String, String> {
         .unwrap()
         .replace_all(s.trim(), " ")
         .to_string())
+}
+
+/// 引用符の外の `['k' => v]` を `{'k': v}` にする(キーの無い要素は PHP と同じく 0, 1, … を振る)
+fn php_dicts(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mut c: Vec<String> = chars.iter().map(|x| x.to_string()).collect();
+    // (開き括弧, その位置, 要素ごとの(始まり, `=>` の位置))
+    let mut open: Vec<(char, usize, Vec<(usize, Option<usize>)>)> = vec![];
+    let mut q = None::<char>;
+    for (i, &ch) in chars.iter().enumerate() {
+        if let Some(qc) = q {
+            if ch == qc && chars[i - 1] != '\\' {
+                q = None;
+            }
+            continue;
+        }
+        match ch {
+            '\'' | '"' => q = Some(ch),
+            '[' | '(' | '{' => open.push((ch, i, vec![(i + 1, None)])),
+            ',' => {
+                if let Some(top) = open.last_mut() {
+                    top.2.push((i + 1, None));
+                }
+            }
+            '=' if chars.get(i + 1) == Some(&'>') => {
+                if let Some(item) = open.last_mut().and_then(|t| t.2.last_mut()) {
+                    item.1 = Some(i);
+                }
+            }
+            ']' | ')' | '}' => {
+                let Some((kind, start, items)) = open.pop() else {
+                    continue;
+                };
+                if kind != '[' || items.iter().all(|x| x.1.is_none()) {
+                    continue;
+                }
+                c[start] = "{".into();
+                c[i] = "}".into();
+                let mut next = 0;
+                for (from, arrow) in items {
+                    match arrow {
+                        Some(a) => {
+                            c[a] = ":".into();
+                            c[a + 1] = String::new();
+                        }
+                        None => {
+                            let first = (from..i).find(|&k| !chars[k].is_whitespace());
+                            if let Some(k) = first {
+                                c[k] = format!("{next}: {}", c[k]);
+                                next += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    c.concat().replace(" :", ":")
+}
+
+#[cfg(test)]
+mod dict_tests {
+    #[test]
+    fn php_arrays_become_dicts_or_stay_lists() {
+        let f = super::php_dicts;
+        assert_eq!(f("['a' => 1, 'b' => [x, y]]"), "{'a': 1, 'b': [x, y]}");
+        assert_eq!(f("[book, f(a, b) => 1, ]"), "{0: book, f(a, b): 1, }");
+        assert_eq!(f("['=>', z]"), "['=>', z]");
+    }
 }
 
 fn line_of(src: &str, at: usize) -> usize {

@@ -1519,7 +1519,7 @@ pub fn generate(
         m = m.replacen("from fastapi import FastAPI\n", "from fastapi import FastAPI\nfrom fastapi import Request\nfrom fastapi.templating import Jinja2Templates\n", 1);
         m = m.replacen(
             "app = FastAPI()\n",
-            "app = FastAPI()\n# 起動する場所(作業フォルダー)に依存しないよう、このファイルの隣を見る\ntemplates = Jinja2Templates(directory=__import__(\"pathlib\").Path(__file__).resolve().parent / \"templates\")\nclass _Errors:\n    \"\"\"Laravel の `$errors` の代わり(検証エラーが無い状態)。\"\"\"\n\n    def has(self, *_):\n        return False\n\n    def any(self):\n        return False\n\n    def first(self, *_):\n        return \"\"\n\n    def all(self):\n        return []\n\n    def get(self, *_):\n        return []\n\n\ntemplates.env.globals[\"errors\"] = _Errors()\n",
+            "app = FastAPI()\n# 起動する場所(作業フォルダー)に依存しないよう、このファイルの隣を見る\ntemplates = Jinja2Templates(directory=__import__(\"pathlib\").Path(__file__).resolve().parent / \"templates\")\nimport laravel_helpers\n\nlaravel_helpers.install(templates.env)\n",
             1,
         );
     }
@@ -1570,6 +1570,19 @@ pub fn generate(
             "fastapi\nuvicorn\nopentelemetry-api!=1.46.0\n".to_string(),
         ),
     ];
+    if has_tpl {
+        outf.push((
+            "laravel_helpers.py".to_string(),
+            include_str!("templates/laravel_helpers.py").to_string(),
+        ));
+        let mut lang = String::from("\"\"\"lang/en の翻訳(pl2pl が生成)\"\"\"\nLANG = {\n");
+        for (k, v) in crate::phplang::collect(&files) {
+            use crate::phplang::py_str;
+            lang.push_str(&format!("    {}: {},\n", py_str(&k), py_str(&v)));
+        }
+        lang.push_str("}\n");
+        outf.push(("lang_en.py".to_string(), lang));
+    }
     let ir_models: Vec<crate::ir::Model> = models
         .iter()
         .map(|m| {

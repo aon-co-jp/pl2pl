@@ -49,6 +49,7 @@ mod n88_tok;
 mod netrun;
 mod omp;
 mod php;
+mod phplang;
 mod portable;
 mod py2rust;
 mod pyai;
