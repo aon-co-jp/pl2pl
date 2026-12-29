@@ -695,10 +695,24 @@ fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
     {
         return true;
     }
-    rxc(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title|swapcase)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^\w+\s*\*\s*\d+$")
+    rxc(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title|swapcase)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^(\w+)\s*\*\s*\d+$")
         .unwrap()
         .captures(e.trim())
-        .is_some_and(|c| vars.get(&c[1]) == Some(&T::S))
+        .and_then(|c| c.get(1).or_else(|| c.get(3)))
+        .is_some_and(|m| vars.get(m.as_str()) == Some(&T::S))
+}
+
+#[cfg(test)]
+mod str_op_tests {
+    use super::*;
+
+    #[test]
+    fn repeat_without_suffix_does_not_panic() {
+        let mut vars = HashMap::new();
+        vars.insert("s".to_string(), T::S);
+        assert!(is_str_op("s * 3", &vars));
+        assert!(!is_str_op("n * 3600", &vars));
+    }
 }
 
 fn split_args(s: &str) -> Vec<String> {
