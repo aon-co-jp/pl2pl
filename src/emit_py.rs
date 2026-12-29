@@ -247,6 +247,8 @@ fn py_name(n: &str) -> String {
     }
 }
 
+#[path = "rs_ast.rs"]
+mod rs_ast;
 #[path = "rs_expr.rs"]
 mod rs_expr;
 
@@ -1259,6 +1261,23 @@ fn lower_unit_enums(src: &str) -> (String, Vec<(String, i64)>) {
 }
 
 pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    // 行単位の変換で全部直せるものはそのまま。直せない文があるときは構文木の変換と比べる。
+    let mut line_rep = vec![];
+    let lines = rust2py_lines(src, name, &mut line_rep);
+    if !line_rep.is_empty() {
+        if let Some(a) = rs_ast::convert(src) {
+            if a.todos.len() < line_rep.len() {
+                let stem = lines.first().map_or_else(|| "main.py".to_string(), |x| x.0.clone());
+                rep.extend(a.todos.iter().map(|t| format!("{name} {t}")));
+                return vec![(stem, a.code)];
+            }
+        }
+    }
+    rep.extend(line_rep);
+    lines
+}
+
+fn rust2py_lines(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
     let (src, consts) = lower_unit_enums(src);
     emit(
         mini::rust_program(&src, name, rep),
