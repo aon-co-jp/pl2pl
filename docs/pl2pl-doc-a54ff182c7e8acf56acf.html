@@ -177,4 +177,7 @@ pl2pl github results
 <p><code>main</code> (studio、インストーラー、Android ラッパー、同梱 RMojo、回帰チェック、変換器の改善) と <code>stars-loop-fix</code> を統合しました。<code>src/py2rust.rs</code> の競合は <code>main</code> 側を採用し、<code>Regex::new</code> はキャッシュ版の <code>rxc</code> にしました。文書は両方を残し、先頭にこのダイジェスト、続けて README 全文を置いています。</p>
 <h2>2026-12-25 Merge of <code>stars-loop-fix</code> into <code>main</code></h2>
 <p><code>main</code> (studio, installer, Android wrapper, vendored RMojo, regression checks, converter improvements) and <code>stars-loop-fix</code> were merged. In <code>src/py2rust.rs</code> conflicts, the <code>main</code> side was taken and <code>Regex::new</code> became the cached <code>rxc</code>. Documents keep both sides: this digest first, then the full README.</p>
+<h2>VPS の容量を守る決まり (2026-12-29) / Keeping VPS disk usage down</h2>
+<p><strong>日本語</strong>: (1) VPS では Rust をビルドしない。手元(PC)でビルドし、できたプログラムだけを送る(VPS でビルドすると数GB以上増える)。(2) ログと自動更新のバックアップには必ず上限(世代数・容量・日数のいずれか)を決め、古いものから消す。上限のないログ・バックアップは追加しない。
+<strong>English</strong>: (1) Never build Rust on the VPS; build on the local PC and upload only the built program (a VPS build adds several GB or more). (2) Every log and auto-update backup must have a limit (number of copies, size or age) with the oldest removed first; do not add unlimited logs or backups.</p>
 </main></body></html>
