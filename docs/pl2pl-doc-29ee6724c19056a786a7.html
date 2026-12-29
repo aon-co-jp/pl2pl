@@ -7043,4 +7043,9 @@ Measured: wasm build OK, <code>test.cjs</code> OK, <code>fortran-test.cjs</code>
 <li>日本語: PC の作業領域で実施(作業フォルダ <code>F:\sandbox</code>)。<code>py2rust</code> が <code>n * 3600</code> 型の式で異常終了する不具合を修正(回帰テスト追加)。残り: 5ファイルで TODO 71 行、<code>web --target rfastapi</code> は FastAPI を変換対象と認識しない、<code>--target rpoem</code> は <code>2poem</code> が必要で <code>pip install</code> が失敗。</li>
 <li>English: run on the PC (working folder <code>F:\sandbox</code>). Fixed a <code>py2rust</code> crash on expressions like <code>n * 3600</code> (regression test added). Open: 71 TODO lines in 5 files; <code>web --target rfastapi</code> does not accept a FastAPI source; <code>--target rpoem</code> needs <code>2poem</code>, whose <code>pip install</code> failed.</li>
 </ul>
+<h2>2026-12-29 rust2py: 値を持たない enum / unit enums</h2>
+<ul>
+<li>日本語: <code>E::V</code> を整数定数 <code>E_V</code> にする(<code>{:?}</code> を使うファイルは変えない)。単体試験は通過。aruaru-llm の45ファイルでは未変換 2174 行のままで、効果なし。次は struct / match / Option が対象。</li>
+<li>English: <code>E::V</code> becomes the integer constant <code>E_V</code> (files using <code>{:?}</code> are left alone). Unit test passes. On aruaru-llm's 45 files the TODO count stayed at 2174. Next: struct, match, Option.</li>
+</ul>
 </main></body></html>
