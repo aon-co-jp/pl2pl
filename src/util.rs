@@ -47,12 +47,6 @@ pub fn write_report(out: &Path, cmd: &str, rep: &[String]) -> std::io::Result<()
     for r in rep {
         s.push_str(&format!("- {r}\n"));
     }
-    // 知識庫の要点がある組み合わせは、自動で読んで添える
-    match cmd {
-        "php" => s.push_str(&crate::knowledge::section("php-fastapi")),
-        "rust2py" => s.push_str(&crate::knowledge::section("rust-python")),
-        _ => {}
-    }
     write(out, Path::new("PL2PL-REPORT.md"), &s)
 }
 

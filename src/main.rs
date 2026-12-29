@@ -867,6 +867,7 @@ fn main() {
             }
         }
         let _ = util::write_report(&out, "php", &rep);
+        let _ = knowledge::append(&out, "php");
         println!(
             "pl2pl php: {} ファイル処理、レポート {} 項目 → {}",
             files.len(),
@@ -1010,6 +1011,7 @@ fn main() {
         let _ = util::write(&out, Path::new(&bn), &bc);
     }
     let _ = util::write_report(&out, cmd, &rep);
+    let _ = knowledge::append(&out, cmd);
     println!(
         "pl2pl {cmd}: {n} ファイル処理、レポート {} 項目 → {}",
         rep.len(),

@@ -16,6 +16,18 @@ pub fn section(pair: &str) -> String {
     out
 }
 
+/// 知識庫に要点がある変換なら、書き終えたレポートの末尾へ足す。
+pub fn append(out: &std::path::Path, cmd: &str) -> std::io::Result<()> {
+    let pair = match cmd {
+        "php" => "php-fastapi",
+        "rust2py" => "rust-python",
+        _ => return Ok(()),
+    };
+    let path = out.join("PL2PL-REPORT.md");
+    let report = std::fs::read_to_string(&path)?;
+    std::fs::write(path, report + &section(pair))
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
