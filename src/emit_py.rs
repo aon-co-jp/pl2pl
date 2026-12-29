@@ -1161,10 +1161,48 @@ pub fn c2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String
     )
 }
 
+/// 値を持たない `enum` を整数の定数にする(`E::V` → `E_V`)。`{:?}` で表示するプログラムは出力が変わるので変えない。
+fn lower_unit_enums(src: &str) -> (String, Vec<(String, i64)>) {
+    if src.contains(":?}") {
+        return (src.to_string(), vec![]);
+    }
+    let def = crate::util::rxc(
+        r"(?m)^(?:[ \t]*#\[[^\n]*\]\r?\n)*[ \t]*(?:pub(?:\([a-z]+\))?[ \t]+)?enum[ \t]+(\w+)\s*\{([^{}()=]*)\}[ \t]*\r?$",
+    )
+    .unwrap();
+    let skip = crate::util::rxc(r"//[^\n]*|#\[[^\]]*\]").unwrap();
+    let mut consts = vec![];
+    let mut enums: Vec<(String, Vec<String>)> = vec![];
+    let mut out = def
+        .replace_all(src, |c: &regex::Captures| {
+            let body = skip.replace_all(&c[2], "");
+            let variants = body
+                .split(',')
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(String::from)
+                .collect();
+            enums.push((c[1].to_string(), variants));
+            String::new()
+        })
+        .into_owned();
+    for (e, variants) in &enums {
+        for (i, v) in variants.iter().enumerate() {
+            let path = crate::util::rxc(&format!(r"\b{e}::{v}\b")).unwrap();
+            out = path.replace_all(&out, format!("{e}_{v}").as_str()).into_owned();
+            consts.push((format!("{e}_{v}"), i as i64));
+        }
+        let ty = crate::util::rxc(&format!(r"(:\s*|->\s*){e}\b")).unwrap();
+        out = ty.replace_all(&out, "${1}i64").into_owned();
+    }
+    (out, consts)
+}
+
 pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, String)> {
+    let (src, consts) = lower_unit_enums(src);
     emit(
-        mini::rust_program(src, name, rep),
-        &[],
+        mini::rust_program(&src, name, rep),
+        &consts,
         name,
         "rust2py",
         rep,
@@ -1612,5 +1650,17 @@ def main() raises:
             expr("a - (a - 1) * 2", &mut c).unwrap().0,
             "a - (a - 1) * 2"
         );
+    }
+}
+
+#[cfg(test)]
+mod unit_enum_tests {
+    #[test]
+    fn unit_enum_becomes_constants() {
+        let src = "#[derive(PartialEq)]\nenum V {\n    A,\n    B,\n}\nfn pick(n: i64) -> V {\n    if n > 0 {\n        return V::B;\n    }\n    V::A\n}\nfn main() {\n    if pick(1) == V::B {\n        println!(\"ok\");\n    }\n}\n";
+        let out = super::rust2py(src, "t.rs", &mut vec![]).remove(0).1;
+        assert!(out.contains("V_B = 1"), "{out}");
+        assert!(out.contains("return V_B"), "{out}");
+        assert!(!out.contains("NotImplementedError"), "{out}");
     }
 }
