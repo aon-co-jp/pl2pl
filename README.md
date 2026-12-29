@@ -7427,3 +7427,29 @@ Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo 
 ## 2026-12-25 Documentation publish CI fix
 
 `scripts/guide-site/build.cjs` looked for the literal `<h2>ダウンロード` and failed on `<h2 id="download">`. It now matches the heading with attributes. Locally, `build.cjs pl2pl <out>` exits 0. The GitHub Actions result is checked after the push.
+
+## Web サイト開発と Python→RMojo の方針 (2026-12-29) / Website and Python-to-RMojo policy
+**日本語**
+- 素人が触るのは HTML・CSS・一部の JavaScript。文章・動画はプログラムと別の HTML に置く(動画は YouTube の URL と題名の1行、表紙は自動表示)。TypeScript・Bootstrap を使う場合も変換は自動にし、素人は HTML だけを触る。今の試作は素の JavaScript(TypeScript・Bootstrap は未使用)。
+- 画面側は変換しない。変換・確認の対象は裏側の Python だけ。RMojo は .py を直接実行できるので、中心は「同じ結果になるかの確認」。
+- 公開は当面 Python(+FastAPI)版。変換版(RMojo+RFastAPI)は横で同じ試験を続け、完全に一致してから切り替える。
+- 確認: `RMOJO=<rmojo の場所> sh experiments/notice/check.sh`。一致しなければ Python 版のまま公開する。
+- aruaru-llm は測れる課題で伸ばす: (1) お知らせ欄の追加 (2) 動画一覧ページ (3) 検索・翻訳の欄(問い合わせ欄は除く) (4) 壊れたページの修理。各課題を自動試験で合否判定し、失敗から直す。
+**English**
+- Non-experts edit only HTML, CSS and a little JavaScript. Text and videos live in HTML, apart from programs (one line per video: YouTube URL and title; the cover frame is shown automatically). If TypeScript or Bootstrap is used, building must be automatic and non-experts still touch only HTML. The current prototype is plain JavaScript (no TypeScript or Bootstrap).
+- The front end is not converted; only the Python back end is converted and checked. RMojo runs .py files directly, so the main job is checking for identical results.
+- The public site runs the Python (+FastAPI) version for now. The converted version (RMojo+RFastAPI) is tested alongside and switched in only after results match completely.
+- Check: `RMOJO=<path to rmojo> sh experiments/notice/check.sh`. If it differs, keep publishing the Python version.
+- Grow aruaru-llm with measurable tasks: (1) add a news section (2) build a video list page (3) add search and translation boxes (no contact form) (4) repair a broken page. Judge each with automated tests and fix the failures.
+
+## 状況と再開メッセージ (2026-12-29 15:30 JST) / Status and resume message
+**日本語**
+- 一致: お知らせの処理は Python と RMojo で全16行一致(FastAPI の窓口と RFastAPI は未確認)。
+- 未完: `pl2pl py2rust` はこの処理をコンパイルできる形に変換できない(辞書の一覧・内包表記・lambda の並べ替え)。自動 DEBUG 機能は未完成で、今回は人手(Claude)で修正。
+- RMojo の修正(repr・all・any・isdigit・sort の key/reverse・内包表記の変数の独立)はコミット `83fdbde`(ブランチ `notice-lab`)。**クラウド作業環境にだけあり、GitHub 未送信**。失われていたら作り直す。
+- 再開メッセージ: 「pl2pl の experiments/notice から再開。まず FastAPI の窓口まで比較できるようにし、続けて pl2pl py2rust の失敗を直す。公開・VPS 配備はしない。」
+**English**
+- Matching: the news logic gives all 16 lines identical on Python and RMojo (FastAPI routes and RFastAPI not checked).
+- Not done: `pl2pl py2rust` cannot yet produce compilable code for it (list of dicts, comprehensions, lambda sort). There is no automatic debugging yet; fixes were made by hand (Claude).
+- The RMojo fixes (repr, all, any, isdigit, sort key/reverse, comprehension variable scope) are commit `83fdbde` on branch `notice-lab`. **It exists only in the cloud workspace and is not on GitHub**; redo it if lost.
+- Resume message: "Resume from pl2pl experiments/notice. First extend the comparison to the FastAPI routes, then fix the pl2pl py2rust failures. No publishing or VPS deployment."
