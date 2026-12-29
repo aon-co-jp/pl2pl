@@ -152,12 +152,15 @@ pub fn jexpr(e: &str) -> Result<String, String> {
                 .to_string()
         })
         .collect();
-    let fns: [(&str, &str); 11] = [
+    let fns: [(&str, &str); 14] = [
         (r#"\brequest\.route\(('[^']*'|"[^"]*")\)"#, "request.path_params.get($1)"),
         (r"\b([A-Za-z_][\w.]*)\.count\(\)", "($1|length)"),
         (r"\bcount\(([^()]+)\)", "($1|length)"),
         (r"(^|[^.\w])isset\(([^()]+)\)", "$1($2 is defined and $2 is not none)"),
         (r"(^|[^.\w])empty\(([^()]+)\)", "$1(not $2)"),
+        (r#"\brequest\(\)\.(?:input|query|get)\(('[^']*'|"[^"]*")\)"#, "request.query_params.get($1)"),
+        (r"\bStr::limit\(([^(),]+),\s*(\d+)\)", "($1|truncate($2, True, '...', 0))"),
+        (r"\burlencode\(([^()]*)\)", "($1|urlencode)"),
         (r"\bstrtoupper\(([^()]*)\)", "($1|upper)"),
         (r"\bstrtolower\(([^()]*)\)", "($1|lower)"),
         (r"\bucfirst\(([^()]*)\)", "($1|capitalize)"),
@@ -174,7 +177,7 @@ pub fn jexpr(e: &str) -> Result<String, String> {
         .unwrap()
         .captures_iter(&s)
     {
-        if !["default", "range", "super"].contains(&&m[1])
+        if !["default", "range", "super", "truncate"].contains(&&m[1])
             && !LARAVEL_HELPERS.contains(&&m[1])
         {
             return Err(format!("関数 `{}()` は未対応", &m[1]));
@@ -657,7 +660,16 @@ fn convert_attributes(src: &str) -> String {
 }
 
 pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
-    let src = &convert_attributes(src);
+    // `@verbatim` の中身は一切変換しない(`{% raw %}` にする)
+    let mut raw: Vec<String> = vec![];
+    let src = crate::util::rxc(r"(?s)@verbatim\b(.*?)@endverbatim\b")
+        .unwrap()
+        .replace_all(src, |c: &regex::Captures| {
+            raw.push(c[1].to_string());
+            format!("\u{1}raw{}\u{1}", raw.len() - 1)
+        })
+        .to_string();
+    let src = &convert_attributes(&src);
     // 1) コメント・出力
     let s = crate::util::rxc(r"(?s)\{\{--(.*?)--\}\}")
         .unwrap()
@@ -703,31 +715,17 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
         "endcan",
         "cannot",
         "endcannot",
-        "once",
-        "endonce",
         "component",
         "endcomponent",
         "slot",
         "endslot",
         "livewire",
-        "lang",
-        "error",
-        "enderror",
-        "class",
-        "style",
         "dd",
         "dump",
         "use",
         "inject",
-        "continue",
         "while",
         "endwhile",
-        "env",
-        "endenv",
-        "production",
-        "endproduction",
-        "hasSection",
-        "sectionMissing",
         "csrf",
         "method",
         "vite",
@@ -759,7 +757,10 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             dname.as_str(),
             "if" | "elseif" | "unless" | "foreach" | "forelse" | "for" | "isset" | "empty"
                 | "include" | "section" | "yield" | "push" | "prepend" | "stack" | "extends"
-                | "switch" | "case" | "can" | "lang" | "class" | "selected" | "checked"
+                | "switch" | "case" | "can" | "lang" | "class" | "selected" | "checked" | "style"
+                | "required" | "readonly" | "disabled" | "error" | "each" | "env" | "choice"
+                | "includeWhen" | "includeUnless" | "includeIf" | "pushIf" | "pushOnce" | "session"
+                | "hasSection" | "sectionMissing" | "continue" | "break"
         );
         let gap = if takes_arg {
             s3[after..].len() - s3[after..].trim_start_matches([' ', '\t']).len()
@@ -859,7 +860,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 stack.push(if dname == "forelse" {
                     "forelse"
                 } else {
-                    "other"
+                    "for"
                 });
             }
             "empty" if !has_paren && stack.last() == Some(&"forelse") => out.push_str("{% else %}"),
@@ -985,7 +986,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 "{{% block stack_{} %}}{{% endblock %}}",
                 block_name(&arg)
             )),
-            "push" | "prepend" => {
+            "push" | "prepend" | "pushOnce" => {
                 let parts = split_top_commas(&arg);
                 let n = block_name(parts.first().map(|x| x.as_str()).unwrap_or(""));
                 // `@push('name', 値)` は1行で閉じる
@@ -1055,7 +1056,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             "switch" => match jexpr(&arg) {
                 Ok(j) => {
                     out.push_str(&format!("{{% set _sw = {j} %}}{{% if false %}}"));
-                    stack.push("other");
+                    stack.push("switch");
                 }
                 Err(why) => {
                     fail!(&why);
@@ -1071,8 +1072,117 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 }
             },
             "default" => out.push_str("{% else %}"),
-            "break" => {}
-            "checked" | "selected" | "disabled" => match jexpr(&arg) {
+            "break" | "continue" => {
+                // switch の `@break` は不要。ループの中なら Jinja の loopcontrols を使う
+                let in_switch = stack.iter().rev().find(|k| **k != "other") == Some(&"switch");
+                if dname == "break" && in_switch {
+                } else if arg.trim().is_empty() {
+                    out.push_str(&format!("{{% {dname} %}}"));
+                } else {
+                    match jexpr(&arg) {
+                        Ok(j) => out.push_str(&format!("{{% if {j} %}}{{% {dname} %}}{{% endif %}}")),
+                        Err(why) => fail!(&why),
+                    }
+                }
+            }
+            "error" => match jexpr(&arg) {
+                Ok(j) => {
+                    out.push_str(&format!("{{% if errors.has({j}) %}}{{% set message = errors.first({j}) %}}"));
+                    stack.push("other");
+                }
+                Err(why) => {
+                    fail!(&why);
+                    out.push_str("{% if false %}");
+                    stack.push("other");
+                }
+            },
+            "session" => match jexpr(&arg) {
+                Ok(j) => {
+                    out.push_str(&format!("{{% if session().has({j}) %}}{{% set value = session().get({j}) %}}"));
+                    stack.push("other");
+                }
+                Err(why) => {
+                    fail!(&why);
+                    out.push_str("{% if false %}");
+                    stack.push("other");
+                }
+            },
+            "env" | "production" => {
+                let want = if dname == "production" { Ok("'production'".to_string()) } else { jexpr(&arg) };
+                match want {
+                    Ok(j) => out.push_str(&format!("{{% if app_env({j}) %}}")),
+                    Err(why) => {
+                        fail!(&why);
+                        out.push_str("{% if false %}");
+                    }
+                }
+                stack.push("other");
+            }
+            "enderror" | "endsession" | "endenv" | "endproduction" => {
+                stack.pop();
+                out.push_str("{% endif %}");
+            }
+            // Jinja は同じ部品を何度読んでもよいので、囲みだけ外す
+            "once" | "endonce" => {}
+            "hasSection" | "sectionMissing" => {
+                let not = if dname == "sectionMissing" { "not " } else { "" };
+                out.push_str(&format!("{{% if {not}(self.{} is defined) %}}", block_name(&arg)));
+                stack.push("other");
+            }
+            "class" | "style" => match jexpr(&arg) {
+                Ok(j) => out.push_str(&format!("{{{{ blade_{dname}({j}) }}}}")),
+                Err(why) => fail!(&why),
+            },
+            "lang" | "choice" => {
+                let args: Result<Vec<String>, String> = split_top_commas(&arg).iter().map(|a| jexpr(a)).collect();
+                let f = if dname == "lang" { "trans" } else { "trans_choice" };
+                match args {
+                    Ok(a) => out.push_str(&format!("{{{{ {f}({}) }}}}", a.join(", "))),
+                    Err(why) => fail!(&why),
+                }
+            }
+            "each" => {
+                let p = split_top_commas(&arg);
+                match (p.get(1).map(|x| jexpr(x)), p.len()) {
+                    (Some(Ok(list)), 3 | 4) => {
+                        let t = template_name(&unquote(&p[0]));
+                        let item = unquote(&p[2]);
+                        let other = p.get(3).map(|v| format!("{{% else %}}{{% include \"{}\" %}}", template_name(&unquote(v)))).unwrap_or_default();
+                        out.push_str(&format!("{{% for {item} in {list} %}}{{% include \"{t}\" %}}{other}{{% endfor %}}"));
+                    }
+                    _ => fail!("`@each(画面, 一覧, 名前)` の形でない"),
+                }
+            }
+            "includeWhen" | "includeUnless" => {
+                let p = split_top_commas(&arg);
+                let cond = p.first().map(|x| jexpr(x));
+                let data = p.get(2).map(|a| with_pairs(a));
+                match (cond, data) {
+                    (Some(Ok(c)), data) if p.len() >= 2 && !matches!(data, Some(Err(_))) => {
+                        let c = if dname == "includeUnless" { format!("not ({c})") } else { c };
+                        let inc = format!("{{% include \"{}\" %}}", template_name(&unquote(&p[1])));
+                        let inc = match data {
+                            Some(Ok(d)) => format!("{{% with {d} %}}{inc}{{% endwith %}}"),
+                            _ => inc,
+                        };
+                        out.push_str(&format!("{{% if {c} %}}{inc}{{% endif %}}"));
+                    }
+                    _ => fail!("条件か値が変換できません"),
+                }
+            }
+            "pushIf" => {
+                let p = split_top_commas(&arg);
+                let c = p.first().map(|x| jexpr(x)).and_then(Result::ok).unwrap_or_else(|| {
+                    fail!("条件が変換できないので中身は出さない");
+                    "false".to_string()
+                });
+                let n = block_name(p.get(1).map(|x| x.as_str()).unwrap_or(""));
+                out.push_str(&format!("{{% block stack_{n} %}}{{{{ super() }}}}{{% if {c} %}}"));
+                pushed.insert(n);
+            }
+            "endPushIf" => out.push_str("{% endif %}{% endblock %}"),
+            "endPushOnce" => out.push_str("{% endblock %}"),
+            "checked" | "selected" | "disabled" | "required" | "readonly" => match jexpr(&arg) {
                 Ok(j) => out.push_str(&format!("{{{{ '{dname}' if {j} else '' }}}}")),
                 Err(why) => fail!(&why),
             },
@@ -1109,6 +1219,9 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             }
         }
         i = end.max(m.end());
+    }
+    for (n, r) in raw.iter().enumerate() {
+        out = out.replace(&format!("\u{1}raw{n}\u{1}"), &format!("{{% raw %}}{r}{{% endraw %}}"));
     }
     out
 }
@@ -1280,5 +1393,17 @@ mod balance_tests {
             assert_eq!(o.matches(a).count(), o.matches(b).count(), "{a}: {o}");
         }
         assert!(!o.contains("instanceof \\A\\B %}") && !o.contains("?."), "{o}");
+    }
+}
+
+#[cfg(test)]
+mod directive_tests {
+    #[test]
+    fn documented_blade_directives_convert() {
+        let src = "@verbatim {{ n }} @if @endverbatim\n@error('e') {{ $message }} @enderror\n@foreach($a as $b) @continue($b) @break($b > 1) @endforeach\n@class(['p', 'b' => $a])\n@includeWhen($a, 'v.x', ['k' => 1])\n@each('v.i', $jobs, 'job')\n@env('local') x @endenv\n@lang('m.w') @required($a)\n@pushIf($a, 's') z @endPushIf";
+        let mut w = vec![];
+        let o = super::convert(src, "t", &mut w);
+        assert!(!o.contains("TODO") && !o.contains('@') || o.contains("{% raw %} {{ n }} @if {% endraw %}"), "{o} {w:?}");
+        assert!(!o.contains("TODO"), "{o}");
     }
 }
