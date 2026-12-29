@@ -2,8 +2,8 @@
 {"changed": "2026-12-30", "kind": "official", "lang": "en", "mark": "3c97ba938362d75a", "pair": "rust-python", "title": "6. Expressions &#8212; Python 3.15.3 documentation", "url": "https://docs.python.org/3/reference/expressions.html"}
 {"changed": "2026-12-30", "kind": "official", "lang": "ja", "mark": "9e94ac787702d7f4", "pair": "rust-python", "title": "The Rust Programming Language 日本語版 - The Rust Programming Language 日本語版", "url": "https://doc.rust-jp.rs/book-ja/"}
 {"changed": "2026-12-30", "kind": "official", "lang": "ja", "mark": "eb933da7a0938bb1", "pair": "rust-python", "title": "組み込み関数 (built-in function) &#8212; Python 3.15.3 ドキュメント", "url": "https://docs.python.org/ja/3/library/functions.html"}
-{"error": "HTTPError", "kind": "github", "lang": "en", "pair": "rust-python", "url": "https://github.com/rust-lang/rust"}
-{"error": "HTTPError", "kind": "github", "lang": "en", "pair": "rust-python", "url": "https://github.com/python/cpython"}
+{"changed": "2026-12-29", "kind": "github", "lang": "en", "mark": "6ea483f2d9216497", "pair": "rust-python", "title": "GitHub - rust-lang/rust: Empowering everyone to build reliable and efficient software. · GitHub", "url": "https://github.com/rust-lang/rust"}
+{"changed": "2026-12-29", "kind": "github", "lang": "en", "mark": "2bd60f1beb672804", "pair": "rust-python", "title": "GitHub - python/cpython: The Python programming language · GitHub", "url": "https://github.com/python/cpython"}
 {"changed": "2026-12-30", "kind": "blog", "lang": "en", "mark": "865a626b1f4493df", "pair": "rust-python", "title": "Python Devs Beware: The % Operator Lies in Rust. - Mastering Backend", "url": "https://blog.masteringbackend.com/python-devs-beware-the-operator-lies-in-rust"}
 {"changed": "2026-12-30", "kind": "official", "lang": "en", "mark": "e036b820a7f2c5d3", "pair": "php-fastapi", "title": "Routing | Laravel PHP 13.x", "url": "https://laravel.com/docs/routing"}
 {"changed": "2026-12-30", "kind": "official", "lang": "en", "mark": "e3b0c44298fc1c14", "pair": "php-fastapi", "title": "Blade Templates | Laravel PHP 13.x", "url": "https://laravel.com/docs/blade"}
@@ -12,9 +12,9 @@
 {"changed": "2026-12-30", "kind": "official", "lang": "en", "mark": "b825db1e9e502a6d", "pair": "php-fastapi", "title": "Tutorial - User Guide - FastAPI", "url": "https://fastapi.tiangolo.com/tutorial/"}
 {"changed": "2026-12-30", "kind": "official", "lang": "ja", "mark": "322f30afe2406a3b", "pair": "php-fastapi", "title": "FastAPI - FastAPI", "url": "https://fastapi.tiangolo.com/ja/"}
 {"changed": "2026-12-30", "kind": "official", "lang": "en", "mark": "4345bf1177d10258", "pair": "php-fastapi", "title": "Template Designer Documentation &#8212; Jinja Documentation (3.1.x)", "url": "https://jinja.palletsprojects.com/en/stable/templates/"}
-{"error": "HTTPError", "kind": "github", "lang": "en", "pair": "php-fastapi", "url": "https://github.com/laravel/framework"}
-{"error": "HTTPError", "kind": "github", "lang": "en", "pair": "php-fastapi", "url": "https://github.com/fastapi/fastapi"}
-{"error": "HTTPError", "kind": "github", "lang": "en", "pair": "php-fastapi", "url": "https://github.com/zhanymkanov/fastapi-best-practices"}
+{"changed": "2026-12-29", "kind": "github", "lang": "en", "mark": "fda1e5b64e4116e5", "pair": "php-fastapi", "title": "GitHub - laravel/framework: Laravel is a web application framework with expressive, elegant syntax. · GitHub", "url": "https://github.com/laravel/framework"}
+{"changed": "2026-12-29", "kind": "github", "lang": "en", "mark": "8ca77c3a47b09e2a", "pair": "php-fastapi", "title": "GitHub - fastapi/fastapi: FastAPI framework, high performance, easy to learn, fast to code, ready for production · GitHu", "url": "https://github.com/fastapi/fastapi"}
+{"changed": "2026-12-29", "kind": "github", "lang": "en", "mark": "69b626ebd7722dec", "pair": "php-fastapi", "title": "GitHub - zhanymkanov/fastapi-best-practices: FastAPI Best Practices and Conventions we used at our startup · GitHub", "url": "https://github.com/zhanymkanov/fastapi-best-practices"}
 {"changed": "2026-12-30", "kind": "blog", "lang": "en", "mark": "91da35d6b86ba890", "pair": "php-fastapi", "title": "PHP to Python Backend Migration", "url": "https://offline-pixel.github.io/migration-guides/php-to-python-backend-migration"}
 {"changed": "2026-12-30", "kind": "blog", "lang": "ja", "mark": "389165708cc6dfa8", "pair": "php-fastapi", "title": "FastAPI入門 — PHPエンジニアがPythonでAPIを書いてみた #Laravel - Qiita", "url": "https://qiita.com/cozy_666_tech/items/c82969e6efddd50e54ef"}
 {"changed": "2026-12-30", "kind": "blog", "lang": "ja", "mark": "772380744e579f4b", "pair": "php-fastapi", "title": "Laravel 経験者のための FastAPI チャットボット構成ガイド（初心者向け）", "url": "https://zenn.dev/nunu_nai/articles/bd3453b827d8c6"}
