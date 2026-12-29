@@ -7540,4 +7540,8 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 
 - 2026-12-30: rust2py は構文木版を併用(試料3本が rustc と一致、詳細は PORTING.md)。直せない文は TODO のまま残す。 / rust2py now also uses an AST-based converter (3 samples match rustc, see PORTING.md); unconvertible statements stay TODO.
 
+## 知識庫 / Knowledge base
+- 日本語: `knowledge/` は JSON の文書を git に置く簡易な NoSQL です。公式・GitHub・日英ブログの URL と題名、手でまとめた要点(`notes.jsonl`)だけを保存し、本文は保存しません。GitHub Actions(`knowledge`)が毎週更新し、`php` と `rust2py` のレポートに要点を自動で添えます。参照: `python3 tools/knowledge.py show php-fastapi`。要点の文章は自動では作りません。
+- English: `knowledge/` is a small git-backed JSON document store. It keeps only URLs, titles and hand-written notes (`notes.jsonl`), never page text. The `knowledge` GitHub Actions workflow refreshes it weekly, and `php` / `rust2py` reports include the notes automatically. Read with `python3 tools/knowledge.py show php-fastapi`. Notes are not written automatically.
+
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
