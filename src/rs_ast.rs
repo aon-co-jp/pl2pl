@@ -20,6 +20,9 @@ enum T {
     Opt(Box<T>),
     Res(Box<T>, Box<T>),
     Named(String),
+    /// Mutex / RwLock(中身を直接持つ)
+    Lock(Box<T>),
+    Guard(Box<T>),
     Unknown,
 }
 
@@ -65,7 +68,7 @@ const RESERVED: &[&str] = &[
     "str", "int", "float", "list", "dict", "set", "max", "min", "sum", "abs", "range", "map",
     "filter", "type", "id", "input", "open", "format", "enumerate", "zip", "sorted", "any", "all",
     "next", "iter", "hash", "object", "bytes", "bool", "tuple", "match", "case", "copy", "math",
-    "sys", "asyncio", "dataclass",
+    "sys", "asyncio", "dataclass", "logging", "os", "time", "pathlib", "tempfile",
 ];
 
 fn py(n: &str) -> String {
@@ -139,6 +142,7 @@ fn ty(t: &syn::Type, me: Option<&str>) -> T {
                 "str" | "String" | "char" => T::Str,
                 "Vec" | "VecDeque" => list(arg(0)),
                 "Box" | "Arc" | "Rc" => arg(0),
+                "Mutex" | "RwLock" => T::Lock(Box::new(arg(0))),
                 "HashMap" | "BTreeMap" => T::Dict(Box::new(arg(0)), Box::new(arg(1))),
                 "HashSet" | "BTreeSet" => T::Set(Box::new(arg(0))),
                 "Option" => T::Opt(Box::new(arg(0))),
@@ -463,6 +467,9 @@ impl Fx<'_> {
             Expr::Macro(m) => self.macro_value(&m.mac)?,
             Expr::Await(a) => {
                 let (s, t) = self.expr(&a.base)?;
+                if matches!(t, T::Guard(_)) {
+                    return Ok((s, t)); // 非同期ロックの取得は不要
+                }
                 (format!("(await {s})"), t)
             }
             Expr::Try(t) => {
@@ -502,6 +509,10 @@ impl Fx<'_> {
                 let t = self.flow(e, &Dest::Set(v.clone()), &mut lines)?;
                 self.pre.extend(lines);
                 (v, t)
+            }
+            Expr::Range(r) => {
+                let (s, t) = self.range(r)?;
+                (s, list(t))
             }
             Expr::Closure(c) => {
                 let types = vec![T::Unknown; c.inputs.len()];
@@ -687,6 +698,7 @@ impl Fx<'_> {
             ),
             ("HashSet" | "BTreeSet", "new", _) => ("set()".into(), T::Set(Box::new(T::Unknown))),
             ("Box" | "Arc" | "Rc", "new", Some(v)) => v,
+            ("Mutex" | "RwLock", "new", Some((v, t))) => (v, T::Lock(Box::new(t))),
             _ => return self.std_call(&full, &a),
         })
     }
@@ -757,6 +769,49 @@ impl Fx<'_> {
         Ok((names, body, t))
     }
 
+    /// lambda にする 1 引数のクロージャ。Python の lambda はタプルを分けて受けられないので添字にする。
+    fn lambda1(&mut self, e: &Expr, t: &T) -> R<(String, String, T)> {
+        let Expr::Closure(c) = e else {
+            return no("クロージャ以外の関数値は未対応");
+        };
+        let mut pat = c.inputs.first().ok_or("クロージャの引数の数")?;
+        while let Pat::Reference(r) = pat {
+            pat = &r.pat;
+        }
+        let (Pat::Tuple(tp), 1) = (pat, c.inputs.len()) else {
+            let (v, body, bt) = self.closure(e, std::slice::from_ref(t))?;
+            return Ok((v[0].clone(), body, bt));
+        };
+        let tmp = self.temp("t");
+        let mut scope = HashMap::new();
+        for (i, mut x) in tp.elems.iter().enumerate() {
+            while let Pat::Reference(r) = x {
+                x = &r.pat;
+            }
+            let it = match t {
+                T::Tuple(ts) => ts.get(i).cloned().unwrap_or(T::Unknown),
+                _ => T::Unknown,
+            };
+            match x {
+                Pat::Ident(n) => {
+                    scope.insert(n.ident.to_string(), (format!("{tmp}[{i}]"), it));
+                }
+                Pat::Wild(_) => {}
+                _ => return no("入れ子のタプルを受けるクロージャ"),
+            }
+        }
+        self.scopes.push(scope);
+        let before = self.pre.len();
+        let body = self.expr(&c.body);
+        self.scopes.pop();
+        let (body, bt) = body?;
+        if self.pre.len() != before {
+            self.pre.truncate(before);
+            return no("クロージャの中に文が必要な式がある");
+        }
+        Ok((tmp, body, bt))
+    }
+
     /// `for` やクロージャの引数の形 → Python の代入先。
     fn pattern_names(&mut self, p: &Pat, t: &T) -> R<String> {
         Ok(match p {
@@ -785,7 +840,20 @@ impl Fx<'_> {
 
     fn method(&mut self, m: &syn::ExprMethodCall) -> R<(String, T)> {
         let name = m.method.to_string();
-        let (x, t) = self.expr(&m.receiver)?;
+        let (x, mut t) = self.expr(&m.receiver)?;
+        match &t {
+            T::Lock(v) if m.args.is_empty() && matches!(name.as_str(), "read" | "write" | "lock") => {
+                return Ok((x, T::Guard(v.clone())));
+            }
+            T::Guard(v) => {
+                // ポイズンからの復帰も含め、中身そのものになる
+                if matches!(name.as_str(), "unwrap" | "expect" | "unwrap_or_else") {
+                    return Ok((x, (**v).clone()));
+                }
+                t = (**v).clone();
+            }
+            _ => {}
+        }
         // 利用者の型のメソッド
         if let T::Named(n) = &t {
             if let Some(s) = self.m.funcs.get(&format!("{n}::{name}")).cloned() {
@@ -822,13 +890,14 @@ impl Fx<'_> {
             if matches!(name.as_str(), "map" | "and_then") {
                 let tmp = self.temp("o");
                 self.pre.push(format!("{tmp} = {x}"));
-                let (v, body, bt) = self.closure(&m.args[0], std::slice::from_ref(&**o))?;
-                if v[0].starts_with('(') {
-                    return no("タプルを受けるクロージャの and_then は未対応");
-                }
-                let rt = if name == "map" { T::Opt(Box::new(bt)) } else { bt };
+                let (v, body, bt) = self.lambda1(&m.args[0], o)?;
+                let rt = if name == "map" {
+                    T::Opt(Box::new(bt))
+                } else {
+                    bt
+                };
                 return Ok((
-                    format!("(None if {tmp} is None else (lambda {}: {body})({tmp}))", v[0]),
+                    format!("(None if {tmp} is None else (lambda {v}: {body})({tmp}))"),
                     rt,
                 ));
             }
@@ -847,14 +916,24 @@ impl Fx<'_> {
                 if name == "collect" && !matches!(t, T::List(_) | T::Set(_)) {
                     return no("collect の対象の型が分からない");
                 }
-                if name == "collect" && m.turbofish.is_some() {
-                    return no("collect の型指定は未対応");
+                if let Some(f) = m.turbofish.as_ref().filter(|_| name == "collect") {
+                    let want = match f.args.first() {
+                        Some(syn::GenericArgument::Type(w)) => ty(w, self.me.as_deref()),
+                        _ => T::Unknown,
+                    };
+                    return Ok(match (&want, &t) {
+                        (T::List(_), T::List(_)) => (format!("list({x})"), t),
+                        (T::Str, T::List(e)) if **e == T::Str => {
+                            (format!("\"\".join({x})"), T::Str)
+                        }
+                        (T::Set(_), T::List(e)) => (format!("set({x})"), T::Set(e.clone())),
+                        _ => return no("collect の型指定は未対応"),
+                    });
                 }
                 (x, t)
             }
             ("cloned" | "copied", T::List(_), 0) => (x, t),
             ("clone" | "to_vec" | "to_owned", T::Int | T::Float | T::Bool | T::Str, 0) => (x, t),
-            ("clone" | "to_vec" | "to_owned", T::Unknown, 0) => return no("clone の型が分からない"),
             ("clone" | "to_vec" | "to_owned", _, 0) => {
                 self.help("copy");
                 (format!("copy.deepcopy({x})"), t)
@@ -889,7 +968,8 @@ impl Fx<'_> {
             }
             ("reverse", T::List(_), 0) => (format!("{x}.reverse()"), T::Unit),
             ("sort" | "sort_unstable", T::List(_), 0) => (format!("{x}.sort()"), T::Unit),
-            ("contains", T::Str | T::List(_) | T::Set(_), 1) => {
+            ("is_empty", T::Unknown, 0) => (format!("(len({x}) == 0)"), T::Bool),
+            ("contains", T::Str | T::List(_) | T::Set(_) | T::Unknown, 1) => {
                 (format!("({a0} in {x})"), T::Bool)
             }
             ("contains_key", T::Dict(..), 1) => (format!("({a0} in {x})"), T::Bool),
@@ -1128,11 +1208,10 @@ impl Fx<'_> {
                     Some((format!("({body} if {v} is None else {v})"), rt))
                 }
                 ("filter" | "is_some_and", 1) => {
-                    let (names, body, _) =
-                        self.closure(&m.args[0], std::slice::from_ref(&inner))?;
+                    let (param, body, _) = self.lambda1(&m.args[0], &inner)?;
                     let v = self.temp("o");
                     self.pre.push(format!("{v} = {x}"));
-                    let call = format!("(lambda {}: {body})({v})", names[0]);
+                    let call = format!("(lambda {param}: {body})({v})");
                     Some(if name == "filter" {
                         (
                             format!("({v} if {v} is not None and {call} else None)"),
@@ -1159,11 +1238,12 @@ impl Fx<'_> {
         ) {
             return Ok(None);
         }
-        let (names, body, bt) = self.closure(&m.args[0], std::slice::from_ref(&el))?;
-        let v = &names[0];
-        if v.starts_with('(') && !matches!(name, "filter_map" | "flat_map") {
-            return no("タプルを受けるクロージャのキー関数は未対応");
-        }
+        let (v, body, bt) = if matches!(name, "sort_by_key" | "min_by_key" | "max_by_key") {
+            self.lambda1(&m.args[0], &el)?
+        } else {
+            let (names, body, bt) = self.closure(&m.args[0], std::slice::from_ref(&el))?;
+            (names[0].clone(), body, bt)
+        };
         Ok(Some(match name {
             "filter_map" => {
                 let y = self.temp("y");
@@ -1304,7 +1384,9 @@ impl Fx<'_> {
     fn macro_value(&mut self, mac: &syn::Macro) -> R<(String, T)> {
         let name = path_str(&mac.path);
         Ok(match name.as_str() {
-            "format" => (self.format(&Self::macro_args(mac)?)?, T::Str),
+            "format" | "anyhow" | "anyhow::anyhow" => {
+                (self.format(&Self::macro_args(mac)?)?, T::Str)
+            }
             "vec" => {
                 if let Ok(r) = syn::parse_str::<Expr>(&format!("[{}]", mac.tokens)) {
                     let (s, t) = self.expr(&r)?;
@@ -1339,6 +1421,40 @@ impl Fx<'_> {
                 }
                 out.append(&mut self.pre);
                 out.push(format!("print({s}{extra})"));
+            }
+            "bail" | "anyhow::bail" => {
+                let s = self.format(&Self::macro_args(mac)?)?;
+                let err = self.help("RsError");
+                out.append(&mut self.pre);
+                out.push(format!("raise {err}({s})"));
+            }
+            "ensure" | "anyhow::ensure" => {
+                let a = Self::macro_args(mac)?;
+                if a.len() < 2 {
+                    return no("ensure! の引数");
+                }
+                let c = self.expr(&a[0])?.0;
+                out.append(&mut self.pre);
+                let s = self.format(&a[1..])?;
+                if !self.pre.is_empty() {
+                    return no("ensure! のメッセージに文が必要な式がある");
+                }
+                let err = self.help("RsError");
+                out.push(format!("if not {c}:"));
+                out.push(format!("    raise {err}({s})"));
+            }
+            "tracing::info" | "tracing::warn" | "tracing::error" | "tracing::debug" | "info"
+            | "warn" | "error" | "debug" => {
+                let s = self.format(&Self::macro_args(mac)?)?;
+                let level = match name.rsplit("::").next() {
+                    Some("warn") => "warning",
+                    Some(x) => x,
+                    None => "info",
+                }
+                .to_string();
+                self.help("logging");
+                out.append(&mut self.pre);
+                out.push(format!("logging.{level}({s})"));
             }
             "assert" | "debug_assert" => {
                 let a = Self::macro_args(mac)?;
@@ -2417,6 +2533,7 @@ pub fn convert(src: &str) -> Option<Out> {
     }
     let mut head = vec!["\"\"\"pl2pl rust2py が生成した Python。\"\"\"".to_string()];
     for (h, line) in [
+        ("logging", "import logging"),
         ("os", "import os"),
         ("pathlib", "import pathlib"),
         ("tempfile", "import tempfile"),
