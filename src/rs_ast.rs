@@ -1573,6 +1573,17 @@ impl Fx<'_> {
             ("is_whitespace", T::Str, 0) => (format!("{x}.isspace()"), T::Bool),
             ("is_uppercase", T::Str, 0) => (format!("{x}.isupper()"), T::Bool),
             ("is_lowercase", T::Str, 0) => (format!("{x}.islower()"), T::Bool),
+            ("checked_div" | "checked_rem", T::Int, 1) => {
+                let f = self.help(if name == "checked_div" { "_div" } else { "_rem" });
+                let n = self.temp("n");
+                let d = self.temp("d");
+                self.pre.push(format!("{n} = {x}"));
+                self.pre.push(format!("{d} = {a0}"));
+                (
+                    format!("(None if {d} == 0 or ({n} == -2**63 and {d} == -1) else {f}({n}, {d}))"),
+                    opt(T::Int),
+                )
+            }
             ("is_ascii_digit", T::Str, 0) => (format!("(\"0\" <= {x} <= \"9\")"), T::Bool),
             ("is_ascii_alphabetic", T::Str, 0) => {
                 (format!("({x}.isascii() and {x}.isalpha())"), T::Bool)
@@ -1665,6 +1676,26 @@ impl Fx<'_> {
         let n = m.args.len();
         let opt = |t: T| T::Opt(Box::new(t));
         let x = x.to_string();
+        // 成否の判定。変数に入れた後の Result は値しか持たないので扱わない(呼び出しに直接なら可)
+        if matches!(t, T::Res(..))
+            && matches!(name, "is_ok" | "is_err")
+            && n == 0
+            && !matches!(&*m.receiver, Expr::Path(_))
+        {
+            let v = self.temp("ok");
+            self.help("RsError");
+            self.pre.push("try:".into());
+            self.pre.push(format!("    {x}"));
+            self.pre.push(format!("    {v} = True"));
+            self.pre.push("except RsError:".into());
+            self.pre.push(format!("    {v} = False"));
+            let v = if name == "is_ok" {
+                v
+            } else {
+                format!("(not {v})")
+            };
+            return Ok(Some((v, T::Bool)));
+        }
         if let T::Res(ok, bad) = t {
             let ok = (**ok).clone();
             let bad = (**bad).clone();
