@@ -218,4 +218,7 @@ table{display:block;overflow:auto}td,th{padding:.4rem;border:1px solid var(--lin
 <li>Never build Rust on the VPS; limit logs and backups.</li>
 <li>Resume: say &quot;resume in f:\sandbox&quot;, read <code>F:\sandbox\RESUME29.md</code>, reply in Japanese.</li>
 </ul>
+<h2>aruaru-llm の運用 (2026-12-29 追記) / Running aruaru-llm</h2>
+<p><strong>日本語</strong>: aruaru-llm は VPS で1つだけ動かし(非同期・マルチスレッド)、open-sec・pl2pl・各サイトで共用する(分身の術でメモリ節約)。公開ページ https://easy-web.tokyo/aruaru-llm で翻訳と検索を試せる。入口 <code>/aruaru-api/</code> は easy-web.tokyo・aruaru.tokyo・audiocafe.tokyo にあり、回数制限つき(全サイト合計)で翻訳と検索だけ。デスクトップ版は Windows と Linux(v0.2.7)。macOS 版、公開チャット、open-sec・pl2pl との自動接続は未実装。
+<strong>English</strong>: One async, multi-threaded aruaru-llm instance on the VPS is shared by open-sec, pl2pl and the sites to save memory. Try translation and search at https://easy-web.tokyo/aruaru-llm. The <code>/aruaru-api/</code> entry exists on easy-web.tokyo, aruaru.tokyo and audiocafe.tokyo, rate limited (shared total), translation and search only. Desktop builds: Windows and Linux (v0.2.7). Not yet: macOS, public chat, automatic use from open-sec and pl2pl.</p>
 </main></body></html>
