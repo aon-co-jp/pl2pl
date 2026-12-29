@@ -32,6 +32,15 @@ class KnowledgeTest(unittest.TestCase):
         self.assertEqual([r["url"] for r in rows], ["https://x/laravel-fastapi"])
         self.assertNotIn("<", rows[0]["title"])
 
+    def test_digest_skips_copies_and_unchanged_pages(self):
+        body = "<p>" + "Rust truncates integer division toward zero while Python floors the result. " * 3 + "</p>"
+        knowledge.watch(lambda _: "<h1>A</h1>" + body, "d1")
+        self.assertEqual(knowledge.digest(lambda _: "Rust truncates integer division toward zero while Python", lambda _: body), 0)
+        ask = lambda _: "整数の割り算は丸める向きが違うので、負の数では補助関数を使って合わせる。"
+        self.assertEqual(knowledge.digest(ask, lambda _: body), 1)
+        self.assertEqual(knowledge.digest(ask, lambda _: body), 0)
+        self.assertFalse(knowledge.load("notes_auto.jsonl")[0]["verified"])
+
 
 if __name__ == "__main__":
     unittest.main()

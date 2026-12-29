@@ -1611,6 +1611,26 @@ impl Fx<'_> {
             ("unwrap" | "expect", T::Res(e, _), _) => (x, (**e).clone()),
             _ => {
                 let _ = u;
+                // 覚えた規則(本物の Rust と一致を確かめたもの)
+                let args: Vec<(&str, String)> = a
+                    .iter()
+                    .map(|(v, ty)| (v.as_str(), format!("{ty:?}")))
+                    .collect();
+                if let Some((py, ret)) = crate::learned::apply(&format!("{t:?}"), &name, &x, &args) {
+                    let ty = match ret.as_str() {
+                        "Int" => T::Int,
+                        "Float" => T::Float,
+                        "Bool" => T::Bool,
+                        "Str" => T::Str,
+                        _ => T::Unknown,
+                    };
+                    if ty != T::Unknown {
+                        if py.contains("math.") {
+                            self.help("math");
+                        }
+                        return Ok((py, ty));
+                    }
+                }
                 return no(format!("メソッド `.{name}()` は未対応か型が分からない({t:?})"));
             }
         })

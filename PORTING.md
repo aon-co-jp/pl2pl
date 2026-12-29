@@ -6900,3 +6900,7 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 ## 2026-12-30 (7) 知識庫と Rust→Python の修正
 - 日本語: `knowledge/` と週1回の Actions を追加。1行に詰めた Rust が黙って空になる不具合、round・trunc・floor/ceil の符号・signum・find・符号つき書式・`i64::from`・`char as i64` を修正。サンプル a–m は rustc の出力と一致。再開: `notes.jsonl` に要点を足し、サンプルを増やす。
 - English: Added `knowledge/` and a weekly workflow. Fixed silent empty output for one-line Rust, round/trunc/floor/ceil sign, signum, find, signed format specs, `i64::from`, `char as i64`. Samples a–m match rustc. Next: add notes and samples.
+
+## 2026-12-30 (8) 規則の自動学習と要点の自動作成 / Rule learning and auto notes
+**日本語**: `src/learned.rs`・`tools/learn.py`・`knowledge.py digest` を追加。週次 Actions で学習も実行。テスト 344 件成功。再開: 未対応の戻り型(Option など)、Blade の未対応ディレクティブ。モデルのダウンロードは利用者の了承後。
+**English**: Added rule learning and auto notes; weekly Actions also runs learning. 344 tests pass. Resume: Option-returning methods, missing Blade directives. Ask before downloading a model.

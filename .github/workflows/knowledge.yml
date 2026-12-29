@@ -37,9 +37,15 @@ jobs:
           sleep 8
           python3 tools/knowledge.py search
           kill "$server"
+      - name: Learn conversion rules (adopt only if output matches rustc)
+        continue-on-error: true
+        run: |
+          cargo build
+          python3 tools/test_learn.py
+          python3 tools/learn.py
       - name: Commit if changed
         run: |
-          git add knowledge/watch.jsonl knowledge/candidates.jsonl
+          git add knowledge/watch.jsonl knowledge/candidates.jsonl knowledge/rules.json
           git diff --cached --quiet && exit 0
           git -c user.name="MASAHIRO ISHIZUKA" -c user.email="norukia.jp@gmail.com" commit -m "knowledge: weekly update"
           git push

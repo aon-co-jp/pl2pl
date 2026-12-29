@@ -1,0 +1,88 @@
+[
+ {
+  "key": "Int.count_ones()",
+  "ret": "Int",
+  "py": [
+   "bin({x} & 0xFFFFFFFFFFFFFFFF).count(\"1\")"
+  ]
+ },
+ {
+  "key": "Int.is_positive()",
+  "ret": "Bool",
+  "py": [
+   "({x} >= 0)",
+   "({x} > 0)"
+  ]
+ },
+ {
+  "key": "Int.is_negative()",
+  "ret": "Bool",
+  "py": [
+   "({x} < 0)"
+  ]
+ },
+ {
+  "key": "Int.abs_diff(Int)",
+  "ret": "Int",
+  "py": [
+   "abs({x} - {a0})"
+  ]
+ },
+ {
+  "key": "Int.leading_zeros()",
+  "ret": "Int",
+  "py": [
+   "(64 - ({x} & 0xFFFFFFFFFFFFFFFF).bit_length())"
+  ]
+ },
+ {
+  "key": "Int.trailing_zeros()",
+  "ret": "Int",
+  "py": [
+   "(lambda v: 64 if v == 0 else (v & -v).bit_length() - 1)({x} & 0xFFFFFFFFFFFFFFFF)"
+  ]
+ },
+ {
+  "key": "Float.recip()",
+  "ret": "Float",
+  "py": [
+   "(lambda v: 1.0 / v if v != 0.0 else math.copysign(math.inf, v))({x})"
+  ]
+ },
+ {
+  "key": "Float.hypot(Float)",
+  "ret": "Float",
+  "py": [
+   "math.hypot({x}, {a0})"
+  ]
+ },
+ {
+  "key": "Float.exp()",
+  "ret": "Float",
+  "py": [
+   "math.exp({x})"
+  ]
+ },
+ {
+  "key": "Float.fract()",
+  "ret": "Float",
+  "py": [
+   "({x} % 1.0)",
+   "(lambda v: v - math.trunc(v))({x})"
+  ]
+ },
+ {
+  "key": "Float.mul_add(Float,Float)",
+  "ret": "Float",
+  "py": [
+   "({x} * {a0} + {a1})"
+  ]
+ },
+ {
+  "key": "Float.signum()",
+  "ret": "Float",
+  "py": [
+   "math.copysign(1.0, {x})"
+  ]
+ }
+]
