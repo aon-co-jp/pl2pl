@@ -18,7 +18,7 @@ enum T {
     Set(Box<T>),
     Tuple(Vec<T>),
     Opt(Box<T>),
-    Res(Box<T>),
+    Res(Box<T>, Box<T>),
     Named(String),
     Unknown,
 }
@@ -142,7 +142,7 @@ fn ty(t: &syn::Type, me: Option<&str>) -> T {
                 "HashMap" | "BTreeMap" => T::Dict(Box::new(arg(0)), Box::new(arg(1))),
                 "HashSet" | "BTreeSet" => T::Set(Box::new(arg(0))),
                 "Option" => T::Opt(Box::new(arg(0))),
-                "Result" => T::Res(Box::new(arg(0))),
+                "Result" => T::Res(Box::new(arg(0)), Box::new(arg(1))),
                 "Self" => me.map_or(T::Unknown, |m| T::Named(m.into())),
                 _ => T::Named(name),
             }
@@ -469,7 +469,7 @@ impl Fx<'_> {
                 let (s, ty) = self.expr(&t.expr)?;
                 match ty {
                     // Err は例外として上へ伝わる
-                    T::Res(x) if matches!(self.ret, T::Res(_)) => (s, *x),
+                    T::Res(x, _) if matches!(self.ret, T::Res(..)) => (s, *x),
                     T::Opt(x) if matches!(self.ret, T::Opt(_)) => {
                         let v = self.temp("q");
                         self.pre.push(format!("{v} = {s}"));
@@ -480,6 +480,22 @@ impl Fx<'_> {
                     _ => return no("? の対象の型が分からない"),
                 }
             }
+            Expr::If(i) if ternary(i).is_some() => {
+                let (a, b) = ternary(i).unwrap();
+                let c = self.expr(&i.cond)?.0;
+                let before = self.pre.len();
+                let (a, at) = self.expr(a)?;
+                let (b, bt) = self.expr(b)?;
+                if self.pre.len() != before {
+                    return no("if の枝に文が必要な式がある");
+                }
+                let t = match &at {
+                    T::Unknown => bt,
+                    T::Opt(x) if **x == T::Unknown => bt,
+                    _ => at,
+                };
+                (format!("({a} if {c} else {b})"), t)
+            }
             Expr::If(_) | Expr::Match(_) | Expr::Block(_) => {
                 let v = self.temp("v");
                 let mut lines = vec![];
@@ -487,7 +503,15 @@ impl Fx<'_> {
                 self.pre.extend(lines);
                 (v, t)
             }
-            _ => return no("この式の形は未対応"),
+            Expr::Closure(c) => {
+                let types = vec![T::Unknown; c.inputs.len()];
+                let (v, body, _) = self.closure(e, &types)?;
+                if v.iter().any(|x| x.starts_with('(')) {
+                    return no("タプルを受けるクロージャ");
+                }
+                (format!("(lambda {}: {body})", v.join(", ")), T::Unknown)
+            }
+            other => return no(format!("この式の形は未対応({})", kind(other))),
         })
     }
 
@@ -625,11 +649,11 @@ impl Fx<'_> {
                 ("Some", Some((v, t))) if !matches!(t, T::Opt(_)) => {
                     return Ok((v, T::Opt(Box::new(t))))
                 }
-                ("Ok", Some((v, t))) => return Ok((v, T::Res(Box::new(t)))),
+                ("Ok", Some((v, t))) => return Ok((v, T::Res(Box::new(t), Box::new(T::Unknown)))),
                 ("Err", Some((v, _))) => {
                     let e = self.help("RsError");
                     let r = self.help("_raise");
-                    return Ok((format!("{r}({e}({v}))"), T::Res(Box::new(T::Unknown))));
+                    return Ok((format!("{r}({e}({v}))"), T::Res(Box::new(T::Unknown), Box::new(T::Unknown))));
                 }
                 _ => {}
             }
@@ -670,7 +694,7 @@ impl Fx<'_> {
     /// 標準ライブラリの関数のうち、Python で同じ結果になるもの。
     fn std_call(&mut self, full: &str, a: &[(String, T)]) -> R<(String, T)> {
         let first = a.first().map(|x| x.0.clone()).unwrap_or_default();
-        let res = |t: T| T::Res(Box::new(t));
+        let res = |t: T| T::Res(Box::new(t), Box::new(T::Str));
         let full = full.strip_prefix("std::").unwrap_or(full);
         Ok(match (full, a.len()) {
             ("env::var", 1) => {
@@ -809,6 +833,9 @@ impl Fx<'_> {
                 ));
             }
         }
+        if let Some(r) = self.adapter(m, &name, &x, &t)? {
+            return Ok(r);
+        }
         let a = self.args(&m.args)?;
         let a0 = a.first().map(|x| x.0.clone()).unwrap_or_default();
         let a1 = a.get(1).map(|x| x.0.clone()).unwrap_or_default();
@@ -832,7 +859,7 @@ impl Fx<'_> {
                 self.help("copy");
                 (format!("copy.deepcopy({x})"), t)
             }
-            ("to_string", T::Str, 0) => (x, t),
+            ("to_string" | "into", T::Str, 0) => (x, t),
             ("to_string", T::Int | T::Float | T::Bool, 0) => {
                 let f = self.help("_show");
                 (format!("{f}({x})"), T::Str)
@@ -894,6 +921,26 @@ impl Fx<'_> {
                 list(T::Tuple(vec![T::Int, (**e).clone()])),
             ),
             ("rev", T::List(_), 0) => (format!("{x}[::-1]"), t),
+            ("zip", T::List(e), 1) => match &a[0].1 {
+                T::List(f) => (
+                    format!("list(zip({x}, {a0}))"),
+                    list(T::Tuple(vec![(**e).clone(), (**f).clone()])),
+                ),
+                _ => return no("zip の相手の型が分からない"),
+            },
+            ("windows", T::List(_), 1) => (
+                format!("[{x}[_i:_i + {a0}] for _i in range(len({x}) - {a0} + 1)]"),
+                list(t.clone()),
+            ),
+            ("chunks", T::List(_), 1) => (
+                format!("[{x}[_i:_i + {a0}] for _i in range(0, len({x}), {a0})]"),
+                list(t.clone()),
+            ),
+            ("div_euclid", T::Int, 1) => (
+                format!("(({x} - ({x} % abs({a0}))) // {a0})"),
+                T::Int,
+            ),
+            ("rem_euclid", T::Int, 1) => (format!("({x} % abs({a0}))"), T::Int),
             ("skip", T::List(_), 1) => (format!("{x}[{a0}:]"), t),
             ("take", T::List(_), 1) => (format!("{x}[:{a0}]"), t),
             ("join", T::List(e), 1) if **e == T::Str => (format!("{a0}.join({x})"), T::Str),
@@ -964,7 +1011,7 @@ impl Fx<'_> {
             ("clamp", T::Int | T::Float, 2) => {
                 (format!("max({a0}, min({x}, {a1}))"), t.clone())
             }
-            ("unwrap_or_default", T::Res(e) | T::Opt(e), 0) => {
+            ("unwrap_or_default", T::Res(e, _) | T::Opt(e), 0) => {
                 let d = match **e {
                     T::Str => "\"\"",
                     T::Int => "0",
@@ -972,7 +1019,7 @@ impl Fx<'_> {
                     _ => return no("unwrap_or_default の型が分からない"),
                 };
                 let v = self.temp("o");
-                if matches!(t, T::Res(_)) {
+                if matches!(t, T::Res(..)) {
                     let err = self.help("RsError");
                     self.pre.push("try:".into());
                     self.pre.push(format!("    {v} = {x}"));
@@ -985,12 +1032,180 @@ impl Fx<'_> {
                 }
             }
             // Err は例外なので、そのまま値になる
-            ("unwrap" | "expect", T::Res(e), _) => (x, (**e).clone()),
+            ("unwrap" | "expect", T::Res(e, _), _) => (x, (**e).clone()),
             _ => {
                 let _ = u;
-                return no(format!("メソッド `.{name}()` は未対応か型が分からない"));
+                return no(format!("メソッド `.{name}()` は未対応か型が分からない({t:?})"));
             }
         })
+    }
+
+    /// クロージャや Result を受けるメソッド。該当しなければ None。
+    fn adapter(
+        &mut self,
+        m: &syn::ExprMethodCall,
+        name: &str,
+        x: &str,
+        t: &T,
+    ) -> R<Option<(String, T)>> {
+        let n = m.args.len();
+        let opt = |t: T| T::Opt(Box::new(t));
+        let x = x.to_string();
+        if let T::Res(ok, bad) = t {
+            let ok = (**ok).clone();
+            let bad = (**bad).clone();
+            let (handler, rt) = match (name, n) {
+                ("ok", 0) => (vec!["{v} = None".to_string()], opt(ok)),
+                ("unwrap_or", 1) => {
+                    let d = self.expr(&m.args[0])?.0;
+                    (vec![format!("{{v}} = {d}")], ok)
+                }
+                ("map_err", 1) | ("unwrap_or_else", 1) => {
+                    let e = self.temp("e");
+                    let (names, body, bt) =
+                        self.closure(&m.args[0], std::slice::from_ref(&bad))?;
+                    let call = format!("(lambda {}: {body})({e}.value)", names[0]);
+                    let line = if name == "map_err" {
+                        let err = self.help("RsError");
+                        format!("raise {err}({call})")
+                    } else {
+                        format!("{{v}} = {call}")
+                    };
+                    let rt = if name == "map_err" {
+                        T::Res(Box::new(ok.clone()), Box::new(bt))
+                    } else if ok == T::Unknown {
+                        bt
+                    } else {
+                        ok
+                    };
+                    (vec![format!("!{e}"), line], rt)
+                }
+                _ => return Ok(None),
+            };
+            let v = self.temp("r");
+            let err = self.help("RsError");
+            let mut handler = handler.into_iter().peekable();
+            let bind = handler
+                .peek()
+                .and_then(|h| h.strip_prefix('!'))
+                .map(String::from);
+            if bind.is_some() {
+                handler.next();
+            }
+            self.pre.push("try:".into());
+            self.pre.push(format!("    {v} = {x}"));
+            self.pre.push(match bind {
+                Some(e) => format!("except {err} as {e}:"),
+                None => format!("except {err}:"),
+            });
+            for h in handler {
+                self.pre.push(format!("    {}", h.replace("{v}", &v)));
+            }
+            return Ok(Some((v, rt)));
+        }
+        if let T::Opt(inner) = t {
+            let inner = (**inner).clone();
+            return Ok(match (name, n) {
+                ("ok_or" | "ok_or_else" | "context", 1) => {
+                    let why = if name == "ok_or_else" {
+                        let (_, body, _) = self.closure(&m.args[0], &[])?;
+                        body
+                    } else {
+                        self.expr(&m.args[0])?.0
+                    };
+                    let v = self.temp("o");
+                    let err = self.help("RsError");
+                    self.pre.push(format!("{v} = {x}"));
+                    self.pre.push(format!("if {v} is None:"));
+                    self.pre.push(format!("    raise {err}({why})"));
+                    Some((v, T::Res(Box::new(inner), Box::new(T::Unknown))))
+                }
+                ("unwrap_or_else", 1) => {
+                    let (_, body, bt) = self.closure(&m.args[0], &[])?;
+                    let v = self.temp("o");
+                    self.pre.push(format!("{v} = {x}"));
+                    let rt = if inner == T::Unknown { bt } else { inner };
+                    Some((format!("({body} if {v} is None else {v})"), rt))
+                }
+                ("filter" | "is_some_and", 1) => {
+                    let (names, body, _) =
+                        self.closure(&m.args[0], std::slice::from_ref(&inner))?;
+                    let v = self.temp("o");
+                    self.pre.push(format!("{v} = {x}"));
+                    let call = format!("(lambda {}: {body})({v})", names[0]);
+                    Some(if name == "filter" {
+                        (
+                            format!("({v} if {v} is not None and {call} else None)"),
+                            t.clone(),
+                        )
+                    } else {
+                        (format!("({v} is not None and {call})"), T::Bool)
+                    })
+                }
+                _ => None,
+            });
+        }
+        let el = match t {
+            T::List(e) | T::Set(e) => (**e).clone(),
+            _ => return Ok(None),
+        };
+        if n != 1 {
+            return Ok(None);
+        }
+        if !matches!(
+            name,
+            "filter_map" | "flat_map" | "sort_by_key" | "min_by_key" | "max_by_key" | "retain"
+                | "find"
+        ) {
+            return Ok(None);
+        }
+        let (names, body, bt) = self.closure(&m.args[0], std::slice::from_ref(&el))?;
+        let v = &names[0];
+        if v.starts_with('(') && !matches!(name, "filter_map" | "flat_map") {
+            return no("タプルを受けるクロージャのキー関数は未対応");
+        }
+        Ok(Some(match name {
+            "filter_map" => {
+                let y = self.temp("y");
+                let inner = match bt {
+                    T::Opt(i) => *i,
+                    _ => return no("filter_map の戻り値の型が分からない"),
+                };
+                (
+                    format!("[{y} for {v} in {x} if ({y} := {body}) is not None]"),
+                    list(inner),
+                )
+            }
+            "flat_map" => {
+                let y = self.temp("y");
+                let inner = match bt {
+                    T::List(i) => *i,
+                    _ => return no("flat_map の戻り値の型が分からない"),
+                };
+                (format!("[{y} for {v} in {x} for {y} in {body}]"), list(inner))
+            }
+            "sort_by_key" if matches!(t, T::List(_)) => {
+                (format!("{x}.sort(key=lambda {v}: {body})"), T::Unit)
+            }
+            "min_by_key" => (
+                format!("min({x}, key=lambda {v}: {body}, default=None)"),
+                opt(el),
+            ),
+            // Rust の max_by_key は同じ値なら後ろの要素
+            "max_by_key" => (
+                format!("max(reversed({x}), key=lambda {v}: {body}, default=None)"),
+                opt(el),
+            ),
+            "retain" if matches!(t, T::List(_)) => (
+                format!("{x}.__setitem__(slice(None), [{v} for {v} in {x} if {body}])"),
+                T::Unit,
+            ),
+            "find" => (
+                format!("next(({v} for {v} in {x} if {body}), None)"),
+                opt(el),
+            ),
+            _ => return Ok(None),
+        }))
     }
 
     /// `format!` の中身 → Python の式。
@@ -1803,7 +2018,7 @@ impl Fx<'_> {
         let (v, vt) = self.expr(&m.expr)?;
         out.append(&mut self.pre);
         let mut result = T::Unknown;
-        if let T::Res(ok) = &vt {
+        if let T::Res(ok, bad) = &vt {
             // Ok / Err の 2 本だけ → try / except
             let mut ok_arm = None;
             let mut err_arm = None;
@@ -1840,7 +2055,7 @@ impl Fx<'_> {
             self.scopes.pop();
             let (ok_lines, t) = r?;
             self.scopes.push(HashMap::new());
-            let r = self.pattern_names(ep, &T::Unknown).and_then(|en| {
+            let r = self.pattern_names(ep, bad).and_then(|en| {
                 let (mut l, _) = self.arm_body(eb, dest, todos)?;
                 if en != "_" {
                     l.insert(0, format!("{en} = {caught}.value"));
@@ -2236,4 +2451,44 @@ pub fn convert(src: &str) -> Option<Out> {
     }
     g.out.code = blocks.join("\n\n\n") + "\n";
     Some(g.out)
+}
+
+fn kind(e: &Expr) -> &'static str {
+    match e {
+        Expr::Closure(_) => "closure",
+        Expr::Range(_) => "range",
+        Expr::Let(_) => "let",
+        Expr::Async(_) => "async",
+        Expr::Unsafe(_) => "unsafe",
+        Expr::Return(_) => "return",
+        Expr::Continue(_) => "continue",
+        Expr::Break(_) => "break",
+        Expr::Assign(_) => "assign",
+        Expr::While(_) => "while",
+        Expr::ForLoop(_) => "for",
+        Expr::Loop(_) => "loop",
+        Expr::Yield(_) => "yield",
+        _ => "other",
+    }
+}
+
+/// `if c { a } else { b }`(枝が式 1 つ)なら Python の条件式にできる。
+fn ternary(i: &syn::ExprIf) -> Option<(&Expr, &Expr)> {
+    if matches!(*i.cond, Expr::Let(_)) {
+        return None;
+    }
+    let one = |b: &[Stmt]| -> bool { matches!(b, [Stmt::Expr(e, None)] if !matches!(e, Expr::Return(_) | Expr::Break(_) | Expr::Continue(_) | Expr::Assign(_))) };
+    let Some((_, other)) = &i.else_branch else {
+        return None;
+    };
+    let Expr::Block(other) = &**other else {
+        return None;
+    };
+    if !one(&i.then_branch.stmts) || !one(&other.block.stmts) {
+        return None;
+    }
+    match (&i.then_branch.stmts[0], &other.block.stmts[0]) {
+        (Stmt::Expr(a, _), Stmt::Expr(b, _)) => Some((a, b)),
+        _ => None,
+    }
 }
