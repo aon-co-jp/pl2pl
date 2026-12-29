@@ -202,3 +202,21 @@ Hyper + Tokio + WASM may form the main stack while RHTML / HTML5, RCSS / CSS3, R
 **English**: aruaru-llm should research with Google and GitHub search and, as a hybrid that takes the best of several open-source tools similar to ChatGPT and Codex, be able to build new websites (PC, tablet, phone) and smartphone apps. The four tasks above are the first tests of progress; phone-layout checks and app-building tasks come next. Check licences and keep required notices before reusing code. (A goal, not yet achieved.)
 **日本語(動作環境)**: aruaru-llm は Linux サーバーでも、Windows・macOS・Linux の PC でも動くことを目標にする。(目標であり、未確認。)
 **English (platforms)**: aruaru-llm should run on Linux servers and on Windows, macOS and Linux desktops. (A goal, not yet verified.)
+
+## aruaru-llm の機能目標と鍵の扱い (2026-12-29 追記) / aruaru-llm features and key handling
+**日本語(目標・未実装を含む)**
+- チャット形式。ファイル添付に対応。
+- アプリ版: Windows・macOS・Linux・Android(スマホ・タブレット)・iPhone・iPad。Linux サーバーでも動く。
+- 利用者が指定したローカルの鍵・トークンのファイルを読み、VPS・レンタルサーバー・GitHub への push・アップロード・ダウンロード、ファイルの読み書きを自動化する。
+**鍵の扱い(守る決まり)**
+- 読むのは利用者が指定したファイルだけ。勝手に探し回らない。
+- 中身を画面・ログ・コミットに出さず、AI の提供元にも送らない。
+- push・アップロード・配備・削除は、送り先と内容を見せて、利用者の了承後に実行する(許可範囲を事前に決めた自動化は、その範囲内だけ)。
+**English (goals, not all implemented)**
+- Chat interface with file attachments.
+- Apps for Windows, macOS, Linux, Android (phones and tablets), iPhone and iPad; also runs on Linux servers.
+- Reads key or token files the user points to, and automates push, upload, download and file read/write for a VPS, rental server or GitHub.
+**Key handling (rules)**
+- Read only the files the user names; never search for keys.
+- Never show their contents on screen, in logs or in commits, and never send them to an AI provider.
+- Show the destination and content and get approval before push, upload, deploy or delete (pre-approved automation stays within its stated scope).
