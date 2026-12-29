@@ -97,6 +97,37 @@ fn quote(s: &str) -> String {
     o
 }
 
+fn int_bits(name: &str) -> Option<(u32, bool)> {
+    let signed = name.starts_with('i');
+    let bits = match name.get(1..)? {
+        "size" => 64,
+        n => n.parse().ok()?,
+    };
+    (name.starts_with(['i', 'u'])).then_some((bits, signed))
+}
+
+fn nonzero_literal(e: &Expr) -> bool {
+    matches!(e, Expr::Lit(l) if matches!(&l.lit, syn::Lit::Float(f) if f.base10_parse::<f64>().is_ok_and(|v| v != 0.0)))
+}
+
+/// `{:?}` の出力を作る式。整数・真偽値と、それを入れた Vec / Option / タプル。
+fn debug_code(v: &str, t: &T, depth: usize) -> Option<String> {
+    let inner = format!("_d{depth}");
+    Some(match t {
+        T::Int => format!("str({v})"),
+        T::Bool => format!("_show({v})"),
+        T::List(e) => {
+            let c = debug_code(&inner, e, depth + 1)?;
+            format!("\"[\" + \", \".join({c} for {inner} in {v}) + \"]\"")
+        }
+        T::Opt(e) => {
+            let c = debug_code(v, e, depth + 1)?;
+            format!("(\"None\" if {v} is None else \"Some(\" + {c} + \")\")")
+        }
+        _ => return None,
+    })
+}
+
 /// `|a, b| a.x.cmp(&b.x)` の形を (引数名, 欄の列, 降順か) にする。
 fn sort_key(e: &Expr) -> Option<(String, Vec<String>, bool)> {
     fn chain(mut e: &Expr) -> Option<(String, Vec<String>)> {
@@ -352,6 +383,9 @@ const HELPERS: &[(&str, &str)] = &[
     ("_write", "def _write(path, data):\n    try:\n        with open(path, \"wb\") as f:\n            f.write(data.encode() if isinstance(data, str) else bytes(data))\n    except OSError as e:\n        raise RsError(str(e))\n"),
     ("_mkdirs", "def _mkdirs(path):\n    try:\n        os.makedirs(path, exist_ok=True)\n    except OSError as e:\n        raise RsError(str(e))\n"),
     ("_parse_int", "def _parse_int(s, lo, hi):\n    if not s:\n        raise RsError(\"cannot parse integer from empty string\")\n    d = s[1:] if s[0] == \"+\" or (s[0] == \"-\" and lo < 0) else s\n    if not d or any(c not in \"0123456789\" for c in d):\n        raise RsError(\"invalid digit found in string\")\n    n = int(s)\n    if n > hi:\n        raise RsError(\"number too large to fit in target type\")\n    if n < lo:\n        raise RsError(\"number too small to fit in target type\")\n    return n\n"),
+    ("_fdiv", "def _fdiv(a, b):\n    if b != 0:\n        return a / b\n    if a == 0 or a != a:\n        return float(\"nan\")\n    return math.copysign(float(\"inf\"), a) * math.copysign(1.0, b)\n"),
+    ("_wrap", "def _wrap(v, bits, signed):\n    v &= (1 << bits) - 1\n    if signed and v >= 1 << (bits - 1):\n        v -= 1 << bits\n    return v\n"),
+    ("_sat", "def _sat(v, bits, signed):\n    if v != v:\n        return 0\n    lo = -(1 << (bits - 1)) if signed else 0\n    hi = (1 << (bits - 1)) - 1 if signed else (1 << bits) - 1\n    if v <= lo:\n        return lo\n    if v >= hi:\n        return hi\n    return int(v)\n"),
     ("_get", "def _get(v, i):\n    return v[i] if 0 <= i < len(v) else None\n"),
 ];
 
@@ -441,9 +475,18 @@ impl Fx<'_> {
                 match (from, to) {
                     (T::Int | T::Bool, T::Float) => (format!("float({s})"), T::Float),
                     (T::Bool, T::Int) => (format!("int({s})"), T::Int),
-                    // 幅が広がる側だけ(切り詰めは未対応)
-                    (T::Int, T::Int) if matches!(name.as_str(), "i64" | "i128" | "u64" | "u128" | "usize" | "isize") => (s, T::Int),
-                    (T::Float, T::Int) if matches!(name.as_str(), "i64" | "i128") => (format!("int({s})"), T::Int),
+                    // 整数どうしは変換先の幅で折り返す(負の値を u64 にする場合も同じ式)
+                    (T::Int, T::Int) if int_bits(&name).is_some() => {
+                        let (bits, signed) = int_bits(&name).unwrap_or((64, true));
+                        let f = self.help("_wrap");
+                        (format!("{f}({s}, {bits}, {})", if signed { "True" } else { "False" }), T::Int)
+                    }
+                    // 小数から整数は範囲の端で止まり、NaN は 0
+                    (T::Float, T::Int) if int_bits(&name).is_some() => {
+                        let (bits, signed) = int_bits(&name).unwrap_or((64, true));
+                        let f = self.help("_sat");
+                        (format!("{f}({s}, {bits}, {})", if signed { "True" } else { "False" }), T::Int)
+                    }
                     _ => return no("この型変換(as)は未対応"),
                 }
             }
@@ -602,6 +645,20 @@ impl Fx<'_> {
 
     fn path_value(&mut self, p: &syn::Path) -> R<(String, T)> {
         let full = path_str(p);
+        let max = match full.as_str() {
+            "u8::MAX" => Some("255"),
+            "u16::MAX" => Some("65535"),
+            "u32::MAX" => Some("4294967295"),
+            "u64::MAX" | "usize::MAX" => Some("18446744073709551615"),
+            "i32::MAX" => Some("2147483647"),
+            "i32::MIN" => Some("-2147483648"),
+            "i64::MAX" => Some("9223372036854775807"),
+            "i64::MIN" => Some("-9223372036854775808"),
+            _ => None,
+        };
+        if let Some(v) = max {
+            return Ok((v.into(), T::Int));
+        }
         if p.segments.last().is_some_and(|x| x.ident == "UNIX_EPOCH") {
             return Ok(("0".into(), T::Unknown));
         }
@@ -672,6 +729,12 @@ impl Fx<'_> {
             BinOp::Add(_) if num || t == T::Str => op("+", t),
             BinOp::Sub(_) if num => op("-", t),
             BinOp::Mul(_) if num => op("*", t),
+            // Rust の小数の 0 除算は inf / NaN。定数の 0 でない除数だけ `/` のまま
+            BinOp::Div(_) if t == T::Float && !nonzero_literal(&b.right) => {
+                let f = self.help("_fdiv");
+                self.help("math");
+                Ok((format!("{f}({l}, {r})"), t))
+            }
             BinOp::Div(_) if t == T::Float => op("/", t),
             BinOp::Div(_) if t == T::Int => {
                 let f = self.help("_div");
@@ -1311,6 +1374,15 @@ impl Fx<'_> {
                     T::Res(Box::new(T::Int), Box::new(T::Str)),
                 )
             }
+            // 整数の桁あふれは Rust でも panic(debug)なので、収まる範囲では同じ値
+            ("pow", T::Int, 1) => (format!("({x} ** {a0})"), T::Int),
+            ("floor" | "ceil", T::Float, 0) => {
+                self.help("math");
+                (
+                    format!("(lambda _f: float(math.{name}(_f)) if math.isfinite(_f) else _f)({x})"),
+                    T::Float,
+                )
+            }
             ("join", T::Named(p), 1) if p == "Path" => {
                 (format!("({x} / {a0})"), t.clone())
             }
@@ -1570,7 +1642,15 @@ impl Fx<'_> {
                 self.expr(&p)?
             };
             if fs == "?" && !matches!(t, T::Int | T::Bool) {
-                return no("{:?} は整数と真偽値だけ対応");
+                // 型から書式が決まるものだけ。文字列は `char` と区別できないので扱わない
+                let Some(code) = debug_code("_d", &t, 0) else {
+                    return no("{:?} は整数・真偽値と、その Vec/Option だけ対応");
+                };
+                if code.contains("_show(") {
+                    self.help("_show");
+                }
+                parts.push(format!("(lambda _d: {code})({v})"));
+                continue;
             }
             if fs.is_empty() || fs == "?" {
                 if t == T::Str {
@@ -1969,7 +2049,12 @@ impl Fx<'_> {
                     ("+", T::Int | T::Float | T::Str) | ("-" | "*", T::Int | T::Float) => {
                         format!("{target} {op}= {v}")
                     }
-                    ("/", T::Float) => format!("{target} /= {v}"),
+                    ("/", T::Float) if nonzero_literal(&b.right) => format!("{target} /= {v}"),
+                    ("/", T::Float) => {
+                        let f = self.help("_fdiv");
+                        self.help("math");
+                        format!("{target} = {f}({target}, {v})")
+                    }
                     ("/", T::Int) => {
                         let f = self.help("_div");
                         format!("{target} = {f}({target}, {v})")
@@ -2039,8 +2124,15 @@ impl Fx<'_> {
                 let name = self.pattern_names(&f.pat, &el);
                 let r = name.map(|name| {
                     self.loops.push(None);
-                    let (body, _) = self.block(&f.body, &Dest::Drop, todos);
+                    let (mut body, _) = self.block(&f.body, &Dest::Drop, todos);
                     self.loops.pop();
+                    // `for mut p in arr` は要素の写しを書き換える
+                    if matches!(&*f.pat, Pat::Ident(i) if i.mutability.is_some())
+                        && matches!(&el, T::Named(n) if self.m.copy.contains(n))
+                    {
+                        self.help("copy");
+                        body.insert(0, format!("{name} = copy.copy({name})"));
+                    }
                     out.push(format!("for {name} in {iter}:"));
                     indent(out, body);
                     T::Unit
