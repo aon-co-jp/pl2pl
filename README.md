@@ -7500,4 +7500,8 @@ Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo 
 **日本語(予定)**: pl2pl はダウンロードして使う。オフラインで動くブラウザーアプリとし、更新や aruaru-search を使うときだけオンラインにする。現状: 配布物(v0.2.4、Windows・macOS・Linux)と `self-update` はある。オフラインのブラウザーアプリ化と aruaru-search 連携は未実装または未確認。
 **English (planned)**: pl2pl is downloaded and runs as an offline browser app; it goes online only for updates and aruaru-search. Now: release v0.2.4 (Windows, macOS, Linux) and `self-update` exist; the offline browser app and aruaru-search use are not implemented or not verified.
 
+## pl2pl の配布と利用 (2026-12-29 追記) / pl2pl distribution and use
+**日本語(予定)**: pl2pl は open-easy-web の上で動く、基本オフラインのブラウザーアプリ。入手は https://easy-web.tokyo/pl2pl/ 、https://easy-web.tokyo/pl2pl/demo/ 、GitHub の紹介ページから。インストール後は https://easy-web.tokyo/pl2pl にアクセスして使える。各利用者は open-easy-web で、好きなドメイン・IP アドレス・無料ドメインのどれかで自分の運用もできる。現状: ダウンロードページはある(v0.2.4)。open-easy-web 上での pl2pl の動作とドメイン設定は未確認。`/pl2pl/demo`(末尾の / なし)は別の画面へ転送される(ows-static の転送が前置きを落とすため)。
+**English (planned)**: pl2pl is a mostly offline browser app running on open-easy-web. Get it from https://easy-web.tokyo/pl2pl/, https://easy-web.tokyo/pl2pl/demo/ or the GitHub page; after installing, use it through https://easy-web.tokyo/pl2pl. Users may also run their own with a domain, IP address or free domain via open-easy-web. Now: the download page exists (v0.2.4); running pl2pl under open-easy-web and its domain setup are not verified; `/pl2pl/demo` without the trailing slash redirects elsewhere (ows-static drops the prefix).
+
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
