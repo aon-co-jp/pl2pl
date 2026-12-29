@@ -6849,3 +6849,7 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 ## 2026-12-29 aruaru-llm Python 試作の変換テスト / Conversion test with the aruaru-llm Python prototype
 - 日本語: PC の作業領域で実施(作業フォルダ `F:\sandbox`)。`py2rust` が `n * 3600` 型の式で異常終了する不具合を修正(回帰テスト追加)。残り: 5ファイルで TODO 71 行、`web --target rfastapi` は FastAPI を変換対象と認識しない、`--target rpoem` は `2poem` が必要で `pip install` が失敗。
 - English: run on the PC (working folder `F:\sandbox`). Fixed a `py2rust` crash on expressions like `n * 3600` (regression test added). Open: 71 TODO lines in 5 files; `web --target rfastapi` does not accept a FastAPI source; `--target rpoem` needs `2poem`, whose `pip install` failed.
+
+## 2026-12-29 rust2py: 値を持たない enum / unit enums
+- 日本語: `E::V` を整数定数 `E_V` にする(`{:?}` を使うファイルは変えない)。単体試験は通過。aruaru-llm の45ファイルでは未変換 2174 行のままで、効果なし。次は struct / match / Option が対象。
+- English: `E::V` becomes the integer constant `E_V` (files using `{:?}` are left alone). Unit test passes. On aruaru-llm's 45 files the TODO count stayed at 2174. Next: struct, match, Option.
