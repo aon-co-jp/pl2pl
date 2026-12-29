@@ -11,3 +11,4 @@
 - 次: FastAPI の窓口まで比較 → pl2pl py2rust の失敗(辞書の一覧・内包表記・lambda 並べ替え)を修正。
 - RMojo 修正 `83fdbde`(ブランチ notice-lab)は GitHub 未送信。
 - 未対応: util.rs の RMojo 実行、RMojo rmem/iOS/panic=abort、auto-repair 失敗分岐、依存12リポのメジャー更新、aruaru-db/llm、VPS 実アップロード。
+- 再開: 「作業フォルダ f:\sandbox 再開して」→ `F:\sandbox\RESUME29.md`。Resume: read that file first.
