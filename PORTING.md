@@ -6880,3 +6880,7 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 
 **日本語**: 辞書の collect、flatten、複合キーの並べ替え(then)、二次元配列の `vec![vec![0; 3]; 2]` に対応。a〜k が rustc と一致。TODO 939。open-sec の autodebug.py の再現確認の不具合も修正(open-sec 側の DIGEST)。
 **English**: Added collecting a map, flatten, multi-key sort (then) and nested `vec![vec![0; 3]; 2]`. Samples a–k match rustc. TODOs: 939. Also fixed the reproduction check in open-sec's autodebug.py (see its DIGEST).
+
+## 2026-12-30 (6) 大型 Laravel(BookStack)の変換
+- 日本語: 変換が約6分→約35秒(正規表現の作り直しをやめて使い回し)。列の順番が実行ごとに変わる不具合、中間表の定義の構文エラー、`from` などの予約語の関連名、壊れた Jinja テンプレート38件→0件、`$errors` 未定義を修正。全ルートの試験で 500 は出ていない。コントローラー本体の多くは TODO のままで、本物の Laravel との比較はしていない。
+- English: Conversion time about 6 min → 35 s (regexes are now cached). Fixed: unstable column order, a syntax error in pivot table definitions, relation names that are Python keywords (`from`), 38 broken Jinja templates → 0, and undefined `$errors`. No 500s in the route test. Most controller bodies are still TODO; not compared with real Laravel.
