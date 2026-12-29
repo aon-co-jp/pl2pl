@@ -7321,4 +7321,9 @@ pl2pl github results
 実測: wasm ビルド成功、<code>test.cjs</code> 成功、<code>fortran-test.cjs</code> 14/14、ネイティブ <code>cargo test --release --locked</code> 319 passed / 0 failed。</p>
 <h2>2026-12-25 文書公開 CI の修正</h2>
 <p><code>scripts/guide-site/build.cjs</code> が <code>&lt;h2&gt;ダウンロード</code> を完全一致で探していたため、<code>&lt;h2 id=&quot;download&quot;&gt;</code> で失敗していた。属性付きの見出しにも一致するようにした。ローカルで <code>build.cjs pl2pl &lt;出力先&gt;</code> が終了コード 0。GitHub Actions 上の結果は push 後に確認する。</p>
+<h3>aruaru-llm の目標 (2026-12-29 追記) / Goal for aruaru-llm</h3>
+<p><strong>日本語</strong>: Google と GitHub で調査しながら、ChatGPT・Codex に似たオープンソース版の良い所どりのハイブリッドとして、PC・タブレット・スマホ対応の Web サイトとスマホアプリを新しく作れるようにする(ライセンス順守。未達)。
+<strong>English</strong>: Research with Google and GitHub and combine the best of open-source ChatGPT/Codex-like tools to build websites (PC, tablet, phone) and smartphone apps (respect licences; not yet achieved).
+<strong>日本語(動作環境)</strong>: aruaru-llm は Linux サーバーでも、Windows・macOS・Linux の PC でも動くことを目標にする。(目標であり、未確認。)
+<strong>English (platforms)</strong>: aruaru-llm should run on Linux servers and on Windows, macOS and Linux desktops. (A goal, not yet verified.)</p>
 </main></body></html>
