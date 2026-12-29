@@ -6,7 +6,7 @@
 - VPS: `ssh conoha 'cd /root/repository/pl2pl && git fetch -q && git merge --ff-only origin/main'`。VPS で Rust をビルドしない。ログ・控えは上限つき。
 - `src/` の mod/依存追加は `webpage/converter` にも反映。`src/util.rs` は rustfmt 禁止。
 - Web: 素人は HTML/CSS/一部 JS だけ。公開は Python 版、RMojo+RFastAPI は完全一致後に切替。確認は `experiments/notice/check.sh`。
-- aruaru-llm の課題: お知らせ欄、動画一覧、検索・翻訳欄、壊れたページの修理(自動合否判定)。
+- aruaru-llm の目標: Google/GitHub 調査+ChatGPT・Codex 系 OSS の良い所どりで、PC/タブレット/スマホ対応の Web とスマホアプリを新規作成(ライセンス順守)。最初の課題: お知らせ欄、動画一覧、検索・翻訳欄、壊れたページの修理(自動合否判定)。次にスマホ表示とアプリ作成。
 - 次: FastAPI の窓口まで比較 → pl2pl py2rust の失敗(辞書の一覧・内包表記・lambda 並べ替え)を修正。
 - RMojo 修正 `83fdbde`(ブランチ notice-lab)は GitHub 未送信。
 - 未対応: util.rs の RMojo 実行、RMojo rmem/iOS/panic=abort、auto-repair 失敗分岐、依存12リポのメジャー更新、aruaru-db/llm、VPS 実アップロード。
