@@ -125,6 +125,11 @@ pub fn jexpr(e: &str) -> Result<String, String> {
                 ("||", " or "),
                 ("$loop->iteration", "loop.index"),
                 ("$loop->index", "loop.index0"),
+                ("$loop->count", "loop.length"),
+                ("$loop->remaining", "loop.revindex0"),
+                ("$loop->even", "(loop.index is even)"),
+                ("$loop->odd", "(loop.index is odd)"),
+                ("$loop->depth", "loop.depth"),
                 ("$loop->first", "loop.first"),
                 ("$loop->last", "loop.last"),
                 ("->", "."),
@@ -1209,7 +1214,11 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                         out.push_str(&sets);
                         end = new_end;
                     }
-                    _ => fail!("代入以外の PHP コードは変換できません"),
+                    _ => {
+                        fail!("代入以外の PHP コードは変換できません");
+                        // PHP のコードを画面の文字として出さない(ブロックごと飛ばす)
+                        end = new_end;
+                    }
                 }
             }
             n if todo_names.contains(&n) => fail!("未対応のディレクティブ"),
@@ -1405,5 +1414,16 @@ mod directive_tests {
         let o = super::convert(src, "t", &mut w);
         assert!(!o.contains("TODO") && !o.contains('@') || o.contains("{% raw %} {{ n }} @if {% endraw %}"), "{o} {w:?}");
         assert!(!o.contains("TODO"), "{o}");
+    }
+}
+
+#[cfg(test)]
+mod php_block_tests {
+    #[test]
+    fn untranslatable_php_is_not_printed_and_loop_props_map() {
+        let mut w = vec![];
+        let o = super::convert("@php\n  secret_call($k);\n@endphp\n@foreach($a as $b) {{ $loop->count }} {{ $loop->even }} @endforeach", "t", &mut w);
+        assert!(!o.contains("secret_call($k);\n") && !o.contains("@endphp"), "{o}");
+        assert!(o.contains("{{ loop.length }}") && o.contains("(loop.index is even)"), "{o}");
     }
 }

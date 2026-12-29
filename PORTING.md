@@ -6888,3 +6888,7 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 ## 2026-12-30 (7) Blade の共通関数と翻訳
 - 日本語: `trans`・`url`・`userCan`・`setting` などを `laravel_helpers.py` で用意し、`lang/en` を `lang_en.py` に変換。`['k' => v]`・`?:`・文字列連結を修正。BookStack の画面の TODO は 2045 → 約310、Jinja の構文エラー 0。認可とログインは安全側(無し)を返す。
 - English: `laravel_helpers.py` provides `trans`, `url`, `userCan`, `setting` etc.; `lang/en` becomes `lang_en.py`. Fixed `['k' => v]`, `?:` and string concatenation. BookStack template TODOs 2045 → about 310, no Jinja syntax errors. Authorization and login helpers deny by default.
+
+## 2026-12-30 (7) Laravel の共通関数と翻訳
+- 日本語: `trans`・`url`・`setting`・`userCan` などを生成アプリの `laravel_helpers.py` で用意し、`lang/en` の翻訳を `lang_en.py` に出力。`['k' => v]` と文字列連結も変換。BookStack の画面の TODO は 2045→313、壊れたテンプレートは 0。認可とログインは「安全側=無し」を返す。
+- English: Laravel helpers (`trans`, `url`, `setting`, `userCan`, ...) are provided by the generated `laravel_helpers.py`; `lang/en` is emitted as `lang_en.py`; `['k' => v]` arrays and string concatenation are converted. BookStack template TODOs 2045 → 313, broken templates 0. Authorisation and login helpers deny by default.
