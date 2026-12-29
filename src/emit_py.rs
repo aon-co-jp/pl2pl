@@ -247,8 +247,13 @@ fn py_name(n: &str) -> String {
     }
 }
 
+#[path = "rs_expr.rs"]
+mod rs_expr;
+
 #[derive(Default)]
 struct Ctx {
+    /// 変換元が Rust(暗黙の型変換が無く、予備の式変換を使える)
+    rust: bool,
     vars: HashMap<String, Ty>,
     arrays: HashMap<String, Ty>,
     /// 2 次元配列の名前(添字の数の検査に使う)。
@@ -374,6 +379,41 @@ fn expr(s: &str, c: &mut Ctx) -> Option<Out> {
 }
 
 /// 代入先の型に合わせる(C は int への代入で小数を切り捨てる)。
+/// 式を直す。Rust では C 向けの変換で失敗したら予備の式変換も試す。
+fn value(e: &str, c: &mut Ctx) -> Option<(String, Ty)> {
+    if let Some(o) = expr(e, c) {
+        return Some((o.0, o.1));
+    }
+    match c.rust.then(|| rs_expr::translate(e, c))?? {
+        (s, rs_expr::Kind::One(t)) => Some((s, t)),
+        _ => None,
+    }
+}
+
+/// `let 名前 = 式;` のうち、基本の解析が扱えないもの(文字列・`vec!` など)。
+fn rust_let(line: &str, outer: &[Block], c: &mut Ctx) -> Option<(String, String)> {
+    let m = crate::util::rxc(r"^let\s+(?:mut\s+)?([A-Za-z_]\w*)\s*=\s*(.+?);?$")
+        .ok()?
+        .captures(line.trim())?;
+    let name = m[1].to_string();
+    // 外側と同じ名前は Python では別の変数にならない
+    if outer.iter().any(|b| b.names.contains(&name)) {
+        return None;
+    }
+    let (v, kind) = rs_expr::translate(&m[2], c)?;
+    match kind {
+        rs_expr::Kind::One(t) => {
+            c.arrays.remove(&name);
+            c.vars.insert(name.clone(), t);
+        }
+        rs_expr::Kind::List(t) => {
+            c.vars.remove(&name);
+            c.arrays.insert(name.clone(), t);
+        }
+    }
+    Some((format!("{} = {v}", py_name(&name)), name))
+}
+
 fn fit(o: Out, to: Ty) -> String {
     match (to, o.1) {
         (Ty::Int | Ty::Long, Ty::Double | Ty::Bool) => format!("int({})", o.0),
@@ -514,8 +554,18 @@ fn simple(
             {
                 return None;
             }
+            let mut ty = *ty;
             let v = match init {
-                Some(e) => fit(expr(e, c)?, *ty),
+                Some(e) => {
+                    let (v, t) = value(e, c)?;
+                    // Rust は暗黙の型変換をしないので、真偽値と文字列は式の型を保つ
+                    if c.rust && matches!(t, Ty::Bool | Ty::Str) {
+                        ty = t;
+                        v
+                    } else {
+                        fit((v, t, ATOM), ty)
+                    }
+                }
                 None => match ty {
                     Ty::Double => "0.0",
                     Ty::Bool => "False",
@@ -524,7 +574,7 @@ fn simple(
                 }
                 .into(),
             };
-            c.vars.insert(name.clone(), *ty);
+            c.vars.insert(name.clone(), ty);
             Some(format!("{} = {v}", py_name(name)))
         }
         St::Array {
@@ -640,7 +690,7 @@ fn simple(
         St::Return(e) => {
             let e = e.trim();
             if !in_main {
-                Some(format!("return {}", expr(e, c)?.0))
+                Some(format!("return {}", value(e, c)?.0))
             } else if !(e.is_empty() || e == "0") {
                 c.helpers.insert("sys");
                 Some(format!("sys.exit({})", expr(e, c)?.0))
@@ -650,7 +700,7 @@ fn simple(
                 None
             }
         }
-        St::Call(s) => Some(expr(s, c)?.0),
+        St::Call(s) => Some(value(s, c)?.0),
         St::Break => Some("break".into()),
         St::Read { vars } => {
             // 宣言済みで型が合う変数だけ(型は読み込み時の変換に使う)
@@ -800,7 +850,7 @@ fn body(
                     "if"
                 };
                 blocks[top].empty = false;
-                match expr(cond, c) {
+                match value(cond, c) {
                     Some(e) => o.push_str(&format!("{ind}{kw} {}:\n", e.0)),
                     None => {
                         let t = todo(cond, rep);
@@ -824,7 +874,7 @@ fn body(
                 }
                 match s {
                     St::ElseIf(cond) => {
-                        let e = expr(cond, c).map(|e| e.0).unwrap_or_else(|| {
+                        let e = value(cond, c).map(|e| e.0).unwrap_or_else(|| {
                             c.helpers.insert("_todo");
                             todo(cond, rep);
                             format!("_todo({})", quote(&format!("TODO({tag}): {cond}")))
@@ -840,7 +890,14 @@ fn body(
                 }
             }
             St::Todo(l) => {
-                let t = todo(l, rep);
+                let done = c.rust.then(|| rust_let(l, &blocks[..top], c)).flatten();
+                let t = match done {
+                    Some((line, name)) => {
+                        blocks[top].names.push(name);
+                        line
+                    }
+                    None => todo(l, rep),
+                };
                 o.push_str(&format!("{ind}{t}\n"));
                 blocks[top].empty = false;
             }
@@ -1013,7 +1070,10 @@ fn emit(
     tag: &str,
     rep: &mut Vec<String>,
 ) -> Vec<(String, String)> {
-    let mut c = Ctx::default();
+    let mut c = Ctx {
+        rust: tag.starts_with("rust"),
+        ..Ctx::default()
+    };
     for (n, _, r, _) in &units {
         c.funcs.insert(n.clone(), r.unwrap_or(Ty::Int));
     }

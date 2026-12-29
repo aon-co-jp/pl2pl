@@ -698,7 +698,7 @@ fn is_str_op(e: &str, vars: &HashMap<String, T>) -> bool {
     rxc(r"^(\w+)(\[[^\[\]]*\]|\.(upper|lower|strip|lstrip|rstrip|title|swapcase)\(\)|\.replace\([^()]*\)|\.zfill\(\w+\))+$|^(\w+)\s*\*\s*\d+$")
         .unwrap()
         .captures(e.trim())
-        .and_then(|c| c.get(1).or_else(|| c.get(3)))
+        .and_then(|c| c.get(1).or_else(|| c.get(4)))
         .is_some_and(|m| vars.get(m.as_str()) == Some(&T::S))
 }
 
