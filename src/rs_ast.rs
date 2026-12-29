@@ -770,6 +770,12 @@ impl Fx<'_> {
                 ("time.time_ns()".into(), T::Named("SystemTime".into()))
             }
             ("Arc::clone" | "Rc::clone" | "sync::Arc::clone", 1) => a[0].clone(),
+            ("Duration::from_secs" | "time::Duration::from_secs", 1) => {
+                (first, T::Named("Duration".into()))
+            }
+            ("Duration::from_millis" | "time::Duration::from_millis", 1) => {
+                (format!("({first} / 1000)"), T::Named("Duration".into()))
+            }
             ("String::with_capacity", 1) => ("\"\"".into(), T::Str),
             ("Instant::now" | "time::Instant::now", 0) => {
                 self.help("time");
@@ -1702,6 +1708,15 @@ impl Fx<'_> {
                 }
                 out.append(&mut self.pre);
                 let n = self.pattern_names(pat, &t)?;
+                out.push(format!("{n} = {v}"));
+                Ok(T::Unit)
+            }
+            // `use` は名前を変えないので出力しない。`const` は代入にする
+            Stmt::Item(syn::Item::Use(_)) => Ok(T::Unit),
+            Stmt::Item(syn::Item::Const(c)) => {
+                let (v, _) = self.expr(&c.expr)?;
+                out.append(&mut self.pre);
+                let n = self.bind(&c.ident.to_string(), ty(&c.ty, self.me.as_deref()));
                 out.push(format!("{n} = {v}"));
                 Ok(T::Unit)
             }
