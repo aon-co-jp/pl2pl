@@ -64,3 +64,4 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 - 2026-12-30: rust2py は構文木版を併用(試料3本が rustc と一致、詳細は PORTING.md)。直せない文は TODO のまま残す。 / rust2py now also uses an AST-based converter (3 samples match rustc, see PORTING.md); unconvertible statements stay TODO.
 - 2026-12-30: rust2py TODO 979。Laravel 3例の生成アプリは 500 が 0 件、FastAPI と RFastAPI の応答一致(Laravel 本体との比較は未)。
 - 2026-12-30: rustc 比較で無言の誤変換3種を修正。rust2py TODO 946。
+- 2026-12-30: 比較例 a〜j が rustc と一致。rust2py TODO 939。

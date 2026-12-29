@@ -68,7 +68,7 @@ const RESERVED: &[&str] = &[
     "str", "int", "float", "list", "dict", "set", "max", "min", "sum", "abs", "range", "map",
     "filter", "type", "id", "input", "open", "format", "enumerate", "zip", "sorted", "any", "all",
     "next", "iter", "hash", "object", "bytes", "bool", "tuple", "match", "case", "copy", "math",
-    "sys", "asyncio", "dataclass", "logging", "os", "time", "pathlib", "tempfile", "functools",
+    "sys", "asyncio", "dataclass", "logging", "os", "time", "pathlib", "tempfile", "functools", "itertools",
 ];
 
 fn py(n: &str) -> String {
@@ -95,6 +95,16 @@ fn quote(s: &str) -> String {
     }
     o.push('"');
     o
+}
+
+/// 型指定の無い `collect()` は、受け側の型(`let` の型や戻り値型)に合わせる。
+fn coerce_collect(e: &Expr, v: String, t: T, want: &T) -> (String, T) {
+    let plain = matches!(e, Expr::MethodCall(m) if m.method == "collect" && m.turbofish.is_none());
+    match (&t, want) {
+        (T::List(el), T::Str) if plain && **el == T::Str => (format!("\"\".join({v})"), T::Str),
+        (T::List(el), T::Set(_)) if plain => (format!("set({v})"), T::Set(el.clone())),
+        _ => (v, t),
+    }
 }
 
 fn int_bits(name: &str) -> Option<(u32, bool)> {
@@ -221,6 +231,25 @@ fn ty(t: &syn::Type, me: Option<&str>) -> T {
         syn::Type::Array(a) => list(ty(&a.elem, me)),
         syn::Type::Tuple(t) if t.elems.is_empty() => T::Unit,
         syn::Type::Tuple(t) => T::Tuple(t.elems.iter().map(|x| ty(x, me)).collect()),
+        // `impl Into<String>` / `impl AsRef<str>` は文字列として扱う
+        syn::Type::ImplTrait(i) => {
+            let textual = i.bounds.iter().any(|b| {
+                let syn::TypeParamBound::Trait(t) = b else {
+                    return false;
+                };
+                t.path.segments.last().is_some_and(|s| {
+                    matches!(s.ident.to_string().as_str(), "Into" | "AsRef")
+                        && generic_args(s)
+                            .first()
+                            .is_some_and(|a| ty(a, me) == T::Str)
+                })
+            });
+            if textual {
+                T::Str
+            } else {
+                T::Unknown
+            }
+        }
         syn::Type::Path(p) => {
             let Some(seg) = p.path.segments.last() else {
                 return T::Unknown;
@@ -364,6 +393,8 @@ struct Fx<'a> {
     used: HashSet<String>,
     helpers: &'a mut BTreeSet<&'static str>,
     pre: Vec<String>,
+    /// いま変換している `let` に書かれた型名
+    want: Option<String>,
     loops: Vec<Option<String>>,
 }
 
@@ -1139,6 +1170,26 @@ impl Fx<'_> {
                 bt,
             ));
         }
+        if let (T::List(el), "partition" | "skip_while" | "take_while", 1) =
+            (&t, name.as_str(), m.args.len())
+        {
+            let (v, body, _) = self.closure(&m.args[0], std::slice::from_ref(el))?;
+            let v = &v[0];
+            if name == "partition" {
+                let tmp = self.temp("p");
+                self.pre.push(format!("{tmp} = {x}"));
+                return Ok((
+                    format!("([{v} for {v} in {tmp} if {body}], [{v} for {v} in {tmp} if not {body}])"),
+                    T::Tuple(vec![t.clone(), t.clone()]),
+                ));
+            }
+            self.helpers.insert("itertools");
+            let f = if name == "skip_while" { "dropwhile" } else { "takewhile" };
+            return Ok((
+                format!("list(itertools.{f}(lambda {v}: {body}, {x}))"),
+                t.clone(),
+            ));
+        }
         let n = m.args.len();
         let inner = match &t {
             T::List(e) | T::Set(e) => Some((**e).clone()),
@@ -1410,7 +1461,7 @@ impl Fx<'_> {
                     }
                     _ => None,
                 });
-                let (lo, hi) = match want.as_deref() {
+                let (lo, hi) = match want.or_else(|| self.want.clone()).as_deref() {
                     Some("i32") => ("-2**31", "2**31 - 1"),
                     Some("i64" | "isize") => ("-2**63", "2**63 - 1"),
                     Some("u32") => ("0", "2**32 - 1"),
@@ -1950,6 +2001,14 @@ impl Fx<'_> {
                     Pat::Type(p) => (&*p.pat, Some(ty(&p.ty, self.me.as_deref()))),
                     p => (p, None),
                 };
+                // `let n: i64 = s.parse()?` の型を parse へ伝える
+                self.want = match &l.pat {
+                    Pat::Type(p) => match &*p.ty {
+                        syn::Type::Path(p) => p.path.get_ident().map(|i| i.to_string()),
+                        _ => None,
+                    },
+                    _ => None,
+                };
                 let Some(init) = &l.init else {
                     let t = declared.unwrap_or(T::Unknown);
                     self.pattern_names(pat, &t)?;
@@ -1991,7 +2050,10 @@ impl Fx<'_> {
                     out.push(format!("{n} = {tmp}"));
                     return Ok(T::Unit);
                 }
-                let (mut v, t) = self.expr(e)?;
+                let (mut v, mut t) = self.expr(e)?;
+                if let Some(d) = &declared {
+                    (v, t) = coerce_collect(e, v, t, d);
+                }
                 let t = match declared {
                     Some(d) if d != T::Unknown => d,
                     _ => t,
@@ -2065,6 +2127,7 @@ impl Fx<'_> {
                 match &r.expr {
                     Some(x) => {
                         let (v, t) = self.expr(x)?;
+                        let (v, t) = coerce_collect(x, v, t, &self.ret);
                         out.append(&mut self.pre);
                         Self::deliver(&Dest::Return, v, &t, out);
                     }
@@ -2217,7 +2280,10 @@ impl Fx<'_> {
                 Ok(t)
             }
             _ => {
-                let (v, t) = self.expr(e)?;
+                let (mut v, mut t) = self.expr(e)?;
+                if matches!(dest, Dest::Return) {
+                    (v, t) = coerce_collect(e, v, t, &self.ret);
+                }
                 out.append(&mut self.pre);
                 // 値を捨てる場所に残った名前だけの行は不要
                 Self::deliver(dest, v, &t, out);
@@ -2765,6 +2831,7 @@ impl Gen {
             used: HashSet::new(),
             helpers: &mut self.helpers,
             pre: vec![],
+                    want: None,
             loops: vec![],
         };
         let mut params = vec![];
@@ -2883,6 +2950,7 @@ pub fn convert(src: &str) -> Option<Out> {
                     used: HashSet::new(),
                     helpers: &mut g.helpers,
                     pre: vec![],
+                    want: None,
                     loops: vec![],
                 };
                 let name = py(&c.ident.to_string());
@@ -2957,6 +3025,7 @@ pub fn convert(src: &str) -> Option<Out> {
     let mut head = vec!["\"\"\"pl2pl rust2py が生成した Python。\"\"\"".to_string()];
     for (h, line) in [
         ("functools", "import functools"),
+        ("itertools", "import itertools"),
         ("logging", "import logging"),
         ("os", "import os"),
         ("pathlib", "import pathlib"),

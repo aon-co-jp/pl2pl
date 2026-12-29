@@ -6870,3 +6870,8 @@ Remote development: one web app first. Phone/web → aruaru-llm on the VPS (queu
 
 **日本語**: rustc との出力比較(tests/rust2py_ast/a〜h.rs)で、値渡し・for ループの Copy 構造体の書き換えが元へ漏れる、小数の 0 除算で停止、負の整数を u64 へ `as` しても負のまま、の不具合を修正。entry().or_insert、parse::<整数>、sort_by(cmp)、{:?}(整数/真偽値の Vec・Option)、pow/floor/ceil、整数の MAX/MIN に対応。aruaru-llm/src の TODO は 946。再開: 新しい比較用の例を足して不一致を探す。
 **English**: Comparing with rustc output (tests/rust2py_ast/a–h.rs) exposed and led to fixes for: mutations of by-value and for-loop Copy structs leaking to the original, float division by zero raising, and negative integers staying negative when cast `as u64`. Added entry().or_insert, parse::<int>, sort_by(cmp), {:?} for Vec/Option of ints and bools, pow/floor/ceil and integer MAX/MIN. TODOs on aruaru-llm/src: 946. Resume: add more comparison samples and look for mismatches.
+
+### 2026-12-30 (4) rust2py: 比較例 i・j / comparison samples i and j
+
+**日本語**: 集合の insert/remove を条件にすると何も実行されない、`let s: String = ...collect()` が文字の一覧になる、BTreeMap の走査順が挿入順になる、の3点を修正。VecDeque、fold、map_or、partition、skip_while/take_while、to_digit、`let n: i64 = s.parse()`、`impl Into<String>` に対応。a〜j が rustc と一致。aruaru-llm/src の TODO は 939。
+**English**: Fixed three silent errors: branches on set insert/remove never running, `let s: String = ...collect()` yielding a list of characters, and BTreeMap iterating in insertion order. Added VecDeque, fold, map_or, partition, skip_while/take_while, to_digit, typed-let parse and `impl Into<String>`. Samples a–j match rustc. TODOs on aruaru-llm/src: 939.
