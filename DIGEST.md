@@ -21,3 +21,4 @@
 ## pl2pl の提供方法 (2026-12-29 追記) / How pl2pl is delivered
 **日本語(予定)**: pl2pl はダウンロードして使う。オフラインで動くブラウザーアプリとし、更新や aruaru-search を使うときだけオンラインにする。現状: 配布物(v0.2.4、Windows・macOS・Linux)と `self-update` はある。オフラインのブラウザーアプリ化と aruaru-search 連携は未実装または未確認。
 **English (planned)**: pl2pl is downloaded and runs as an offline browser app; it goes online only for updates and aruaru-search. Now: release v0.2.4 (Windows, macOS, Linux) and `self-update` exist; the offline browser app and aruaru-search use are not implemented or not verified.
+- 配布(予定): open-easy-web 上で動くオフラインブラウザーアプリ。入手先は https://easy-web.tokyo/pl2pl/ と /pl2pl/demo/(末尾の / が必要)と GitHub。未修正: latest の pl2pl-Setup-*.exe リンクが 404。 / Distributed from those pages; the latest pl2pl-Setup links are broken.
