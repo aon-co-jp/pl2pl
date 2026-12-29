@@ -68,7 +68,7 @@ const RESERVED: &[&str] = &[
     "str", "int", "float", "list", "dict", "set", "max", "min", "sum", "abs", "range", "map",
     "filter", "type", "id", "input", "open", "format", "enumerate", "zip", "sorted", "any", "all",
     "next", "iter", "hash", "object", "bytes", "bool", "tuple", "match", "case", "copy", "math",
-    "sys", "asyncio", "dataclass", "logging", "os", "time", "pathlib", "tempfile",
+    "sys", "asyncio", "dataclass", "logging", "os", "time", "pathlib", "tempfile", "functools",
 ];
 
 fn py(n: &str) -> String {
@@ -386,6 +386,11 @@ const HELPERS: &[(&str, &str)] = &[
     ("_fdiv", "def _fdiv(a, b):\n    if b != 0:\n        return a / b\n    if a == 0 or a != a:\n        return float(\"nan\")\n    return math.copysign(float(\"inf\"), a) * math.copysign(1.0, b)\n"),
     ("_wrap", "def _wrap(v, bits, signed):\n    v &= (1 << bits) - 1\n    if signed and v >= 1 << (bits - 1):\n        v -= 1 << bits\n    return v\n"),
     ("_sat", "def _sat(v, bits, signed):\n    if v != v:\n        return 0\n    lo = -(1 << (bits - 1)) if signed else 0\n    hi = (1 << (bits - 1)) - 1 if signed else (1 << bits) - 1\n    if v <= lo:\n        return lo\n    if v >= hi:\n        return hi\n    return int(v)\n"),
+    ("_BTreeMap", "class _BTreeMap(dict):\n    def __iter__(self):\n        return iter(sorted(dict.keys(self)))\n\n    def keys(self):\n        return sorted(dict.keys(self))\n\n    def values(self):\n        return [self[k] for k in self.keys()]\n\n    def items(self):\n        return [(k, self[k]) for k in self.keys()]\n"),
+    ("_BTreeSet", "class _BTreeSet(set):\n    def __iter__(self):\n        return iter(sorted(set.__iter__(self)))\n"),
+    ("_add", "def _add(s, v):\n    new = v not in s\n    s.add(v)\n    return new\n"),
+    ("_discard", "def _discard(s, v):\n    had = v in s\n    s.discard(v)\n    return had\n"),
+    ("_unwrap", "def _unwrap(v):\n    assert v is not None\n    return v\n"),
     ("_get", "def _get(v, i):\n    return v[i] if 0 <= i < len(v) else None\n"),
 ];
 
@@ -828,11 +833,20 @@ impl Fx<'_> {
             ("String", "new", _) => ("\"\"".into(), T::Str),
             ("String", "from", Some((v, T::Str))) => (v, T::Str),
             ("Vec" | "VecDeque", "new" | "with_capacity", _) => ("[]".into(), list(T::Unknown)),
-            ("HashMap" | "BTreeMap", "new", _) => (
+            ("HashMap", "new", _) => (
                 "{}".into(),
                 T::Dict(Box::new(T::Unknown), Box::new(T::Unknown)),
             ),
-            ("HashSet" | "BTreeSet", "new", _) => ("set()".into(), T::Set(Box::new(T::Unknown))),
+            // BTree* は走査がキー順なので、順序を保つクラスにする
+            ("BTreeMap", "new", _) => (
+                format!("{}()", self.help("_BTreeMap")),
+                T::Dict(Box::new(T::Unknown), Box::new(T::Unknown)),
+            ),
+            ("HashSet", "new", _) => ("set()".into(), T::Set(Box::new(T::Unknown))),
+            ("BTreeSet", "new", _) => (
+                format!("{}()", self.help("_BTreeSet")),
+                T::Set(Box::new(T::Unknown)),
+            ),
             ("Box" | "Arc" | "Rc", "new", Some(v)) => v,
             ("Mutex" | "RwLock", "new", Some((v, t))) => (v, T::Lock(Box::new(t))),
             _ => return self.std_call(&full, &a),
@@ -1104,6 +1118,27 @@ impl Fx<'_> {
                 T::Unit,
             ));
         }
+        if let (T::List(el), "fold", 2) = (&t, name.as_str(), m.args.len()) {
+            let (init, it) = self.expr(&m.args[0])?;
+            let (v, body, _) = self.closure(&m.args[1], &[it.clone(), (**el).clone()])?;
+            self.helpers.insert("functools");
+            return Ok((
+                format!("functools.reduce(lambda {}, {}: {body}, {x}, {init})", v[0], v[1]),
+                it,
+            ));
+        }
+        if let (T::Opt(o), "map_or", 2) = (&t, name.as_str(), m.args.len()) {
+            // 既定値は Rust でも先に評価される
+            let d = self.expr(&m.args[0])?.0;
+            let (tmp, dv) = (self.temp("o"), self.temp("d"));
+            self.pre.push(format!("{tmp} = {x}"));
+            self.pre.push(format!("{dv} = {d}"));
+            let (v, body, bt) = self.lambda1(&m.args[1], o)?;
+            return Ok((
+                format!("({dv} if {tmp} is None else (lambda {v}: {body})({tmp}))"),
+                bt,
+            ));
+        }
         let n = m.args.len();
         let inner = match &t {
             T::List(e) | T::Set(e) => Some((**e).clone()),
@@ -1190,17 +1225,33 @@ impl Fx<'_> {
             ("is_empty", T::Str | T::List(_) | T::Set(_) | T::Dict(..), 0) => {
                 (format!("(len({x}) == 0)"), T::Bool)
             }
-            ("push", T::List(_), 1) => (format!("{x}.append({a0})"), T::Unit),
+            ("push" | "push_back", T::List(_), 1) => (format!("{x}.append({a0})"), T::Unit),
+            ("push_front", T::List(_), 1) => (format!("{x}.insert(0, {a0})"), T::Unit),
+            ("pop_front", T::List(e), 0) => (
+                format!("({x}.pop(0) if {x} else None)"),
+                opt((**e).clone()),
+            ),
+            ("pop_back", T::List(e), 0) => (
+                format!("({x}.pop() if {x} else None)"),
+                opt((**e).clone()),
+            ),
             ("push" | "push_str", T::Str, 1) => return no("文字列への追記は文の形だけ対応"),
             ("pop", T::List(e), 0) => (
                 format!("({x}.pop() if {x} else None)"),
                 opt((**e).clone()),
             ),
             ("insert", T::List(_), 2) => (format!("{x}.insert({a0}, {a1})"), T::Unit),
-            ("insert", T::Set(_), 1) => (format!("{x}.add({a0})"), T::Unit),
+            // Rust の insert / remove は「新しかったか」「あったか」を返す
+            ("insert", T::Set(_), 1) => {
+                let f = self.help("_add");
+                (format!("{f}({x}, {a0})"), T::Bool)
+            }
             ("insert", T::Dict(..), 2) => (format!("{x}.__setitem__({a0}, {a1})"), T::Unit),
             ("remove", T::List(e), 1) => (format!("{x}.pop({a0})"), (**e).clone()),
-            ("remove", T::Set(_), 1) => (format!("{x}.discard({a0})"), T::Unit),
+            ("remove", T::Set(_), 1) => {
+                let f = self.help("_discard");
+                (format!("{f}({x}, {a0})"), T::Bool)
+            }
             ("remove", T::Dict(_, v), 1) => (format!("{x}.pop({a0}, None)"), opt((**v).clone())),
             ("clear", T::List(_) | T::Set(_) | T::Dict(..), 0) => (format!("{x}.clear()"), T::Unit),
             ("extend" | "extend_from_slice", T::List(_), 1) => {
@@ -1285,10 +1336,9 @@ impl Fx<'_> {
                 (format!("({a0} if {v} is None else {v})"), (**e).clone())
             }
             ("unwrap" | "expect", T::Opt(e), _) => {
-                let v = self.temp("o");
-                self.pre.push(format!("{v} = {x}"));
-                self.pre.push(format!("assert {v} is not None"));
-                (v, (**e).clone())
+                // 式のままにできるので、クロージャの中でも使える
+                let f = self.help("_unwrap");
+                (format!("{f}({x})"), (**e).clone())
             }
             ("cloned" | "copied", T::Opt(_), 0) => (x, t),
             ("to_ascii_lowercase", T::Str, 0) => {
@@ -1383,6 +1433,17 @@ impl Fx<'_> {
                     T::Float,
                 )
             }
+            ("is_ascii_digit", T::Str, 0) => (format!("(\"0\" <= {x} <= \"9\")"), T::Bool),
+            ("is_ascii_alphabetic", T::Str, 0) => {
+                (format!("({x}.isascii() and {x}.isalpha())"), T::Bool)
+            }
+            ("is_ascii_alphanumeric", T::Str, 0) => {
+                (format!("({x}.isascii() and {x}.isalnum())"), T::Bool)
+            }
+            ("to_digit", T::Str, 1) if a0 == "10" => (
+                format!("(int({x}) if \"0\" <= {x} <= \"9\" else None)"),
+                opt(T::Int),
+            ),
             ("join", T::Named(p), 1) if p == "Path" => {
                 (format!("({x} / {a0})"), t.clone())
             }
@@ -2895,6 +2956,7 @@ pub fn convert(src: &str) -> Option<Out> {
     }
     let mut head = vec!["\"\"\"pl2pl rust2py が生成した Python。\"\"\"".to_string()];
     for (h, line) in [
+        ("functools", "import functools"),
         ("logging", "import logging"),
         ("os", "import os"),
         ("pathlib", "import pathlib"),
