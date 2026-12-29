@@ -798,7 +798,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                 | "switch" | "case" | "can" | "lang" | "class" | "selected" | "checked" | "style"
                 | "required" | "readonly" | "disabled" | "error" | "each" | "env" | "choice"
                 | "includeWhen" | "includeUnless" | "includeIf" | "includeFirst" | "pushIf" | "pushOnce" | "session"
-                | "hasSection" | "sectionMissing" | "continue" | "break"
+                | "hasSection" | "sectionMissing" | "continue" | "break" | "hasstack" | "hasStack"
         );
         let gap = if takes_arg {
             s3[after..].len() - s3[after..].trim_start_matches([' ', '\t']).len()
@@ -1168,6 +1168,11 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             "hasSection" | "sectionMissing" => {
                 let not = if dname == "sectionMissing" { "not " } else { "" };
                 out.push_str(&format!("{{% if {not}(self.{} is defined) %}}", block_name(&arg)));
+                stack.push("other");
+            }
+            "hasstack" | "hasStack" => {
+                let name = block_name(&format!("'stack_{}'", arg.trim().trim_matches(['\'', '"'])));
+                out.push_str(&format!("{{% if self.{name} is defined and self.{name}()|trim %}}"));
                 stack.push("other");
             }
             "class" | "style" => match jexpr(&arg) {
