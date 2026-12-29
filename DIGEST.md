@@ -17,3 +17,7 @@
 ## aruaru-llm の運用 (2026-12-29 追記) / Running aruaru-llm
 **日本語**: aruaru-llm は VPS で1つだけ動かし(非同期・マルチスレッド)、open-sec・pl2pl・各サイトで共用する(分身の術でメモリ節約)。公開ページ https://easy-web.tokyo/aruaru-llm で翻訳と検索を試せる。入口 `/aruaru-api/` は easy-web.tokyo だけにあり(aruaru.tokyo・audiocafe.tokyo はただのホームページなので置かない)、回数制限つき(全サイト合計)で翻訳と検索だけ。デスクトップ版は Windows と Linux(v0.2.7)。macOS 版、公開チャット、open-sec・pl2pl との自動接続は未実装。
 **English**: One async, multi-threaded aruaru-llm instance on the VPS is shared by open-sec, pl2pl and the sites to save memory. Try translation and search at https://easy-web.tokyo/aruaru-llm. The `/aruaru-api/` entry exists only on easy-web.tokyo (aruaru.tokyo and audiocafe.tokyo are plain homepages and do not use it), rate limited (shared total), translation and search only. Desktop builds: Windows and Linux (v0.2.7). Not yet: macOS, public chat, automatic use from open-sec and pl2pl.
+
+## pl2pl の提供方法 (2026-12-29 追記) / How pl2pl is delivered
+**日本語(予定)**: pl2pl はダウンロードして使う。オフラインで動くブラウザーアプリとし、更新や aruaru-search を使うときだけオンラインにする。現状: 配布物(v0.2.4、Windows・macOS・Linux)と `self-update` はある。オフラインのブラウザーアプリ化と aruaru-search 連携は未実装または未確認。
+**English (planned)**: pl2pl is downloaded and runs as an offline browser app; it goes online only for updates and aruaru-search. Now: release v0.2.4 (Windows, macOS, Linux) and `self-update` exist; the offline browser app and aruaru-search use are not implemented or not verified.
