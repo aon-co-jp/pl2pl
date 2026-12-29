@@ -6960,4 +6960,23 @@ Measured: wasm build OK, <code>test.cjs</code> OK, <code>fortran-test.cjs</code>
 <strong>English</strong>: aruaru-llm should research with Google and GitHub search and, as a hybrid that takes the best of several open-source tools similar to ChatGPT and Codex, be able to build new websites (PC, tablet, phone) and smartphone apps. The four tasks above are the first tests of progress; phone-layout checks and app-building tasks come next. Check licences and keep required notices before reusing code. (A goal, not yet achieved.)
 <strong>日本語(動作環境)</strong>: aruaru-llm は Linux サーバーでも、Windows・macOS・Linux の PC でも動くことを目標にする。(目標であり、未確認。)
 <strong>English (platforms)</strong>: aruaru-llm should run on Linux servers and on Windows, macOS and Linux desktops. (A goal, not yet verified.)</p>
+<h2>aruaru-llm の機能目標と鍵の扱い (2026-12-29 追記) / aruaru-llm features and key handling</h2>
+<p><strong>日本語(目標・未実装を含む)</strong></p>
+<ul>
+<li>チャット形式。ファイル添付に対応。</li>
+<li>アプリ版: Windows・macOS・Linux・Android(スマホ・タブレット)・iPhone・iPad。Linux サーバーでも動く。</li>
+<li>利用者が指定したローカルの鍵・トークンのファイルを読み、VPS・レンタルサーバー・GitHub への push・アップロード・ダウンロード、ファイルの読み書きを自動化する。
+<strong>鍵の扱い(守る決まり)</strong></li>
+<li>読むのは利用者が指定したファイルだけ。勝手に探し回らない。</li>
+<li>中身を画面・ログ・コミットに出さず、AI の提供元にも送らない。</li>
+<li>push・アップロード・配備・削除は、送り先と内容を見せて、利用者の了承後に実行する(許可範囲を事前に決めた自動化は、その範囲内だけ)。
+<strong>English (goals, not all implemented)</strong></li>
+<li>Chat interface with file attachments.</li>
+<li>Apps for Windows, macOS, Linux, Android (phones and tablets), iPhone and iPad; also runs on Linux servers.</li>
+<li>Reads key or token files the user points to, and automates push, upload, download and file read/write for a VPS, rental server or GitHub.
+<strong>Key handling (rules)</strong></li>
+<li>Read only the files the user names; never search for keys.</li>
+<li>Never show their contents on screen, in logs or in commits, and never send them to an AI provider.</li>
+<li>Show the destination and content and get approval before push, upload, deploy or delete (pre-approved automation stays within its stated scope).</li>
+</ul>
 </main></body></html>
