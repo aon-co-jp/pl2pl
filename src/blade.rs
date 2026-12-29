@@ -8,6 +8,14 @@ pub fn template_name(view: &str) -> String {
 }
 
 /// `resources/views/users/index.blade.php` → `users/index.html`
+/// Jinja2 のブロック名は識別子だけ(Blade は `inline-scripts` のような名前も使える)。
+fn block_name(arg: &str) -> String {
+    unquote(arg)
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
+        .collect()
+}
+
 pub fn out_path(rel: &str) -> String {
     let r = rel.replace('\\', "/");
     let r = match r.find("resources/views/") {
@@ -131,8 +139,10 @@ pub fn jexpr(e: &str) -> Result<String, String> {
                 .to_string()
         })
         .collect();
-    let fns: [(&str, &str); 9] = [
-        (r"\bcount\(([^()]*)\)", "($1|length)"),
+    let fns: [(&str, &str); 11] = [
+        (r#"\brequest\.route\(('[^']*'|"[^"]*")\)"#, "request.path_params.get($1)"),
+        (r"\b([A-Za-z_][\w.]*)\.count\(\)", "($1|length)"),
+        (r"\bcount\(([^()]+)\)", "($1|length)"),
         (r"\bisset\(([^()]*)\)", "($1 is defined and $1 is not none)"),
         (r"\bempty\(([^()]*)\)", "(not $1)"),
         (r"\bstrtoupper\(([^()]*)\)", "($1|upper)"),
@@ -646,7 +656,20 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
         }
         out.push_str(&s3[i..m.start()]);
         let after = m.end();
-        let has_paren = s3[after..].starts_with('(');
+        // `@if (条件)` のように空白を空けて書ける(引数を取る命令だけ)
+        let takes_arg = matches!(
+            dname.as_str(),
+            "if" | "elseif" | "unless" | "foreach" | "forelse" | "for" | "isset" | "empty"
+                | "include" | "section" | "yield" | "push" | "prepend" | "stack" | "extends"
+                | "switch" | "case" | "can" | "lang" | "class" | "selected" | "checked"
+        );
+        let gap = if takes_arg {
+            s3[after..].len() - s3[after..].trim_start_matches([' ', '\t']).len()
+        } else {
+            0
+        };
+        let has_paren = s3[after + gap..].starts_with('(');
+        let after = if has_paren { after + gap } else { after };
         let (arg, mut end) = if has_paren {
             match matching_paren(&s3, after) {
                 Some(c) => (s3[after + 1..c].to_string(), c + 1),
@@ -674,7 +697,18 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                         stack.push("other");
                     }
                 }
-                Err(why) => fail!(&why),
+                Err(why) => {
+                    fail!(&why);
+                    // 条件が変換できなくても @else / @endif と対になる形は保つ(中身は出さない側に倒す)
+                    out.push_str(if dname == "elseif" {
+                        "{% elif false %}"
+                    } else {
+                        "{% if false %}"
+                    });
+                    if dname != "elseif" {
+                        stack.push("other");
+                    }
+                }
             },
             "else" => out.push_str("{% else %}"),
             "endif" | "endunless" | "endisset" => {
@@ -776,12 +810,12 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                     match jexpr(&parts[1]) {
                         Ok(v) => out.push_str(&format!(
                             "{{% block {} %}}{{{{ {v} }}}}{{% endblock %}}",
-                            unquote(&parts[0])
+                            block_name(&parts[0])
                         )),
                         Err(why) => fail!(&why),
                     }
                 } else {
-                    out.push_str(&format!("{{% block {} %}}", unquote(&arg)));
+                    out.push_str(&format!("{{% block {} %}}", block_name(&arg)));
                 }
             }
             "endsection" | "show" | "stop" | "append" => out.push_str("{% endblock %}"),
@@ -797,7 +831,7 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
                     .unwrap_or_default();
                 out.push_str(&format!(
                     "{{% block {} %}}{def}{{% endblock %}}",
-                    unquote(parts.first().map(|x| x.as_str()).unwrap_or(""))
+                    block_name(parts.first().map(|x| x.as_str()).unwrap_or(""))
                 ));
             }
             "parent" => out.push_str("{{ super() }}"),
@@ -831,10 +865,10 @@ pub fn convert(src: &str, name: &str, warn: &mut Vec<String>) -> String {
             }
             "stack" => out.push_str(&format!(
                 "{{% block stack_{} %}}{{% endblock %}}",
-                unquote(&arg)
+                block_name(&arg)
             )),
             "push" | "prepend" => {
-                let n = unquote(&arg);
+                let n = block_name(&arg);
                 if pushed.insert(n.clone()) {
                     out.push_str(&format!("{{% block stack_{n} %}}{{{{ super() }}}}"));
                 } else {
@@ -1086,5 +1120,15 @@ mod tests {
             out_path("resources/views/users/index.blade.php"),
             "users/index.html"
         );
+    }
+
+    #[test]
+    fn spaced_if_hyphen_block_and_collection_count() {
+        let mut w = vec![];
+        let o = convert("@if ($errors->count() > 1) a @endif\n@stack('inline-scripts')", "t", &mut w);
+        assert!(o.contains("{% if (errors|length) > 1 %} a {% endif %}"), "{o}");
+        assert!(o.contains("{% block stack_inline_scripts %}{% endblock %}"), "{o}");
+        let o = convert("@if (Route::has('login')) a @else b @endif", "t", &mut w);
+        assert!(o.contains("{% if false %} a {% else %}") && o.contains("{% endif %}"), "{o}");
     }
 }

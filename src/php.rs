@@ -1509,7 +1509,7 @@ pub fn generate(
         m = m.replacen("from fastapi import FastAPI\n", "from fastapi import FastAPI\nfrom fastapi import Request\nfrom fastapi.templating import Jinja2Templates\n", 1);
         m = m.replacen(
             "app = FastAPI()\n",
-            "app = FastAPI()\ntemplates = Jinja2Templates(directory=\"templates\")\n",
+            "app = FastAPI()\n# 起動する場所(作業フォルダー)に依存しないよう、このファイルの隣を見る\ntemplates = Jinja2Templates(directory=__import__(\"pathlib\").Path(__file__).resolve().parent / \"templates\")\n",
             1,
         );
     }
@@ -1600,8 +1600,9 @@ pub fn generate(
         outf[2].1 = format!("{}jinja2\n", outf[2].1);
     }
     if target == "rfastapi" {
-        outf.push(("run_rfastapi.py".to_string(), "import rfastapi\nfrom main import app\n\nrfastapi.accelerate(app)\n\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n".to_string()));
-        outf[2].1 = format!("{}rfastapi\n", outf[2].1);
+        outf.push(("run_rfastapi.py".to_string(), "from main import app\n\n# RFastAPI(任意): 入っていればルート探索を高速化する。無くても同じ結果で動く。\ntry:\n    import rfastapi\nexcept ImportError:\n    pass\nelse:\n    rfastapi.accelerate(app)\n\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n".to_string()));
+        // RFastAPI は PyPI に無いので、pip が失敗しないようコメントで入れ方を示す
+        outf[2].1 = format!("{}# RFastAPI(任意・PyPI 未公開): pip install git+https://github.com/aon-co-jp/RFastAPI\n", outf[2].1);
     }
     rep.push(format!("ルート {} 本を FastAPI へ写しました(ミドルウェアと、変換できない文を含む本体は TODO として報告)", routes.len()));
     outf

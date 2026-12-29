@@ -60,5 +60,5 @@ async def run(request: Request) -> JSONResponse:
 
 
 # 画面なし(--frontend none)では web/ が無いので配らない(GET は 404)
-if os.path.isdir("web"):
-    web.mount("/", StaticFiles(directory="web", html=True), name="web")
+if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")):
+    web.mount("/", StaticFiles(directory=__import__("pathlib").Path(__file__).resolve().parent / "web", html=True), name="web")
