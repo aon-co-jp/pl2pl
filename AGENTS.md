@@ -244,3 +244,17 @@ pl2pl github results
 ## VPS の容量を守る決まり (2026-12-29) / Keeping VPS disk usage down
 **日本語**: (1) VPS では Rust をビルドしない。手元(PC)でビルドし、できたプログラムだけを送る(VPS でビルドすると数GB以上増える)。(2) ログと自動更新のバックアップには必ず上限(世代数・容量・日数のいずれか)を決め、古いものから消す。上限のないログ・バックアップは追加しない。
 **English**: (1) Never build Rust on the VPS; build on the local PC and upload only the built program (a VPS build adds several GB or more). (2) Every log and auto-update backup must have a limit (number of copies, size or age) with the oldest removed first; do not add unlimited logs or backups.
+
+## Web サイト開発と Python→RMojo の方針 (2026-12-29) / Website and Python-to-RMojo policy
+**日本語**
+- 素人が触るのは HTML・CSS・一部の JavaScript。文章・動画はプログラムと別の HTML に置く(動画は YouTube の URL と題名の1行、表紙は自動表示)。TypeScript・Bootstrap を使う場合も変換は自動にし、素人は HTML だけを触る。今の試作は素の JavaScript(TypeScript・Bootstrap は未使用)。
+- 画面側は変換しない。変換・確認の対象は裏側の Python だけ。RMojo は .py を直接実行できるので、中心は「同じ結果になるかの確認」。
+- 公開は当面 Python(+FastAPI)版。変換版(RMojo+RFastAPI)は横で同じ試験を続け、完全に一致してから切り替える。
+- 確認: `RMOJO=<rmojo の場所> sh experiments/notice/check.sh`。一致しなければ Python 版のまま公開する。
+- aruaru-llm は測れる課題で伸ばす: (1) お知らせ欄の追加 (2) 動画一覧ページ (3) 検索・翻訳の欄(問い合わせ欄は除く) (4) 壊れたページの修理。各課題を自動試験で合否判定し、失敗から直す。
+**English**
+- Non-experts edit only HTML, CSS and a little JavaScript. Text and videos live in HTML, apart from programs (one line per video: YouTube URL and title; the cover frame is shown automatically). If TypeScript or Bootstrap is used, building must be automatic and non-experts still touch only HTML. The current prototype is plain JavaScript (no TypeScript or Bootstrap).
+- The front end is not converted; only the Python back end is converted and checked. RMojo runs .py files directly, so the main job is checking for identical results.
+- The public site runs the Python (+FastAPI) version for now. The converted version (RMojo+RFastAPI) is tested alongside and switched in only after results match completely.
+- Check: `RMOJO=<path to rmojo> sh experiments/notice/check.sh`. If it differs, keep publishing the Python version.
+- Grow aruaru-llm with measurable tasks: (1) add a news section (2) build a video list page (3) add search and translation boxes (no contact form) (4) repair a broken page. Judge each with automated tests and fix the failures.
