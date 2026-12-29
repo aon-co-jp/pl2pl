@@ -97,6 +97,14 @@ fn quote(s: &str) -> String {
     o
 }
 
+/// その場で作ったイテレーターか(変数に持ったものは `next` で状態が進むので扱わない)。
+fn fresh_iter(e: &Expr) -> bool {
+    matches!(e, Expr::MethodCall(m) if matches!(
+        m.method.to_string().as_str(),
+        "split" | "split_whitespace" | "lines" | "chars" | "bytes"
+    ))
+}
+
 fn path_str(p: &syn::Path) -> String {
     p.segments
         .iter()
@@ -147,6 +155,7 @@ fn ty(t: &syn::Type, me: Option<&str>) -> T {
                 "HashSet" | "BTreeSet" => T::Set(Box::new(arg(0))),
                 "Option" => T::Opt(Box::new(arg(0))),
                 "Result" => T::Res(Box::new(arg(0)), Box::new(arg(1))),
+                "PathBuf" | "Path" => T::Named("Path".into()),
                 "Self" => me.map_or(T::Unknown, |m| T::Named(m.into())),
                 _ => T::Named(name),
             }
@@ -282,6 +291,11 @@ const HELPERS: &[(&str, &str)] = &[
     ("_read_bytes", "def _read_bytes(path):\n    try:\n        with open(path, \"rb\") as f:\n            return list(f.read())\n    except OSError as e:\n        raise RsError(str(e))\n"),
     ("_raise", "def _raise(e):\n    raise e\n"),
     ("_at", "def _at(v, i):\n    if i < 0:\n        raise IndexError(i)\n    return v[i]\n"),
+    ("_trim_end", "def _trim_end(s, p):\n    while p and s.endswith(p):\n        s = s[: -len(p)]\n    return s\n"),
+    ("_trim_start", "def _trim_start(s, p):\n    while p and s.startswith(p):\n        s = s[len(p):]\n    return s\n"),
+    ("_is_space", "def _is_space(c):\n    return c.isspace() and not \"\\x1c\" <= c <= \"\\x1f\"\n"),
+    ("_write", "def _write(path, data):\n    try:\n        with open(path, \"wb\") as f:\n            f.write(data.encode() if isinstance(data, str) else bytes(data))\n    except OSError as e:\n        raise RsError(str(e))\n"),
+    ("_mkdirs", "def _mkdirs(path):\n    try:\n        os.makedirs(path, exist_ok=True)\n    except OSError as e:\n        raise RsError(str(e))\n"),
     ("_get", "def _get(v, i):\n    return v[i] if 0 <= i < len(v) else None\n"),
 ];
 
@@ -532,6 +546,9 @@ impl Fx<'_> {
 
     fn path_value(&mut self, p: &syn::Path) -> R<(String, T)> {
         let full = path_str(p);
+        if p.segments.last().is_some_and(|x| x.ident == "UNIX_EPOCH") {
+            return Ok(("0".into(), T::Unknown));
+        }
         if let Some(n) = p.get_ident().map(|i| i.to_string()) {
             if n == "self" {
                 if let Some(me) = &self.me {
@@ -717,7 +734,8 @@ impl Fx<'_> {
             }
             ("env::temp_dir", 0) => {
                 self.help("tempfile");
-                ("tempfile.gettempdir()".into(), T::Str)
+                self.help("pathlib");
+                ("pathlib.Path(tempfile.gettempdir())".into(), T::Named("Path".into()))
             }
             ("fs::read_to_string", 1) => {
                 self.help("RsError");
@@ -733,6 +751,25 @@ impl Fx<'_> {
                 self.help("pathlib");
                 (format!("pathlib.Path({first})"), T::Named("Path".into()))
             }
+            ("fs::write", 2) => {
+                self.help("RsError");
+                let f = self.help("_write");
+                (format!("{f}({first}, {})", a[1].0), res(T::Unit))
+            }
+            ("fs::create_dir_all", 1) => {
+                self.help("os");
+                self.help("RsError");
+                let f = self.help("_mkdirs");
+                (format!("{f}({first})"), res(T::Unit))
+            }
+            ("String::from_utf8_lossy", 1) if a[0].1 == list(T::Int) => {
+                (format!("bytes({first}).decode(\"utf-8\", \"replace\")"), T::Str)
+            }
+            ("SystemTime::now" | "time::SystemTime::now", 0) => {
+                self.help("time");
+                ("time.time_ns()".into(), T::Named("SystemTime".into()))
+            }
+            ("Arc::clone" | "Rc::clone" | "sync::Arc::clone", 1) => a[0].clone(),
             ("String::with_capacity", 1) => ("\"\"".into(), T::Str),
             ("Instant::now" | "time::Instant::now", 0) => {
                 self.help("time");
@@ -1069,6 +1106,49 @@ impl Fx<'_> {
                     format!("(({v}[0], {v}[2]) if {v}[1] else None)"),
                     opt(T::Tuple(vec![T::Str, T::Str])),
                 )
+            }
+            ("display" | "to_string_lossy", T::Named(p), 0) if p == "Path" => {
+                (format!("str({x})"), T::Str)
+            }
+            ("to_path_buf" | "as_path" | "to_owned" | "clone", T::Named(p), 0) if p == "Path" => (x, t),
+            ("duration_since", T::Named(p), 1) if p == "SystemTime" && a0 == "0" => (
+                x,
+                T::Res(Box::new(T::Named("EpochNanos".into())), Box::new(T::Str)),
+            ),
+            ("as_secs", T::Named(p), 0) if p == "EpochNanos" => {
+                (format!("({x} // 1000000000)"), T::Int)
+            }
+            ("as_millis", T::Named(p), 0) if p == "EpochNanos" => {
+                (format!("({x} // 1000000)"), T::Int)
+            }
+            ("as_micros", T::Named(p), 0) if p == "EpochNanos" => (format!("({x} // 1000)"), T::Int),
+            ("as_nanos", T::Named(p), 0) if p == "EpochNanos" => (x, T::Int),
+            ("trim_end_matches", T::Str, 1) if a[0].1 == T::Str => {
+                let f = self.help("_trim_end");
+                (format!("{f}({x}, {a0})"), T::Str)
+            }
+            ("trim_start_matches", T::Str, 1) if a[0].1 == T::Str => {
+                let f = self.help("_trim_start");
+                (format!("{f}({x}, {a0})"), T::Str)
+            }
+            ("eq_ignore_ascii_case", T::Str, 1) => (
+                format!("({x}.encode().lower() == {a0}.encode().lower())"),
+                T::Bool,
+            ),
+            ("is_whitespace", T::Str, 0) => {
+                let f = self.help("_is_space");
+                (format!("{f}({x})"), T::Bool)
+            }
+            ("dedup", T::List(_), 0) => (
+                format!("{x}.__setitem__(slice(None), [_v for _i, _v in enumerate({x}) if _i == 0 or _v != {x}[_i - 1]])"),
+                T::Unit,
+            ),
+            ("truncate", T::List(_), 1) => {
+                (format!("{x}.__delitem__(slice({a0}, None))"), T::Unit)
+            }
+            ("next", T::List(e), 0) if fresh_iter(&m.receiver) => {
+                let f = self.help("_get");
+                (format!("{f}({x}, 0)"), opt((**e).clone()))
             }
             ("join", T::Named(p), 1) if p == "Path" => {
                 (format!("({x} / {a0})"), t.clone())
