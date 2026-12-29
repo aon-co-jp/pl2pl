@@ -125,6 +125,7 @@ fn debug_code(v: &str, t: &T, depth: usize) -> Option<String> {
     let inner = format!("_d{depth}");
     Some(match t {
         T::Int => format!("str({v})"),
+        T::Float => format!("_fdbg({v})"),
         T::Bool => format!("_show({v})"),
         T::List(e) => {
             let c = debug_code(&inner, e, depth + 1)?;
@@ -423,6 +424,7 @@ const HELPERS: &[(&str, &str)] = &[
     ("_div", "def _div(a, b):\n    q = abs(a) // abs(b)\n    return q if (a >= 0) == (b >= 0) else -q\n"),
     ("_rem", "def _rem(a, b):\n    r = abs(a) % abs(b)\n    return r if a >= 0 else -r\n"),
     ("_show", "def _show(v):\n    if isinstance(v, bool):\n        return \"true\" if v else \"false\"\n    if isinstance(v, float):\n        if v != v:\n            return \"NaN\"\n        if v in (float(\"inf\"), float(\"-inf\")):\n            return \"inf\" if v > 0 else \"-inf\"\n        s = format(__import__(\"decimal\").Decimal(repr(v)), \"f\")\n        return s[:-2] if s.endswith(\".0\") else s\n    return str(v)\n"),
+    ("_fdbg", "def _fdbg(v):\n    if v != v:\n        return \"NaN\"\n    if v in (float(\"inf\"), float(\"-inf\")):\n        return \"inf\" if v > 0 else \"-inf\"\n    d = __import__(\"decimal\").Decimal(repr(v))\n    if v and not 1e-5 <= abs(v) < 1e16:\n        return format(d.normalize(), \"e\").replace(\"e+\", \"e\")\n    s = format(d, \"f\")\n    return s if \".\" in s else s + \".0\"\n"),
     ("RsError", "class RsError(Exception):\n    \"\"\"Rust の Err(値)。\"\"\"\n\n    def __init__(self, value):\n        super().__init__(value)\n        self.value = value\n\n    def __str__(self):\n        return str(self.value)\n"),
     ("_env", "def _env(name):\n    v = os.environ.get(name)\n    if v is None:\n        raise RsError(\"environment variable not found\")\n    return v\n"),
     ("_read_text", "def _read_text(path):\n    try:\n        with open(path, encoding=\"utf-8\", newline=\"\") as f:\n            return f.read()\n    except (OSError, UnicodeDecodeError) as e:\n        raise RsError(str(e))\n"),
@@ -722,6 +724,18 @@ impl Fx<'_> {
         };
         if let Some(v) = max {
             return Ok((v.into(), T::Int));
+        }
+        let float = match full.as_str() {
+            "f64::INFINITY" => Some("float(\"inf\")"),
+            "f64::NEG_INFINITY" => Some("float(\"-inf\")"),
+            "f64::NAN" => Some("float(\"nan\")"),
+            "f64::EPSILON" => Some("2.220446049250313e-16"),
+            "f64::MAX" => Some("1.7976931348623157e308"),
+            "std::f64::consts::PI" | "f64::consts::PI" => Some("3.141592653589793"),
+            _ => None,
+        };
+        if let Some(v) = float {
+            return Ok((v.into(), T::Float));
         }
         if p.segments.last().is_some_and(|x| x.ident == "UNIX_EPOCH") {
             return Ok(("0".into(), T::Unknown));
@@ -1900,6 +1914,9 @@ impl Fx<'_> {
                 };
                 if code.contains("_show(") {
                     self.help("_show");
+                }
+                if code.contains("_fdbg(") {
+                    self.help("_fdbg");
                 }
                 parts.push(format!("(lambda _d: {code})({v})"));
                 continue;

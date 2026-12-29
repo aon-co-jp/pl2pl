@@ -11,7 +11,7 @@ fn rust2py_matches_rustc() {
         return;
     };
     let root = std::env::temp_dir().join(format!("pl2pl-rsast-{}", std::process::id()));
-    for name in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "s", "t"] {
+    for name in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "s", "t", "u"] {
         let dir = root.join(name);
         let src = dir.join("src");
         std::fs::create_dir_all(&src).unwrap();
