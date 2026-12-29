@@ -8,6 +8,7 @@ license = "MIT"
 [dependencies]
 aruaru-core = { git = "https://github.com/aon-co-jp/aruaru-db", rev = "c66dfc2cb648fbe55c43a6daf2e7fb73ca7eb7d3" }
 regex = "1"
+syn = { version = "2", features = ["full", "extra-traits"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 walkdir = { package = "rstd-walk", git = "https://github.com/aon-co-jp/RStd" }  # rstd (2)
 sha2 = "0.11"
