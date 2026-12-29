@@ -134,6 +134,16 @@ fn debug_code(v: &str, t: &T, depth: usize) -> Option<String> {
             let c = debug_code(v, e, depth + 1)?;
             format!("(\"None\" if {v} is None else \"Some(\" + {c} + \")\")")
         }
+        // Rust の {:?} と同じ逃がし方(改行・タブ・引用符・逆斜線)
+        T::Str => format!("('\"' + {v}.replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"').replace('\\n', '\\\\n').replace('\\r', '\\\\r').replace('\\t', '\\\\t') + '\"')"),
+        T::Tuple(ts) if ts.len() > 1 => {
+            let parts: Option<Vec<String>> = ts
+                .iter()
+                .enumerate()
+                .map(|(i, e)| debug_code(&format!("{v}[{i}]"), e, depth + 1))
+                .collect();
+            format!("(\"(\" + {} + \")\")", parts?.join(" + \", \" + "))
+        }
         _ => return None,
     })
 }
@@ -1399,6 +1409,7 @@ impl Fx<'_> {
                 list(T::Tuple(vec![T::Int, (**e).clone()])),
             ),
             ("rev", T::List(_), 0) => (format!("{x}[::-1]"), t),
+            ("step_by", T::List(_), 1) => (format!("{x}[::{a0}]"), t),
             ("zip", T::List(e), 1) => match &a[0].1 {
                 T::List(f) => (
                     format!("list(zip({x}, {a0}))"),
@@ -1555,6 +1566,13 @@ impl Fx<'_> {
                     T::Float,
                 )
             }
+            // 受け手は char(Rust の str にはこれらのメソッドが無い)
+            ("is_alphabetic", T::Str, 0) => (format!("{x}.isalpha()"), T::Bool),
+            ("is_numeric", T::Str, 0) => (format!("{x}.isnumeric()"), T::Bool),
+            ("is_alphanumeric", T::Str, 0) => (format!("{x}.isalnum()"), T::Bool),
+            ("is_whitespace", T::Str, 0) => (format!("{x}.isspace()"), T::Bool),
+            ("is_uppercase", T::Str, 0) => (format!("{x}.isupper()"), T::Bool),
+            ("is_lowercase", T::Str, 0) => (format!("{x}.islower()"), T::Bool),
             ("is_ascii_digit", T::Str, 0) => (format!("(\"0\" <= {x} <= \"9\")"), T::Bool),
             ("is_ascii_alphabetic", T::Str, 0) => {
                 (format!("({x}.isascii() and {x}.isalpha())"), T::Bool)
@@ -2147,6 +2165,8 @@ impl Fx<'_> {
                     (v, t) = coerce_collect(e, v, t, d);
                 }
                 let t = match declared {
+                    // `Vec<_>` のような穴のある型は、式から分かった型を使う
+                    Some(T::List(e)) if *e == T::Unknown && matches!(t, T::List(_)) => t,
                     Some(d) if d != T::Unknown => d,
                     _ => t,
                 };
