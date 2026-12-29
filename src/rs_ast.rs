@@ -642,6 +642,9 @@ impl Fx<'_> {
             return Ok((format!("{e}.{v}({joined})"), T::Named(e)));
         }
         let n = p.path.segments.len();
+        if n < 2 {
+            return no(format!("`{full}` の型指定つき呼び出しは未対応"));
+        }
         let mut owner = p.path.segments[n - 2].ident.to_string();
         let name = p.path.segments[n - 1].ident.to_string();
         if owner == "Self" {
