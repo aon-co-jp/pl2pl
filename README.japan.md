@@ -7427,3 +7427,9 @@ pl2pl github results
 ## 2026-12-25 文書公開 CI の修正
 
 `scripts/guide-site/build.cjs` が `<h2>ダウンロード` を完全一致で探していたため、`<h2 id="download">` で失敗していた。属性付きの見出しにも一致するようにした。ローカルで `build.cjs pl2pl <出力先>` が終了コード 0。GitHub Actions 上の結果は push 後に確認する。
+
+### aruaru-llm の目標 (2026-12-29 追記) / Goal for aruaru-llm
+**日本語**: Google と GitHub で調査しながら、ChatGPT・Codex に似たオープンソース版の良い所どりのハイブリッドとして、PC・タブレット・スマホ対応の Web サイトとスマホアプリを新しく作れるようにする(ライセンス順守。未達)。
+**English**: Research with Google and GitHub and combine the best of open-source ChatGPT/Codex-like tools to build websites (PC, tablet, phone) and smartphone apps (respect licences; not yet achieved).
+**日本語(動作環境)**: aruaru-llm は Linux サーバーでも、Windows・macOS・Linux の PC でも動くことを目標にする。(目標であり、未確認。)
+**English (platforms)**: aruaru-llm should run on Linux servers and on Windows, macOS and Linux desktops. (A goal, not yet verified.)

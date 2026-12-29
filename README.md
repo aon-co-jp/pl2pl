@@ -7457,5 +7457,7 @@ Measured: wasm build OK, `test.cjs` OK, `fortran-test.cjs` 14/14, native `cargo 
 ### aruaru-llm の目標 (2026-12-29 追記) / Goal for aruaru-llm
 **日本語**: Google と GitHub の検索・調査をしながら、ChatGPT や Codex に似た複数のオープンソース版の良い所を取り入れたハイブリッド型(良い所どり)として、PC・タブレット・スマホ対応の Web サイトとスマホアプリを新しく作れるようにする。上の4つの課題は、その上達を測る最初の試験で、次にスマホ表示の確認とスマホアプリ作成の課題を足す。取り込む前にライセンスを確認し、表示義務を守る。(目標であり、まだ未達。)
 **English**: aruaru-llm should research with Google and GitHub search and, as a hybrid that takes the best of several open-source tools similar to ChatGPT and Codex, be able to build new websites (PC, tablet, phone) and smartphone apps. The four tasks above are the first tests of progress; phone-layout checks and app-building tasks come next. Check licences and keep required notices before reusing code. (A goal, not yet achieved.)
+**日本語(動作環境)**: aruaru-llm は Linux サーバーでも、Windows・macOS・Linux の PC でも動くことを目標にする。(目標であり、未確認。)
+**English (platforms)**: aruaru-llm should run on Linux servers and on Windows, macOS and Linux desktops. (A goal, not yet verified.)
 
 [Latest translations / 翻訳の最新版](0-LATEST-TRANSLATIONS.md)
