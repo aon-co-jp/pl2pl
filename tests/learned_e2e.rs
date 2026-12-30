@@ -66,3 +66,25 @@ fn saturating_ops_stop_at_the_type_limits() {
     let py = std::process::Command::new("python3").arg(out.join("s.py")).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&py.stdout).trim(), "-6 0 false");
 }
+
+#[test]
+fn checked_and_wrapping_ops_follow_the_declared_type() {
+    let dir = std::env::temp_dir().join(format!("pl2pl-chk-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("s.rs"),
+        "fn main() {\n    let a: u32 = 7;\n    let b: u32 = 10;\n    let c: i64 = -5;\n    println!(\"{:?} {:?}\", a.checked_sub(b), b.checked_mul(a));\n    println!(\"{} {} {}\", a.wrapping_sub(b), c.unsigned_abs(), c.is_positive());\n}\n",
+    )
+    .unwrap();
+    let out = dir.join("out");
+    let ok = std::process::Command::new(env!("CARGO_BIN_EXE_pl2pl"))
+        .args(["rust2py"])
+        .arg(dir.join("s.rs"))
+        .arg("--out")
+        .arg(&out)
+        .status()
+        .unwrap();
+    assert!(ok.success());
+    let py = std::process::Command::new("python3").arg(out.join("s.py")).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&py.stdout).trim(), "None Some(70)\n4294967293 5 false");
+}

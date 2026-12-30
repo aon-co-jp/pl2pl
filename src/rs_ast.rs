@@ -1647,7 +1647,12 @@ impl Fx<'_> {
             }
             ("as_secs_f64", T::Named(p), 0) if p == "Duration" => (x, T::Float),
             // 結果は型の範囲で止まる。型が分からなければ訳さない(黙って違う値にしない)
-            ("saturating_sub" | "saturating_add" | "saturating_mul", T::Int, 1) => {
+            (
+                "saturating_sub" | "saturating_add" | "saturating_mul" | "checked_sub"
+                | "checked_add" | "checked_mul" | "wrapping_sub" | "wrapping_add" | "wrapping_mul",
+                T::Int,
+                1,
+            ) => {
                 let width = match &*m.receiver {
                     Expr::MethodCall(c) if c.method == "len" => Some("usize".to_string()),
                     Expr::Path(p) => p.path.get_ident().and_then(|i| self.m.widths.get(&i.to_string()).cloned()),
@@ -1657,24 +1662,40 @@ impl Fx<'_> {
                     },
                     _ => None,
                 };
-                let (lo, hi) = match width.as_deref() {
-                    Some("i8") => ("-2**7", "2**7 - 1"),
-                    Some("i16") => ("-2**15", "2**15 - 1"),
-                    Some("i32") => ("-2**31", "2**31 - 1"),
-                    Some("i64" | "isize") => ("-2**63", "2**63 - 1"),
-                    Some("u8") => ("0", "2**8 - 1"),
-                    Some("u16") => ("0", "2**16 - 1"),
-                    Some("u32") => ("0", "2**32 - 1"),
-                    Some("u64" | "usize") => ("0", "2**64 - 1"),
-                    _ => return no("saturating_* の整数型が分からない"),
+                let (signed, bits) = match width.as_deref() {
+                    Some("i8") => (true, 8),
+                    Some("i16") => (true, 16),
+                    Some("i32") => (true, 32),
+                    Some("i64" | "isize") => (true, 64),
+                    Some("u8") => (false, 8),
+                    Some("u16") => (false, 16),
+                    Some("u32") => (false, 32),
+                    Some("u64" | "usize") => (false, 64),
+                    _ => return no("整数の型が分からない(saturating_/checked_/wrapping_)"),
                 };
-                let op = match name.as_str() {
-                    "saturating_sub" => "-",
-                    "saturating_add" => "+",
+                let (lo, hi) = if signed {
+                    (format!("-2**{}", bits - 1), format!("2**{} - 1", bits - 1))
+                } else {
+                    ("0".to_string(), format!("2**{bits} - 1"))
+                };
+                let (kind, op) = name.split_once('_').unwrap_or(("", ""));
+                let op = match op {
+                    "sub" => "-",
+                    "add" => "+",
                     _ => "*",
                 };
-                (format!("max({lo}, min({x} {op} {a0}, {hi}))"), T::Int)
+                let raw = format!("{x} {op} {a0}");
+                match kind {
+                    "saturating" => (format!("max({lo}, min({raw}, {hi}))"), T::Int),
+                    "checked" => (
+                        format!("(lambda r: r if {lo} <= r <= {hi} else None)({raw})"),
+                        opt(T::Int),
+                    ),
+                    _ => (format!("((({raw}) - ({lo})) % 2**{bits} + ({lo}))"), T::Int),
+                }
             }
+            ("unsigned_abs", T::Int, 0) => (format!("abs({x})"), T::Int),
+            ("is_positive", T::Int, 0) => (format!("({x} > 0)"), T::Bool),
             ("is_power_of_two", T::Int, 0) => {
                 (format!("(lambda v: v > 0 and v & (v - 1) == 0)({x})"), T::Bool)
             }
