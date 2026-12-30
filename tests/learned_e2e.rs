@@ -93,7 +93,7 @@ fn checked_and_wrapping_ops_follow_the_declared_type() {
 fn debug_output_of_structs_matches_rust() {
     let dir = std::env::temp_dir().join(format!("pl2pl-dbg-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let src = "struct P { x: i64, name: String }\nfn main() {\n    let v = vec![P { x: 1, name: String::from(\"a\") }];\n    println!(\"{:?}\", v);\n}\n";
+    let src = "#[derive(Debug)]\nstruct P { x: i64, name: String }\n#[derive(Debug)]\nenum K { On, Off }\nfn main() {\n    let v = vec![P { x: 1, name: String::from(\"a\") }];\n    println!(\"{:?}\", v);\n    println!(\"{:?} {:?}\", K::On, vec![K::Off]);\n}\n";
     std::fs::write(dir.join("s.rs"), src).unwrap();
     let out = dir.join("out");
     let ok = std::process::Command::new(env!("CARGO_BIN_EXE_pl2pl"))
@@ -105,5 +105,5 @@ fn debug_output_of_structs_matches_rust() {
         .unwrap();
     assert!(ok.success());
     let py = std::process::Command::new("python3").arg(out.join("s.py")).output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&py.stdout).trim(), "[P { x: 1, name: \"a\" }]");
+    assert_eq!(String::from_utf8_lossy(&py.stdout).trim(), "[P { x: 1, name: \"a\" }]\nOn [Off]");
 }

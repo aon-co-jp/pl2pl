@@ -40,6 +40,8 @@ fn no<V>(why: impl Into<String>) -> R<V> {
 struct Module {
     structs: HashMap<String, Vec<(String, T)>>,
     copy: HashSet<String>,
+    /// `#[derive(Debug)]` の型(手書きの Debug は出力が分からないので扱わない)
+    debug: HashSet<String>,
     enums: HashMap<String, Vec<(String, Vec<(String, T)>)>>,
     /// "name" or "Type::name" → (引数の型, 戻り値, self を取るか, &mut の値引数があるか)
     funcs: HashMap<String, Sig>,
@@ -123,7 +125,7 @@ fn nonzero_literal(e: &Expr) -> bool {
 }
 
 /// `{:?}` の出力を作る式。整数・真偽値と、それを入れた Vec / Option / タプル。
-fn debug_code(v: &str, t: &T, depth: usize, structs: &HashMap<String, Vec<(String, T)>>) -> Option<String> {
+fn debug_code(v: &str, t: &T, depth: usize, m: &Module) -> Option<String> {
     if depth > 6 {
         return None;
     }
@@ -134,16 +136,16 @@ fn debug_code(v: &str, t: &T, depth: usize, structs: &HashMap<String, Vec<(Strin
         T::Bool => format!("_show({v})"),
         T::Dict(k, val) => {
             let (key, value) = (format!("_k{depth}"), format!("_v{depth}"));
-            let kc = debug_code(&key, k, depth + 1, structs)?;
-            let vc = debug_code(&value, val, depth + 1, structs)?;
+            let kc = debug_code(&key, k, depth + 1, m)?;
+            let vc = debug_code(&value, val, depth + 1, m)?;
             format!("\"{{\" + \", \".join({kc} + \": \" + {vc} for {key}, {value} in {v}.items()) + \"}}\"")
         }
         T::List(e) => {
-            let c = debug_code(&inner, e, depth + 1, structs)?;
+            let c = debug_code(&inner, e, depth + 1, m)?;
             format!("\"[\" + \", \".join({c} for {inner} in {v}) + \"]\"")
         }
         T::Opt(e) => {
-            let c = debug_code(v, e, depth + 1, structs)?;
+            let c = debug_code(v, e, depth + 1, m)?;
             format!("(\"None\" if {v} is None else \"Some(\" + {c} + \")\")")
         }
         // Rust の {:?} と同じ逃がし方(改行・タブ・引用符・逆斜線)
@@ -152,13 +154,19 @@ fn debug_code(v: &str, t: &T, depth: usize, structs: &HashMap<String, Vec<(Strin
             let parts: Option<Vec<String>> = ts
                 .iter()
                 .enumerate()
-                .map(|(i, e)| debug_code(&format!("{v}[{i}]"), e, depth + 1, structs))
+                .map(|(i, e)| debug_code(&format!("{v}[{i}]"), e, depth + 1, m))
                 .collect();
             format!("(\"(\" + {} + \")\")", parts?.join(" + \", \" + "))
         }
         // 名前付きの欄を持つ構造体: `P { x: 1, y: 2 }`
+        // 値を持たない列挙子だけの列挙型: クラス名 `型_列挙子` の後ろが名前
+        T::Named(n) if m.enums.get(n).is_some_and(|vs| vs.iter().all(|x| x.1.is_empty())) => {
+            m.debug.get(n)?;
+            format!("type({v}).__name__[{}:]", n.chars().count() + 1)
+        }
         T::Named(n) => {
-            let fields = structs.get(n).filter(|f| !f.is_empty())?;
+            m.debug.get(n)?;
+            let fields = m.structs.get(n).filter(|f| !f.is_empty())?;
             let mut parts = vec![];
             for (field, ft) in fields {
                 if field.starts_with(|c: char| c.is_ascii_digit())
@@ -166,7 +174,7 @@ fn debug_code(v: &str, t: &T, depth: usize, structs: &HashMap<String, Vec<(Strin
                 {
                     return None;
                 }
-                let c = debug_code(&format!("{v}.{field}"), ft, depth + 1, structs)?;
+                let c = debug_code(&format!("{v}.{field}"), ft, depth + 1, m)?;
                 parts.push(format!("\"{field}: \" + {c}"));
             }
             format!("(\"{n} {{ \" + {} + \" }}\")", parts.join(" + \", \" + "))
@@ -374,6 +382,9 @@ fn collect(items: &[syn::Item], m: &mut Module) {
                 if derives(&s.attrs, "Copy") {
                     m.copy.insert(name.clone());
                 }
+                if derives(&s.attrs, "Debug") {
+                    m.debug.insert(name.clone());
+                }
                 m.structs.insert(name, fields);
             }
             syn::Item::Enum(e) => {
@@ -397,6 +408,9 @@ fn collect(items: &[syn::Item], m: &mut Module) {
                         )
                     })
                     .collect();
+                if derives(&e.attrs, "Debug") {
+                    m.debug.insert(e.ident.to_string());
+                }
                 m.enums.insert(e.ident.to_string(), vs);
             }
             syn::Item::Fn(f) if !is_test(&f.attrs) => {
@@ -1999,8 +2013,8 @@ impl Fx<'_> {
             };
             if fs == "?" && !matches!(t, T::Int | T::Bool) {
                 // 型から書式が決まるものだけ。文字列は `char` と区別できないので扱わない
-                let Some(code) = debug_code("_d", &t, 0, &self.m.structs) else {
-                    return no("{:?} は整数・真偽値と、その Vec/Option だけ対応");
+                let Some(code) = debug_code("_d", &t, 0, self.m) else {
+                    return no("{:?} はderive(Debug) の型と、基本の型・Vec・Option などだけ対応");
                 };
                 if code.contains("_show(") {
                     self.help("_show");
