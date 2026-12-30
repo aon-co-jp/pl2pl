@@ -44,3 +44,25 @@ fn unsupported_statement_does_not_empty_main() {
     let py = std::fs::read_to_string(d.join("py/main.py")).unwrap();
     assert!(py.contains("raise NotImplementedError"), "{py}");
 }
+
+#[test]
+fn saturating_ops_stop_at_the_type_limits() {
+    let dir = std::env::temp_dir().join(format!("pl2pl-sat-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("s.rs"),
+        "fn main() {\n    let c: i64 = -5;\n    let u: u32 = 3;\n    println!(\"{} {} {}\", c.saturating_sub(1), u.saturating_sub(9), u.is_power_of_two());\n}\n",
+    )
+    .unwrap();
+    let out = dir.join("out");
+    let ok = std::process::Command::new(env!("CARGO_BIN_EXE_pl2pl"))
+        .args(["rust2py"])
+        .arg(dir.join("s.rs"))
+        .arg("--out")
+        .arg(&out)
+        .status()
+        .unwrap();
+    assert!(ok.success());
+    let py = std::process::Command::new("python3").arg(out.join("s.py")).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&py.stdout).trim(), "-6 0 false");
+}

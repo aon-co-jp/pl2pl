@@ -44,6 +44,8 @@ struct Module {
     /// "name" or "Type::name" → (引数の型, 戻り値, self を取るか, &mut の値引数があるか)
     funcs: HashMap<String, Sig>,
     consts: HashMap<String, T>,
+    /// 変数・欄の名前 → 書かれた整数型(型が食い違う名前は空)
+    widths: HashMap<String, String>,
 }
 
 #[derive(Clone)]
@@ -1644,7 +1646,38 @@ impl Fx<'_> {
                 (format!("int({x} * 1000)"), T::Int)
             }
             ("as_secs_f64", T::Named(p), 0) if p == "Duration" => (x, T::Float),
-            ("saturating_sub", T::Int, 1) => (format!("max({x} - {a0}, 0)"), T::Int),
+            // 結果は型の範囲で止まる。型が分からなければ訳さない(黙って違う値にしない)
+            ("saturating_sub" | "saturating_add" | "saturating_mul", T::Int, 1) => {
+                let width = match &*m.receiver {
+                    Expr::MethodCall(c) if c.method == "len" => Some("usize".to_string()),
+                    Expr::Path(p) => p.path.get_ident().and_then(|i| self.m.widths.get(&i.to_string()).cloned()),
+                    Expr::Field(f) => match &f.member {
+                        syn::Member::Named(i) => self.m.widths.get(&i.to_string()).cloned(),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let (lo, hi) = match width.as_deref() {
+                    Some("i8") => ("-2**7", "2**7 - 1"),
+                    Some("i16") => ("-2**15", "2**15 - 1"),
+                    Some("i32") => ("-2**31", "2**31 - 1"),
+                    Some("i64" | "isize") => ("-2**63", "2**63 - 1"),
+                    Some("u8") => ("0", "2**8 - 1"),
+                    Some("u16") => ("0", "2**16 - 1"),
+                    Some("u32") => ("0", "2**32 - 1"),
+                    Some("u64" | "usize") => ("0", "2**64 - 1"),
+                    _ => return no("saturating_* の整数型が分からない"),
+                };
+                let op = match name.as_str() {
+                    "saturating_sub" => "-",
+                    "saturating_add" => "+",
+                    _ => "*",
+                };
+                (format!("max({lo}, min({x} {op} {a0}, {hi}))"), T::Int)
+            }
+            ("is_power_of_two", T::Int, 0) => {
+                (format!("(lambda v: v > 0 and v & (v - 1) == 0)({x})"), T::Bool)
+            }
             ("clamp", T::Int | T::Float, 2) => {
                 (format!("max({a0}, min({x}, {a1}))"), t.clone())
             }
@@ -3072,10 +3105,45 @@ impl Gen {
 }
 
 /// 1 ファイルを変換する。構文解析できなければ None。
+const INT_TYPES: &[&str] = &["i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "u64", "usize"];
+
+/// `name: u32` の宣言と `let name = ….len();` から、名前ごとの整数型を集める(T は幅を持たないため)。
+fn int_widths(src: &str) -> HashMap<String, String> {
+    let mut out: HashMap<String, String> = HashMap::new();
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut add = |name: &str, ty: &str| {
+        let old = out.entry(name.to_string()).or_insert_with(|| ty.to_string());
+        if old != ty {
+            old.clear();
+        }
+    };
+    for line in src.lines() {
+        let line = line.split("//").next().unwrap_or("");
+        for (i, _) in line.match_indices(':') {
+            let name = line[..i].trim_end().rsplit(|c| !word(c)).next().unwrap_or("");
+            let rest = line[i + 1..].trim_start().trim_start_matches('&').trim_start_matches("mut ");
+            let ty = rest.split(|c| !word(c)).next().unwrap_or("");
+            if !name.is_empty() && INT_TYPES.contains(&ty) {
+                add(name, ty);
+            }
+        }
+        if let Some(rest) = line.trim().strip_prefix("let ") {
+            let rest = rest.trim_start_matches("mut ");
+            if let Some((name, value)) = rest.split_once('=') {
+                if value.trim().ends_with(".len();") {
+                    add(name.trim(), "usize");
+                }
+            }
+        }
+    }
+    out
+}
+
 pub fn convert(src: &str) -> Option<Out> {
     let file = syn::parse_file(src).ok()?;
     let mut m = Module::default();
     collect(&file.items, &mut m);
+    m.widths = int_widths(src);
     let mut g = Gen {
         m,
         helpers: BTreeSet::new(),
