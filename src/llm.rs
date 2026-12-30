@@ -135,11 +135,12 @@ pub fn setup(url: &str, dry: bool, force_id: Option<&str>) -> i32 {
 
 // ---- 同梱された aruaru-llm の起動 ----
 
+/// open-gtr (`gtr api`) が有ればそれを、無ければ旧 aruaru-llm を使う。
 pub fn find_binary() -> Option<std::path::PathBuf> {
-    let name = if cfg!(windows) {
-        "aruaru-llm.exe"
+    let names: [&str; 2] = if cfg!(windows) {
+        ["gtr.exe", "aruaru-llm.exe"]
     } else {
-        "aruaru-llm"
+        ["gtr", "aruaru-llm"]
     };
     let mut dirs: Vec<std::path::PathBuf> = vec![];
     if let Ok(exe) = std::env::current_exe() {
@@ -152,7 +153,9 @@ pub fn find_binary() -> Option<std::path::PathBuf> {
     if let Ok(p) = std::env::var("PATH") {
         dirs.extend(std::env::split_paths(&p));
     }
-    dirs.into_iter().map(|d| d.join(name)).find(|p| p.is_file())
+    names
+        .iter()
+        .find_map(|name| dirs.iter().map(|d| d.join(name)).find(|p| p.is_file()))
 }
 
 pub fn healthy(url: &str) -> bool {
@@ -180,7 +183,11 @@ pub fn ensure_running(url: &str) -> Result<(), String> {
         "同梱の aruaru-llm を起動します: {}(待ち受け {bind}、この PC だけ)",
         bin.display()
     );
-    std::process::Command::new(&bin)
+    let mut command = std::process::Command::new(&bin);
+    if bin.file_stem().is_some_and(|n| n == "gtr") {
+        command.args(["api", bind.rsplit(':').next().unwrap_or("4600")]);
+    }
+    command
         .env("ARUARU_LLM_BIND", &bind)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
