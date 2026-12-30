@@ -96,8 +96,21 @@ def verify(key, ret, py, work):
     return "ok" if actual.returncode == 0 and actual.stdout == expected.stdout else "differs"
 
 
+def digest(pair="rust-python", limit=3):
+    """知識庫の要約(未確認)。候補を考える材料にだけ使い、採否は rustc との一致で決める。"""
+    rows = []
+    for name in ("notes.jsonl", "notes_auto.jsonl"):
+        path = KNOW / name
+        if path.exists():
+            rows += [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    rows = [r for r in rows if r.get("pair") == pair]
+    rows.sort(key=lambda r: (r.get("verified") is False, r.get("made", "")), reverse=True)
+    return " / ".join(r.get("en") or r.get("ja", "") for r in rows[:limit])[:600]
+
+
 def ask_llm(url, key):
-    prompt = (f"Write one Python expression equivalent to the Rust method {key}. Use {{x}} for the receiver and {{a0}}, {{a1}} for the arguments. "
+    prompt = (f"Notes (may be wrong): {digest()}\n"
+              f"Write one Python expression equivalent to the Rust method {key}. Use {{x}} for the receiver and {{a0}}, {{a1}} for the arguments. "
               "Only arithmetic, built-ins and math. Reply with the expression only.\n")
     body = json.dumps({"prompt": prompt, "max_new_tokens": 80}).encode()
     request = urllib.request.Request(url.rstrip("/") + "/aruaru_llm.Llm/GenerateQwen", body, {"content-type": "application/json"})

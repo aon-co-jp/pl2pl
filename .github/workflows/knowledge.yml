@@ -45,7 +45,7 @@ jobs:
           python3 tools/learn.py
       - name: Commit if changed
         run: |
-          git add knowledge/watch.jsonl knowledge/candidates.jsonl knowledge/rules.json
+          git add knowledge/watch.jsonl knowledge/candidates.jsonl knowledge/rules.json knowledge/notes_auto.jsonl
           git diff --cached --quiet && exit 0
           git -c user.name="MASAHIRO ISHIZUKA" -c user.email="norukia.jp@gmail.com" commit -m "knowledge: weekly update"
           git push

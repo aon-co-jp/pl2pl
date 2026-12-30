@@ -246,7 +246,14 @@ pub fn explain_todos(url: &str, rep: &[String], max: usize) -> Vec<String> {
         {
             continue;
         }
-        let prompt = format!("次は、PHP から FastAPI(Python)への自動変換レポートの1項目です。なぜ自動で変換できなかったかと、手で直すときの手順を、日本語で2文で、短く説明してください。\n項目: {}\n説明:", l.chars().take(200).collect::<String>());
+        // 知識庫の要約(未確認)を参考として添える
+        let digest = crate::knowledge::digest("php-fastapi", 2).join(" / ");
+        let hint = if digest.is_empty() {
+            String::new()
+        } else {
+            format!("参考(未確認): {}\n", digest.chars().take(300).collect::<String>())
+        };
+        let prompt = format!("{hint}次は、PHP から FastAPI(Python)への自動変換レポートの1項目です。なぜ自動で変換できなかったかと、手で直すときの手順を、日本語で2文で、短く説明してください。\n項目: {}\n説明:", l.chars().take(200).collect::<String>());
         let body = format!("{{\"prompt\":{:?},\"max_new_tokens\":60}}", prompt);
         n += 1;
         match post(url, "GenerateQwen", &body) {
