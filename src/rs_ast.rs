@@ -127,6 +127,12 @@ fn debug_code(v: &str, t: &T, depth: usize) -> Option<String> {
         T::Int => format!("str({v})"),
         T::Float => format!("_fdbg({v})"),
         T::Bool => format!("_show({v})"),
+        T::Dict(k, val) => {
+            let (key, value) = (format!("_k{depth}"), format!("_v{depth}"));
+            let kc = debug_code(&key, k, depth + 1)?;
+            let vc = debug_code(&value, val, depth + 1)?;
+            format!("\"{{\" + \", \".join({kc} + \": \" + {vc} for {key}, {value} in {v}.items()) + \"}}\"")
+        }
         T::List(e) => {
             let c = debug_code(&inner, e, depth + 1)?;
             format!("\"[\" + \", \".join({c} for {inner} in {v}) + \"]\"")
@@ -1225,8 +1231,20 @@ impl Fx<'_> {
             let (init, it) = self.expr(&m.args[0])?;
             let (v, body, _) = self.closure(&m.args[1], &[it.clone(), (**el).clone()])?;
             self.helpers.insert("functools");
+            // Python の lambda は引数のタプルを分けて受けられないので、内側の lambda に展開して渡す
+            let (mut params, mut body) = (vec![], body);
+            for (i, n) in v.iter().enumerate() {
+                match n.strip_prefix('(').and_then(|n| n.strip_suffix(')')) {
+                    Some(inner) if !inner.contains('(') => {
+                        body = format!("(lambda {}: {body})(*_p{i})", inner.trim_end_matches(','));
+                        params.push(format!("_p{i}"));
+                    }
+                    Some(_) => return no("入れ子のタプルを受ける fold は未対応"),
+                    None => params.push(n.clone()),
+                }
+            }
             return Ok((
-                format!("functools.reduce(lambda {}, {}: {body}, {x}, {init})", v[0], v[1]),
+                format!("functools.reduce(lambda {}, {}: {body}, {x}, {init})", params[0], params[1]),
                 it,
             ));
         }
