@@ -123,7 +123,10 @@ fn nonzero_literal(e: &Expr) -> bool {
 }
 
 /// `{:?}` の出力を作る式。整数・真偽値と、それを入れた Vec / Option / タプル。
-fn debug_code(v: &str, t: &T, depth: usize) -> Option<String> {
+fn debug_code(v: &str, t: &T, depth: usize, structs: &HashMap<String, Vec<(String, T)>>) -> Option<String> {
+    if depth > 6 {
+        return None;
+    }
     let inner = format!("_d{depth}");
     Some(match t {
         T::Int => format!("str({v})"),
@@ -131,16 +134,16 @@ fn debug_code(v: &str, t: &T, depth: usize) -> Option<String> {
         T::Bool => format!("_show({v})"),
         T::Dict(k, val) => {
             let (key, value) = (format!("_k{depth}"), format!("_v{depth}"));
-            let kc = debug_code(&key, k, depth + 1)?;
-            let vc = debug_code(&value, val, depth + 1)?;
+            let kc = debug_code(&key, k, depth + 1, structs)?;
+            let vc = debug_code(&value, val, depth + 1, structs)?;
             format!("\"{{\" + \", \".join({kc} + \": \" + {vc} for {key}, {value} in {v}.items()) + \"}}\"")
         }
         T::List(e) => {
-            let c = debug_code(&inner, e, depth + 1)?;
+            let c = debug_code(&inner, e, depth + 1, structs)?;
             format!("\"[\" + \", \".join({c} for {inner} in {v}) + \"]\"")
         }
         T::Opt(e) => {
-            let c = debug_code(v, e, depth + 1)?;
+            let c = debug_code(v, e, depth + 1, structs)?;
             format!("(\"None\" if {v} is None else \"Some(\" + {c} + \")\")")
         }
         // Rust の {:?} と同じ逃がし方(改行・タブ・引用符・逆斜線)
@@ -149,9 +152,24 @@ fn debug_code(v: &str, t: &T, depth: usize) -> Option<String> {
             let parts: Option<Vec<String>> = ts
                 .iter()
                 .enumerate()
-                .map(|(i, e)| debug_code(&format!("{v}[{i}]"), e, depth + 1))
+                .map(|(i, e)| debug_code(&format!("{v}[{i}]"), e, depth + 1, structs))
                 .collect();
             format!("(\"(\" + {} + \")\")", parts?.join(" + \", \" + "))
+        }
+        // 名前付きの欄を持つ構造体: `P { x: 1, y: 2 }`
+        T::Named(n) => {
+            let fields = structs.get(n).filter(|f| !f.is_empty())?;
+            let mut parts = vec![];
+            for (field, ft) in fields {
+                if field.starts_with(|c: char| c.is_ascii_digit())
+                    || ["from", "class", "def", "global", "lambda", "None", "True", "False", "import", "with", "pass"].contains(&field.as_str())
+                {
+                    return None;
+                }
+                let c = debug_code(&format!("{v}.{field}"), ft, depth + 1, structs)?;
+                parts.push(format!("\"{field}: \" + {c}"));
+            }
+            format!("(\"{n} {{ \" + {} + \" }}\")", parts.join(" + \", \" + "))
         }
         _ => return None,
     })
@@ -1981,7 +1999,7 @@ impl Fx<'_> {
             };
             if fs == "?" && !matches!(t, T::Int | T::Bool) {
                 // 型から書式が決まるものだけ。文字列は `char` と区別できないので扱わない
-                let Some(code) = debug_code("_d", &t, 0) else {
+                let Some(code) = debug_code("_d", &t, 0, &self.m.structs) else {
                     return no("{:?} は整数・真偽値と、その Vec/Option だけ対応");
                 };
                 if code.contains("_show(") {

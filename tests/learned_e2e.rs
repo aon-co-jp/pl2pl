@@ -88,3 +88,22 @@ fn checked_and_wrapping_ops_follow_the_declared_type() {
     let py = std::process::Command::new("python3").arg(out.join("s.py")).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&py.stdout).trim(), "None Some(70)\n4294967293 5 false");
 }
+
+#[test]
+fn debug_output_of_structs_matches_rust() {
+    let dir = std::env::temp_dir().join(format!("pl2pl-dbg-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = "struct P { x: i64, name: String }\nfn main() {\n    let v = vec![P { x: 1, name: String::from(\"a\") }];\n    println!(\"{:?}\", v);\n}\n";
+    std::fs::write(dir.join("s.rs"), src).unwrap();
+    let out = dir.join("out");
+    let ok = std::process::Command::new(env!("CARGO_BIN_EXE_pl2pl"))
+        .args(["rust2py"])
+        .arg(dir.join("s.rs"))
+        .arg("--out")
+        .arg(&out)
+        .status()
+        .unwrap();
+    assert!(ok.success());
+    let py = std::process::Command::new("python3").arg(out.join("s.py")).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&py.stdout).trim(), "[P { x: 1, name: \"a\" }]");
+}
