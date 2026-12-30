@@ -103,7 +103,7 @@ def search(ask=post, today=None):
     return kept
 
 
-def plain_text(html, limit=3000):
+def plain_text(html, limit=700):
     """本文らしい段落・見出し・箇条書きだけを取り出す。"""
     html = re.sub(r"<(script|style|nav|header|footer)\b.*?</\1>", " ", html, flags=re.S | re.I)
     parts = re.findall(r"<(?:p|li|h[1-4])\b[^>]*>(.*?)</(?:p|li|h[1-4])>", html, re.S | re.I)
@@ -116,9 +116,22 @@ def copies(summary, source, span=30):
 
 
 def generate(url, prompt):
-    request = urllib.request.Request(url.rstrip("/") + "/aruaru_llm.Llm/GenerateQwen", json.dumps({"prompt": prompt, "max_new_tokens": 160}).encode(), {"content-type": "application/json"})
+    request = urllib.request.Request(url.rstrip("/") + "/aruaru_llm.Llm/GenerateQwen", json.dumps({"prompt": prompt, "max_new_tokens": 60}).encode(), {"content-type": "application/json"})
     with urllib.request.urlopen(request, timeout=600) as response:
         return json.loads(response.read(MAX_BYTES))["text"]
+
+
+def select_installed(url):
+    """導入済みのモデルを大きい順に選んでみる。選べたら名前、無ければ None。"""
+    for size in ("3b", "1.5b", "0.5b"):
+        model = f"qwen2.5-{size}-instruct"
+        request = urllib.request.Request(url.rstrip("/") + "/aruaru_llm.Llm/QwenSelect", json.dumps({"id": model}).encode(), {"content-type": "application/json"})
+        try:
+            urllib.request.urlopen(request, timeout=300).close()
+            return model
+        except Exception:
+            continue
+    return None
 
 
 def digest(ask, get=fetch, today=None, limit=5):
@@ -166,7 +179,8 @@ if __name__ == "__main__":
     elif command[0] == "digest":
         url = command[1] if len(command) > 1 else "http://127.0.0.1:4600"
         pl2pl = pathlib.Path(__file__).resolve().parent.parent / "target" / "debug" / "pl2pl"
-        if subprocess.run([str(pl2pl), "llm", "setup", "--url", url]).returncode:
+        # 導入済みがあれば使う。無いときだけ自動導入(大きいダウンロードが起きる)
+        if not select_installed(url) and subprocess.run([str(pl2pl), "llm", "setup", "--url", url]).returncode:
             sys.exit("model setup failed")
         print(digest(lambda prompt: generate(url, prompt)), "notes")
     elif command[0] == "show" and len(command) == 2:
