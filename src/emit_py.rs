@@ -1270,7 +1270,9 @@ pub fn rust2py(src: &str, name: &str, rep: &mut Vec<String>) -> Vec<(String, Str
         let dense = src
             .lines()
             .any(|l| l.matches('{').count() >= 2 && l.matches(';').count() >= 1);
-        if (dense && a.todos.is_empty()) || a.todos.len() < line_rep.len() {
+        // 行単位の変換が main の中身を丸ごと落としたら、TODO があっても構文木の結果を使う(黙って消さない)。
+        let dropped = lines.iter().any(|(_, c)| c.contains("def main():\n    pass\n\n\nif __name__"));
+        if (dense && a.todos.is_empty()) || a.todos.len() < line_rep.len() || (dropped && !a.todos.is_empty()) {
             {
                 let stem = lines.first().map_or_else(|| "main.py".to_string(), |x| x.0.clone());
                 rep.extend(a.todos.iter().map(|t| format!("{name} {t}")));

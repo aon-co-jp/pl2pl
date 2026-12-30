@@ -22,3 +22,25 @@ fn learned_rules_are_used_by_the_converter() {
     let py = std::fs::read_to_string(out.join("main.py")).unwrap();
     assert!(!py.contains("NotImplementedError"), "{py}");
 }
+
+/// 行単位の変換が main を丸ごと落とすときは、TODO(例外)として残し、黙って消さない。
+#[test]
+fn unsupported_statement_does_not_empty_main() {
+    let d = std::env::temp_dir().join(format!("pl2pl_empty_main_{}", std::process::id()));
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(
+        d.join("src/main.rs"),
+        "fn main(){ let mut n=10u64; while let Some(m)=n.checked_sub(3){ n=m; } println!(\"{n}\"); }",
+    )
+    .unwrap();
+    let ok = Command::new(env!("CARGO_BIN_EXE_pl2pl"))
+        .arg("rust2py")
+        .arg(d.join("src"))
+        .arg("--out")
+        .arg(d.join("py"))
+        .status()
+        .unwrap();
+    assert!(ok.success());
+    let py = std::fs::read_to_string(d.join("py/main.py")).unwrap();
+    assert!(py.contains("raise NotImplementedError"), "{py}");
+}
