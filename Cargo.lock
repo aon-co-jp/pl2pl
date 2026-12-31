@@ -1051,7 +1051,7 @@ dependencies = [
 [[package]]
 name = "rbootstrap"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RBootStrap#edfd6d410d9890004e510061106fcf0f567c85d4"
+source = "git+https://github.com/aon-co-jp/RBootStrap#897253ab4dda741ec6a1953f09749120b99aa0a5"
 dependencies = [
  "rcss3",
 ]
@@ -1059,7 +1059,7 @@ dependencies = [
 [[package]]
 name = "rcss3"
 version = "0.1.0"
-source = "git+https://github.com/aon-co-jp/RCSS#232d727da906dd14b4f920fb21cabe8eebaba290"
+source = "git+https://github.com/aon-co-jp/RCSS#3a70a8b7688081b52833ba736a6ce2ca8c525791"
 
 [[package]]
 name = "redox_syscall"
